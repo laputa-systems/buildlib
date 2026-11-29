@@ -88,6 +88,47 @@ def test_rejects_archive_digest_and_size(fixture):
     assert "executed" not in result.stdout
 
 
+def without_sha256sum(env, shasum):
+    bindir = Path(env["PATH"].split(":")[0])
+    isolated = bindir.parent / "isolated-bin"
+    isolated.mkdir()
+    for directory in (bindir, Path("/usr/bin"), Path("/bin")):
+        if not directory.is_dir():
+            continue
+        for tool in directory.iterdir():
+            target = isolated / tool.name
+            if tool.name != "sha256sum" and not target.exists() and os.access(tool, os.X_OK):
+                target.symlink_to(tool)
+    (isolated / "shasum").unlink(missing_ok=True)
+    if shasum:
+        real = shutil.which("sha256sum")
+        (isolated / "shasum").write_text(
+            f'#!/bin/sh\n[ "$1" = -a ] && [ "$2" = 256 ] || exit 2\nshift 2\nexec "{real}" "$@"\n'
+        )
+        (isolated / "shasum").chmod(0o755)
+    return dict(env, PATH=str(isolated))
+
+
+def test_uses_shasum_without_sha256sum(fixture):
+    scripts, _, env, _ = fixture
+    result = subprocess.run(
+        ["/bin/sh", str(scripts / "buildlib-run"), "--", "-c", "pass"],
+        env=without_sha256sum(env, shasum=True), capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "executed" in result.stdout
+
+
+def test_requires_a_sha256_tool(fixture):
+    scripts, _, env, _ = fixture
+    result = subprocess.run(
+        ["/bin/sh", str(scripts / "buildlib-run"), "--", "-c", "pass"],
+        env=without_sha256sum(env, shasum=False), capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "install sha256sum or shasum" in result.stderr
+
+
 def test_unsupported_host(fixture):
     _, _, env, _ = fixture
     uname = Path(env["PATH"].split(":")[0]) / "uname"
