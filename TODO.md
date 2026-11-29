@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 10
+Next: 11
 
 ### BLIB-5 · P3 · Target admits Linux-only fields on macOS and free strings for its closed sets
 
@@ -45,3 +45,13 @@ Next: 10
 - **Recommendation:** When representative workloads exist, add the bench-pyramid tiered entrypoint and preflight, pinned inputs and run metadata, interleaved reference comparison with busy-host handling, and separate low-overhead CPU sampling, allocation/RSS and I/O or syscall attribution recipes.
 - **Fix with:** bench-pyramid
 - **Effort:** M
+
+### BLIB-10 · P3 · System checksum test fails on BusyBox sha256sum hosts
+
+- **Area:** Tests
+- **Where:** tests/test_release.py:267
+- **Problem:** test_sha256sums_satisfy_the_system_checker runs `sha256sum --check SHA256SUMS`. BusyBox sha256sum (Alpine hosts) accepts only `-c` and exits 1 with a usage message, so `make test` fails on Alpine with 1 failure unrelated to the code under test.
+- **Recommendation:** Invoke the checker with `-c`, which GNU coreutils, BusyBox and uutils all accept, and keep asserting a zero exit.
+- **Fix with:** root-cause
+- **Effort:** S
+
