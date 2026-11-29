@@ -29,14 +29,6 @@ def fixture(tmp_path):
     archive = data / "python.tar.xz"
     with tarfile.open(archive, "w:xz") as tar:
         tar.add(payload.parent, arcname="python")
-    uv_dir = tmp_path / "uv-fixture" / "uv-test"
-    uv_dir.mkdir(parents=True)
-    uv = uv_dir / "uv"
-    uv.write_text(f'#!/bin/sh\nif [ "$2" = find ]; then echo "{python}"; fi\n')
-    uv.chmod(0o755)
-    uv_archive = data / "uv.tar.gz"
-    with tarfile.open(uv_archive, "w:gz") as tar:
-        tar.add(uv_dir, arcname="uv-test")
     wheel = data / "wheel.whl"
     wheel.write_bytes(b"wheel fixture")
     def digest(path):
@@ -60,9 +52,8 @@ def fixture(tmp_path):
     wrapper.chmod(0o755)
     lock = scripts / "python.lock"
     lock.write_text(
-        f"release fixture\nuv_python 3.15.2\nwheel https://fixture/wheel.whl {digest(wheel)}\n"
+        f"release fixture\nwheel https://fixture/wheel.whl {digest(wheel)}\n"
         f"python aarch64-apple-darwin https://fixture/python.tar.xz {archive.stat().st_size} {digest(archive)}\n"
-        f"uv aarch64-apple-darwin https://fixture/uv.tar.gz {uv_archive.stat().st_size} {digest(uv_archive)}\n"
     )
     env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}", BUILDLIB_CACHE=str(tmp_path / "cache"))
     try:
@@ -81,16 +72,16 @@ def run(fixture):
 def test_rejects_archive_digest_and_size(fixture):
     _, lock, _, _ = fixture
     original = lock.read_text()
-    fields = original.splitlines()[-2].split()
+    fields = original.splitlines()[-1].split()
     fields[-1] = "0" * 64
-    lock.write_text("\n".join([*original.splitlines()[:-2], " ".join(fields), original.splitlines()[-1]]) + "\n")
+    lock.write_text("\n".join([*original.splitlines()[:-1], " ".join(fields)]) + "\n")
     result = run(fixture)
     assert result.returncode != 0
     assert "sha256 mismatch" in result.stderr
     assert "executed" not in result.stdout
-    fields[-1] = original.splitlines()[-2].split()[-1]
+    fields[-1] = original.splitlines()[-1].split()[-1]
     fields[-2] = "1"
-    lock.write_text("\n".join([*original.splitlines()[:-2], " ".join(fields), original.splitlines()[-1]]) + "\n")
+    lock.write_text("\n".join([*original.splitlines()[:-1], " ".join(fields)]) + "\n")
     result = run(fixture)
     assert result.returncode != 0
     assert "size mismatch" in result.stderr
@@ -123,25 +114,16 @@ def test_concurrent_publish_and_offline_cache(fixture):
     assert not list(cache.glob("*.lock"))
 
 
-def test_uv_selection_and_rejects_tampering(fixture):
-    _, lock, env, _ = fixture
-    env["BUILDLIB_PYTHON"] = "uv"
-    original = lock.read_text()
-    fields = original.splitlines()[-1].split()
-    fields[-1] = "0" * 64
-    lock.write_text("\n".join([*original.splitlines()[:-1], " ".join(fields)]) + "\n")
+def test_rejects_uv_fallback_records(fixture):
+    _, lock, _, _ = fixture
+    lock.write_text(lock.read_text() + "uv aarch64-apple-darwin https://fixture/uv.tar.gz 1 " + "0" * 64 + "\n")
     result = run(fixture)
     assert result.returncode != 0
-    assert "sha256 mismatch" in result.stderr
+    assert "invalid lock record: uv" in result.stderr
     assert "executed" not in result.stdout
-    lock.write_text(original)
-    result = run(fixture)
-    assert result.returncode == 0, result.stderr
-    assert "using uv" in result.stderr
-    assert "executed" in result.stdout
 
 
-def test_relocation_failure_falls_back_and_retains_archive(fixture):
+def test_relocation_failure_names_the_musl_floor(fixture):
     scripts, lock, env, _ = fixture
     failed_python = scripts.parent / "failed" / "python" / "bin"
     failed_python.mkdir(parents=True)
@@ -153,12 +135,12 @@ def test_relocation_failure_falls_back_and_retains_archive(fixture):
         tar.add(failed_python.parent, arcname="python")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     records = lock.read_text().splitlines()
-    fields = records[-2].split()
+    fields = records[-1].split()
     fields[-2:] = [str(archive.stat().st_size), digest]
-    records[-2] = " ".join(fields)
+    records[-1] = " ".join(fields)
     lock.write_text("\n".join(records) + "\n")
     result = run(fixture)
-    assert result.returncode == 0, result.stderr
-    assert "using uv" in result.stderr
-    assert "executed" in result.stdout
-    assert (Path(env["BUILDLIB_CACHE"]) / digest / "python" / "bin" / "python3.15").is_file()
+    assert result.returncode != 0
+    assert "system musl too old: need >= 1.2.5" in result.stderr
+    assert "executed" not in result.stdout
+    assert not (Path(env["BUILDLIB_CACHE"]) / digest / ".smoke-ok").exists()
