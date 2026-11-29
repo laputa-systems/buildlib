@@ -118,6 +118,7 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("cpython", "laputa-systems/python-build", "cpython", "std", versioned=True, prefix="top", bin_dir="bin"),
             ToolSpec("llvm", "laputa-systems/llvm-prebuilt-musl", "llvm", "std", versioned=True, prefix="top", bin_dir="bin"),
             ToolSpec("llvm-dev", "laputa-systems/llvm-prebuilt-musl", "llvm-dev", "std", versioned=True, prefix="top", bin_dir="bin"),
+            ToolSpec("zig", "laputa-systems/zig-build", "zig", "std", versioned=True, prefix="top", bin_dir="bin"),
             ToolSpec("ffmpeg-runtime", "laputa-systems/ffmpeg-build", "ffmpeg-runtime", "std", versioned=True, prefix="top", bin_dir="bin"),
             ToolSpec("ffmpeg-tools", "laputa-systems/ffmpeg-build", "ffmpeg-tools", "std", versioned=True, prefix="top", bin_dir="bin"),
             ToolSpec("ffmpeg-play-sdk", "laputa-systems/ffmpeg-build", "ffmpeg-play-sdk", "std", versioned=True, prefix="top"),

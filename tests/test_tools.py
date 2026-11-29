@@ -503,6 +503,36 @@ def test_install_selects_target_asset(github: FakeGitHub, tmp_path: Path) -> Non
         tools.install(path, "rg", cache, target="riscv64-linux")
 
 
+@pytest.mark.parametrize("triple", ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "aarch64-apple-darwin"])
+def test_install_zig_keeps_its_library_beside_the_executable(
+    github: FakeGitHub, tmp_path: Path, triple: str
+) -> None:
+    spec = tools.spec_for("zig")
+    name = spec.asset_name("0.17.1", triple)
+    assert name == f"zig-0.17.1-{triple}.tar.xz"
+    top = name.removesuffix(".tar.xz")
+    archive = tar_bytes(
+        [
+            (f"{top}/", None),
+            (f"{top}/bin/", None),
+            (f"{top}/bin/zig", b"#!/bin/sh\necho 0.17.1\n"),
+            (f"{top}/lib/", None),
+            (f"{top}/lib/std/", None),
+            (f"{top}/lib/std/std.zig", b"pub const x = 1;\n"),
+            (f"{top}/share/", None),
+            (f"{top}/share/zig-build/", None),
+            (f"{top}/share/zig-build/identity.json", b"{}\n"),
+        ]
+    )
+    github.add_release(spec.repository, "t1", "SHA256SUMS", {name: archive})
+    entry = lock_for("zig", "t1", triple, archive, version="0.17.1")
+    bindir = tools.install(write_lock(tmp_path, entry), "zig", tmp_path / "cache", target=triple)
+    assert (bindir / "zig").is_file()
+    assert (bindir.parent / "lib" / "std" / "std.zig").read_bytes() == b"pub const x = 1;\n"
+    assert (bindir.parent / "share" / "zig-build" / "identity.json").is_file()
+    assert spec.match_asset(name, triple) == "0.17.1"
+
+
 def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-unknown-linux-musl"
     cmake_archive = top_archive("cmake-4.4.5-x", triple, "cmake")
@@ -1114,7 +1144,7 @@ def test_cli_reports_errors_on_stderr_exact(
         "buildlib: unknown tool 'bogus' (known: "
         "['ast-grep', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
         "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'llvm', 'llvm-dev', 'mold', 'node', "
-        "'oxish', 'rg', 'ssh'])\n"
+        "'oxish', 'rg', 'ssh', 'zig'])\n"
     )
 
 
