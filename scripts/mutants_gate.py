@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CRITICAL = frozenset({'src/buildlib/elf.py', 'src/buildlib/macho.py',
                       'src/buildlib/locks.py', 'src/buildlib/release.py'})
 GATE = frozenset({'Makefile', '.github/workflows/ci.yml', '.github/workflows/lint.yml',
+                  'kache-restore/action.yml', 'kache-save/action.yml',
                   'pyproject.toml', 'uv.lock', '.mutants-gate.toml',
                   'scripts/mutants_gate.py', 'scripts/test_mutants_gate.py', '.gitignore',
                   '.python-version', 'pytest.ini', 'tox.ini', 'setup.cfg', 'setup.py',

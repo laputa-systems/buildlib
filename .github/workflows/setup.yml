@@ -100,13 +100,13 @@ jobs:
         with:
           target: ${{ env.KACHE_TEST_TARGET }}
       - name: Compile a fixture crate
-        run: python3 scripts/kache_smoke.py compile
+        run: python3 tests/fixtures/kache_smoke.py compile
       - uses: ./kache-save
         with:
           key: ${{ steps.cold.outputs.key }}
           cache-hit: ${{ steps.cold.outputs.cache-hit }}
       - name: Move aside the first store and remove Cargo build outputs
-        run: python3 scripts/kache_smoke.py clean
+        run: python3 tests/fixtures/kache_smoke.py clean
       - id: warm
         uses: ./kache-restore
         with:
@@ -114,7 +114,7 @@ jobs:
       - name: Verify a clean Cargo build hits the restored store
         env:
           CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
-        run: python3 scripts/kache_smoke.py verify
+        run: python3 tests/fixtures/kache_smoke.py verify
       - uses: ./kache-save
         with:
           key: ${{ steps.warm.outputs.key }}
