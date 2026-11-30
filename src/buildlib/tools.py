@@ -45,7 +45,8 @@ class ToolSpec:
     """How one owned tool's release assets are named and laid out.
 
     `layout` is "std" (`<product>-<version>-<triple>.tar.xz`), "bare"
-    (`<product>-<triple>.tar.xz`, unversioned), or "mold"
+    (`<product>-<triple>.tar.xz`, unversioned), "bare-static" (bare with a
+    `-static` suffix on Linux), or "mold"
     (`<product>-<version>-<arch>-linux-musl.tar.gz`). `prefix` is "flat" when the
     archive root is the payload or "top" when a single top-level directory wraps
     it. `bin_dir` is the payload-relative directory holding the programs; empty
@@ -75,8 +76,9 @@ class ToolSpec:
     def asset_name(self, version: str, triple: str) -> str:
         """The release asset name for `version` on `triple`."""
         target = targets.target_for_triple(triple)
-        if self.layout == "bare":
-            return f"{self.product}-{target.triple}.tar.xz"
+        if self.layout in {"bare", "bare-static"}:
+            suffix = "-static" if self.layout == "bare-static" and target.is_linux else ""
+            return f"{self.product}-{target.triple}{suffix}.tar.xz"
         if self.layout == "mold":
             return f"{self.product}-{version}-{target.machine}-linux-musl.tar.gz"
         return release.archive_name(self.product, version, target.triple)
@@ -84,8 +86,8 @@ class ToolSpec:
     def match_asset(self, name: str, triple: str) -> str | None:
         """The version `name` carries for `triple`, or None when it is not this tool's asset."""
         target = targets.target_for_triple(triple)
-        if self.layout == "bare":
-            return "" if name == f"{self.product}-{target.triple}.tar.xz" else None
+        if self.layout in {"bare", "bare-static"}:
+            return "" if name == self.asset_name("", triple) else None
         product = re.escape(self.product)
         if self.layout == "mold":
             pattern = (
@@ -110,6 +112,8 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False),
             ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False),
             ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False),
+            ToolSpec("kache", "joshuarli/kache", "kache", "bare-static", versioned=False),
+            ToolSpec("kache-engine", "joshuarli/kache", "kache-engine", "bare-static", versioned=False),
             ToolSpec("git", "laputa-systems/git-build", "git", "std", versioned=True, bin_dir="bin", flat_fallback=True),
             ToolSpec("ssh", "laputa-systems/ssh-build", "ssh", "std", versioned=True),
             ToolSpec("oxish", "laputa-systems/ssh-build", "oxish", "std", versioned=True, bin_dir="bin"),
@@ -413,15 +417,25 @@ def _resolve_target(target: str | targets.Target | None) -> str:
     return targets.target_for_triple(target).triple
 
 
+def _install_entries(lock: ToolsLock, tool: str) -> tuple[ToolEntry, ...]:
+    entry = lock.entry(tool)
+    if tool != "kache":
+        return (entry,)
+    engine = lock.entry("kache-engine")
+    if entry.tag != engine.tag:
+        raise ToolError("kache and kache-engine must pin the same release tag")
+    return entry, engine
+
+
 def cache_key(lock: ToolsLock | Path | str, tools: list[str], target: str | targets.Target | None = None) -> str:
     """A stable digest of the selected entries' pins for one target, for CI caching."""
     resolved = _resolve_lock(lock)
     triple = _resolve_target(target)
     selected = []
     for tool in sorted(tools):
-        entry = resolved.entry(tool)
-        pin = entry.asset_for(triple)
-        selected.append({"tool": tool, "name": pin.name, "size": pin.size, "sha256": pin.sha256})
+        for entry in _install_entries(resolved, tool):
+            pin = entry.asset_for(triple)
+            selected.append({"tool": entry.tool, "name": pin.name, "size": pin.size, "sha256": pin.sha256})
     canonical = json.dumps(selected, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -508,16 +522,18 @@ def _bin_dir(payload: Path, spec: ToolSpec) -> Path:
     return candidate
 
 
-def _publish_binaries(directory: Path, spec: ToolSpec, triple: str) -> None:
+def _publish_binaries(directory: Path, spec: ToolSpec, pin: AssetPin) -> None:
     """Rename bare-archive payloads to their command names.
 
     A bare release ships the program as `<product>-<triple>`; consumers put the
     bin directory on PATH, so it must appear as `<product>` and stay executable.
     """
-    if spec.layout != "bare":
+    if spec.layout not in {"bare", "bare-static"}:
         return
-    source = directory / f"{spec.product}-{triple}"
+    source = directory / pin.name.removesuffix(".tar.xz")
     if not source.is_file() or source.is_symlink():
+        if spec.layout == "bare-static":
+            raise ToolError(f"{pin.name}: missing executable {source.name}")
         return
     target = directory / spec.product
     source.replace(target)
@@ -532,17 +548,20 @@ def install(
 ) -> Path:
     """Install `tool` from the lock into `cache_dir`; return its bin directory.
 
-    The cache lives at `<cache_dir>/<tool>/<sha256>/`. A hit returns without any
-    network access; a miss downloads the pinned asset, verifies size and SHA-256,
-    extracts it defensively, and publishes the directory with one rename.
+    The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit returns without network
+    access. A miss verifies each pinned asset before extraction and publishes the
+    installation with one rename. Kache installs both binaries from the same release.
     """
     resolved = _resolve_lock(lock)
-    entry = resolved.entry(tool)
+    entries = _install_entries(resolved, tool)
     spec = spec_for(tool)
     triple = _resolve_target(target)
-    pin = entry.asset_for(triple)
+    pins = [entry.asset_for(triple) for entry in entries]
+    digest = pins[0].sha256
+    if len(pins) > 1:
+        digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
-    final = cache / pin.sha256
+    final = cache / digest
     cached = spec.program_dir(final)
     if final.is_symlink() or (final.exists() and not final.is_dir()):
         raise ToolError(f"{tool}: cache path {final} is not a directory")
@@ -553,21 +572,30 @@ def install(
     cache.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(dir=cache))
     try:
-        archive = staging / pin.name
-        item = locks.Input(
-            name=pin.name,
-            version=entry.version or entry.tag,
-            sha256=pin.sha256,
-            urls=(_release_url(entry.repository, entry.tag, pin.name),),
-            size=pin.size,
-        )
-        locks.fetch_input(item, archive)
-        tree = staging / pin.sha256
+        tree = staging / digest
         tree.mkdir()
-        _extract(archive, tree)
-        payload = _payload(tree, spec)
-        binaries = _bin_dir(payload, spec)
-        _publish_binaries(binaries, spec, triple)
+        payload = tree
+        for entry, pin in zip(entries, pins, strict=True):
+            archive = staging / pin.name
+            item = locks.Input(
+                name=pin.name,
+                version=entry.version or entry.tag,
+                sha256=pin.sha256,
+                urls=(_release_url(entry.repository, entry.tag, pin.name),),
+                size=pin.size,
+            )
+            locks.fetch_input(item, archive)
+            asset_spec = spec_for(entry.tool)
+            if len(entries) == 1:
+                _extract(archive, tree)
+                payload = _payload(tree, asset_spec)
+                _publish_binaries(_bin_dir(payload, asset_spec), asset_spec, pin)
+            else:
+                asset_tree = staging / entry.tool
+                asset_tree.mkdir()
+                _extract(archive, asset_tree)
+                _publish_binaries(asset_tree, asset_spec, pin)
+                (asset_tree / entry.tool).rename(tree / entry.tool)
         if final.exists() or final.is_symlink():
             if final.is_dir() and spec.program_dir(final).is_dir():
                 shutil.rmtree(staging)
