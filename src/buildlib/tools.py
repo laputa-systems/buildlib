@@ -73,12 +73,15 @@ class ToolSpec:
             return payload
         return candidate
 
+    def _bare_asset_name(self, target: targets.Target) -> str:
+        suffix = "-static" if self.layout == "bare-static" and target.is_linux else ""
+        return f"{self.product}-{target.triple}{suffix}.tar.xz"
+
     def asset_name(self, version: str, triple: str) -> str:
         """The release asset name for `version` on `triple`."""
         target = targets.target_for_triple(triple)
         if self.layout in {"bare", "bare-static"}:
-            suffix = "-static" if self.layout == "bare-static" and target.is_linux else ""
-            return f"{self.product}-{target.triple}{suffix}.tar.xz"
+            return self._bare_asset_name(target)
         if self.layout == "mold":
             return f"{self.product}-{version}-{target.machine}-linux-musl.tar.gz"
         return release.archive_name(self.product, version, target.triple)
@@ -87,7 +90,7 @@ class ToolSpec:
         """The version `name` carries for `triple`, or None when it is not this tool's asset."""
         target = targets.target_for_triple(triple)
         if self.layout in {"bare", "bare-static"}:
-            return "" if name == self.asset_name("", triple) else None
+            return "" if name == self._bare_asset_name(target) else None
         product = re.escape(self.product)
         if self.layout == "mold":
             pattern = (
@@ -553,12 +556,12 @@ def install(
     installation with one rename. Kache installs both binaries from the same release.
     """
     resolved = _resolve_lock(lock)
-    entries = _install_entries(resolved, tool)
+    selected = _install_entries(resolved, tool)
     spec = spec_for(tool)
     triple = _resolve_target(target)
-    pins = [entry.asset_for(triple) for entry in entries]
-    digest = pins[0].sha256
-    if len(pins) > 1:
+    entries = [(entry, entry.asset_for(triple)) for entry in selected]
+    digest = entries[0][1].sha256
+    if len(entries) > 1:
         digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
     final = cache / digest
@@ -575,7 +578,7 @@ def install(
         tree = staging / digest
         tree.mkdir()
         payload = tree
-        for entry, pin in zip(entries, pins, strict=True):
+        for entry, pin in entries:
             archive = staging / pin.name
             item = locks.Input(
                 name=pin.name,
