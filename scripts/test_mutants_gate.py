@@ -26,6 +26,11 @@ class SelectionTests(unittest.TestCase):
         changes = parse_changes(b'D\0tests/test_release.py\0M\0src/buildlib/targets.py\0')
         self.assertEqual(select(changes), CRITICAL | {'src/buildlib/targets.py'})
 
+    def test_kache_actions_and_smoke_keep_critical_shards_selected(self):
+        for path in ('kache-restore/action.yml', 'kache-save/action.yml', 'tests/fixtures/kache_smoke.py'):
+            with self.subTest(path=path):
+                self.assertEqual(select({path: 'M'}), CRITICAL)
+
     def test_renamed_production_and_docs(self):
         self.assertEqual(parse_changes(b'R100\0src/buildlib/a.py\0src/buildlib/b.py\0'),
                          {'src/buildlib/a.py': 'D', 'src/buildlib/b.py': 'A'})

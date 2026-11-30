@@ -7,6 +7,7 @@ import os
 import tarfile
 import urllib.parse
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -370,6 +371,64 @@ def test_install_bare_archive_publishes_command_name(
     assert executable.is_file()
     assert executable.stat().st_mode & 0o777 == 0o755
     assert not (bindir / f"{tool}-{triple}").exists()
+
+
+@pytest.mark.parametrize(("triple", "suffix"), [("aarch64-apple-darwin", ""), ("x86_64-unknown-linux-musl", "-static")])
+def test_install_kache_pairs_locked_binaries(github: FakeGitHub, tmp_path: Path, triple: str, suffix: str) -> None:
+    tag = "release-kache"
+    entries = []
+    for name in ("kache", "kache-engine"):
+        payload = f"{name}-{triple}{suffix}"
+        archive = tar_bytes([(payload, f"#!/bin/sh\necho {name}\n".encode())])
+        serve(github, name, tag, triple, archive)
+        entry = tools.lock_entry(name, tag)
+        assert entry.asset_for(triple).name == f"{payload}.tar.xz"
+        entries.append(entry)
+
+    lock = write_lock(tmp_path, *entries)
+    cache = tmp_path / "cache"
+    bindir = tools.install(lock, "kache", cache, target=triple)
+    for entry in entries:
+        binary = bindir / entry.tool
+        assert binary.read_text() == f"#!/bin/sh\necho {entry.tool}\n"
+        assert binary.stat().st_mode & 0o777 == 0o755
+    assert {item.name for item in bindir.iterdir()} == {"kache", "kache-engine"}
+
+    requests = list(github.requests)
+    assert tools.install(lock, "kache", cache, target=triple) == bindir
+    assert github.requests == requests
+
+    mismatched_engine = replace(entries[1], tag="other-release")
+    lock = write_lock(tmp_path, entries[0], mismatched_engine)
+    with pytest.raises(tools.ToolError) as error:
+        tools.install(lock, "kache", cache, target=triple)
+    assert str(error.value) == "kache and kache-engine must pin the same release tag"
+    assert github.requests == requests
+
+    engine_payload = f"kache-engine-{triple}{suffix}"
+    changed_engine = tar_bytes([(engine_payload, b"#!/bin/sh\necho updated engine\n")])
+    serve(github, "kache-engine", tag, triple, changed_engine)
+    lock = write_lock(tmp_path, entries[0], tools.lock_entry("kache-engine", tag))
+    updated = tools.install(lock, "kache", cache, target=triple)
+    assert updated != bindir
+    assert (updated / "kache-engine").read_text() == "#!/bin/sh\necho updated engine\n"
+
+
+def test_install_kache_rejects_an_archive_without_its_binary(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    tag = "release-kache"
+    frontend = flat_archive("kache", triple)
+    engine = tar_bytes([("unrelated-program", b"not kache-engine")])
+    serve(github, "kache", tag, triple, frontend)
+    serve(github, "kache-engine", tag, triple, engine)
+    entries = [lock_for(name, tag, triple, archive) for name, archive in (("kache", frontend), ("kache-engine", engine))]
+    lock = write_lock(tmp_path, *entries)
+    cache = tmp_path / "cache"
+
+    with pytest.raises(tools.ToolError) as error:
+        tools.install(lock, "kache", cache, target=triple)
+    assert str(error.value) == f"kache-engine-{triple}.tar.xz: missing executable kache-engine-{triple}"
+    assert list((cache / "kache").iterdir()) == []
 
 
 def test_install_flat_archive_keeps_payload_names(github: FakeGitHub, tmp_path: Path) -> None:
@@ -1143,7 +1202,7 @@ def test_cli_reports_errors_on_stderr_exact(
     assert captured.err == (
         "buildlib: unknown tool 'bogus' (known: "
         "['ast-grep', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
-        "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'llvm', 'llvm-dev', 'mold', 'node', "
+        "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
         "'oxish', 'rg', 'ssh', 'zig'])\n"
     )
 

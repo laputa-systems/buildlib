@@ -2,7 +2,7 @@
 
 `buildlib.tools` installs the fleet's own released tools — gluon (meson, ninja,
 gluon-build), the ffmpeg-build products, cmake, llvm, node, cpython, git, ssh and
-oxish, ripgrep, fd, jaq, ast-grep, and mold — from the producer's GitHub release, verified
+oxish, ripgrep, fd, jaq, ast-grep, kache, and mold — from the producer's GitHub release, verified
 against a consumer-pinned lock.
 
 ## The lock

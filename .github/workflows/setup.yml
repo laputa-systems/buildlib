@@ -76,3 +76,46 @@ jobs:
           lock: .github/setup-smoke.lock.json
       - run: test "${{ steps.setup.outputs.cache-hit }}" = true
       - run: ninja --version
+
+  kache:
+    name: kache store
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      KACHE_TEST_TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./setup
+        with:
+          tools: cpython kache
+          lock: .github/setup-smoke.lock.json
+      - name: Install the musl Rust target
+        run: rustup target add "$KACHE_TEST_TARGET"
+      - id: cold
+        uses: ./kache-restore
+        with:
+          target: ${{ env.KACHE_TEST_TARGET }}
+      - name: Compile a fixture crate
+        run: python3 tests/fixtures/kache_smoke.py compile
+      - uses: ./kache-save
+        with:
+          key: ${{ steps.cold.outputs.key }}
+          cache-hit: ${{ steps.cold.outputs.cache-hit }}
+      - name: Move aside the first store and remove Cargo build outputs
+        run: python3 tests/fixtures/kache_smoke.py clean
+      - id: warm
+        uses: ./kache-restore
+        with:
+          target: ${{ env.KACHE_TEST_TARGET }}
+      - name: Verify a clean Cargo build hits the restored store
+        env:
+          CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
+        run: python3 tests/fixtures/kache_smoke.py verify
+      - uses: ./kache-save
+        with:
+          key: ${{ steps.warm.outputs.key }}
+          cache-hit: ${{ steps.warm.outputs.cache-hit }}

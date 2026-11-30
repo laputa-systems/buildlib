@@ -43,3 +43,37 @@ Then run `uv lock` and commit `uv.lock`. Upgrade by changing the pin.
 Licensed under [Apache-2.0](LICENSE). Report problems through [GitHub issues](https://github.com/laputa-systems/buildlib/issues).
 
 To run buildlib without uv or an installed Python 3.15, vendor `bootstrap/` and follow the [bootstrap instructions](docs/bootstrap.md).
+
+## Persist kache in GitHub Actions
+
+Lock both assets from the same Kache release. `setup` installs both executables when you select `kache`.
+
+```sh
+python -m buildlib tools lock kache --tag "$KACHE_RELEASE" --lock .github/tools.lock.json
+python -m buildlib tools lock kache-engine --tag "$KACHE_RELEASE" --lock .github/tools.lock.json
+```
+
+After checkout, add these steps. Replace `BUILDLIB_SHA` with the approved buildlib action SHA
+and set `target` to the compilation target for the job.
+
+```yaml
+- uses: laputa-systems/buildlib/setup@BUILDLIB_SHA
+  with:
+    tools: kache
+    lock: .github/tools.lock.json
+- id: kache
+  uses: laputa-systems/buildlib/kache-restore@BUILDLIB_SHA
+  with:
+    target: x86_64-unknown-linux-musl
+- run: cargo test --locked
+- uses: laputa-systems/buildlib/kache-save@BUILDLIB_SHA
+  with:
+    key: ${{ steps.kache.outputs.key }}
+    cache-hit: ${{ steps.kache.outputs.cache-hit }}
+```
+
+For a Linux container build, mount `KACHE_CACHE_DIR` into the container and pass its
+container path as `KACHE_CACHE_DIR`. Set `RUSTC_WRAPPER=kache` and install the locked
+Kache binaries inside the container. Stop the daemon with `kache daemon stop` under the
+build user before the container exits. Set `container: 'true'` on `kache-save` so it returns
+ownership of the store to the runner before saving it.
