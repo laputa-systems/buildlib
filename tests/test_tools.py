@@ -887,6 +887,8 @@ Shared helpers for the laputa-systems build repositories.
 positional arguments:
   COMMAND
     tools     install owned tools from pinned releases
+    check     check project readiness
+    exec      execute after readiness checks
 
 options:
   -h, --help  show this help message and exit
@@ -1001,7 +1003,7 @@ def test_cli_usage_errors_exact(
         capsys,
         ["bogus"],
         "usage: buildlib [-h] COMMAND ...\n"
-        "buildlib: error: argument COMMAND: invalid choice: 'bogus' (choose from 'tools')\n",
+        "buildlib: error: argument COMMAND: invalid choice: 'bogus' (choose from 'tools', 'check', 'exec')\n",
     )
     assert_usage_error(
         monkeypatch,

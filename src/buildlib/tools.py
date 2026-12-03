@@ -543,6 +543,19 @@ def _publish_binaries(directory: Path, spec: ToolSpec, pin: AssetPin) -> None:
     target.chmod(0o755)
 
 
+def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targets.Target | None = None) -> Path:
+    """Return a previously installed locked tool without modifying the cache."""
+    selected = _install_entries(lock, tool)
+    triple = _resolve_target(target)
+    pins = [entry.asset_for(triple) for entry in selected]
+    digest = pins[0].sha256 if len(pins) == 1 else cache_key(lock, [tool], target=triple)
+    root = Path(cache_dir) / tool / digest
+    program_dir = spec_for(tool).program_dir(root)
+    if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
+        raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
+    return program_dir
+
+
 def install(
     lock: ToolsLock | Path | str,
     tool: str,
@@ -621,6 +634,7 @@ __all__ = [
     "ToolSpec",
     "ToolsLock",
     "cache_key",
+    "cached",
     "install",
     "load_lock",
     "lock_entry",
