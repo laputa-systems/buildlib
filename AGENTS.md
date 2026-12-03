@@ -3,11 +3,11 @@
 `laputa-buildlib` is the standard-library-only Python package that the laputa-systems build
 repositories share. It implements the [build repository contract](https://github.com/laputa-systems/stuff/blob/main/docs/build-repos.md).
 
-The roadmap, [docs/roadmap.md](docs/roadmap.md), holds all current and future work; its Status is the resume point.
+See [docs/roadmap.md](docs/roadmap.md) for active work and [TODO.md](TODO.md) for deferred work.
 
 ## Commands
 
-- `make test` runs pytest; `make lint` runs `ruff check` and `ty check`; `make coverage` reports branch coverage; `make clean` removes the root package outputs and test and lint caches.
+- `make test` runs pytest; `make lint` runs `ruff check` and `ty check`; `make coverage` reports branch coverage; `make clean` removes root build outputs and pytest and ruff caches.
 - `uv build` produces the wheel and sdist in `dist/`.
 - Create `.work/tmp` and set `TMPDIR="$PWD/.work/tmp"` for commands that create scratch data.
 
@@ -21,11 +21,11 @@ Deferred work is tracked in [TODO.md](TODO.md).
 
 ## Verification
 
-| Command | Warm cost | Covers |
-| --- | --- | --- |
-| `make test` | 7.5s | `tests/` (207 pytest cases) |
-| `make lint` | under 1s | `ruff check`, `ty check` over `src` and `tests` |
-| `make coverage` | 7.5s | All first-party modules, branches and owned Python children; terminal/JSON report under `.work/coverage/`, no threshold |
+| Command | Covers |
+| --- | --- |
+| `make test` | `tests/` |
+| `make lint` | `ruff check`, `ty check` over `src` and `tests` |
+| `make coverage` | First-party modules, branches and Python children; terminal/JSON report under `.work/coverage/`, no threshold |
 
 Public API and the tests that guard it:
 
