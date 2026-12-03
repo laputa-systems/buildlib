@@ -13,6 +13,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import tarfile
 import tempfile
@@ -143,6 +144,18 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
         )
     }
 )
+
+
+_PROGRAMS: Mapping[str, tuple[str, ...]] = MappingProxyType({
+    "gluon": ("gluon-build", "meson", "ninja"),
+    "rg": ("rg",), "fd": ("fd",), "jaq": ("jaq",), "ast-grep": ("ast-grep",),
+    "kache": ("kache", "kache-engine"), "kache-engine": ("kache-engine",),
+    "git": ("git",), "ssh": ("ssh",), "oxish": ("oxish",),
+    "cmake": ("cmake",), "node": ("node",), "cpython": ("python3",),
+    "llvm": ("clang",), "llvm-dev": ("clang",), "zig": ("zig",),
+    "ffmpeg-runtime": ("ffmpeg", "ffprobe"), "ffmpeg-tools": ("ffmpeg", "ffprobe"),
+    "ffmpeg-play-sdk": (), "ffmpeg-fixtures": ("ffmpeg", "ffprobe"), "mold": ("mold",),
+})
 
 
 @dataclass(frozen=True)
@@ -553,6 +566,14 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     program_dir = spec_for(tool).program_dir(root)
     if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
         raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
+    for name in _PROGRAMS[tool]:
+        program = program_dir / name
+        if not program.is_file() or not os.access(program, os.X_OK):
+            raise ToolError(
+                f"{tool}: locked executable {program} is missing or not executable; "
+                f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
+                f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
+            )
     return program_dir
 
 

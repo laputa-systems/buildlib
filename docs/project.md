@@ -30,7 +30,7 @@ level = "local"
 
 `tools` lists entries in `tools.lock.json`; set `lock` in `[project]` to use
 another lock path. Previously installed locked tool directories are prepended to PATH for
-both checks and the requested command. `[project.env]` supplies string overrides to the
+both checks and the requested command. Required executables in each locked product are checked before either runs; a damaged cache entry must be removed and reinstalled using the reported command. Other system commands remain available on PATH. `[project.env]` supplies string overrides to the
 inherited environment for tool cache resolution, every check, and the requested command.
 Names must match `[A-Za-z_][A-Za-z0-9_]*`; values cannot contain NUL. `PATH` is reserved
 to preserve locked tool precedence. Do not put secrets in this tracked configuration.

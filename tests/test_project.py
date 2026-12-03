@@ -317,9 +317,13 @@ def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path, cache_vari
     conflicting = tmp_path / 'conflict'
     conflicting.mkdir()
     for directory, content in ((tool_dir, 'locked'), (conflicting, 'wrong')):
-        command = directory / 'gluon'
+        command = directory / 'ninja'
         command.write_text(f'#!/bin/sh\nprintf "{content}\\n"\n')
         command.chmod(0o755)
+    for name in ('gluon-build', 'meson'):
+        program = tool_dir / name
+        program.write_text('#!/bin/sh\nexit 0\n')
+        program.chmod(0o755)
     (tmp_path / 'buildlib.toml').write_text('''[project]
 tools = ["gluon"]
 [project.env]
@@ -327,7 +331,7 @@ tools = ["gluon"]
 [profiles.test]
 checks = ["first"]
 [checks.first]
-command = ["python3", "-c", "import subprocess; assert subprocess.check_output(['gluon'], text=True).strip() == 'locked'"]
+command = ["python3", "-c", "import subprocess; assert subprocess.check_output(['ninja'], text=True).strip() == 'locked'"]
 ''')
     env = os.environ.copy()
     env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
@@ -338,6 +342,6 @@ command = ["python3", "-c", "import subprocess; assert subprocess.check_output([
     checked = subprocess.run([*command, 'check', 'test', '--json'], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert checked.returncode == 0
     assert json.loads(checked.stdout)['ready']
-    executed = subprocess.run([*command, 'exec', '--require', 'test', '--', 'gluon'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    executed = subprocess.run([*command, 'exec', '--require', 'test', '--', 'ninja'], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert executed.returncode == 0
     assert executed.stdout.strip() == 'locked'

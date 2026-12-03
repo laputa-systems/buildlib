@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     except (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError, project.ProjectError, dag.GraphError, OSError) as error:
         if args.command == "check":
             if isinstance(error, tools.ToolError):
-                cause, hint = "tool unavailable", "Install the pinned tools with buildlib tools install."
+                cause, hint = "tool unavailable", str(error)
             elif isinstance(error, targets.UnsupportedTargetError):
                 cause, hint = "unsupported target", "Run on a supported target."
             else:
