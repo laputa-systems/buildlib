@@ -12,7 +12,7 @@ Set `BUILDLIB_SRC` to a directory containing the `buildlib` package to run that 
 
 Install `curl`, CA certificates, `tar`, `xz`, and either `sha256sum` or `shasum`. The script runs python-build's CPython on the fleet's supported hosts only: Alpine, or another Linux with musl 1.2.5 or newer at `/lib/ld-musl-<arch>.so.1` (Ubuntu 26.04: `apt-get install musl`), and Apple Silicon on macOS 27 or newer. Linux x86-64 requires the Broadwell CPU baseline, and Linux ARM64 requires ARMv8-A with crypto extensions. A host without a compatible musl loader fails with an install hint; there is no fallback interpreter.
 
-If the python-build smoke test fails with a relocation error, the system musl is older than 1.2.5 and the script stops with that message.
+If the python-build smoke test reports a relocation error on Linux, the script reports that the system musl may be too old and stops.
 
 The lock pins each Python archive and the buildlib wheel with SHA-256. The script verifies archive size and SHA-256 before extraction.
 
