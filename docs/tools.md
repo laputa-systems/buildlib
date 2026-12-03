@@ -1,9 +1,8 @@
 # Owned tools from pinned releases
 
-`buildlib.tools` installs the fleet's own released tools — gluon (meson, ninja,
-gluon-build), the ffmpeg-build products, cmake, llvm, node, cpython, git, ssh and
-oxish, ripgrep, fd, jaq, ast-grep, kache, and mold — from the producer's GitHub release, verified
-against a consumer-pinned lock.
+`buildlib.tools` installs owned tools from their GitHub releases, verified against
+a consumer-pinned lock. The [tool table](../src/buildlib/tools.py) lists the
+supported products and their producers.
 
 ## The lock
 
@@ -27,7 +26,7 @@ tag, a product, a version, and one asset per target triple:
 }
 ```
 
-`version` is empty for unversioned products (gluon, rg, fd, jaq, ast-grep). Some producers
+`version` is empty for unversioned products. Some producers
 ship several products per release; the tool name selects the product (for
 example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `ssh` versus `oxish`). mold is the odd layout — `checksums` instead of
@@ -73,8 +72,8 @@ registry: `setup/buildlib` bootstraps a pinned Python 3.15 through
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
 `actions/cache`, runs `install`, and appends each printed bin directory to
-`GITHUB_PATH`. A second run on the same lock restores from cache without
-downloading.
+`GITHUB_PATH`. A restored cache containing the selected pins avoids downloading
+their assets again.
 
 The Linux builds of cpython, node and the ffmpeg products are musl-dynamic. On a
 glibc runner without `/lib/ld-musl-<arch>.so.1`, the action installs the
