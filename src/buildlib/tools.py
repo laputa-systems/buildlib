@@ -55,6 +55,7 @@ class ToolSpec:
     `bin_dir` and uses its root instead: git-build releases before the
     relocatable bin/libexec/share layout shipped a flat bundle, and consumer
     locks still pin them; drop it once no approved lock pins a flat release.
+    `programs` lists the required executable names in the installed directory.
     """
 
     tool: str
@@ -66,6 +67,7 @@ class ToolSpec:
     prefix: str = "flat"
     bin_dir: str = ""
     flat_fallback: bool = False
+    programs: tuple[str, ...] = ()
 
     def program_dir(self, payload: Path) -> Path:
         """The directory under `payload` that holds the programs."""
@@ -111,26 +113,26 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
     {
         spec.tool: spec
         for spec in (
-            ToolSpec("gluon", "laputa-systems/gluon", "gluon", "bare", versioned=False),
-            ToolSpec("rg", "laputa-systems/rg", "rg", "bare", versioned=False),
-            ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False),
-            ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False),
-            ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False),
-            ToolSpec("kache", "joshuarli/kache", "kache", "bare-static", versioned=False),
-            ToolSpec("kache-engine", "joshuarli/kache", "kache-engine", "bare-static", versioned=False),
-            ToolSpec("git", "laputa-systems/git-build", "git", "std", versioned=True, bin_dir="bin", flat_fallback=True),
-            ToolSpec("ssh", "laputa-systems/ssh-build", "ssh", "std", versioned=True),
-            ToolSpec("oxish", "laputa-systems/ssh-build", "oxish", "std", versioned=True, bin_dir="bin"),
-            ToolSpec("cmake", "laputa-systems/cmake-build", "cmake", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("node", "laputa-systems/node-build", "node", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("cpython", "laputa-systems/python-build", "cpython", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("llvm", "laputa-systems/llvm-prebuilt-musl", "llvm", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("llvm-dev", "laputa-systems/llvm-prebuilt-musl", "llvm-dev", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("zig", "laputa-systems/zig-build", "zig", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("ffmpeg-runtime", "laputa-systems/ffmpeg-build", "ffmpeg-runtime", "std", versioned=True, prefix="top", bin_dir="bin"),
-            ToolSpec("ffmpeg-tools", "laputa-systems/ffmpeg-build", "ffmpeg-tools", "std", versioned=True, prefix="top", bin_dir="bin"),
+            ToolSpec("gluon", "laputa-systems/gluon", "gluon", "bare", versioned=False, programs=('gluon-build', 'meson', 'ninja')),
+            ToolSpec("rg", "laputa-systems/rg", "rg", "bare", versioned=False, programs=('rg',)),
+            ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False, programs=('fd',)),
+            ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False, programs=('jaq',)),
+            ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False, programs=('ast-grep',)),
+            ToolSpec("kache", "joshuarli/kache", "kache", "bare-static", versioned=False, programs=('kache', 'kache-engine')),
+            ToolSpec("kache-engine", "joshuarli/kache", "kache-engine", "bare-static", versioned=False, programs=('kache-engine',)),
+            ToolSpec("git", "laputa-systems/git-build", "git", "std", versioned=True, bin_dir="bin", flat_fallback=True, programs=('git',)),
+            ToolSpec("ssh", "laputa-systems/ssh-build", "ssh", "std", versioned=True, programs=('ssh',)),
+            ToolSpec("oxish", "laputa-systems/ssh-build", "oxish", "std", versioned=True, bin_dir="bin", programs=('oxish',)),
+            ToolSpec("cmake", "laputa-systems/cmake-build", "cmake", "std", versioned=True, prefix="top", bin_dir="bin", programs=('cmake',)),
+            ToolSpec("node", "laputa-systems/node-build", "node", "std", versioned=True, prefix="top", bin_dir="bin", programs=('node',)),
+            ToolSpec("cpython", "laputa-systems/python-build", "cpython", "std", versioned=True, prefix="top", bin_dir="bin", programs=('python3',)),
+            ToolSpec("llvm", "laputa-systems/llvm-prebuilt-musl", "llvm", "std", versioned=True, prefix="top", bin_dir="bin", programs=('clang',)),
+            ToolSpec("llvm-dev", "laputa-systems/llvm-prebuilt-musl", "llvm-dev", "std", versioned=True, prefix="top", bin_dir="bin", programs=('llvm-config',)),
+            ToolSpec("zig", "laputa-systems/zig-build", "zig", "std", versioned=True, prefix="top", bin_dir="bin", programs=('zig',)),
+            ToolSpec("ffmpeg-runtime", "laputa-systems/ffmpeg-build", "ffmpeg-runtime", "std", versioned=True, prefix="top", bin_dir="bin", programs=('ffmpeg', 'ffprobe')),
+            ToolSpec("ffmpeg-tools", "laputa-systems/ffmpeg-build", "ffmpeg-tools", "std", versioned=True, prefix="top", bin_dir="bin", programs=('ffmpeg', 'ffprobe')),
             ToolSpec("ffmpeg-play-sdk", "laputa-systems/ffmpeg-build", "ffmpeg-play-sdk", "std", versioned=True, prefix="top"),
-            ToolSpec("ffmpeg-fixtures", "laputa-systems/ffmpeg-build", "ffmpeg-fixtures", "std", versioned=True, prefix="top", bin_dir="bin"),
+            ToolSpec("ffmpeg-fixtures", "laputa-systems/ffmpeg-build", "ffmpeg-fixtures", "std", versioned=True, prefix="top", bin_dir="bin", programs=('ffmpeg', 'ffprobe')),
             ToolSpec(
                 "mold",
                 "joshuarli/mold",
@@ -140,22 +142,11 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
                 checksum_name="checksums",
                 prefix="top",
                 bin_dir="bin",
+                programs=("mold",),
             ),
         )
     }
 )
-
-
-_PROGRAMS: Mapping[str, tuple[str, ...]] = MappingProxyType({
-    "gluon": ("gluon-build", "meson", "ninja"),
-    "rg": ("rg",), "fd": ("fd",), "jaq": ("jaq",), "ast-grep": ("ast-grep",),
-    "kache": ("kache", "kache-engine"), "kache-engine": ("kache-engine",),
-    "git": ("git",), "ssh": ("ssh",), "oxish": ("oxish",),
-    "cmake": ("cmake",), "node": ("node",), "cpython": ("python3",),
-    "llvm": ("clang",), "llvm-dev": ("clang",), "zig": ("zig",),
-    "ffmpeg-runtime": ("ffmpeg", "ffprobe"), "ffmpeg-tools": ("ffmpeg", "ffprobe"),
-    "ffmpeg-play-sdk": (), "ffmpeg-fixtures": ("ffmpeg", "ffprobe"), "mold": ("mold",),
-})
 
 
 @dataclass(frozen=True)
@@ -566,9 +557,15 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     program_dir = spec_for(tool).program_dir(root)
     if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
         raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
-    for name in _PROGRAMS[tool]:
+    if not _inside(root.resolve(), program_dir.resolve()):
+        raise ToolError(
+            f"{tool}: locked program directory {program_dir} escapes {root}; "
+            f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
+            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
+        )
+    for name in spec_for(tool).programs:
         program = program_dir / name
-        if not program.is_file() or not os.access(program, os.X_OK):
+        if not program.is_file() or not os.access(program, os.X_OK) or not _inside(root.resolve(), program.resolve()):
             raise ToolError(
                 f"{tool}: locked executable {program} is missing or not executable; "
                 f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
