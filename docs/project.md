@@ -13,6 +13,9 @@ safe to run whenever readiness is requested.
 tools = []
 jobs = 4
 
+[project.env]
+RUSTUP_AUTO_INSTALL = "0"
+
 [profiles.dev]
 checks = ["tests"]
 
@@ -27,7 +30,11 @@ level = "local"
 
 `tools` lists entries in `tools.lock.json`; set `lock` in `[project]` to use
 another lock path. Previously installed locked tool directories are prepended to PATH for
-both checks and the requested command. Readiness never installs tools; prepare them explicitly with `buildlib tools install`. Jobs defaults to 4 and must be 1–64; timeout defaults to 30 seconds
+both checks and the requested command. `[project.env]` supplies string overrides to the
+inherited environment for tool cache resolution, every check, and the requested command.
+Names must match `[A-Za-z_][A-Za-z0-9_]*`; values cannot contain NUL. `PATH` is reserved
+to preserve locked tool precedence. Do not put secrets in this tracked configuration.
+Readiness never installs tools; prepare them explicitly with `buildlib tools install`. Jobs defaults to 4 and must be 1–64; timeout defaults to 30 seconds
 and must be greater than zero and no more than 3600 seconds. Checks sharing a
 resource do not overlap. Commands execute without a shell; dependencies must
 pass before their dependents start. Results appear in dependency order, including

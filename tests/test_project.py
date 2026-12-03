@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
@@ -18,16 +20,42 @@ def config(root: Path, checks: str, selected: str = '"first"') -> None:
 
 
 def test_exec_requires_success_in_same_directory_and_environment(tmp_path: Path) -> None:
-    config(tmp_path, '''[checks.first]
-command = ["python3", "-c", "import os; assert os.getcwd() == os.environ['EXPECTED']"]
+    config(tmp_path, '''[project.env]
+RUSTUP_AUTO_INSTALL = "0"
+[checks.first]
+command = ["python3", "-c", "import os; assert os.getcwd() == os.environ['EXPECTED'] and os.environ['RUSTUP_AUTO_INSTALL'] == '0'"]
 timeout = 3
 ''')
     env = os.environ.copy()
     env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
     env['EXPECTED'] = str(tmp_path)
-    result = subprocess.run([sys.executable, '-m', 'buildlib', 'exec', '--require', 'test', '--', 'python3', '-c', 'import os; print(os.getcwd())'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    env['RUSTUP_AUTO_INSTALL'] = '1'
+    result = subprocess.run([sys.executable, '-m', 'buildlib', 'exec', '--require', 'test', '--', 'python3', '-c', "import os; assert os.environ['RUSTUP_AUTO_INSTALL'] == '0'; print(os.getcwd())"], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0
     assert result.stdout.strip() == str(tmp_path)
+
+
+def test_invalid_project_environment_blocks_checks_and_command(tmp_path: Path) -> None:
+    for entry in ('env = "secret-value"', '[project.env]\nPATH = "secret-value"',
+                  '[project.env]\n"BAD=KEY" = "secret-value"',
+                  '[project.env]\nEMPTY = 1', '[project.env]\nEMPTY = "\\u0000"',
+                  '[project.env.nested]\nKEY = "secret-value"'):
+        (tmp_path / 'buildlib.toml').write_text('''[project]
+''' + entry + '''
+[profiles.test]
+checks = ["first"]
+[checks.first]
+command = ["python3", "-c", "open('checked', 'w').close()"]
+''')
+        result = run(tmp_path, 'exec', '--require', 'test', '--', 'python3', '-c', "open('executed', 'w').close()")
+        assert result.returncode == 1
+        assert 'secret-value' not in result.stdout + result.stderr
+        assert not (tmp_path / 'checked').exists()
+        assert not (tmp_path / 'executed').exists()
+        checked = run(tmp_path, 'check', 'test', '--json')
+        assert checked.returncode == 1
+        assert json.loads(checked.stdout)['error']['cause'] == 'invalid configuration'
+        assert 'secret-value' not in checked.stdout + checked.stderr
 
 
 def test_failure_blocks_dependent_and_redacts_output(tmp_path: Path) -> None:
@@ -261,14 +289,17 @@ level = "public_read"
         assert json.loads(result.stdout)['results'][0]['evidence'] == cause
 
 
-def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path) -> None:
+@pytest.mark.parametrize('cache_variable', ['XDG_CACHE_HOME', 'HOME'])
+def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path, cache_variable: str) -> None:
     from buildlib import targets, tools
 
     lock_path = tmp_path / 'tools.lock.json'
     lock_path.write_text((Path(__file__).parent / 'fixtures/tools.lock.json').read_text())
     lock = tools.load_lock(lock_path)
     digest = lock.entry('gluon').asset_for(targets.native_target().triple).sha256
-    tool_dir = tmp_path / 'cache' / 'laputa-tools' / 'gluon' / digest
+    cache_home = tmp_path / 'cache'
+    cache_root = cache_home if cache_variable == 'XDG_CACHE_HOME' else cache_home / '.cache'
+    tool_dir = cache_root / 'laputa-tools' / 'gluon' / digest
     tool_dir.mkdir(parents=True)
     conflicting = tmp_path / 'conflict'
     conflicting.mkdir()
@@ -278,6 +309,8 @@ def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path) -> None:
         command.chmod(0o755)
     (tmp_path / 'buildlib.toml').write_text('''[project]
 tools = ["gluon"]
+[project.env]
+''' + cache_variable + ' = ' + json.dumps(str(cache_home)) + '''
 [profiles.test]
 checks = ["first"]
 [checks.first]
@@ -285,7 +318,8 @@ command = ["python3", "-c", "import subprocess; assert subprocess.check_output([
 ''')
     env = os.environ.copy()
     env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
-    env['XDG_CACHE_HOME'] = str(tmp_path / 'cache')
+    env.pop('XDG_CACHE_HOME', None)
+    env[cache_variable] = str(tmp_path / 'wrong-cache')
     env['PATH'] = str(conflicting) + os.pathsep + env['PATH']
     command = [sys.executable, '-m', 'buildlib']
     checked = subprocess.run([*command, 'check', 'test', '--json'], cwd=tmp_path, env=env, text=True, capture_output=True)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -111,7 +112,7 @@ def load(root: Path, profile: str) -> tuple[dict[str, object], dict[str, Check],
         project = config['project']
         profiles = config['profiles']
         raw_checks = config['checks']
-        if not isinstance(project, dict) or set(project) - {'tools', 'lock', 'jobs'}:
+        if not isinstance(project, dict) or set(project) - {'tools', 'lock', 'jobs', 'env'}:
             raise ProjectError('unknown project key')
         for value in profiles.values():
             if not isinstance(value, dict) or set(value) != {'checks'}:
@@ -144,12 +145,21 @@ def load(root: Path, profile: str) -> tuple[dict[str, object], dict[str, Check],
 def environment(root: Path, project: dict[str, object]) -> dict[str, str]:
     names = strings(project.get('tools', []), 'project tools')
     env = dict(os.environ)
+    overrides = project.get('env', {})
+    if not isinstance(overrides, dict) or any(
+        not isinstance(key, str) or re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key) is None
+        or key == 'PATH' or not isinstance(value, str) or '\0' in value
+        for key, value in overrides.items()
+    ):
+        raise ProjectError('project env must contain valid environment names and string values; PATH is reserved')
+    env.update(overrides)
     if names:
         lock_name = project.get('lock', 'tools.lock.json')
         if not isinstance(lock_name, str) or not lock_name:
             raise ProjectError('invalid tool lock')
         lock = tools.load_lock(root / lock_name)
-        cache = Path(env.get('XDG_CACHE_HOME', str(Path.home() / '.cache'))) / 'laputa-tools'
+        cache_home = env.get('XDG_CACHE_HOME') or str(Path(env.get('HOME') or str(Path.home())) / '.cache')
+        cache = Path(cache_home) / 'laputa-tools'
         directories = [str(tools.cached(lock, name, cache)) for name in names]
         env['PATH'] = os.pathsep.join([*directories, env.get('PATH', '')])
     return env
