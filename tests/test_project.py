@@ -291,7 +291,7 @@ level = "public_read"
 
 def test_live_native_reporter_stops_at_first_excess_byte(tmp_path: Path) -> None:
     config(tmp_path, """[checks.first]
-command = ["python3", "-c", "import os, time; os.write(1, b'x' * 65537); time.sleep(30)"]
+command = ["python3", "-c", "import os, pathlib, time; os.write(1, b'x' * 65537); time.sleep(1); pathlib.Path('continued').touch(); time.sleep(30)"]
 kind = "native"
 native_operation = "example"
 level = "public_read"
@@ -300,6 +300,7 @@ timeout = 2
     result = run(tmp_path, 'check', 'test', '--json')
     assert result.returncode == 1
     assert json.loads(result.stdout)['results'][0]['evidence'] == 'output exceeded limit'
+    assert not (tmp_path / 'continued').exists()
 
 
 @pytest.mark.parametrize('cache_variable', ['XDG_CACHE_HOME', 'HOME'])
