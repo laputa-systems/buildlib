@@ -11,6 +11,7 @@ import json
 import os
 import signal
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import dag, locks, project, targets, tools
@@ -21,34 +22,58 @@ def _default_cache() -> Path:
     return Path(base) / "laputa-tools" if base else Path.home() / ".cache" / "laputa-tools"
 
 
+class CommandParser(argparse.ArgumentParser):
+    def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
+        text = super().format_help(formatter)
+        if self.prog != 'buildlib':
+            return text
+        sections: list[str] = []
+        def visit(parser: argparse.ArgumentParser) -> None:
+            for action in parser._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    for child in action.choices.values():
+                        sections.append(child.format_usage().strip())
+                        for option in child._actions:
+                            if isinstance(option, (argparse._HelpAction, argparse._SubParsersAction)):
+                                continue
+                            label = ', '.join(option.option_strings) if option.option_strings else option.dest
+                            sections.append(f"  {label}: {option.help}")
+                        if child.epilog:
+                            sections.append(f"  {child.epilog}")
+                        visit(child)
+        visit(self)
+        return text + '\nCommands:\n' + '\n'.join(sections) + '\n'
+
+
+
 def _parser() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
-    parser = argparse.ArgumentParser(
+    parser = CommandParser(
         prog="buildlib",
-        description="Shared helpers for the laputa-systems build repositories.",
+        description="Shared helpers for the laputa-systems build repositories. Ctrl-C stops checks; a second signal forces exit.",
     )
     subcommands = parser.add_subparsers(dest="command", metavar="COMMAND")
     tool_parser = subcommands.add_parser("tools", help="install owned tools from pinned releases")
     actions = tool_parser.add_subparsers(dest="action", metavar="ACTION")
 
-    lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release")
+    lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release", epilog="Example: buildlib tools lock gluon --tag release-example")
     lock.add_argument("tool", help="tool name from the buildlib tool table")
     lock.add_argument("--tag", required=True, help="release tag to lock, e.g. release-<sha>")
     lock.add_argument("--lock", default="tools.lock.json", help="lock file path (default: tools.lock.json)")
 
-    install = actions.add_parser("install", help="install tools and print one bin directory per tool")
+    install = actions.add_parser("install", help="install tools and print one bin directory per tool", epilog="Example: buildlib tools install gluon --lock tools.lock.json")
     install.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
     install.add_argument("--lock", required=True, help="tools.lock.json path")
     install.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
     install.add_argument("--target", help="target triple (default: this host)")
 
-    key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries")
+    key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries", epilog="Example: buildlib tools cache-key gluon --lock tools.lock.json")
     key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
     key.add_argument("--lock", required=True, help="tools.lock.json path")
     key.add_argument("--target", help="target triple (default: this host)")
-    check = subcommands.add_parser("check", help="check project readiness")
+    check = subcommands.add_parser("check", help="check project readiness", epilog="Example: buildlib check dev --json")
     check.add_argument("profile", help="readiness profile")
     check.add_argument("--json", action="store_true", required=True, help="emit a JSON report")
-    execute = subcommands.add_parser("exec", help="execute after readiness checks")
+    execute = subcommands.add_parser("exec", help="execute after readiness checks", epilog="Example: buildlib exec --require dev -- make test")
     execute.add_argument("--require", required=True, dest="profile", help="required readiness profile")
     execute.add_argument("argv", nargs=argparse.REMAINDER, help="command after --")
     return parser, tool_parser
@@ -76,6 +101,9 @@ def main(argv: list[str] | None = None) -> int:
             project.cancelled.clear()
             received: list[int] = []
             def interrupt(signum: int, frame: object) -> None:
+                if received:
+                    signal.signal(signum, signal.SIG_DFL)
+                    os.kill(os.getpid(), signum)
                 received.append(signum)
                 project.cancelled.set()
             previous = {sig: signal.signal(sig, interrupt) for sig in (signal.SIGINT, signal.SIGTERM)}
@@ -107,7 +135,22 @@ def main(argv: list[str] | None = None) -> int:
             target = _target_arg(args.target)
             print(tools.cache_key(args.lock, args.tools, target=target))
     except (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError, project.ProjectError, dag.GraphError, OSError) as error:
-        print(f"buildlib: {error}", file=sys.stderr)
+        if args.command == "check":
+            if isinstance(error, tools.ToolError):
+                cause, hint = "tool unavailable", "Install the pinned tools with buildlib tools install."
+            elif isinstance(error, targets.UnsupportedTargetError):
+                cause, hint = "unsupported target", "Run on a supported target."
+            else:
+                cause, hint = "invalid configuration", "Check buildlib.toml, the profile, and the tool lock."
+            try:
+                target = targets.native_target().triple
+            except targets.UnsupportedTargetError:
+                target = None
+            print(json.dumps({"profile": args.profile, "operation": "check", "observed_at": datetime.now(UTC).isoformat(),
+                              "target": {"cwd": str(Path.cwd().resolve()), "tool_target": target},
+                              "ready": False, "results": [], "error": {"cause": cause, "hint": hint}}))
+        else:
+            print(f"buildlib: {error}", file=sys.stderr)
         return 1
     return 0
 

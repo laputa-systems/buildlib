@@ -879,73 +879,15 @@ def test_cache_key_is_stable_and_target_scoped(tmp_path: Path) -> None:
 
 # --- CLI -------------------------------------------------------------------------
 
-TOP_HELP = """\
-usage: buildlib [-h] COMMAND ...
+TOP_HELP = 'usage: buildlib [-h] COMMAND ...\n\nShared helpers for the laputa-systems build repositories. Ctrl-C stops checks;\na second signal forces exit.\n\npositional arguments:\n  COMMAND\n    tools     install owned tools from pinned releases\n    check     check project readiness\n    exec      execute after readiness checks\n\noptions:\n  -h, --help  show this help message and exit\n\nCommands:\nusage: buildlib tools [-h] ACTION ...\nusage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n  tool: tool name from the buildlib tool table\n  --tag: release tag to lock, e.g. release-<sha>\n  --lock: lock file path (default: tools.lock.json)\n  Example: buildlib tools lock gluon --tag release-example\nusage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools install gluon --lock tools.lock.json\nusage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --target: target triple (default: this host)\n  Example: buildlib tools cache-key gluon --lock tools.lock.json\nusage: buildlib check [-h] --json profile\n  profile: readiness profile\n  --json: emit a JSON report\n  Example: buildlib check dev --json\nusage: buildlib exec [-h] --require PROFILE ...\n  --require: required readiness profile\n  argv: command after --\n  Example: buildlib exec --require dev -- make test\n'
 
-Shared helpers for the laputa-systems build repositories.
+TOOLS_HELP = 'usage: buildlib tools [-h] ACTION ...\n\npositional arguments:\n  ACTION\n    lock       add or update a tools.lock.json entry from a release\n    install    install tools and print one bin directory per tool\n    cache-key  print a stable digest of the selected lock entries\n\noptions:\n  -h, --help   show this help message and exit\n'
 
-positional arguments:
-  COMMAND
-    tools     install owned tools from pinned releases
-    check     check project readiness
-    exec      execute after readiness checks
+LOCK_HELP = 'usage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n\npositional arguments:\n  tool         tool name from the buildlib tool table\n\noptions:\n  -h, --help   show this help message and exit\n  --tag TAG    release tag to lock, e.g. release-<sha>\n  --lock LOCK  lock file path (default: tools.lock.json)\n\nExample: buildlib tools lock gluon --tag release-example\n'
 
-options:
-  -h, --help  show this help message and exit
-"""
+INSTALL_HELP = 'usage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --cache CACHE    cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools install gluon --lock tools.lock.json\n'
 
-TOOLS_HELP = """\
-usage: buildlib tools [-h] ACTION ...
-
-positional arguments:
-  ACTION
-    lock       add or update a tools.lock.json entry from a release
-    install    install tools and print one bin directory per tool
-    cache-key  print a stable digest of the selected lock entries
-
-options:
-  -h, --help   show this help message and exit
-"""
-
-LOCK_HELP = """\
-usage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool
-
-positional arguments:
-  tool         tool name from the buildlib tool table
-
-options:
-  -h, --help   show this help message and exit
-  --tag TAG    release tag to lock, e.g. release-<sha>
-  --lock LOCK  lock file path (default: tools.lock.json)
-"""
-
-INSTALL_HELP = """\
-usage: buildlib tools install [-h] --lock LOCK [--cache CACHE]
-                              [--target TARGET]
-                              TOOL [TOOL ...]
-
-positional arguments:
-  TOOL             tool names from the lock
-
-options:
-  -h, --help       show this help message and exit
-  --lock LOCK      tools.lock.json path
-  --cache CACHE    cache directory (default: ~/.cache/laputa-tools)
-  --target TARGET  target triple (default: this host)
-"""
-
-CACHE_KEY_HELP = """\
-usage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]
-                                TOOL [TOOL ...]
-
-positional arguments:
-  TOOL             tool names from the lock
-
-options:
-  -h, --help       show this help message and exit
-  --lock LOCK      tools.lock.json path
-  --target TARGET  target triple (default: this host)
-"""
+CACHE_KEY_HELP = 'usage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools cache-key gluon --lock tools.lock.json\n'
 
 
 def run_cli(argv: list[str]) -> int:

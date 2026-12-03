@@ -143,3 +143,117 @@ timeout = 0.2
     assert result.returncode == 1
     time.sleep(1)
     assert not (tmp_path / 'escaped').exists()
+
+
+def test_failure_roots_and_direct_prerequisites(tmp_path: Path) -> None:
+    config(tmp_path, '''[checks.first]
+command = ["python3", "-c", "raise SystemExit(1)"]
+[checks.second]
+command = ["python3", "-c", "raise SystemExit(1)"]
+[checks.middle]
+command = ["python3", "-c", "pass"]
+needs = ["first"]
+[checks.last]
+command = ["python3", "-c", "pass"]
+needs = ["middle", "second"]
+''', '"last"')
+    result = run(tmp_path, 'check', 'test', '--json')
+    rows = {row['name']: row for row in json.loads(result.stdout)['results']}
+    assert rows['middle']['root'] == ['first']
+    assert rows['middle']['prerequisites'] == ['first']
+    assert rows['last']['root'] == ['first', 'second']
+    assert rows['last']['prerequisites'] == ['middle', 'second']
+
+
+def test_invalid_configuration_returns_json(tmp_path: Path) -> None:
+    result = run(tmp_path, 'check', 'missing', '--json')
+    assert result.returncode == 1
+    assert json.loads(result.stdout)['error']['hint']
+    config(tmp_path, '''[checks.first]
+command = ["python3", "-c", "pass"]
+need = ["missing"]
+''')
+    result = run(tmp_path, 'check', 'test', '--json')
+    assert result.returncode == 1
+    assert json.loads(result.stdout)['error']['cause'] == 'invalid configuration'
+
+
+def test_native_timeout_preserves_cause(tmp_path: Path) -> None:
+    config(tmp_path, '''[checks.first]
+command = ["python3", "-c", "import time; time.sleep(30)"]
+timeout = 0.1
+kind = "native"
+native_operation = "example"
+level = "public_read"
+''')
+    result = run(tmp_path, 'check', 'test', '--json')
+    assert json.loads(result.stdout)['results'][0]['evidence'] == 'timed out'
+
+
+def test_main_restores_signal_handlers(tmp_path: Path) -> None:
+    from buildlib.__main__ import main
+
+    config(tmp_path, '''[checks.first]
+command = ["python3", "-c", "pass"]
+''')
+    old = Path.cwd()
+    before = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        os.chdir(tmp_path)
+        assert main(['check', 'test', '--json']) == 0
+    finally:
+        os.chdir(old)
+    assert {sig: signal.getsignal(sig) for sig in before} == before
+
+
+def test_exec_command_receives_sigterm(tmp_path: Path) -> None:
+    config(tmp_path, '''[checks.first]
+command = ["python3", "-c", "pass"]
+''')
+    env = os.environ.copy()
+    env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
+    process = subprocess.Popen([sys.executable, '-m', 'buildlib', 'exec', '--require', 'test', '--', 'python3', '-c', "import pathlib,time; pathlib.Path('launched').touch(); time.sleep(30)"], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 5
+        while not (tmp_path / 'launched').exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert (tmp_path / 'launched').exists()
+        process.send_signal(signal.SIGTERM)
+        assert process.wait(timeout=3) == -signal.SIGTERM
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+
+def test_missing_locked_tool_reports_json_without_install(tmp_path: Path) -> None:
+    (tmp_path / 'tools.lock.json').write_text((Path(__file__).parent / 'fixtures/tools.lock.json').read_text())
+    (tmp_path / 'buildlib.toml').write_text('''[project]
+tools = ["gluon"]
+[profiles.test]
+checks = ["first"]
+[checks.first]
+command = ["python3", "-c", "pass"]
+''')
+    env = os.environ.copy()
+    env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
+    env['XDG_CACHE_HOME'] = str(tmp_path / 'cache')
+    result = subprocess.run([sys.executable, '-m', 'buildlib', 'check', 'test', '--json'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    assert result.returncode == 1
+    data = json.loads(result.stdout)
+    assert data['error']['cause'] == 'tool unavailable'
+    assert data['target']['tool_target']
+    assert not (tmp_path / 'cache').exists()
+
+
+def test_native_unavailable_and_overflow_preserve_cause(tmp_path: Path) -> None:
+    for command, cause in (("['missing-readiness-command']", 'unavailable'),
+                           ("['python3', '-c', \"print('x' * 70000)\"]", 'output exceeded limit')):
+        config(tmp_path, f'''[checks.first]
+command = {command}
+kind = "native"
+native_operation = "example"
+level = "public_read"
+''')
+        result = run(tmp_path, 'check', 'test', '--json')
+        assert json.loads(result.stdout)['results'][0]['evidence'] == cause

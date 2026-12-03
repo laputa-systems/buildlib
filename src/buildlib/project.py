@@ -106,12 +106,21 @@ def load(root: Path, profile: str) -> tuple[dict[str, object], dict[str, Check],
     try:
         with (root / 'buildlib.toml').open('rb') as stream:
             config = tomllib.load(stream)
+        if set(config) != {'project', 'profiles', 'checks'}:
+            raise ProjectError('buildlib.toml requires only project, profiles and checks tables')
         project = config['project']
         profiles = config['profiles']
         raw_checks = config['checks']
+        if not isinstance(project, dict) or set(project) - {'tools', 'lock', 'jobs'}:
+            raise ProjectError('unknown project key')
+        for value in profiles.values():
+            if not isinstance(value, dict) or set(value) != {'checks'}:
+                raise ProjectError('profile must contain only checks')
         selected = strings(profiles[profile]['checks'], 'profile checks', empty=False)
         checks: dict[str, Check] = {}
         for name, value in raw_checks.items():
+            if not isinstance(value, dict) or set(value) - {'command', 'needs', 'resources', 'timeout', 'hint', 'level', 'kind', 'native_operation'}:
+                raise ProjectError(f'{name}: unknown check key')
             timeout = value.get('timeout', 30)
             if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= 3600:
                 raise ProjectError(f'{name}: timeout must be between 0 and 3600 seconds')
@@ -191,7 +200,7 @@ def check(root: Path, profile: str, operation: str) -> tuple[dict[str, object], 
     def execute(item: Check) -> dag.Probe:
         started = time.monotonic()
         code, output, detail = run_process(item.command, root, env, item.timeout, item.kind == 'native')
-        if item.kind == 'native':
+        if item.kind == 'native' and code is not None:
             ready, native = native_result(output, item.level, item.native_operation)
             native_reports[item.name] = native
             if code != 0 or not ready:
@@ -207,11 +216,16 @@ def check(root: Path, profile: str, operation: str) -> tuple[dict[str, object], 
     graph = dag.Graph(tasks).select(selected)
     results = graph.run(jobs)
     rows = []
+    roots: dict[str, set[str]] = {}
     for result in results:
         item = checks[result.name]
+        failed_needs = [name for name in item.needs if roots[name]]
+        roots[item.name] = ({item.name} if result.state == 'failed' else
+                            set().union(*(roots[name] for name in failed_needs)))
         detail, duration = evidence.get(result.name, ('prerequisite failed', 0.0))
         rows.append({'name': item.name, 'state': 'passed' if result.state == 'current' else result.state,
-                     'root': str(root), 'hint': item.hint, 'level': item.level,
+                     'root': sorted(roots[item.name]), 'prerequisites': failed_needs,
+                     'hint': item.hint, 'level': item.level,
                      'evidence': detail, 'duration_seconds': duration, 'native': native_reports.get(item.name)})
     report = {'profile': profile, 'operation': operation, 'observed_at': datetime.now(UTC).isoformat(),
               'target': {'cwd': str(root), 'tool_target': targets.native_target().triple},
