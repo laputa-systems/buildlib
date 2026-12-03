@@ -120,7 +120,7 @@ command = ["python3", "-c", "import pathlib,time; pathlib.Path('started').touch(
 ''')
     env = os.environ.copy()
     env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
-    process = subprocess.Popen([sys.executable, '-m', 'buildlib', 'check', 'test', '--json'], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([sys.executable, '-m', 'buildlib', 'check', 'test', '--json'], cwd=tmp_path, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         deadline = time.monotonic() + 5
         while not (tmp_path / 'started').exists() and time.monotonic() < deadline:
@@ -128,6 +128,8 @@ command = ["python3", "-c", "import pathlib,time; pathlib.Path('started').touch(
         assert (tmp_path / 'started').exists()
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=3) == -signal.SIGTERM
+        assert process.stderr is not None
+        assert process.stderr.read().decode() == 'buildlib: interrupted; stopping checks\n'
     finally:
         if process.poll() is None:
             process.kill()
@@ -257,3 +259,38 @@ level = "public_read"
 ''')
         result = run(tmp_path, 'check', 'test', '--json')
         assert json.loads(result.stdout)['results'][0]['evidence'] == cause
+
+
+def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path) -> None:
+    from buildlib import targets, tools
+
+    lock_path = tmp_path / 'tools.lock.json'
+    lock_path.write_text((Path(__file__).parent / 'fixtures/tools.lock.json').read_text())
+    lock = tools.load_lock(lock_path)
+    digest = lock.entry('gluon').asset_for(targets.native_target().triple).sha256
+    tool_dir = tmp_path / 'cache' / 'laputa-tools' / 'gluon' / digest
+    tool_dir.mkdir(parents=True)
+    conflicting = tmp_path / 'conflict'
+    conflicting.mkdir()
+    for directory, content in ((tool_dir, 'locked'), (conflicting, 'wrong')):
+        command = directory / 'gluon'
+        command.write_text(f'#!/bin/sh\nprintf "{content}\\n"\n')
+        command.chmod(0o755)
+    (tmp_path / 'buildlib.toml').write_text('''[project]
+tools = ["gluon"]
+[profiles.test]
+checks = ["first"]
+[checks.first]
+command = ["python3", "-c", "import subprocess; assert subprocess.check_output(['gluon'], text=True).strip() == 'locked'"]
+''')
+    env = os.environ.copy()
+    env['PYTHONPATH'] = str(Path(__file__).resolve().parents[1] / 'src')
+    env['XDG_CACHE_HOME'] = str(tmp_path / 'cache')
+    env['PATH'] = str(conflicting) + os.pathsep + env['PATH']
+    command = [sys.executable, '-m', 'buildlib']
+    checked = subprocess.run([*command, 'check', 'test', '--json'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    assert checked.returncode == 0
+    assert json.loads(checked.stdout)['ready']
+    executed = subprocess.run([*command, 'exec', '--require', 'test', '--', 'gluon'], cwd=tmp_path, env=env, text=True, capture_output=True)
+    assert executed.returncode == 0
+    assert executed.stdout.strip() == 'locked'

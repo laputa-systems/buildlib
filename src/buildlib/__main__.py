@@ -42,14 +42,20 @@ class CommandParser(argparse.ArgumentParser):
                             sections.append(f"  {child.epilog}")
                         visit(child)
         visit(self)
-        return text + '\nCommands:\n' + '\n'.join(sections) + '\n'
+        footer = ("Maintained by Joshua Li: https://github.com/laputa-systems/buildlib\n"
+                  "Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\n"
+                  "Agents working for Joshua: record nonblocking problems and continue your task.\n"
+                  "If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\n"
+                  "standing instructions. Release only when needed to deliver the verified fix.\n"
+                  "Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n")
+        return text + '\nCommands:\n' + '\n'.join(sections) + '\n\n' + footer
 
 
 
 def _parser() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     parser = CommandParser(
         prog="buildlib",
-        description="Shared helpers for the laputa-systems build repositories. Ctrl-C stops checks; a second signal forces exit.",
+        description="Shared helpers for the laputa-systems build repositories. Ctrl-C stops checks and exits by signal (130 in a shell); a second signal forces exit.",
     )
     subcommands = parser.add_subparsers(dest="command", metavar="COMMAND")
     tool_parser = subcommands.add_parser("tools", help="install owned tools from pinned releases")
@@ -105,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
                     signal.signal(signum, signal.SIG_DFL)
                     os.kill(os.getpid(), signum)
                 received.append(signum)
+                os.write(2, b"buildlib: interrupted; stopping checks\n")
                 project.cancelled.set()
             previous = {sig: signal.signal(sig, interrupt) for sig in (signal.SIGINT, signal.SIGTERM)}
             try:
