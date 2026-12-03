@@ -289,6 +289,19 @@ level = "public_read"
         assert json.loads(result.stdout)['results'][0]['evidence'] == cause
 
 
+def test_live_native_reporter_stops_at_first_excess_byte(tmp_path: Path) -> None:
+    config(tmp_path, """[checks.first]
+command = ["python3", "-c", "import os, time; os.write(1, b'x' * 65537); time.sleep(30)"]
+kind = "native"
+native_operation = "example"
+level = "public_read"
+timeout = 2
+""")
+    result = run(tmp_path, 'check', 'test', '--json')
+    assert result.returncode == 1
+    assert json.loads(result.stdout)['results'][0]['evidence'] == 'output exceeded limit'
+
+
 @pytest.mark.parametrize('cache_variable', ['XDG_CACHE_HOME', 'HOME'])
 def test_locked_tool_precedes_path_for_check_and_exec(tmp_path: Path, cache_variable: str) -> None:
     from buildlib import targets, tools

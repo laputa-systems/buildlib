@@ -59,11 +59,11 @@ def run_process(command: tuple[str, ...], cwd: Path, env: dict[str, str], timeou
 
     def read_output() -> None:
         assert process.stdout is not None
-        while chunk := process.stdout.read(4096):
+        while chunk := os.read(process.stdout.fileno(), 4096):
             if len(output) + len(chunk) > 65536:
                 overflow.set()
-            elif not overflow.is_set():
-                output.extend(chunk)
+                return
+            output.extend(chunk)
 
     reader = threading.Thread(target=read_output, daemon=True) if native else None
     if reader:
@@ -71,7 +71,7 @@ def run_process(command: tuple[str, ...], cwd: Path, env: dict[str, str], timeou
     deadline = time.monotonic() + timeout
     while True:
         remaining = deadline - time.monotonic()
-        if cancelled.is_set() or remaining <= 0:
+        if cancelled.is_set() or overflow.is_set() or remaining <= 0:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
@@ -79,7 +79,9 @@ def run_process(command: tuple[str, ...], cwd: Path, env: dict[str, str], timeou
             process.wait()
             if reader:
                 reader.join(timeout=1)
-            return None, b'', 'interrupted' if cancelled.is_set() else 'timed out'
+            if cancelled.is_set():
+                return None, b'', 'interrupted'
+            return None, b'', 'output exceeded limit' if overflow.is_set() else 'timed out'
         try:
             code = process.wait(timeout=min(remaining, 0.1))
             break
