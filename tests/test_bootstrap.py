@@ -100,7 +100,9 @@ def without_sha256sum(env, shasum):
             if tool.name != "sha256sum" and not target.exists() and os.access(tool, os.X_OK):
                 target.symlink_to(tool)
     (isolated / "shasum").unlink(missing_ok=True)
-    if shasum:
+    if shasum and (native := shutil.which("shasum")):
+        (isolated / "shasum").symlink_to(native)
+    elif shasum:
         real = shutil.which("sha256sum")
         (isolated / "shasum").write_text(
             f'#!/bin/sh\n[ "$1" = -a ] && [ "$2" = 256 ] || exit 2\nshift 2\nexec "{real}" "$@"\n'

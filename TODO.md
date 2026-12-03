@@ -46,12 +46,3 @@ Next: 11
 - **Fix with:** bench-pyramid
 - **Effort:** M
 
-### BLIB-10 · P3 · System checksum test fails on BusyBox sha256sum hosts
-
-- **Area:** Tests
-- **Where:** tests/test_release.py:267
-- **Problem:** test_sha256sums_satisfy_the_system_checker runs `sha256sum --check SHA256SUMS`. BusyBox sha256sum (Alpine hosts) accepts only `-c` and exits 1 with a usage message, so `make test` fails on Alpine with 1 failure unrelated to the code under test.
-- **Recommendation:** Invoke the checker with `-c`, which GNU coreutils, BusyBox and uutils all accept, and keep asserting a zero exit.
-- **Fix with:** root-cause
-- **Effort:** S
-

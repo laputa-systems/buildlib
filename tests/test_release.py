@@ -262,7 +262,7 @@ def test_sha256sums_are_sorted_and_cover_every_other_asset(tmp_path: Path) -> No
 def test_sha256sums_satisfy_the_system_checker(tmp_path: Path) -> None:
     directory = release_directory(tmp_path)
     release.write_sha256sums(directory)
-    command = ["sha256sum", "--check", "SHA256SUMS"] if shutil.which("sha256sum") else ["shasum", "-a", "256", "--check", "SHA256SUMS"]
+    command = ["sha256sum", "-c", "SHA256SUMS"] if shutil.which("sha256sum") else ["shasum", "-a", "256", "-c", "SHA256SUMS"]
     result = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
 
