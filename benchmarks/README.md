@@ -42,6 +42,35 @@ the baseline comparison and adds `candidate_vs_mise` for each timed workload.
 driver acquires dependencies. The driver verifies the network guard against
 a known-reachable parent canary before launching any workload.
 
+### Baseline versus candidate
+
+From the candidate checkout, with a detached baseline worktree and the pinned
+interpreter and mise binary already installed, run:
+
+```sh
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="\
+  --source /path/to/baseline --candidate . --startup \
+  --mise /path/to/pinned/mise \
+  --python-provenance '<python-build release>' --host-details '<OS, loader, virtualization>'"
+```
+
+Use the full default 30 measured blocks and three warmups for a comparison.
+`--startup` also pairs bare `python -c pass` with mise's whole single readiness
+check in separate randomized blocks under the same guard and host-load checks.
+It writes `startup-commands.json`, `startup-samples.jsonl`, and
+`startup-summary.json`; the diagnostic reports the remaining time against
+`1.25 × mise` without subtracting Python startup from any workload.
+
+Normal CI runs the controls only on Ubuntu arm64. For timing, dispatch the
+**offline performance** workflow with the full baseline SHA (the default is
+the unchanged P2 source); the selected workflow ref is the candidate.
+Each runner uploads its own provenance, controls, samples and summaries.
+The Ubuntu jobs use native CPU architectures and musl Python with the Ubuntu
+userland, not Alpine. Treat failures or load-gate rejections as incomplete
+measurements; do not use their raw samples to claim a performance result.
+
+### Results
+
 Each run writes a new `.work/shootout-*` directory with fixture/config files,
 `provenance.json`, `controls.jsonl`, `samples.jsonl` for timed runs, and
 `summary.json` for completed runs. If the post-run load gate fails, only

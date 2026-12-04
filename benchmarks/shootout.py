@@ -344,6 +344,35 @@ def prepare_workspace(root: Path) -> Path:
     return Path(tempfile.mkdtemp(prefix="shootout-", dir=work))
 
 
+def measure_startup(workspace: Path, ready_one: list[Run], samples: int, warmups: int) -> dict[str, object]:
+    buildlib, mise = ready_one[:2]
+    startup = replace(buildlib, command=(sys.executable, "-c", "pass"))
+    runs = {"python": startup, "mise": mise}
+    write_json(workspace / "startup-commands.json", {lane: run.spec() for lane, run in runs.items()})
+    rng = random.Random(MATRIX_SEED)
+    pairs = []
+    valid = True
+    for block in range(-warmups, samples):
+        elapsed = {}
+        for position, lane in enumerate(rng.sample(tuple(runs), k=len(runs))):
+            result = runs[lane].execute()
+            append_json(workspace / "startup-samples.jsonl", {
+                "block": block, "warmup": block < 0, "position": position, "lane": lane, **result,
+            })
+            valid &= result["status"] == 0
+            elapsed[lane] = result["elapsed_ns"]
+        if block >= 0:
+            pairs.append(elapsed)
+    if not valid:
+        return {"status": "incomplete"}
+    headroom = [(1.25 * pair["mise"] - pair["python"]) / 1e6 for pair in pairs]
+    return {
+        "status": "complete", "median_paired_headroom_ms": statistics.median(headroom),
+        "blocks_over_budget": sum(ms < 0 for ms in headroom),
+        "lanes": comparison(pairs, "python")["lanes"],
+    }
+
+
 def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     mise = args.mise.resolve(strict=True)
     pin = mise_pin(mise)
@@ -369,6 +398,7 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     matrix = shootout.readiness_runs(tiny) | shootout.installation_runs(tiny, large, invalid)
     pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
+    gate = None if args.controls_only else shutil.which(args.perf_gate)
     write_json(workspace / "provenance.json", {
         "buildlib": revision(source, "src/buildlib/*.py"), "harness": revision(ROOT, "benchmarks/*"),
         **({"candidate": revision(candidate, "src/buildlib/*.py")} if candidate is not None else {}),
@@ -377,9 +407,10 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
                                 "provenance": args.python_provenance},
         "host": {"platform": platform.platform(), "machine": platform.machine(), "libc": platform.libc_ver(),
                  "cpu": cpu.read_text().split("\n\n")[0] if cpu.exists() else output("sysctl", "-n", "machdep.cpu.brand_string"),
-                 "details": args.host_details},
+                 "logical_cpus": os.cpu_count(), "details": args.host_details},
         "network_guard": isolation, "seed": MATRIX_SEED, "samples": args.samples, "warmups": args.warmups,
-        "controls_only": args.controls_only,
+        "controls_only": args.controls_only, "startup": args.startup,
+        "perf_gate": {"path": gate, "sha256": sha256(Path(gate))} if gate else None,
         "probe": {"argv": compile_argv, "compiler": output(cc, "--version").splitlines()[0], "sha256": sha256(probe)},
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid)],
         "readiness": {name: asdict(graph) for name, graph in READINESS.items()},
@@ -387,20 +418,28 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     })
     failed_shared_controls = shootout.incomplete - matrix.keys()
     summary: dict[str, Comparison]
+    startup = None
     if args.controls_only or failed_shared_controls:
         summary = {name: {"target": "incomplete" if failed_shared_controls or name in shootout.incomplete else "not measured"}
                    for name in matrix}
     else:
-        gate = shutil.which(args.perf_gate)
         if not gate:
             raise ValueError("perf-gate-ready unavailable; controls retained")
         if (status := subprocess.call([gate])) != 0:
             detail = "host busy" if status == 75 else f"perf-gate-ready exited {status}"
             raise ValueError(f"perf gate deferred: {detail}; controls retained")
         summary = measure(shootout, matrix, args.samples, args.warmups)
+        if args.startup and "ready-one" not in shootout.incomplete:
+            startup = measure_startup(workspace, matrix["ready-one"], args.samples, args.warmups)
         if subprocess.call([gate, "-1"]) != 0:
             write_json(workspace / "discarded-summary.json", summary)
+            if startup is not None:
+                write_json(workspace / "startup-discarded-summary.json", startup)
             raise ValueError("perf gate deferred: host busy during the measurement; samples retained for diagnosis only")
+    if startup is not None:
+        write_json(workspace / "startup-summary.json", startup)
+        if startup["status"] != "complete":
+            shootout.incomplete.add("startup")
     write_json(workspace / "summary.json", {"workloads": summary, "failed_controls": sorted(shootout.incomplete)})
     for name, row in summary.items():
         result = row["target"]
@@ -431,11 +470,14 @@ def main() -> int:
     parser.add_argument("--warmups", type=int, default=3, help="excluded pairs per workload (default: 3)")
     parser.add_argument("--perf-gate", default="perf-gate-ready", help="path to the host-load gate")
     parser.add_argument("--controls-only", action="store_true", help="run semantic controls without collecting timings")
+    parser.add_argument("--startup", action="store_true", help="also pair bare Python startup with mise ready-one")
     args = parser.parse_args()
     if sys.version_info < MINIMUM_PYTHON:
         parser.error("requires Python 3.15 or later")
     if args.samples < 1 or args.warmups < 0:
         parser.error("need positive samples and non-negative warmups")
+    if args.controls_only and args.startup:
+        parser.error("--startup requires timing (omit --controls-only)")
     encoded = os.environ.pop("SHOOTOUT_GUARD", "")
     try:
         if encoded:

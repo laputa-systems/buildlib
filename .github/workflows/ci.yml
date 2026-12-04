@@ -23,6 +23,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -38,6 +39,15 @@ jobs:
           version: 0.13.7
       - name: test
         run: make test
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .work/ci-tools
+          key: shootout-mise-v2026.12.2-${{ runner.os }}-${{ runner.arch }}
+      - name: Offline shootout controls
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          RUNNER_LABEL: ubuntu-26.04-arm
+        run: python3.15 benchmarks/ci.py
 
   mutation:
     if: github.event_name == 'pull_request'

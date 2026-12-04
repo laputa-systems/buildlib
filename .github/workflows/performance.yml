@@ -1,0 +1,52 @@
+name: offline performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Full SHA of the baseline already in this repository's history
+        type: string
+        required: true
+        default: c70c22471657c9296b446ab34b8c7a4bca1998d7
+
+permissions: {}
+
+jobs:
+  shootout:
+    name: offline shootout (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm, xcode-27]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./setup
+        with:
+          tools: cpython
+          lock: .github/tools.lock.json
+      - name: Offline baseline, candidate, and startup
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          RUNNER_LABEL: ${{ matrix.os }}
+          BASELINE: ${{ inputs.baseline }}
+        run: python3.15 benchmarks/ci.py --baseline "$BASELINE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: shootout-${{ matrix.os }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          path: |
+            .work/shootout-*/provenance.json
+            .work/shootout-*/controls.jsonl
+            .work/shootout-*/samples.jsonl
+            .work/shootout-*/summary.json
+            .work/shootout-*/discarded-summary.json
+            .work/shootout-*/startup-*.json*

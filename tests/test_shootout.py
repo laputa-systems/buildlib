@@ -1,3 +1,4 @@
+import hashlib
 import json
 import runpy
 import socket
@@ -124,3 +125,61 @@ def test_shootout_interleaves_candidate_with_baseline_and_mise(tmp_path: Path, m
         assert result["median_paired_buildlib_over_mise"] == 2
         assert result["candidate_vs_mise"]["median_paired_buildlib_over_mise"] == 1.2
         assert result["candidate_vs_mise"]["target"] == "exploratory"
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_startup_budget_keeps_separate_paired_samples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    shootout = code["Shootout"](tmp_path, tmp_path / "mise", tmp_path, tmp_path / "probe")
+    graph = code["READINESS"]["ready-one"]
+    runs = []
+    for lane in shootout.readiness_lanes:
+        project = shootout.project("ready-one", lane)
+        runs.append(code["Run"](project.readiness(graph, installed=False, markers=False), project))
+
+    def execute(run):
+        if run.project.lane == "buildlib":
+            assert run.command == (sys.executable, "-c", "pass")
+            elapsed = 1_100_000
+        else:
+            assert run.project.lane == "mise"
+            assert run.command == runs[1].command
+            elapsed = 1_000_000
+        return {"elapsed_ns": elapsed, "status": status, "stdout": "", "stderr": ""}
+
+    monkeypatch.setattr(code["Run"], "execute", execute)
+    result = code["measure_startup"](tmp_path, runs, 2, 1)
+
+    rows = [json.loads(line) for line in (tmp_path / "startup-samples.jsonl").read_text().splitlines()]
+    assert len(rows) == 6
+    for block in (-1, 0, 1):
+        pair = [row for row in rows if row["block"] == block]
+        assert [row["position"] for row in pair] == [0, 1]
+        assert {row["lane"] for row in pair} == {"python", "mise"}
+        assert all(row["warmup"] == (block < 0) and row["status"] == status for row in pair)
+    assert not (tmp_path / "samples.jsonl").exists()
+    if status:
+        assert result == {"status": "incomplete"}
+    else:
+        assert result["status"] == "complete"
+        assert result["median_paired_headroom_ms"] == 0.15
+        assert result["blocks_over_budget"] == 0
+
+
+def test_ci_asset_cache_checks_digest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    acquire = runpy.run_path(str(BENCHMARKS / "ci.py"))["acquire"]
+    upstream, cached = tmp_path / "upstream", tmp_path / "cached"
+    upstream.write_bytes(b"pinned")
+    digest = hashlib.sha256(b"pinned").hexdigest()
+    cached.write_bytes(b"corrupt")
+
+    acquire(upstream.as_uri(), cached, digest)
+    assert cached.read_bytes() == b"pinned"
+    upstream.write_bytes(b"not pinned")
+    acquire(upstream.as_uri(), cached, digest)
+    cached.unlink()
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        acquire(upstream.as_uri(), cached, digest)
+    assert not cached.exists()
