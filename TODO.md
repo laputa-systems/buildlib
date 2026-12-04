@@ -1,15 +1,6 @@
 Prefix: BLIB
 Next: 11
 
-### BLIB-5 · P3 · Target admits Linux-only fields on macOS and free strings for its closed sets
-
-- **Area:** Domain model
-- **Where:** src/buildlib/targets.py:20-45
-- **Problem:** Target carries docker_platform, alpine_arch, musl_loader, and elf_machine as optional fields that are always set on Linux and never on macOS, and family and executable_format are free strings over closed sets (the module defines MACOS and LINUX_MUSL). Consumers must re-check is_linux and then trust the optional fields. Out of scope here: ELFHeader.kind (elf.py:57) is open-ended by design, returning type-{etype} for any ELF type it does not name, so it is not a closed set and must keep that behavior.
-- **Recommendation:** Revalidate against the build repositories first: list each consumer of Target and its Linux fields (repomod deps). Then model the Linux details as one record present exactly on Linux targets, and family and executable_format as Literal types, keeping the public attribute names or filing the rename as a walk-back. Leave ELFHeader.kind a str.
-- **Fix with:** make-invalid-states-unrepresentable
-- **Effort:** M
-
 ### BLIB-6 · P3 · Release packaging has no representative performance workload
 
 - **Area:** bench
