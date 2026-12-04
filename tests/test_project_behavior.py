@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -70,6 +71,13 @@ native_operation = "verify-build"
 def test_load_accepts_subsecond_deadlines(tmp_path: Path) -> None:
     write_config(tmp_path, checks='command = ["cc"]\ntimeout = 0.25')
     assert project.load(tmp_path, "dev")[1]["compile"].timeout == 0.25
+
+
+def test_load_looks_up_canonical_config_filename(tmp_path: Path) -> None:
+    write_config(tmp_path)
+    with patch.object(Path, "open", autospec=True, side_effect=Path.open) as open_config:
+        project.load(tmp_path, "dev")
+    open_config.assert_called_once_with(tmp_path / "buildlib.toml", "rb")
 
 
 @pytest.mark.parametrize(("contents", "message"), [
