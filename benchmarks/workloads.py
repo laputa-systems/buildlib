@@ -107,7 +107,7 @@ class Project:
         self.config = root / ("mise.toml" if self.is_mise else "buildlib.toml")
         self.lock = root / "tools.lock.json"
         self.env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
-        if not self.is_mise:
+        if not self.is_mise and lane != "xsh":
             self.env["PYTHONPATH"] = str(source / "src")
         self.state = root.parent / f"{root.name}-state"
         self.registry = self.state / "fixture-sessions"

@@ -78,6 +78,68 @@ def test_shootout_guard_rejects_reachable_host_canary():
     assert "network guard allowed connection to the host canary" in result.stderr
 
 
+def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    registry = runpy.run_path(str(BENCHMARKS / "selection.py"))
+    previous = registry["REGISTRY"]
+    expanded = registry["XSH_REGISTRY"]
+    assert len(previous) == 50
+    assert expanded.keys() - previous.keys() == {"reconcile-library-j1", "reconcile-library-j4"}
+    rows = registry["describe"](tuple(expanded), xsh=True)
+    assert rows["ready-one"]["required_lanes"] == ("buildlib", "xsh", "mise")
+    assert rows["ready-one"]["contenders"]["xsh"] == "supported"
+    assert rows["reconcile-library-j4"]["required_lanes"] == ("buildlib", "xsh")
+    assert rows["ready-closure-j4"]["contenders"]["xsh"] == "not yet ported"
+    assert sum(row["contenders"]["xsh"] == "outside the scoped port" for row in rows.values()) == 37
+
+
+@pytest.mark.parametrize("candidate", [False, True])
+def test_xsh_preflight_rejects_unsupported_rows_and_python_pairing(candidate: bool):
+    args = ["--candidate", "."] if candidate else ["--workloads", "ready-diamond"]
+    result = subprocess.run([
+        sys.executable, str(BENCHMARKS / "shootout.py"), "--xsh", "xsh", "--xsh-source", ".",
+        "--xsh-provenance", "runtime.json", "--dry-run", *args,
+    ], capture_output=True, text=True, check=False, timeout=5)
+
+    assert result.returncode == 2
+    assert ("cannot use Python pairing options" if candidate else "workloads without XSH support") in result.stderr
+
+
+def test_xsh_admission_rejects_wrong_runtime_and_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    module = runpy.run_path(str(BENCHMARKS / "xsh_product.py"))
+    runtime = tmp_path / "runtime.json"
+    binary = Path(sys.executable).resolve()
+    probe = tmp_path / "probe"
+    digest = module["sha256"](binary)
+    record = {"source": "0" * 40, "build": "test", "target": "test", "linkage": "test", "patch": None,
+              "sha256": {"xsh": digest, "xsht": digest}}
+    runtime.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="pinned runtime source"):
+        module["runtime_identity"](binary, runtime)
+    record["source"] = module["pinned_source"]()
+    record["sha256"]["xsh"] = "0" * 64
+    runtime.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="pinned xsh product digest"):
+        module["runtime_identity"](binary, runtime)
+
+    entry = tmp_path / "buildlib.xsh"
+    imported = tmp_path / "readiness.xsh"
+    wrong = tmp_path / "different.xsh"
+    for path in (entry, imported, wrong):
+        path.touch()
+    product = module["Product"](binary, tmp_path, {}, {
+        entry.name: module["sha256"](entry), imported.name: module["sha256"](imported),
+    }, "strace")
+    trace = tmp_path / "launch.strace"
+    trace.write_text(f'1 execve("{binary}", [], []) = 0\n'
+                     f'1 open("{entry}", O_RDONLY) = 3\n'
+                     f'1 openat(AT_FDCWD, "{wrong}", O_RDONLY) = 4\n'
+                     f'2 execve("/bin/sh", [], []) = 0\n2 execve("{probe}", [], []) = 0\n')
+    with pytest.raises(ValueError, match="different source closure"):
+        product.verify_trace(trace, tmp_path, probe)
+
+
 def test_shootout_scores_median_of_paired_ratios(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.syspath_prepend(str(BENCHMARKS))
     compare = runpy.run_path(str(BENCHMARKS / "shootout.py"))["comparison"]

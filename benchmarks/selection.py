@@ -48,6 +48,8 @@ REGISTRY = {
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
 MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
+XSH_SUPPORTED = frozenset({"ready-one"})
+XSH_SCOPED = MATCHED | readiness_matrix.CLOSURE.keys()
 BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {
     ASSEMBLY_ROW, BINARY_ROW,
 } | LOCK_ROWS.keys() | FETCH_ROWS.keys() | INSTALL_ROWS.keys()
@@ -116,15 +118,32 @@ REGISTRY.update({
 })
 
 
-def selection(names: str | None, exclusions: list[str], *, listing: bool = False) -> tuple[tuple[str, ...], dict[str, str]]:
-    selected = set(REGISTRY if listing else DEFAULT_WORKLOADS) if names is None else set()
-    areas = {row.area for row in REGISTRY.values()}
+XSH_REGISTRY = REGISTRY | {
+    f"reconcile-library-j{jobs}": Workload(
+        "reconcile-library", "buildlib/xsh", f"two consumer invocations, jobs={jobs}", "reset then repeat",
+        ("Python 3.15+", "pinned XSH", "OS network guard"), {"invocations": 2, "jobs": jobs}, 1500,
+        f"make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j{jobs} …'",
+    )
+    for jobs in (1, 4)
+}
+
+
+def xsh_lanes(name: str) -> tuple[str, ...]:
+    return ("buildlib", "xsh", "mise") if name in MATCHED else ("buildlib", "xsh")
+
+
+def selection(
+    names: str | None, exclusions: list[str], *, listing: bool = False, xsh: bool = False,
+) -> tuple[tuple[str, ...], dict[str, str]]:
+    registry = XSH_REGISTRY if xsh else REGISTRY
+    selected = set(registry if listing else DEFAULT_WORKLOADS) if names is None else set()
+    areas = {row.area for row in registry.values()}
     if names is not None:
         for name in names.split(","):
-            if name in REGISTRY:
+            if name in registry:
                 selected.add(name)
             elif name in areas:
-                selected.update(key for key, row in REGISTRY.items() if row.area == name)
+                selected.update(key for key, row in registry.items() if row.area == name)
             else:
                 raise ValueError(f"unknown workload or area: {name!r}")
     skipped = {}
@@ -133,17 +152,24 @@ def selection(names: str | None, exclusions: list[str], *, listing: bool = False
         if name not in selected or name in skipped or not reason.strip():
             raise ValueError(f"expected a selected workload and a reason, got {item!r} (use --skip NAME=REASON)")
         skipped[name] = reason.strip()
-    result = tuple(name for name in REGISTRY if name in selected and name not in skipped)
+    result = tuple(name for name in registry if name in selected and name not in skipped)
     if not result:
         raise ValueError("workload selection is empty")
     return result, skipped
 
 
-def describe(selected: tuple[str, ...]) -> dict[str, object]:
+def describe(selected: tuple[str, ...], *, xsh: bool = False) -> dict[str, object]:
+    registry = XSH_REGISTRY if xsh else REGISTRY
     return {name: {
-        **asdict(REGISTRY[name]),
+        **asdict(registry[name]),
         "mise_exclusion": (
             "mise native backend does not provide the same tool cache validation and kache merge contract"
-            if name in INSTALL_ROWS else "no equivalent matched workload in the campaign" if name in BUILD_LIB_ONLY else None
+            if name in INSTALL_ROWS else "no equivalent matched workload in the campaign" if name not in MATCHED else None
         ),
+        **({"contenders": {
+            "buildlib": "supported" if name in REGISTRY else "reference driver not implemented",
+            "mise": "supported" if name in MATCHED else "no equivalent matched workload",
+            "xsh": ("supported" if name in XSH_SUPPORTED else "not yet ported"
+                    if name in XSH_SCOPED or name not in REGISTRY else "outside the scoped port"),
+        }, "required_lanes": xsh_lanes(name)} if xsh else {}),
     } for name in selected}

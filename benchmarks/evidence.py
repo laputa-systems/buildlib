@@ -10,6 +10,8 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
+from selection import XSH_SUPPORTED, xsh_lanes
+
 REQUIRED = ("provenance.json", "controls.jsonl.gz", "samples.jsonl.gz", "summary.json")
 MANIFEST = "SHA256SUMS"
 EXTRAS = (
@@ -119,19 +121,46 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     verify(root)
     provenance = json.loads((root / "provenance.json").read_bytes())
     historical = "comparison_kind" not in provenance
-    if provenance.get("summary_version", 1) not in (1, 2):
+    version = provenance.get("summary_version", 1)
+    if version not in (1, 2, 3):
         raise ValueError("unsupported summary format")
+    xsh = version == 3
     commands: dict[str, dict[str, object]] = provenance["commands"]
     selection = provenance.get("selection", commands)
     if commands.keys() != selection.keys():
         raise ValueError("bundle commands differ from its workload selection")
+    if xsh:
+        identity = provenance["xsh"]
+        application = identity["application"]
+        entry = str(Path(application["checkout"]) / "xsh/buildlib.xsh")
+        if provenance.get("comparison_kind") != "xsh-raw" or not commands:
+            raise ValueError("raw XSH bundle has the wrong comparison kind or empty selection")
+        for name, lanes in commands.items():
+            if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
+                raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
+            if lanes["xsh"]["argv"][:3] != [identity["executable"], entry, "--"]:
+                raise ValueError(f"wrong XSH source or executable: {name}")
     failed: set[str] = set()
+    admitted = set()
     for row in records(root / "controls.jsonl.gz"):
         if "failure" in row:
             control = row["control"]
             if not isinstance(control, str):
                 raise ValueError("expected a named control in the bundle")
             failed.add(control)
+        elif xsh and row.get("lane") == "xsh":
+            control = row["control"]
+            if (not isinstance(control, str) or control not in commands or control in admitted
+                    or row.get("status") != 0 or "process_failure" in row or "cleanup_failure" in row):
+                raise ValueError("invalid raw XSH admission control")
+            outcome = row["outcome"]
+            expected_exec = [identity["executable"], "/bin/sh", provenance["probe"]["argv"][-2]]
+            if (not isinstance(outcome, dict) or outcome.get("forged_success") != "rejected"
+                    or outcome.get("launch") != {"sources": application["closure"], "exec": expected_exec}):
+                raise ValueError("raw XSH admission disagrees with the recorded source or executable")
+            admitted.add(control)
+    if xsh and admitted != commands.keys() - failed:
+        raise ValueError("missing raw XSH admission control")
     groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}
     broken = set()
     unsafe_after = set()
@@ -176,7 +205,7 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             continue
         samples = [blocks[index] for index in range(provenance["samples"])]
         exploratory = provenance["samples"] < 30 or provenance["warmups"] < 3
-        stats = dict(score(name, samples, exploratory=exploratory, legacy=provenance.get("summary_version", 1) == 1))
+        stats = dict(score(name, samples, exploratory=exploratory, legacy=version == 1, **({"xsh": True} if xsh else {})))
         override = ("inconclusive" if host_status == "busy" else "exploratory"
                     if host_status == "unavailable" or provenance.get("comparison_kind") == "A/A"
                     or provenance.get("tier") == "change" else None)
@@ -186,6 +215,9 @@ def replay(root: Path, score: Score) -> dict[str, object]:
                 candidate["target"] = override
             if "candidate_vs_baseline_outcome" in stats:
                 stats["candidate_vs_baseline_outcome"] = "inconclusive"
+            for comparison in ("xsh_over_buildlib", "xsh_over_mise"):
+                if isinstance(raw := stats.get(comparison), dict):
+                    raw["outcome"] = "inconclusive"
         workloads[name] = stats
     result: dict[str, object] = {"workloads": workloads, "failed_controls": sorted(failed)}
     if not historical:
