@@ -4,7 +4,7 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: X2 bare installation implemented; next X3 reconciliation.** The current
+**XSH spike: X1 readiness, X2 bare installation, and scoped X3 reconciliation implemented.** The current
 XSH pin is `66a1e397e4f66e2553d34e164376c492bc83e58e`. The
 [original single-check VM pilot](../benchmarks/results/x0-ready-one-vm/)
 remains frozen. The [buildlib lifecycle shim](../benchmarks/xsh/) handles
@@ -13,7 +13,10 @@ contracts. The [X1 parity register](../benchmarks/xsh/readiness-parity.json)
 records the ordinary command subset and coverage limits.
 X2 adds the scoped bare tar.xz installer and the
 [three-row Change](../benchmarks/results/x2-install-change-vm/).
-X3 depends on the X1 graph, not X2's installer.
+The X3 imported consumer is implemented independently of X2; its jobs 1 and
+jobs 4 results against the Python reference are in the
+[reconciliation Change](../benchmarks/results/x3-reconcile-change-vm/).
+XSH uses bounded resource-disjoint batches, not Python's rolling dispatch.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -297,6 +300,13 @@ control/outcome, never weaken buildlib to obtain a common-operation score.
 
 ### X3: an imported reconciliation-library consumer
 
+The pin's `par-map` can run typed callbacks concurrently. It waits for the
+whole batch rather than exposing individual worker completion. The scoped
+journeys match Python's outcomes and callback counts, including concurrent
+independent work and shared-resource exclusion. This does not establish
+general scheduling parity for callbacks that wait for a successor of another
+in-flight task; Python can dispatch that successor before the batch ends.
+
 Implement any missing probe/apply/verify callback and reconciliation machinery
 in the shared graph library in this slice. The integrator owns those edits
 serially and reruns X1's readiness parity; the example cannot duplicate scheduler
@@ -403,11 +413,12 @@ Extend it with the explicit XSH mode and commands, not another harness.
    [Scenario](../benchmarks/results/x1-readiness-scenario-vm/) VM bundles.
    X2 measured three install rows in the exploratory VM
    [Change](../benchmarks/results/x2-install-change-vm/).
-   Not measured: `reconcile-library-j1` and `reconcile-library-j4`.
+   X3 measured `reconcile-library-j1` and `reconcile-library-j4` in the
+   exploratory VM [Change](../benchmarks/results/x3-reconcile-change-vm/).
 3. **Migration:** keep the compatibility policy in buildlib. The prototype validates
-   ordinary imports, data-driven command execution, and the scoped installer,
-   not a reconciliation API or a migration of operational tooling. No native
-   target is qualified.
+   ordinary imports, data-driven command execution, the scoped installer, and
+   the scoped reconciliation API, not a migration of operational tooling.
+   No native target is qualified.
 
 Once scoped behavior works, capture one untimed profile of the largest actionable
 cost in an ordinary factored program. Freeze the first correct XSH implementation

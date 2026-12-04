@@ -89,6 +89,8 @@ def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pyt
     assert rows["ready-one"]["required_lanes"] == ("buildlib", "xsh", "mise")
     assert rows["ready-one"]["contenders"]["xsh"] == "supported"
     assert rows["reconcile-library-j4"]["required_lanes"] == ("buildlib", "xsh")
+    assert rows["reconcile-library-j4"]["contenders"]["xsh"] == "supported"
+    assert rows["reconcile-library-j4"]["contenders"]["buildlib"] == "supported"
     assert rows["ready-closure-j4"]["contenders"]["xsh"] == "supported"
     assert rows["ready-closure-j4"]["required_lanes"] == ("buildlib", "xsh")
     assert rows["installed-cache-hit"]["contenders"]["xsh"] == "supported"
@@ -98,7 +100,7 @@ def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pyt
 
 @pytest.mark.parametrize("candidate", [False, True])
 def test_xsh_preflight_rejects_unsupported_rows_and_python_pairing(candidate: bool):
-    args = ["--candidate", "."] if candidate else ["--workloads", "reconcile-library-j1"]
+    args = ["--candidate", "."] if candidate else ["--workloads", "binary-tree"]
     result = subprocess.run([
         sys.executable, str(BENCHMARKS / "shootout.py"), "--xsh", "xsh", "--xsh-source", ".",
         "--xsh-provenance", "runtime.json", "--dry-run", *args,

@@ -155,6 +155,13 @@ The [original pilot result](results/x0-ready-one-vm/) is exploratory KVM
 evidence, not a native qualification. See the [buildlib compatibility shim
 and unwrapped XSH reproducer](xsh/) before resuming scaled readiness.
 
+For X3, select `--workloads reconcile-library` (no mise) and run
+`make test-xsh XSH_AREA=reconcile` with the pinned runtime options above.
+Each timed session runs the same consumer command twice in fresh processes;
+the tree resets before the timer and is checked after both invocations.
+Separate untimed journeys test conflict, failed verification, and callback
+overlap and resource exclusion.
+
 ## Retain and replay results
 
 The [frozen registry and evidence index](results/README.md) identifies the
