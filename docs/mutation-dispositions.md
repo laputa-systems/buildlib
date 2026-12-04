@@ -90,15 +90,8 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | Identity | Reason |
 | --- | --- |
 | `buildlib.locks.x__read_object__mutmut_7` | Equivalent: UTF-8 and utf-8 name the same Python codec. |
-| `buildlib.locks.x__read_object__mutmut_21` | Diagnostic only: decorates non-object rejection text; rejection and path remain. |
-| `buildlib.locks.x__urls__mutmut_44` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x__urls__mutmut_45` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x__urls__mutmut_46` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x_load_sources__mutmut_12` | Diagnostic only: decorates non-list rejection text. |
-| `buildlib.locks.x_load_budgets__mutmut_12` | Diagnostic only: decorates non-object rejection text. |
-| `buildlib.locks.x__download__mutmut_7` | Equivalent: HTTP header names are case-insensitive and urllib normalizes their case. |
-| `buildlib.locks.x__download__mutmut_8` | Equivalent: HTTP header names are case-insensitive and urllib normalizes their case. |
-| `buildlib.locks.x_fetch_input__mutmut_24` | Diagnostic only: changes the separator between retained URL failure details. |
+| `buildlib.locks.x__download__mutmut_7` | Equivalent: urllib normalizes lowercase `user-agent` to the same request header key as `User-Agent`. |
+| `buildlib.locks.x__download__mutmut_8` | Equivalent: urllib normalizes uppercase `USER-AGENT` to the same request header key as `User-Agent`. |
 
 ## release
 
