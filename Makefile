@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check
 
 test:
 	uv run --locked pytest -q
@@ -31,3 +31,9 @@ mutants-diff:
 PYTHON ?= python3.15
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
+
+shootout-list:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --list $(SHOOTOUT_ARGS)
+
+shootout-check:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --controls-only $(SHOOTOUT_ARGS)

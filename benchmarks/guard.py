@@ -4,6 +4,7 @@ import errno
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -51,7 +52,15 @@ def enter(argv: list[str]) -> int:
         env = dict(os.environ, SHOOTOUT_GUARD=json.dumps({
             "command": guard, "host_namespace": namespace(), "port": port, "host_canary_connected": True,
         }))
-        return subprocess.call([*guard, sys.executable, *argv], env=env)
+        with subprocess.Popen([*guard, sys.executable, *argv], env=env) as child:
+            def forward_termination(_signum: int, _frame: object) -> None:
+                child.terminate()
+
+            previous = signal.signal(signal.SIGTERM, forward_termination)
+            try:
+                return child.wait()
+            finally:
+                signal.signal(signal.SIGTERM, previous)
 
 
 def verify(encoded: str) -> dict[str, object]:
