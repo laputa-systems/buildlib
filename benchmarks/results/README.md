@@ -192,3 +192,24 @@ row also measured an improvement, but it does not execute the changed
 extraction path. The other seven results were inconclusive. All nine
 missed 1.25×. The host gate was valid, all 79 controls passed, and 1,584
 observations were retained. This VM run does not qualify a native host.
+
+## P3 round 4: parallel readiness and tools CLI imports
+
+The [120-block readiness repeat](p3-round4-parallel-vm/) compares main
+(`b99cf05`) with a candidate that starts plain threads only for parallel
+readiness. The parallel rows improved; the one-check row bypasses the new
+scheduler and did not reproduce the earlier regression (paired raw ratio
+1.000; 95% CI 0.994–1.005).
+
+The [120-block install repeat](p3-round4-install-vm/) pairs the scheduler
+with and without the deferred signal and error-timestamp imports. Warm
+install improved from 37.690 to 36.325 ms net; both cold rows improved in
+this repeat but were inconclusive in the full comparison.
+
+The [60-block nine-row comparison](p3-round4-common-vm/) interleaves clean
+main (`b99cf05`) and the clean two-change stack (`2581e48`). The four-job
+independent graph improved from 59.261 to 51.049 ms net, diamond from
+57.106 to 49.540 ms, and warm install from 34.246 to 33.541 ms. The other
+six rows were inconclusive and all nine missed 1.25×. The host gate was
+valid, all 79 controls passed, and 3,024 observations were retained. This
+VM run does not qualify a native host.
