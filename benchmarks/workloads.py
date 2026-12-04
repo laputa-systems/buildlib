@@ -96,12 +96,14 @@ GRAPH_CONTROLS = {
 
 
 class Project:
-    def __init__(self, root: Path, lane: str, mise: Path, source: Path, probe: Path):
+    def __init__(self, root: Path, lane: str, mise: Path | None, source: Path, probe: Path):
         self.root = root
         self.lane = lane
         self.mise = mise
         self.probe = probe
         self.is_mise = lane == "mise"
+        if self.is_mise and mise is None:
+            raise ValueError("mise lane requires a pinned binary")
         self.config = root / ("mise.toml" if self.is_mise else "buildlib.toml")
         self.lock = root / "tools.lock.json"
         self.env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
