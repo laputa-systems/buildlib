@@ -1,6 +1,7 @@
 ##! Run ordinary command checks in a validated project graph.
 
 use check_config
+use check_graph
 use lifecycle
 use tool_cache
 
@@ -65,27 +66,14 @@ proc run_checks(config: check_config.Config, cwd: Path, capture_interrupts: Bool
         lifecycle.interrupt([item.handle for item in active], signals)
       }
     }
-    var choices: List[Str] = []
-    for name in pending {
-      let parents = graph.needs.get(name)?
-      if [parent for parent in parents if parent not in finished].len() == 0 {
-        choices += [name]
-      }
-    }
+    let choices = check_graph.ready(graph, pending, finished.keys().to_set())?
     var busy: Set[Str] = set.empty()
     for item in active {
       for resource in config.checks.get(item.name)?.resources {
         busy = busy.add(resource)
       }
     }
-    while choices.len() > 0 {
-      var name = choices[0]
-      for candidate in choices {
-        if graph.priority.get(candidate)? > graph.priority.get(name)? {
-          name = candidate
-        }
-      }
-      choices = [candidate for candidate in choices if candidate != name]
+    for name in choices {
       let job = config.checks.get(name)?
       var bad: List[Str] = []
       var roots: List[Str] = []
@@ -101,7 +89,7 @@ proc run_checks(config: check_config.Config, cwd: Path, capture_interrupts: Bool
           hint: job.hint, level: job.level, evidence: "prerequisite failed", duration_seconds: 0.0, native: null)
         finished = finished.set(name, row)
         pending = pending.remove(name)
-      } else if active.len() < config.jobs and [resource for resource in job.resources if resource in busy].len() == 0 {
+      } else if active.len() < config.jobs and check_graph.available(job.resources, busy) {
         let started = time.monotonic()?
         match lifecycle.start_check(job.command, cwd) {
           Ok(handle) => {

@@ -3,6 +3,37 @@
 ## A validated selected graph in Python graphlib report order.
 export type Graph = {order: List[Str], needs: Map[List[Str]], priority: Map[Int]}
 
+## Select the eligible tasks in descending height and ascending name order.
+export proc ready(graph: Graph, pending: Set[Str], done: Set[Str]) -> Result[List[Str], Error] {
+  var choices: List[Str] = []
+  for name in pending {
+    if [parent for parent in graph.needs.get(name)? if parent not in done].len() == 0 {
+      choices += [name]
+    }
+  }
+  choices |> sort-by { |name| {height: -graph.priority.get(name)?, name: name} } |> collect()
+}
+
+## Check if a task can acquire all of its exclusive resources.
+export pure available(resources: List[Str], busy: Set[Str]) -> Bool {
+  [resource for resource in resources if resource in busy].len() == 0
+}
+
+## A probe can be current, missing, or in conflict.
+export type Probe = {current: Bool, detail: Str, conflict: Bool}
+
+## Inspect or verify a named task.
+export type Observe = proc(name: Str) -> Result[Probe, Error]
+
+## Apply a named task.
+export type Apply = proc(name: Str) -> Result[Unit, Error]
+
+## Describe the effects and resource constraints of one reconciliation task.
+export type Task = {probe: Observe, apply: Apply, verify: Observe, resources: List[Str], reconcile: Bool}
+
+## An ordered reconciliation result.
+export type Outcome = {name: Str, state: Str, detail: Str}
+
 error InvalidGraph = Invalid
 
 proc ordered(declared: List[Str], needs: Map[List[Str]]) -> Result[List[Str], Error] {
@@ -95,4 +126,78 @@ export proc prepare(declared: List[Str], needs: Map[List[Str]], targets: List[St
     }
   }
   Ok(Graph(order: order, needs: dependencies, priority: priority))
+}
+
+## Inspect the selected graph without applying it.
+export proc inspect(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[Probe], Error] {
+  if jobs < 1 {
+    return Err(InvalidGraph.Invalid("jobs must be positive"))
+  }
+  graph.order |> par-map(jobs: jobs) { |name|
+    let task = tasks.get(name)?
+    task.probe(name)?
+  } |> collect()
+}
+
+proc execute(name: Str, task: Task) -> Result[Outcome, Error] {
+  let before = task.probe(name)?
+  if before.conflict {
+    return Ok(Outcome(name: name, state: "failed", detail: before.detail))
+  }
+  if before.current and !task.reconcile {
+    return Ok(Outcome(name: name, state: "current", detail: before.detail))
+  }
+  task.apply(name)?
+  let after = task.verify(name)?
+  if after.conflict or !after.current {
+    let detail = if after.detail != "" { after.detail } else { "postcondition not satisfied" }
+    return Ok(Outcome(name: name, state: "failed", detail: detail))
+  }
+  Ok(Outcome(name: name, state: "applied", detail: after.detail))
+}
+
+## Run independent typed callbacks in resource-disjoint batches.
+export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[Outcome], Error] {
+  if jobs < 1 {
+    return Err(InvalidGraph.Invalid("jobs must be positive"))
+  }
+  var pending = graph.order.to_set()
+  var finished: Map[Outcome] = {}
+  var done: Set[Str] = set.empty()
+  var failed: Set[Str] = set.empty()
+  while pending.len() > 0 {
+    var busy: Set[Str] = set.empty()
+    var batch: List[Str] = []
+    for name in ready(graph, pending, done)? {
+      let task = tasks.get(name)?
+      let bad = [parent for parent in graph.needs.get(name)? if parent in failed]
+      if bad.len() > 0 {
+        let detail = "failed prerequisites: " + bad.join(", ")
+        finished = finished.set(name, Outcome(name: name, state: "blocked", detail: detail))
+        pending = pending.remove(name)
+        failed = failed.add(name)
+        done = done.add(name)
+      } else if batch.len() < jobs and available(task.resources, busy) {
+        batch += [name]
+        for resource in task.resources {
+          busy = busy.add(resource)
+        }
+      }
+    }
+    let outcomes = batch |> par-map(jobs: jobs) { |name|
+      match execute(name, tasks.get(name)?) {
+        Ok(outcome) => outcome
+        Err(failure) => Outcome(name: name, state: "failed", detail: failure.message)
+      }
+    } |> collect()
+    for item in outcomes {
+      pending = pending.remove(item.name)
+      finished = finished.set(item.name, item)
+      done = done.add(item.name)
+      if item.state == "failed" {
+        failed = failed.add(item.name)
+      }
+    }
+  }
+  Ok([finished.get(name)? for name in graph.order])
 }

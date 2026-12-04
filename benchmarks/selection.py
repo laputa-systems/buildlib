@@ -9,6 +9,7 @@ from input_driver import FETCH_ROWS, LOCK_ROWS
 from install_layouts import INSTALL_ROWS
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
+from reconcile_workload import ROWS as RECONCILE_ROWS
 from release_contract import ASSEMBLY_ROW, ASSEMBLY_SIZE, PAIRS, TREE_MIB, TREE_ROWS
 from workloads import READINESS
 
@@ -124,8 +125,9 @@ XSH_REGISTRY = REGISTRY | {
         ("Python 3.15+", "pinned XSH", "OS network guard"), {"invocations": 2, "jobs": jobs}, 1500,
         f"make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j{jobs} …'",
     )
-    for jobs in (1, 4)
+    for jobs in RECONCILE_ROWS.values()
 }
+XSH_SUPPORTED |= RECONCILE_ROWS.keys()
 
 
 def xsh_lanes(name: str) -> tuple[str, ...]:
@@ -167,7 +169,7 @@ def describe(selected: tuple[str, ...], *, xsh: bool = False) -> dict[str, objec
             if name in INSTALL_ROWS else "no equivalent matched workload in the campaign" if name not in MATCHED else None
         ),
         **({"contenders": {
-            "buildlib": "supported" if name in REGISTRY else "reference driver not implemented",
+            "buildlib": "supported" if name in REGISTRY or name in RECONCILE_ROWS else "reference driver not implemented",
             "mise": "supported" if name in MATCHED else "no equivalent matched workload",
             "xsh": ("supported" if name in XSH_SUPPORTED else "not yet ported"
                     if name in XSH_SCOPED or name not in REGISTRY else "outside the scoped port"),

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import reconcile_workload
 import xsh_install
 import xsh_product
 from shootout import install_oracle, publication_identity
@@ -300,6 +301,24 @@ def compare_install(xsh: Path, directory: Path) -> int:
     return 6
 
 
+def compare_reconciliation(xsh: Path, directory: Path) -> int:
+    root = xsh_product.ROOT
+    cases = (("normal", 1, True), ("normal", 4, True), ("failure", 4, False), ("coordination", 4, False))
+    for variant, jobs, repeat in cases:
+        for lane in ("buildlib", "xsh"):
+            project = Project(directory / f"reconcile-{variant}-{jobs}-{lane}", lane, None, root, Path("/bin/true"))
+            journey = reconcile_workload.Journey(project, variant)
+            journey.reset()
+            command = journey.command(xsh if lane == "xsh" else None, root, jobs, repeat=repeat)
+            result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
+                                    text=True, check=False, timeout=15)
+            try:
+                journey.validate(result.stdout, result.returncode, repeat=repeat)
+            except ValueError as error:
+                raise ValueError(f"{variant} with {lane}: {error}: {result.stderr.strip()}") from error
+    return len(cases)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xsh", required=True, type=Path)
@@ -308,7 +327,7 @@ def main() -> int:
     parser.add_argument("--area", choices=("pilot", "readiness", "install", "reconcile", "all"), required=True)
     args = parser.parse_args()
     try:
-        if args.area not in ("pilot", "readiness", "install"):
+        if args.area not in ("pilot", "readiness", "install", "reconcile"):
             raise ValueError(f"XSH area {args.area!r} includes required cases not implemented")
         xsh = args.xsh.resolve(strict=True)
         xsht = args.xsht.resolve(strict=True)
@@ -320,7 +339,7 @@ def main() -> int:
         if args.area == "install":
             env["XSH_MODULE_PATH"] = str(root / "xsh")
         native_tests = ["readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration"]
-        if args.area == "readiness":
+        if args.area in ("readiness", "reconcile"):
             native_tests += [
                 "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
                 "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
@@ -328,7 +347,8 @@ def main() -> int:
                 "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
             ]
         install_files = ["install.xsh", "../benchmarks/xsh/local_install.xsh"] if args.area == "install" else []
-        commands = ([xsht, "check", "buildlib.xsh", *install_files, *sorted({item.split("::")[0] for item in native_tests})],
+        examples = ["examples/reconcile.xsh"] if args.area == "reconcile" else []
+        commands = ([xsht, "check", "buildlib.xsh", *install_files, *examples, *sorted({item.split("::")[0] for item in native_tests})],
                     [xsht, "test", *(part for item in native_tests for part in ("--exact-id", f"./{item}"))])
         for command in commands:
             subprocess.run(command, cwd=root / "xsh", env=env, timeout=60, check=True)
@@ -337,7 +357,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="xsh-check-", dir=temporary) as directory:
             compare_pilot(xsh, Path(directory), env)
             compare_lifecycle(xsh, Path(directory), env)
-            if args.area == "readiness":
+            if args.area in ("readiness", "reconcile"):
                 count = compare_readiness(xsh, Path(directory), env)
                 count += compare_cached(xsh, Path(directory), env)
                 sys.stdout.write(f"XSH readiness differential checks passed ({count} cases)\n")
@@ -347,6 +367,9 @@ def main() -> int:
                 count = compare_install(xsh, Path(directory))
                 count += compare_cached(xsh, Path(directory), env)
                 sys.stdout.write(f"XSH install and cache differential checks passed ({count} cases)\n")
+            if args.area == "reconcile":
+                count = compare_reconciliation(xsh, Path(directory))
+                sys.stdout.write(f"XSH reconciliation differential checks passed ({count} journeys)\n")
         sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
         sys.stdout.write("XSH lifecycle differential checks passed (5 cases)\n")
     except (OSError, ValueError, subprocess.SubprocessError) as error:

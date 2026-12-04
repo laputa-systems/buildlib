@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
+import reconcile_workload
 from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
 from xsh_product import INSTALL_ADAPTER, INSTALL_CLOSURE
 
@@ -130,6 +131,7 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     selection = provenance.get("selection", commands)
     if commands.keys() != selection.keys():
         raise ValueError("bundle commands differ from its workload selection")
+    reconcile_rows = commands.keys() & reconcile_workload.ROWS.keys()
     if xsh:
         identity = provenance["xsh"]
         application = identity["application"]
@@ -139,13 +141,21 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             version != 4 or application.get("install_closure", {}).keys() != {path.as_posix() for path in INSTALL_CLOSURE}
         ):
             raise ValueError("missing raw XSH installation source closure")
+        if reconcile_rows and (
+            version != 4 or application.get("reconcile_closure", {}).keys() != {path.as_posix() for path in reconcile_workload.CLOSURE}
+        ):
+            raise ValueError("missing raw XSH reconciliation source closure")
         if provenance.get("comparison_kind") != "xsh-raw" or not commands:
             raise ValueError("raw XSH bundle has the wrong comparison kind or empty selection")
         for name, lanes in commands.items():
             if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
                 raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
-            entry = checkout / (INSTALL_ADAPTER if name in install_rows else "xsh/buildlib.xsh")
-            if lanes["xsh"]["argv"][:3] != [identity["executable"], str(entry), "--"]:
+            if name in reconcile_rows:
+                prefix = [*reconcile_workload.SESSION_PREFIX, identity["executable"], str(checkout / reconcile_workload.ENTRY), "--"]
+            else:
+                entry = checkout / (INSTALL_ADAPTER if name in install_rows else "xsh/buildlib.xsh")
+                prefix = [identity["executable"], str(entry), "--"]
+            if lanes["xsh"]["argv"][:len(prefix)] != prefix:
                 raise ValueError(f"wrong XSH source or executable: {name}")
     failed: set[str] = set()
     admitted = set()
@@ -163,6 +173,8 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             allowed = commands.keys() if version == 3 else {"ready-one", "xsh-source-admission"}
             if install_rows:
                 allowed |= {"xsh-install-admission"}
+            if reconcile_rows:
+                allowed |= {"xsh-reconcile-admission"}
             if (not isinstance(control, str) or control not in allowed or control in admitted
                     or row.get("status") != 0 or "process_failure" in row or "cleanup_failure" in row):
                 raise ValueError("invalid raw XSH admission control")
@@ -171,6 +183,9 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             if control == "xsh-install-admission":
                 expected_exec = [identity["executable"]]
                 expected_sources = application["install_closure"]
+            if control == "xsh-reconcile-admission":
+                expected_exec = [identity["executable"]]
+                expected_sources = application["reconcile_closure"]
             if (not isinstance(outcome, dict) or (control != "xsh-install-admission" and outcome.get("forged_success") != "rejected")
                     or outcome.get("launch") != {"sources": expected_sources, "exec": expected_exec}):
                 raise ValueError("raw XSH admission disagrees with the recorded source or executable")
@@ -178,6 +193,8 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version == 4 else commands.keys()
     if xsh and install_rows:
         required_admission |= {"xsh-install-admission"}
+    if xsh and reconcile_rows:
+        required_admission |= {"xsh-reconcile-admission"}
     if xsh and admitted != required_admission - failed:
         raise ValueError("missing raw XSH admission control")
     groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}

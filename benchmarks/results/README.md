@@ -84,6 +84,13 @@ source closure, runner identities, paired timings, and validation controls
 are in the bundle. These are exploratory KVM observations, not native
 qualification or equivalence for partial installs.
 
+## X3: imported reconciliation
+
+The [Change](x3-reconcile-change-vm/) covers two-invocation sessions on KVM.
+Raw paired XSH/Python ratios were 0.478× at jobs 1 and 0.508× at jobs 4, with
+three retained blocks per row and no failed controls. This is exploratory
+VM evidence, not native qualification; there is no mise counterpart.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and

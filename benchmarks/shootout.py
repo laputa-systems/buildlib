@@ -28,6 +28,7 @@ import install_layouts
 import lane_process
 import native_evidence
 import readiness_matrix
+import reconcile_workload
 import release_workloads
 import xsh_install
 import xsh_product
@@ -524,6 +525,65 @@ def preparation_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: 
                 matrix[name].append(Run(preparation.command(), project, oracle=preparation.validate,
                                         expected=preparation.receipt(), setup=preparation.reset, initial_state=state))
     return matrix
+
+
+def reconciliation_runs(shootout: Shootout, selected: tuple[str, ...]) -> dict[str, list[Run]]:
+    product = shootout.xsh
+    rows = {name: [] for name in selected if name in reconcile_workload.ROWS}
+    if not rows:
+        return rows
+    assert product is not None
+    for name, runs in rows.items():
+        jobs = reconcile_workload.ROWS[name]
+        for lane in xsh_lanes(name):
+            project = shootout.project(name, lane)
+            journey = reconcile_workload.Journey(project, "normal")
+            command = journey.command(product.binary if lane == "xsh" else None, product.source, jobs, repeat=True)
+            run = Run(command, project, setup=journey.reset, oracle=partial(journey.validate, repeat=True),
+                      expected=journey.expected(repeat=True), initial_state="reset then repeat")
+            if shootout.control(name, run, run.oracle):
+                runs.append(run)
+    for variant in ("failure", "coordination"):
+        for lane in ("buildlib", "xsh"):
+            label = f"reconcile-{variant}"
+            project = shootout.project(label, lane)
+            journey = reconcile_workload.Journey(project, variant)
+            command = journey.command(product.binary if lane == "xsh" else None, product.source, 4, repeat=False)
+            validate = partial(journey.validate, repeat=False)
+            shootout.control(label, Run(command, project, setup=journey.reset), validate)
+
+    label = "xsh-reconcile-admission"
+    project = shootout.project(label, "xsh")
+    journey = reconcile_workload.Journey(project, "normal")
+    command = journey.command(product.binary, product.source, 4, repeat=False)
+    trace = shootout.workspace / "attribution" / f"{label}.strace"
+    closure = product.source_digests(product.source, reconcile_workload.CLOSURE)
+
+    def verify(stdout: str, status: int) -> dict[str, object]:
+        receipts = journey.validate(stdout, status, repeat=False)
+        forged = json.loads(stdout)
+        forged["outcomes"].pop()
+        try:
+            journey.validate(json.dumps(forged), 0, repeat=False)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("reconciliation oracle accepted a forged receipt")
+        forged_state = journey.root / "forged-success"
+        forged_state.touch()
+        try:
+            journey.validate(stdout, 0, repeat=False)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("reconciliation oracle accepted a forged tree")
+        finally:
+            forged_state.unlink()
+        return {"receipts": receipts, "launch": product.verify_trace(trace, project.root, None, sources=closure),
+                "forged_success": "rejected"}
+
+    shootout.control(label, Run(product.traced(trace, command), project, setup=journey.reset), verify)
+    return rows
 
 
 def extended_readiness_runs(shootout: Shootout, selected: tuple[str, ...], fixture: Fixture | None) -> dict[str, list[Run]]:
@@ -1077,7 +1137,8 @@ def run(
     elif args.allow_aa:
         raise ValueError("--allow-aa requires identical runtime sources")
     layouts = any(name in install_layouts.INSTALL_ROWS for name in selected)
-    uses_probe = matched or prep or closure or layouts or any(name in native_evidence.ROWS for name in selected)
+    reconciles = bool(reconcile_workload.ROWS.keys() & set(selected))
+    uses_probe = matched or prep or closure or layouts or reconciles or any(name in native_evidence.ROWS for name in selected)
     cc = shutil.which(args.cc) if uses_probe else None
     if uses_probe and cc is None:
         raise ValueError(f"native probe compiler not found: {args.cc}")
@@ -1124,6 +1185,7 @@ def run(
     if prep:
         matrix.update(preparation_runs(shootout, selected, reduced=args.tier == "edit"))
     matrix.update(extended_readiness_runs(shootout, selected, tiny))
+    matrix.update(reconciliation_runs(shootout, selected))
     if any(name in native_evidence.ROWS for name in selected):
         matrix.update(native_runs(shootout, selected))
     matrix.update(release_runs(shootout, selected, reduced=args.tier == "edit"))
@@ -1143,7 +1205,9 @@ def run(
                     "application": {"commit": output("git", "rev-parse", "HEAD", cwd=xsh.source),
                                     "checkout": str(xsh.source), "closure": xsh.sources,
                                     **({"install_closure": xsh.source_digests(xsh.source, xsh_product.INSTALL_CLOSURE)}
-                                       if installs else {})},
+                                       if installs else {}),
+                                    **({"reconcile_closure": xsh.source_digests(xsh.source, reconcile_workload.CLOSURE)}
+                                       if reconciles else {})},
                     "support": describe(tuple(XSH_REGISTRY), xsh=True)},
             "invocation": [sys.executable, *sys.argv]} if xsh else {}),
         "comparison_kind": kind, "selection": describe(selected, xsh=xsh is not None), "skipped": skipped, "tier": args.tier,
