@@ -1,0 +1,24 @@
+{
+  "scope": "All required workload IDs in registry.json",
+  "vm_reference": {
+    "status": "recorded",
+    "native_qualification": false,
+    "original_rows": "original-r5-vm",
+    "expanded_rows": ["r1-vm", "r2-vm", "r3-vm", "r4a-vm", "r4b-vm"],
+    "historical": "p2-vm"
+  },
+  "native": {
+    "x86_64-unknown-linux-musl": {
+      "status": "unavailable",
+      "reason": "Ubuntu glibc VM with a private musl loader is not a native musl host"
+    },
+    "aarch64-unknown-linux-musl": {
+      "status": "unavailable",
+      "reason": "No controlled native Linux arm64 musl host was available for this collection"
+    },
+    "aarch64-apple-darwin": {
+      "status": "unavailable",
+      "reason": "No controlled macOS arm64 host was available for this collection"
+    }
+  }
+}

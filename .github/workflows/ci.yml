@@ -38,6 +38,10 @@ jobs:
           version: 0.13.7
       - name: test
         run: make test
+      - name: Offline shootout controls (no timings)
+        run: |
+          mkdir -p .work/tmp
+          TMPDIR="$PWD/.work/tmp" make shootout SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
 
   mutation:
     if: github.event_name == 'pull_request'

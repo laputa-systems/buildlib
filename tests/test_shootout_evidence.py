@@ -1,0 +1,51 @@
+import json
+import runpy
+import subprocess
+from pathlib import Path
+from typing import NoReturn
+
+import pytest
+
+BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
+RESULTS = BENCHMARKS / "results"
+
+
+def test_all_retained_workloads_replay_offline(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    harness = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    selection = runpy.run_path(str(BENCHMARKS / "selection.py"))
+
+    def no_process(*args: object, **kwargs: object) -> NoReturn:
+        pytest.fail(f"evidence replay launched a process: {args!r} {kwargs!r}")
+
+    monkeypatch.setattr(subprocess, "Popen", no_process)
+    catalog = json.loads((RESULTS / "registry.json").read_bytes())["workloads"]
+    assert catalog == json.loads(json.dumps(selection["describe"](tuple(selection["REGISTRY"]))))
+    covered = set()
+    for bundle in sorted(RESULTS.glob("*-vm")):
+        result = harness["evidence"].replay(bundle, harness["score_pairs"])
+        assert result["failed_controls"] == []
+        assert result["workloads"]
+        if bundle.name != "p2-vm":
+            covered.update(result["workloads"])
+    assert covered == catalog.keys()
+
+
+def test_checksum_checked_before_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    module = runpy.run_path(str(BENCHMARKS / "evidence.py"))
+    (tmp_path / "SHA256SUMS").write_text("0  summary.json\n")
+    (tmp_path / "summary.json").write_text("{}\n")
+    with pytest.raises(ValueError, match=r"checksum mismatch: summary\.json"):
+        module["replay"](tmp_path, lambda *args, **kwargs: pytest.fail("scored corrupt evidence"))
+
+
+def test_new_scoring_reports_raw_baseline_delta_separately(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    score = runpy.run_path(str(BENCHMARKS / "shootout.py"))["score_pairs"]
+    pair = {"buildlib": 80_000_000, "candidate": 90_000_000, "mise": 16_000_000, "python-startup": 12_000_000}
+    summary = score("ready-one", [pair] * 30, exploratory=False)
+    assert summary["candidate_vs_baseline_outcome"] == "regression"
+    assert summary["median_paired_candidate_minus_baseline_ms"] == 10
+    assert summary["median_paired_candidate_over_baseline"] == 1.125
+    assert summary["candidate_vs_mise"]["target"] == "missed"

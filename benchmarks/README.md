@@ -101,6 +101,34 @@ percentile bootstrap interval (10,000 resamples). The target is demonstrated
 only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
 inconclusive. A small run, missing workload or failed control cannot qualify.
 
+## Retain and replay results
+
+The [frozen registry and evidence index](results/README.md) identifies the
+original and expanded VM comparisons and all unavailable native rows. Replay a
+bundle on Python 3.15+ without mise, a compiler, a network namespace, or any
+workload process:
+
+```sh
+make shootout SHOOTOUT_ARGS='--summarize benchmarks/results/original-r5-vm'
+```
+
+The replay checks the bundle's SHA-256 inventory and recomputes the saved
+summary from the ordered logs. An incomplete result or a replay mismatch exits
+nonzero; a valid timing target miss does not. To retain a new run, use
+`python3.15 benchmarks/evidence.py .work/shootout-RUN benchmarks/results/RUN`
+and replay it before publication. The normal CI smoke selects a small lock
+and warm fetch under the same guard, without downloading mise or timing rows.
+
+For a repeatable paired run, prepare a reference checkout at the exact
+runtime commit you want to compare and provision the pinned mise and Python
+outside the guard. Use a controlled host and an explicit row selection:
+
+```sh
+mkdir -p .work/tmp
+TMPDIR="$PWD/.work/tmp" make shootout PYTHON=/path/to/python3.15 \
+  SHOOTOUT_ARGS='--baseline-source .work/reference --source . --mise /path/to/pinned/mise --workloads ready-one,lock-scale --tier scenario --python-provenance pinned-CPython-3.15 --host-details controlled-native-host'
+```
+
 ## Attribution runs
 
 ### Repeated preparation
