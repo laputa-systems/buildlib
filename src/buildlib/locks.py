@@ -8,7 +8,6 @@ Other top-level source and budget keys are discarded.
 from __future__ import annotations
 
 import json
-import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -122,6 +121,8 @@ def _optional_text(path: Path, where: str, entry: Mapping[str, Any], key: str) -
 
 
 def _urls(path: Path, where: str, entry: Mapping[str, Any]) -> tuple[str, ...]:
+    from urllib.parse import urlsplit
+
     if ("url" in entry) == ("urls" in entry):
         raise LockError(path, f"{where}: exactly one of url and urls is required")
     raw = [entry["url"]] if "url" in entry else entry["urls"]
@@ -133,7 +134,7 @@ def _urls(path: Path, where: str, entry: Mapping[str, Any]) -> tuple[str, ...]:
             raise LockError(path, f"{where}: every URL must be an https:// string, found {url!r}")
         urls.append(url)
         try:
-            parsed = urllib.parse.urlsplit(url)
+            parsed = urlsplit(url)
             if not parsed.hostname:
                 raise ValueError("missing host")
             _ = parsed.port
