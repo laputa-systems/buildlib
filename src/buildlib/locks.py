@@ -7,21 +7,17 @@ Other top-level source and budget keys are discarded.
 
 from __future__ import annotations
 
-import hashlib
-import http.client
 import json
-import urllib.parse
-import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from . import _atomic, hashing, targets
+from . import hashing, targets
+from ._lock_support import USER_AGENT as USER_AGENT
 
 SCHEMA_VERSION = 1
-USER_AGENT = "laputa-buildlib/0.1"
 
 _INPUT_KEYS = frozenset({"name", "version", "sha256", "url", "urls", "size", "role", "target", "license", "purpose"})
 _CHUNK = 1 << 20
@@ -130,6 +126,8 @@ def _optional_text(path: Path, where: str, entry: Mapping[str, Any], key: str) -
 
 
 def _urls(path: Path, where: str, entry: Mapping[str, Any]) -> tuple[str, ...]:
+    from urllib.parse import urlsplit
+
     if ("url" in entry) == ("urls" in entry):
         raise LockError(path, f"{where}: exactly one of url and urls is required")
     raw = [entry["url"]] if "url" in entry else entry["urls"]
@@ -141,7 +139,7 @@ def _urls(path: Path, where: str, entry: Mapping[str, Any]) -> tuple[str, ...]:
             raise LockError(path, f"{where}: every URL must be an https:// string, found {url!r}")
         urls.append(url)
         try:
-            parsed = urllib.parse.urlsplit(url)
+            parsed = urlsplit(url)
             if not parsed.hostname:
                 raise ValueError("missing host")
             _ = parsed.port
@@ -227,6 +225,11 @@ def verify_file(path: Path | str, item: Input) -> None:
 
 
 def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
+    import hashlib
+    import urllib.request
+
+    from . import _atomic
+
     try:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         response = urllib.request.urlopen(request, timeout=timeout)
@@ -273,13 +276,15 @@ def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0)
         return destination
     if destination.is_symlink():
         raise FetchError(f"{item.name}: refusing to replace symlink {destination}")
+    from http.client import HTTPException
+
     failures = []
     for url in (*item.urls, *_digest_fallbacks(item)):
         try:
             _download(item, url, destination, timeout)
         except FetchError as error:
             failures.append(str(error))
-        except (OSError, http.client.HTTPException) as error:
+        except (OSError, HTTPException) as error:
             failures.append(f"{item.name}: {url}: {error}")
         else:
             return destination

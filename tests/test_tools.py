@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import os
+import subprocess
+import sys
 import tarfile
 import urllib.parse
 import urllib.request
@@ -414,6 +416,62 @@ def test_install_kache_pairs_locked_binaries(github: FakeGitHub, tmp_path: Path,
     assert (updated / "kache-engine").read_text() == "#!/bin/sh\necho updated engine\n"
 
 
+def test_cached_resolves_the_pair_for_an_explicit_target(tmp_path: Path) -> None:
+    triple = next(triple for triple in targets.TARGETS if triple != targets.native_target().triple)
+    entries = [lock_for(name, "t1", triple, name.encode()) for name in ("kache", "kache-engine")]
+    lock = tools.load_lock(write_lock(tmp_path, *entries))
+    cache = tmp_path / "cache"
+    bindir = cache / "kache" / tools.cache_key(lock, ["kache"], target=triple)
+    bindir.mkdir(parents=True)
+    for name in ("kache", "kache-engine"):
+        program = bindir / name
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(0o755)
+    assert tools.cached(lock, "kache", cache, target=triple) == bindir
+
+
+@pytest.mark.parametrize("state", ["missing bin", "linked root", "escaped bin", "directory", "not executable"])
+def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Path, state: str) -> None:
+    name = "oxish"
+    triple = targets.native_target().triple
+    entry = lock_for(name, "t1", triple, b"locked archive")
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache dir"
+    root = cache / name / entry.asset_for(triple).sha256
+    bindir = root / "bin"
+    program = bindir / name
+    outside = tmp_path / "outside"
+    if state == "linked root":
+        root.parent.mkdir(parents=True)
+        (outside / "bin").mkdir(parents=True)
+        root.symlink_to(outside, target_is_directory=True)
+    elif state == "escaped bin":
+        root.mkdir(parents=True)
+        outside.mkdir()
+        bindir.symlink_to(outside, target_is_directory=True)
+    elif state == "missing bin":
+        root.mkdir(parents=True)
+    else:
+        bindir.mkdir(parents=True)
+        if state == "directory":
+            program.mkdir(mode=0o755)
+        else:
+            program.write_text("#!/bin/sh\nexit 0\n")
+            program.chmod(0o644)
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.cached(lock, name, cache)
+    if state in ("missing bin", "linked root"):
+        assert str(raised.value) == f"{name}: locked tool is not installed; run buildlib tools install"
+    else:
+        problem = (f"program directory {bindir} escapes {root}" if state == "escaped bin"
+                   else f"executable {program} is missing or not executable")
+        assert str(raised.value) == (
+            f"{name}: locked {problem}; remove '{root}' and run buildlib tools install {name} "
+            f"--lock {lock.path} --cache '{cache}'"
+        )
+
+
 def test_install_kache_rejects_an_archive_without_its_binary(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     tag = "release-kache"
@@ -465,6 +523,84 @@ def test_install_cache_hit_makes_no_network_request(github: FakeGitHub, tmp_path
     second = tools.install(path, "rg", cache, target=triple)
     assert second == first
     assert github.requests == []
+
+
+def application_imports(trace: str) -> set[str]:
+    imported: set[str] = set()
+    mutmut_depth: int | None = None
+    for line in reversed(trace.splitlines()):
+        if not line.startswith("import time:") or "|" not in line:
+            continue
+        timing, _, field = line.split("|", 2)
+        module = field.lstrip()
+        depth = len(field) - len(module)
+        instrumented = module == "mutmut" or module.startswith("mutmut.")
+        if timing.removeprefix("import time:").strip() == "cached":
+            if mutmut_depth is None and not instrumented:
+                imported.add(module)
+            continue
+        if mutmut_depth is not None and depth <= mutmut_depth:
+            mutmut_depth = None
+        if instrumented:
+            if mutmut_depth is None:
+                mutmut_depth = depth
+        elif mutmut_depth is None:
+            imported.add(module)
+    return imported
+
+
+def test_application_imports_exclude_only_instrumentation_dependencies() -> None:
+    trace = (
+        "import time:       10 |         10 |       tempfile\n"
+        "import time: cached    | cached     | importlib.metadata\n"
+        "import time:       20 |         30 |     mutmut.configuration\n"
+        "import time:       30 |         60 |   mutmut\n"
+        "import time: cached    | cached     |   tempfile\n"
+        "import time:       40 |        100 | buildlib.tools\n"
+        "import time:       10 |         10 |     hashlib\n"
+        "import time:       20 |         30 |   mutmut.state\n"
+        "import time:       30 |         60 | buildlib.hashing\n"
+    )
+    assert application_imports(trace) == {"tempfile", "buildlib.tools", "buildlib.hashing"}
+
+
+def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = targets.native_target().triple
+    archive = flat_archive("rg", triple)
+    entry = lock_for("rg", "t1", triple, archive)
+    pin = entry.asset_for(triple)
+    github.add_release(entry.repository, entry.tag, "SHA256SUMS", {pin.name: archive})
+    lock = write_lock(tmp_path, entry)
+    cache_home = tmp_path / "cache"
+    bindir = tools.install(lock, "rg", cache_home / "laputa-tools")
+    (tmp_path / "buildlib.toml").write_text(
+        '[project]\ntools = ["rg"]\n[profiles.test]\nchecks = ["rg"]\n[checks.rg]\ncommand = ["rg"]\n'
+    )
+    env = os.environ | {
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+        "XDG_CACHE_HOME": str(cache_home),
+        "PATH": "/usr/bin:/bin",
+    }
+    outputs = []
+    for args in (("check", "test", "--json"), ("tools", "install", "rg", "--lock", str(lock))):
+        result = subprocess.run(
+            [sys.executable, "-X", "importtime=2", "-m", "buildlib", *args],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        imported = application_imports(result.stderr)
+        assert not imported.intersection({"urllib.request", "http.client", "ssl"})
+        assert not imported.intersection({"tarfile", "tempfile"})
+        assert "hashlib" not in imported
+        assert "urllib.parse" not in imported
+        assert "buildlib.locks" not in imported
+        assert not imported.intersection({"buildlib._atomic", "buildlib.release", "shlex"})
+        if args[0] == "tools":
+            assert not imported.intersection({"datetime", "signal"})
+        outputs.append(result.stdout)
+    report, install = outputs
+    assert json.loads(report)["results"][0]["state"] == "passed"
+    assert install.strip() == str(bindir)
 
 
 def test_install_rejects_digest_and_size_mismatch(github: FakeGitHub, tmp_path: Path) -> None:
@@ -721,6 +857,32 @@ def test_install_rejects_members_written_through_escaping_links(github: FakeGitH
     assert not list(tmp_path.rglob("evil"))
 
 
+def test_install_rolls_back_when_later_archive_member_is_unsafe(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), ("../outside", b"wrong")])
+    entry = lock_for("rg", "t1", triple, archive)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+
+    with pytest.raises(tools.ToolError, match="unsafe archive member path"):
+        tools.install(lock, "rg", cache, target=triple)
+
+    assert not tuple((cache / "rg").iterdir())
+    assert not tuple(tmp_path.rglob("outside"))
+
+
+def test_install_rejects_file_over_escaping_leaf_link(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("s", "link:."), ("a", "link:s/../outside"), ("a", b"wrong")])
+    entry = lock_for("rg", "t1", triple, archive)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    with pytest.raises(tools.ToolError, match="member path escapes the root: 'a'"):
+        tools.install(lock, "rg", tmp_path / "cache", target=triple)
+    assert not tuple(tmp_path.rglob("outside"))
+
+
 def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = tar_bytes(
@@ -734,6 +896,8 @@ def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> 
             ("sub/", None),
             ("sub/up", "link:../ok"),
             ("ok", b"target\n"),
+            ("alias", "link:ok"),
+            ("alias", b"updated\n"),
         ]
     )
     serve(github, "rg", "t1", triple, archive)
@@ -747,6 +911,8 @@ def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> 
     assert os.readlink(bindir / "dup") == "second"
     assert os.readlink(bindir / "sub" / "up") == "../ok"
     assert (bindir / "ok").is_file()
+    assert (bindir / "alias").is_symlink()
+    assert (bindir / "ok").read_bytes() == b"updated\n"
 
 
 def test_install_nested_and_out_of_order_members(github: FakeGitHub, tmp_path: Path) -> None:
@@ -1651,7 +1817,7 @@ def test_install_fetch_input_fields(
         Path(destination).write_bytes(archive)
         return Path(destination)
 
-    monkeypatch.setattr(tools.locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
     tools.install(path, "rg", tmp_path / "cache", target=triple)
     spec = tools.spec_for("rg")
     assert len(seen) == 1
@@ -1682,7 +1848,7 @@ def test_install_versioned_entry_uses_version(
         Path(destination).write_bytes(archive)
         return Path(destination)
 
-    monkeypatch.setattr(tools.locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
     tools.install(path, "cmake", tmp_path / "cache", target=triple)
     assert seen[0].version == "4.4.5"
 

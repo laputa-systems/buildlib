@@ -6,7 +6,6 @@ import json
 import os
 import re
 import stat
-import tarfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -130,28 +129,6 @@ def write_manifest(directory: Path | str, manifest: Mapping[str, Any]) -> Path:
     return path
 
 
-def _entry(path: Path, name: str, mtime: int) -> tarfile.TarInfo:
-    info = tarfile.TarInfo(name)
-    info.uid = info.gid = 0
-    info.uname = info.gname = ""
-    info.mtime = mtime
-    metadata = path.lstat()
-    if stat.S_ISDIR(metadata.st_mode):
-        info.type = tarfile.DIRTYPE
-        info.mode = 0o755
-    elif stat.S_ISLNK(metadata.st_mode):
-        info.type = tarfile.SYMTYPE
-        info.linkname = os.readlink(path)
-        info.mode = 0o777
-    elif stat.S_ISREG(metadata.st_mode):
-        info.type = tarfile.REGTYPE
-        info.size = metadata.st_size
-        info.mode = 0o755 if metadata.st_mode & 0o111 else 0o644
-    else:
-        raise ReleaseError(f"unsupported file type in archive tree: {path}")
-    return info
-
-
 def create_archive(source: Path | str, archive: Path | str, *, mtime: int, prefix: str | None = None) -> Path:
     """Create a deterministic `.tar.xz` of the tree at `source` and return its path.
 
@@ -161,6 +138,29 @@ def create_archive(source: Path | str, archive: Path | str, *, mtime: int, prefi
     `prefix`, the tree sits under that top-level directory, which gets its own entry.
     The archive is written atomically; identical trees and arguments give identical bytes.
     """
+    import tarfile
+
+    def entry(path: Path, name: str) -> tarfile.TarInfo:
+        info = tarfile.TarInfo(name)
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        info.mtime = mtime
+        metadata = path.lstat()
+        if stat.S_ISDIR(metadata.st_mode):
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+        elif stat.S_ISLNK(metadata.st_mode):
+            info.type = tarfile.SYMTYPE
+            info.linkname = os.readlink(path)
+            info.mode = 0o777
+        elif stat.S_ISREG(metadata.st_mode):
+            info.type = tarfile.REGTYPE
+            info.size = metadata.st_size
+            info.mode = 0o755 if metadata.st_mode & 0o111 else 0o644
+        else:
+            raise ReleaseError(f"unsupported file type in archive tree: {path}")
+        return info
+
     source, archive = Path(source), Path(archive)
     try:
         source_mode = source.lstat().st_mode
@@ -185,10 +185,10 @@ def create_archive(source: Path | str, archive: Path | str, *, mtime: int, prefi
         tarfile.open(fileobj=handle, mode="w:xz", format=tarfile.PAX_FORMAT, preset=_XZ_PRESET) as tar,
     ):
         if prefix is not None:
-            tar.addfile(_entry(source, prefix, mtime))
+            tar.addfile(entry(source, prefix))
         for path in members:
             relative = path.relative_to(source).as_posix()
-            info = _entry(path, relative if prefix is None else f"{prefix}/{relative}", mtime)
+            info = entry(path, relative if prefix is None else f"{prefix}/{relative}")
             if info.isreg():
                 with path.open("rb") as stream:
                     tar.addfile(info, stream)

@@ -1,0 +1,274 @@
+# Offline buildlib / mise shootout
+
+Use a native supported host, an already-installed Python 3.15+ (prefer the
+consumer-pinned python-build release), a C compiler for the child probe, and
+Linux `unshare` with user/network namespaces or macOS `sandbox-exec` with
+network denial. Don't run another benchmark or build at the same time. The
+guard must pass before any workload runs. The local host check records
+one-minute load before and after timing, compared with 0.7 per allocated CPU
+(including cgroup v2 quota on Linux). Busy-host observations are retained as
+inconclusive; missing telemetry permits exploratory observations only. An
+optional `--perf-gate /path/to/perf-gate-ready` replaces the local check (exit 0
+for valid, 75 for busy; the post-check passes `-1`). Lane failure remains
+incomplete regardless of the host result.
+
+Prepare the official standalone [mise v2026.12.2 release](https://github.com/jdx/mise/releases/tag/v2026.12.2)
+for your host before running. For Linux x86-64 glibc, for example:
+
+```sh
+mkdir -p .work/tmp .work/shootout-tools
+TMPDIR="$PWD/.work/tmp" gh release download v2026.12.2 -R jdx/mise \
+  -p mise-v2026.12.2-linux-x64 -D .work/shootout-tools
+chmod +x .work/shootout-tools/mise-v2026.12.2-linux-x64
+```
+
+Use the matching `linux-arm64`, `linux-x64-musl`, `linux-arm64-musl`, or
+`macos-arm64` asset on other supported hosts. The driver checks the official
+release asset SHA-256 against its pinned digest and records mise's source
+revision. Set `PYTHON` to the exact interpreter you want to measure, and
+describe its build and the host (including virtualization and emulation):
+
+```sh
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="\
+  --mise .work/shootout-tools/mise-v2026.12.2-linux-x64 \
+  --python-provenance 'CPython 3.15.x from <release or distribution>' \
+  --host-details 'Linux x86-64 glibc, native hardware, no emulation'"
+```
+
+List the registry with `make shootout-list`. The default selection is the
+original nine workloads. Pass comma-separated names or areas (`readiness`
+and `install`), and optionally repeat `--skip NAME=REASON`. Add `--dry-run`
+to print the selected plan without creating fixtures. `make shootout-check`
+or `--controls-only` runs correctness controls without timing.
+`--tier change` takes three warmup and three measured blocks (exploratory);
+the default `--tier scenario` takes three warmup and 30 measured blocks.
+`--tier edit` runs only controls; for the Edit harness suite use
+`python -m pytest -q tests/test_shootout.py`. Full requires explicit selection;
+R0 has only the original standard-scale workloads, not the later Full sweeps.
+
+To exercise baseline and candidate together on Linux x86-64, with Python
+3.15 on PATH and the pinned mise downloaded above:
+
+```sh
+git worktree add --detach .work/reference ae84ddfc6d3fc8fa814b3ac1e94f72b81bcce6e4^
+export TMPDIR="$PWD/.work/tmp"
+args="--mise .work/shootout-tools/mise-v2026.12.2-linux-x64 --python-provenance CPython-3.15 --host-details Linux-x86_64-glibc --baseline-source .work/reference --source . --workloads ready-one,local-fixture-install-tiny"
+make shootout-check SHOOTOUT_ARGS="$args"
+make shootout SHOOTOUT_ARGS="$args --tier change"
+```
+
+Set provenance and host details to match the interpreter and machine used.
+With `--baseline-source`, `--source` is the candidate (defaults to this checkout).
+The harness and interpreter stay fixed, and both revisions use separate project
+and install state. Identical runtime trees require `--allow-aa` and remain
+exploratory. The summary retains the baseline comparison and adds
+`candidate_vs_mise` for each timed workload.
+`--cc /path/to/clang` selects the compiler. Neither the Make target nor the
+driver acquires dependencies. The driver verifies the network guard against
+a known-reachable parent canary before launching any workload.
+
+Each run writes a new `.work/shootout-*` directory with fixture/config files,
+`provenance.json`, `controls.jsonl`, `samples.jsonl` for timed runs, and
+`summary.json` for completed runs. Each warmup and measured observation
+records its untimed oracle result. A failed observation is retained and
+makes the workload incomplete rather than being rerun. Ctrl-C stops
+the active lane and cleans up owned fixture processes; completed observations
+remain and reruns use fresh workspaces.
+
+The matrix and guardrails are in the [roadmap](../docs/roadmap.md). The
+readiness score uses the same `/bin/sh -c` plus native child on both sides;
+the buildlib direct argv lane is shown separately in the JSON. Negative graph
+and install cases aren't timed. Both installers reject the unsafe traversal
+member and both enforce pinned size and checksum; on the truncated fixture,
+buildlib reports size first and mise reports checksum first. Buildlib's
+resource lock is a correctness-only control, not a mise comparison.
+
+Installation cache hits reuse a validated installation even with the archive
+absent. Local fixture installation measures a real install with an empty
+application cache but a warm OS page cache; the benchmark-only buildlib
+transport adapter serves exactly one local artifact and retains the CLI,
+verification, extraction and publication. These are not download benchmarks.
+
+The default run keeps 30 fresh-process pairs per workload after three excluded
+warmup pairs. Raw data includes lane order, elapsed nanoseconds, process
+status and output. The summary gives median, nearest-rank p95 and median
+absolute deviation in milliseconds, median paired added milliseconds, and
+the median paired ratio of buildlib time minus bare Python startup to the
+unadjusted mise time. Each block interleaves one `python -c pass` with the same
+interpreter. The summary retains raw ratios and wall times alongside net buildlib
+times. The confidence interval uses a fixed-seed
+percentile bootstrap interval (10,000 resamples). The target is demonstrated
+only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
+inconclusive. A small run, missing workload or failed control cannot qualify.
+
+## Retain and replay results
+
+The [frozen registry and evidence index](results/README.md) identifies the
+original and expanded VM comparisons and all unavailable native rows. Replay a
+bundle on Python 3.15+ without mise, a compiler, a network namespace, or any
+workload process:
+
+```sh
+make shootout SHOOTOUT_ARGS='--summarize benchmarks/results/original-r5-vm'
+```
+
+The replay checks the bundle's SHA-256 inventory and recomputes the saved
+summary from the ordered logs. An incomplete result or a replay mismatch exits
+nonzero; a valid timing target miss does not. To retain a new run, use
+`python3.15 benchmarks/evidence.py .work/shootout-RUN benchmarks/results/RUN`
+and replay it before publication. The normal CI smoke selects a small lock
+and warm fetch under the same guard, without downloading mise or timing rows.
+
+For a repeatable paired run, prepare a reference checkout at the exact
+runtime commit you want to compare and provision the pinned mise and Python
+outside the guard. Use a controlled host and an explicit row selection:
+
+```sh
+mkdir -p .work/tmp
+TMPDIR="$PWD/.work/tmp" make shootout PYTHON=/path/to/python3.15 \
+  SHOOTOUT_ARGS='--baseline-source .work/reference --source . --mise /path/to/pinned/mise --workloads ready-one,lock-scale --tier scenario --python-provenance pinned-CPython-3.15 --host-details controlled-native-host'
+```
+
+## Attribution runs
+
+### Repeated preparation
+
+`--workloads prepare-repeat` selects the 12 buildlib-only preparation rows
+(six initial states, each run as an in-process four-pass loop and a session
+of four fresh processes). For example, from the R1 branch with Python 3.15
+installed:
+
+```sh
+mkdir -p .work/tmp
+git worktree add --detach .work/prepare-reference 003cc8f76dacee9b6cce1c222c94dce0b663db0b
+export TMPDIR="$PWD/.work/tmp"
+args="--python-provenance CPython-3.15 --host-details Linux-x86_64-glibc --baseline-source .work/prepare-reference --source . --workloads prepare-repeat"
+make shootout-check SHOOTOUT_ARGS="$args"
+make shootout SHOOTOUT_ARGS="$args --tier change"
+```
+
+These rows require a compiler for the native executable fixture, but not mise.
+They report the full elapsed time and a paired candidate/baseline ratio without
+a mise target or startup subtraction. The host guard still applies. Each pass
+reloads both locks and writes a numbered receipt. The driver validates receipts,
+all source and installed bytes, modes, link targets, and untouched cache
+identities after the timer stops. Separate instrumented controls in
+`controls.jsonl` report per-pass transport, source verification, lock loading,
+extraction, and installed-tool validation. Their per-operation times and total
+pass time are attribution only. The fixture manifest contains pinned input and
+tool payload identities; its digest is in `provenance.json`. Edit tests use
+reduced payloads with the same states and topology.
+
+### Release artifacts
+
+`--workloads release-tree,release-assembly` selects the buildlib-only release
+rows. Tree rows pack 32 or 2,048 files in neutral and application-bundle layouts
+with 16 MiB of payload; assembly stages ten archives and ten manifests from
+separate input directories. Both commands write and verify `SHA256SUMS`.
+Validation checks every tree archive member, the manifest, and checksum coverage;
+assembly validates all staged bytes. Tree controls exercise extraction, mutations
+and byte-identical repacking, with separate phase timings. Results retain
+compressed archive bytes and peak driver RSS.
+
+### Binary inspection
+
+`--workloads binary-tree` scans a 15 MiB distribution fixture, compares
+discovery and inspection of 128 ELF and 128 Mach-O images, and checks every
+normalization digest against the generator's independent allowed byte ranges.
+Edit uses 64 regular files; Change and Scenario use the full 1,024. Nothing
+from the generated images is executed. Native macOS signing is recorded as
+a separate control; other hosts record it as unavailable.
+
+### Source and install states
+
+`--workloads lock-scale,fetch-state,install-layouts` selects 15 buildlib-only
+rows. Lock-scale loads the full catalog and checks the selected closure and
+64 lookup results. Fetch-state resets 24 pinned destinations for every sample
+and uses local files or local failures for the two declared HTTPS mirrors.
+Separate controls report the exact request order, transferred and verified
+bytes, and rejection without partial publication.
+
+Install-layouts reuses the preparation assets for cold, warm, partial, changed
+pin, and installed-tool readiness cases; a separate row verifies the two-asset
+kache cache identity. These aren't mise comparisons: its native install-hit
+contract does not validate the same required executable state as buildlib's
+cached readiness path, and the kache merge has no equivalent. The post-sample
+oracle, not the timed install fast path, verifies complete payloads and retained
+publication identities. Use `--baseline-source` and `--source`; Edit runs
+controls with smaller fetch and tool payloads, and Change uses full payloads.
+
+### Matched readiness diagnostics
+
+`--workloads ready-layered,ready-closure,native-evidence` selects the expanded
+readiness rows. Use `--mise PATH` for the two 48-node matched graphs (jobs 1
+and 4). Their headline score uses raw elapsed time, with Python startup reported
+separately. The closure and native evidence rows require `--baseline-source`
+and `--source` and do not compare with mise. The closure selects 48 out of 256
+checks and uses a locked tool ahead of an inherited PATH decoy. Native rows
+exercise 1 KiB and 48 KiB records. Controls record observed child concurrency,
+exact prerequisite and failure propagation, and rejected native outputs.
+
+Use a completed run's `provenance.json` to replay the same `argv`, `cwd`, and
+`environment` from `commands`. Keep the recorded source checkout and prepared
+workspace available. Run these diagnostics on warm prepared lanes separately
+from the headline timing, under an independently verified OS network guard:
+
+- For interpreter startup, use the `ready-one` buildlib lane's interpreter,
+  working directory, and environment, and launch `python -c pass` with
+  the same three warmups, 30 samples, and pre/post host-load checks.
+- For the same lane, insert `-X importtime` after the interpreter and save
+  stderr. Run it again with `-m cProfile -o <absolute-path>` after the
+  interpreter; read that profile by cumulative time with `pstats`.
+- On Linux, prefix the recorded command with
+  `strace -f -c -e trace=%process,%file --` to count process and file calls.
+  Compare counts, not strace timings. An `execve` count includes the original
+  CLI and any shell `exec`, not just newly created processes.
+
+These diagnostics explain costs but do not change the headline medians.
+
+## P2 baseline: Linux x86-64
+
+Buildlib source `c70c22471657c9296b446ab34b8c7a4bca1998d7` and harness
+`6ced98d226c425e3f3a434c1e1a952bef15057ba` were both clean. The interpreter
+was the consumer-pinned python-build CPython 3.15.1 x86-64 musl release
+`release-fdb098969e501918275485685ef4298b4c9fb8e3` (ThinLTO); the competitor
+was the pinned mise v2026.12.2 linux-x64-musl binary. The Ubuntu 22.04 KVM host
+used an Intel Xeon CPU and mounted the locked Alpine 3.24.2 musl loader in a
+private namespace, without an interpreter wrapper or emulation. The shell
+and C probe used glibc: this was not a native Alpine run.
+
+The host-load checks passed before and after timing. The isolated child had
+only `lo` and could not reach the host canary (errno 101). All 44 control
+observations completed as expected. All 792 process observations succeeded,
+including 72 warmups: 30 measured blocks and 3 warmups per workload, with
+the direct argv lane included where present. The full local run is
+`.work/shootout-ykbtjyoh/`, with separate diagnostics in `attribution/`.
+
+These historical P2 results predate startup normalization. Times are median /
+p95 / MAD in ms. The ratio is the median of paired
+buildlib/mise elapsed-time ratios, with its deterministic 95% paired bootstrap
+interval. Added ms is the median paired difference. Direct argv is not scored.
+
+| Workload | Buildlib | mise | Buildlib direct | Ratio [95% CI] | Added ms |
+| --- | --- | --- | --- | --- | --- |
+| ready-one | 112.24 / 130.32 / 1.60 | 12.88 / 15.26 / 0.61 | 113.29 / 150.49 / 2.24 | 8.77 [8.56, 9.24] | 99.48 |
+| ready-chain-16 | 127.23 / 145.52 / 2.96 | 25.70 / 28.20 / 0.80 | 120.15 / 133.60 / 2.62 | 4.99 [4.89, 5.08] | 100.87 |
+| ready-independent-16-j1 | 127.04 / 140.31 / 1.70 | 25.96 / 28.50 / 0.62 | 120.12 / 130.11 / 1.58 | 4.92 [4.85, 5.06] | 101.25 |
+| ready-independent-16-j4 | 116.78 / 123.22 / 0.83 | 16.73 / 20.66 / 0.54 | 115.40 / 121.55 / 1.04 | 7.02 [6.88, 7.19] | 99.84 |
+| ready-diamond | 113.20 / 121.67 / 2.03 | 13.98 / 15.09 / 0.35 | 110.82 / 122.47 / 1.49 | 8.15 [8.03, 8.28] | 99.12 |
+| ready-installed | 110.50 / 119.95 / 1.34 | 14.01 / 15.09 / 0.34 | 111.15 / 119.13 / 2.24 | 7.95 [7.80, 8.13] | 96.58 |
+| installed-cache-hit | 107.98 / 111.45 / 1.09 | 19.46 / 20.51 / 0.30 | — | 5.53 [5.47, 5.59] | 88.42 |
+| local-fixture-install-tiny | 118.45 / 128.88 / 0.97 | 32.19 / 35.08 / 0.78 | — | 3.73 [3.65, 3.78] | 86.46 |
+| local-fixture-install-1mib | 134.52 / 148.43 / 1.45 | 44.52 / 47.84 / 0.99 | — | 3.02 [2.98, 3.07] | 89.87 |
+
+All nine workloads missed the 1.25 target. Bare interpreter startup
+(`python -c pass`) measured 12.042 / 13.395 / 0.182 ms. The separate
+`ready-one` profile recorded 107 ms cumulative in top-level import loading
+out of 114 ms profiled, 6 ms in `project.check`, and 2 ms in `run_process`.
+`-X importtime` reported 44.1 ms cumulative for `buildlib.locks` and 8.99 ms
+for `buildlib.project`. These instrumented times are not projected savings.
+
+The matched `ready-one` trace counted 974 `stat` calls and 3 `execve` calls
+for buildlib, versus 192 and 3 for mise. Direct buildlib used one fewer
+`execve` without lowering the `ready-one` median. Start P3 with the eager
+download/archive imports rather than removing the shell from the matched lane.

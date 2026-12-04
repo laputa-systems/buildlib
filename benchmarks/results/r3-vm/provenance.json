@@ -1,0 +1,1568 @@
+{
+  "buildlib": {
+    "commit": "b23023e7963c95d1b3feaedab32a49478c6b35bd",
+    "dirty": "",
+    "sha256": "e371f6798ca5b050263a9af119386ddcc900c8a4594ce35139afd8c2691e0430"
+  },
+  "harness": {
+    "commit": "ac27217343cfbc7cb9912d0523b68c35a9401ee5",
+    "dirty": "",
+    "sha256": "b0347ef72869b109df2a6e13fdf0a39de4a271fbf93a2fe4a6479ec8679b1902"
+  },
+  "candidate": {
+    "commit": "ac27217343cfbc7cb9912d0523b68c35a9401ee5",
+    "dirty": "",
+    "sha256": "87b25881cad51d1fd1b602c2a88c79b9170f7ab65a06b54fd85856cf79347738"
+  },
+  "comparison_kind": "paired",
+  "selection": {
+    "ready-layered-j1": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j1 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "ready-layered-j4": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j4 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "ready-closure-j1": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j1 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "ready-closure-j4": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j4 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "native-evidence-1k-j1": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "1k per native check, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 1024
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j1 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "native-evidence-1k-j4": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "1k per native check, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 1024
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j4 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "native-evidence-48k-j1": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "48k per native check, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 49152
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j1 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "native-evidence-48k-j4": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "48k per native check, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 49152
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j4 \u2026'",
+      "output": "samples.jsonl"
+    }
+  },
+  "skipped": {},
+  "tier": "change",
+  "free_space": {
+    "available_bytes": 115524808704,
+    "required_bytes": 8388608
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.5 ] [python-build x86_64-unknown-linux-musl: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+    "sha256": "73c65e32f9e09e9d749eef30ca708b48ebc8d19ff50db89735894f3c48e1ffa4",
+    "provenance": "python-build-3.15.1-release-fdb098969e501918275485685ef4298b4c9fb8e3"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-musl1",
+    "machine": "x86_64",
+    "libc": [
+      "musl",
+      "1"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 8\ncore id\t\t: 0\ncpu cores\t: 8\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 8,
+    "details": "Ubuntu-x86_64-KVM-private-Alpine-musl-loader"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 34773,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:34773",
+    "child_namespace": "net:[4026532301]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network unreachable"
+  },
+  "seed": 3728198,
+  "samples": 3,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/probe",
+      "/home/ubuntu/repos/buildlib/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/tiny.tar.xz",
+      "size": 3580,
+      "sha256": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+    }
+  ],
+  "readiness": {},
+  "scoring": {
+    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+    "buildlib_only": "raw candidate divided by raw buildlib"
+  },
+  "commands": {
+    "ready-layered-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib/buildlib.toml": "a7cd6153f84e5673f8c09bd3ba606dd38696afc55e53b8c645924179434e19cd"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise:/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise/mise.toml": "ce9dfd815d1b135ad54434b9549904d8d24410f07f1ef53956dfe794b5bcedbd",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate/buildlib.toml": "bf1c37fe1b3f2a8aea083f799eff5387b271513cf5205ffd6ddf86e618475848"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib/buildlib.toml": "a7cd6153f84e5673f8c09bd3ba606dd38696afc55e53b8c645924179434e19cd"
+        }
+      }
+    },
+    "ready-layered-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib/buildlib.toml": "4cc23fa0dc87b837e50c102f6e6951a40b3e969ee938aed9d5a0e7480e032f1e"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise:/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise/mise.toml": "2083c2f988620fc9f683d7bdc6f5b46032e62e51f7caacd53b4fa6a8bc74dc7e",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate/buildlib.toml": "255219f19532e2207f1b8bdf9eefbdff700a28e90753c77a47be35737b6e7248"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib/buildlib.toml": "4cc23fa0dc87b837e50c102f6e6951a40b3e969ee938aed9d5a0e7480e032f1e"
+        }
+      }
+    },
+    "ready-closure-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib/buildlib.toml": "6155bf58cebac5e46a81c3d984f80172345bafb245a6327393c047e6ca03ee3c",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate/buildlib.toml": "91f3116866a3fb3efd4d51ff86444f775574c6bf91816f5144886e733b42407c",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "ready-closure-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib/buildlib.toml": "f86d3cff7f6f3a5ad1222c0906576cdc08bf47b6ee351b4fdfb38bb6514c08f1",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate/buildlib.toml": "9de946c0849b363fcb440b00a3a78d0bfb06aeb99c9c6b2c41b53781dda7040e",
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "native-evidence-1k-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 1,
+          "bytes_per_native_check": 1024
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib/buildlib.toml": "8bc7f6e1399e589e3dd6e06d33a8d54f81ccf0decc4dedfacd3553b3b0d41d26"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 1,
+          "bytes_per_native_check": 1024
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate/buildlib.toml": "78aaa062da6ea5802cabfbbaabadac910b1e0febbcb6d71fbaa15a4ee7571241"
+        }
+      }
+    },
+    "native-evidence-1k-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 4,
+          "bytes_per_native_check": 1024
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib/buildlib.toml": "44c71f0eb45c898737be37ffc24314cbaede8425768fcf73aaf9cba5488994a3"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 4,
+          "bytes_per_native_check": 1024
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate/buildlib.toml": "67c975d76a10d043e38819c8e401fcaa181b83f259c0d5e6e665eccfa3068581"
+        }
+      }
+    },
+    "native-evidence-48k-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 1,
+          "bytes_per_native_check": 49152
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib/buildlib.toml": "01d156e56ea5e75acd1aa73ff1ba67f6b821f3f6ccd4a2734301118fc70ff933"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 1,
+          "bytes_per_native_check": 49152
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate/buildlib.toml": "2404135ff65993bf7951bc5a06cbb5e38b2f478a882c31b4fbbee23475d2717e"
+        }
+      }
+    },
+    "native-evidence-48k-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 4,
+          "bytes_per_native_check": 49152
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib/buildlib.toml": "e72fc88966b2aa473b552db74091ba1de9c74a26a9a8fbeeeef6a60e2faf91d2"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "jobs": 4,
+          "bytes_per_native_check": 49152
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate/buildlib.toml": "e088420dc1fdc3b3453c1e2ce6898537316b0f054e3c5549ca5e2ff67ff0e868"
+        }
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j1/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-layered-j4/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j1/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/ready-closure-j4/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-failed-root/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-failed-root/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-unknown-dependency/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-unknown-dependency/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-dependency-cycle/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-dependency-cycle/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-resource-exclusion/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/layered-resource-exclusion/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/changed-readiness-state/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/changed-readiness-state/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j1/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-1k-j4/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j1/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-48k-j4/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-empty/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-empty/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-malformed/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-malformed/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-wrong-operation/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-wrong-operation/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-failed/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-failed/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-skipped-only/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-skipped-only/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-over-limit/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-over-limit/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-held-open/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-vh7_58h5/native-evidence-reject-held-open/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.3623046875,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.58447265625,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "status": "valid"
+  }
+}

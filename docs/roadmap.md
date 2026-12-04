@@ -4,23 +4,104 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**Active: expand benchmark coverage and rigor before accepting further performance
-claims. Next slice: R0, then the R1 repeated-preparation pilot.** Preserve the nine
-startup/install rows; they remain required even after larger workloads are added.
+**R5: the 50-row expanded registry and replayable VM reference are frozen.**
+R0–R4 benchmark coverage is implemented in the stack through
+[PR #56](https://github.com/laputa-systems/buildlib/pull/56)
+(`5381e9a2f1a1e3620f83514ed34e1db78b378cca`); the R5 evidence lives in
+[the result index](../benchmarks/results/README.md). It identifies every
+source and harness via the bundles' recorded commits and digests. The original
+nine rows have a new 30-block comparison against `c70c224`; all nine candidates
+still miss 1.25x. The 41 expanded rows are guarded three-block VM pilots, not
+performance passes, and preserve their separate baseline/candidate and matched
+mise lanes.
 
-At planning time, main is `c70c22471657c9296b446ab34b8c7a4bca1998d7`.
-[PR #47](https://github.com/laputa-systems/buildlib/pull/47) implements P1;
-[PR #48](https://github.com/laputa-systems/buildlib/pull/48), head
-`8fae7cd0c8aad65ad7478f18880c494511d146b8`, is its stacked P2 report. Reconcile
-those in-flight changes before editing their harness; do not rebuild it or erase
-the reported baseline. Their integration/CI status must be refreshed, not assumed.
+**P3:** the [cached archive-import comparison](../benchmarks/results/README.md#p3-archive-imports-on-cached-tool-paths)
+improved installed readiness and warm cache hits against the frozen R5 runtime.
+The [single-check path](../benchmarks/results/README.md#p3-single-check-readiness)
+then reduced net `ready-one` from 52.919 to 42.905 ms.
+[Deferring hashing imports](../benchmarks/results/README.md#p3-hashing-imports-on-cached-tool-paths)
+reduced net installed readiness from 67.288 to 55.775 ms and the cache hit
+from 54.445 to 45.220 ms. The [URL-import follow-up](../benchmarks/results/README.md#p3-url-imports-on-cached-tool-paths)
+reduced the two selected rows to 50.857 and 38.462 ms net, respectively.
+The [full stack comparison against frozen R5](../benchmarks/results/README.md#p3-stack-against-frozen-r5)
+showed improvements on single readiness, installed readiness, and the warm
+cache hit; all nine original rows still missed 1.25×.
+The [bare-cache follow-up](../benchmarks/results/README.md#p3-atomic-write-and-diagnostic-imports-on-bare-cache-hits)
+improved only the cache hit, to 1.622× mise net of startup in that selected run.
 
-That report records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
+The merged P3 stack through [PR #71](https://github.com/laputa-systems/buildlib/pull/71)
+is on main at `ce510d2`. [Round 2](../benchmarks/results/README.md#p3-round-2-deferred-source-lock-imports-and-serial-readiness)
+reduced parser construction, deferred source-lock imports on cached paths, and
+ran serial graphs inline (#66–#68). [Round 3](../benchmarks/results/README.md#p3-round-3-one-pass-tool-archive-extraction)
+made verified extraction one pass (#69); the 1 MiB install improved from
+108.060 to 103.637 ms net in the full matrix. [Round 4](../benchmarks/results/README.md#p3-round-4-parallel-readiness-and-tools-cli-imports)
+removed executor startup from parallel readiness and deferred readiness-only
+CLI imports on tools commands (#70–#71). Its full comparison improved the
+four-job independent graph (59.261 → 51.049 ms), diamond (57.106 → 49.540 ms),
+and the warm cache hit (34.246 → 33.541 ms); the 120-block repeat did not
+reproduce the earlier single-check regression.
+
+The [120-block Round 5 comparison](../benchmarks/results/p3-round5-common-vm/)
+gives the latest matched VM results for merged main. Ratios are medians of
+paired buildlib times net of Python startup divided by mise wall times.
+
+| Workload | Main net (ms) | Main / mise net |
+| --- | ---: | ---: |
+| `ready-one` | 43.204 | 3.223× |
+| `ready-chain-16` | 58.327 | 2.239× |
+| `ready-independent-16-j1` | 59.286 | 2.162× |
+| `ready-independent-16-j4` | 51.953 | 2.856× |
+| `ready-diamond` | 49.547 | 3.102× |
+| `ready-installed` | 47.255 | 3.009× |
+| `installed-cache-hit` | 33.534 | 1.642× |
+| `local-fixture-install-tiny` | 89.265 | 2.600× |
+| `local-fixture-install-1mib` | 105.622 | 2.157× |
+
+All nine still miss 1.25×. The [Round 5 profile](../benchmarks/results/README.md#p3-round-5-readiness-startup)
+found about 17 ms in CLI module loading, 11 ms importing the project module,
+and 5 ms constructing the parser on both readiness rows. Project parsing
+took about 1 ms, and child supervision about 1.2 ms. Installed readiness
+added about 4 ms importing the tool module; lock loading and the cache check
+together took under 0.4 ms. Child execution and parsing alone cannot explain
+the readiness gap; fresh imports and module initialization are larger costs.
+Cold installs also incur verified download and archive decompression and
+extraction. Restricting CLI subparser construction further improved none of
+the nine rows conclusively, and deferring the DAG typing import did not
+remove it from startup. No Round 5 runtime change qualified; the measured
+startup opportunities tested on this VM are exhausted.
+
+**Next:** track native qualification under P4. All 50 rows are explicitly
+unavailable for native Linux x86-64 musl, Linux arm64 musl, and macOS arm64
+in this collection. The VM measurements do not substitute for them. The
+normal CI smoke runs offline correctness controls without comparing elapsed
+time.
+
+The [P2 baseline and attribution](../benchmarks/README.md#p2-baseline-linux-x86-64)
+records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
 using CPython 3.15.1/mise musl binaries with a separately supplied musl loader.
 All nine common rows miss 1.25x (median paired ratios 3.02x–8.77x); `ready-one`
-is 112.24 ms versus 12.88 ms. These are reported observations, not new measurements
-or native Alpine qualification. Its raw `.work/` run is not durable evidence yet.
-The expanded rows have no baseline and cannot be called passing.
+is 112.24 ms versus 12.88 ms. Bare Python startup was 12.04 ms median.
+These are historical VM observations, not native Alpine qualification.
+The original [P2 raw bundle](../benchmarks/results/p2-vm/) is now retained
+and replays its raw-scored summary; it predates R0 sample admission.
+
+The first P3 import experiment predates R0. On the same VM, deferring project
+and tool imports reduced the single-check median from 113.66 to 67.36 ms
+(mise: 13.14 ms); installed-tool readiness showed no clear change. The
+nine-row comparison does not qualify the expanded campaign.
+
+The second import experiment deferred HTTP/TLS imports. Installed readiness
+fell from 120.06 to 91.04 ms and the install cache hit from 96.95 to 71.42 ms.
+A separate guarded 30-block diagnostic found 12.26 ms median bare Python
+startup versus 11.09 ms for mise's single check, leaving 1.55 ms of median
+paired headroom against the unadjusted 1.25x budget. That VM diagnostic is
+not a bound on native performance.
+
+A guarded nine-row VM comparison before R0's sample-admission work missed
+1.25x even after normalization. Median paired candidate ratios ranged from
+2.39x to 5.05x; the 1 MiB local install was 145.40 ms raw, 126.40 ms net, and
+52.20 ms for mise. These are reported observations from the old matrix,
+not R0/R5 evidence or native qualification.
 
 R0–R5 make the benchmark requirements of BLIB-6, BLIB-7, BLIB-8, and BLIB-9
 **immediate campaign work**. Their [backlog records](../TODO.md) remain open until
@@ -37,6 +118,9 @@ next slice, and unavailable proof as work lands.
 - **Prescribed:** retain the 1.25x mise target only for equivalent operations.
   Buildlib-specific workflows compare baseline/candidate; their completion is not
   a mise win. Keep all existing error, integrity, containment, and cleanup behavior.
+- **Owner decision (Joshua, 2026-12-03):** exclude paired bare Python startup
+  from the matched buildlib/mise score, while retaining raw latency and ratios.
+  R0 owns this scoring change. Do not adjust mise's measured time.
 - **Prescribed:** build realistic metadata, file layouts, sharing, and state
   transitions with bounded payloads. Do not add compilers, a generic incremental
   build engine, a dependency registry, production test switches, or sleeps to make
@@ -68,16 +152,17 @@ Make buildlib's common operations at least **80% as fast as mise**, while retain
 Python and its current public behavior. For the same workload:
 
 ```text
-relative speed = mise elapsed time / buildlib elapsed time
-target: relative speed >= 0.80
-equivalently: buildlib elapsed time / mise elapsed time <= 1.25
+buildlib net time = raw buildlib elapsed time - paired bare Python startup
+normalized ratio = buildlib net time / raw mise elapsed time
+target: normalized ratio <= 1.25 (at least 80% relative speed)
 ```
 
-This is a per-workload target, with absolute milliseconds reported alongside it.
+This is a per-workload target, with raw and net milliseconds and raw ratios
+reported alongside it.
 Do not reinterpret it as buildlib taking 80% of mise's time. An aggregate cannot
 hide a missed common-operation target. A result whose uncertainty straddles the
-threshold is inconclusive. A startup-limited miss remains a miss; any alternative
-absolute-latency objective needs a separately recorded owner decision.
+threshold is inconclusive. The adjustment does not change the latency a user
+experiences.
 
 Measure fresh CLI processes, configuration and environment resolution, installed
 tool handling, dependency execution, and verified local artifact installation.
@@ -132,6 +217,9 @@ detailed validators run on separate controls. Close this gap before adding rows:
 3. Add `--baseline-source` alongside existing `--source` (candidate). Interleave
    baseline/candidate/mise within each fixed-seed randomized block; omit mise only
    on explicitly buildlib-only rows. Natural direct-argv remains a separate lane.
+   For matched rows, interleave bare `python -c pass` with the same interpreter
+   and startup flags in every block. Subtract it from each buildlib observation
+   in that block before computing the ratio and interval. Record raw ratios too.
    Record each revision, dirty digest, actual imported `buildlib` path, interpreter,
    command, fixture/state identity, and lane order. Refuse accidental same-tree,
    wrong-import, or missing-lane comparisons; allow an explicitly labelled A/A
@@ -567,10 +655,11 @@ fixture/config hashes, jobs, seeds, samples, warmups, cache state, and network g
 Keep raw machine-readable observations and a concise readable comparison. Record
 any virtualized host, alternate loader, emulation, or interpreter difference.
 
-Measure `python -c pass` separately to expose interpreter startup. Use
-`-X importtime`, targeted profiling, and subprocess/filesystem counts in separate
-diagnostic runs. Do not subtract startup from buildlib's headline time or benchmark
-an instrumented competitor against an uninstrumented one.
+Keep a separate startup diagnostic for attribution. The historical P2 baseline
+was scored on raw wall time; R0 normalizes matched ratios as described above.
+Use `-X importtime`, targeted profiling, and subprocess/filesystem counts in
+separate diagnostic runs. Do not benchmark an instrumented competitor against
+an uninstrumented one.
 
 ### P3: optimize the measured costs
 
@@ -637,4 +726,3 @@ only parser/normalization behavior. Full larger-scale sweeps remain manual-only.
 - [Pinned project diagnostics](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/docs/configuration/project-diagnostics.md)
 - [Pinned local-file HTTP backend](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/docs/dev-tools/backends/http.md)
 - [Pinned mise settings](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/settings.toml)
-

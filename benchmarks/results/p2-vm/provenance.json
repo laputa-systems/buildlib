@@ -1,0 +1,1016 @@
+{
+  "buildlib": {
+    "commit": "c70c22471657c9296b446ab34b8c7a4bca1998d7",
+    "dirty": "",
+    "sha256": "37b36f467a09b415f222608edeb1d6009f639a8b3ee0f9980a2288ab38cfe772"
+  },
+  "harness": {
+    "commit": "6ced98d226c425e3f3a434c1e1a952bef15057ba",
+    "dirty": "",
+    "sha256": "1313881fde501348eeb04fdd6af6025603e0a7912c724268abf8f0dd9372957b"
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.5 ] [python-build x86_64-unknown-linux-musl: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+    "sha256": "73c65e32f9e09e9d749eef30ca708b48ebc8d19ff50db89735894f3c48e1ffa4",
+    "provenance": "laputa-systems/python-build CPython 3.15.1 ThinLTO release-fdb098969e501918275485685ef4298b4c9fb8e3; archive sha256 ee00f50524ab7550bc5eff87a1516a47d54356a88485db766a5ffa008e6a3758; matched Alpine 3.24.2 musl 1.2.6-r3 loader sha256 38d022ce7425ff105ccfb53598f606e6e5f5f0a34bfbc793d65e6f34c9d72806"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-musl1",
+    "machine": "x86_64",
+    "libc": [
+      "musl",
+      "1"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 8\ncore id\t\t: 0\ncpu cores\t: 8\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "details": "Ubuntu 22.04 x86-64 KVM VM, no emulation; native PT_INTERP from a private /usr/lib overlay of the locked Alpine image; glibc probe and /bin/sh; no loader wrapper"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 45601,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:45601",
+    "child_namespace": "net:[4026532301]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network unreachable"
+  },
+  "seed": 3728198,
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/probe",
+      "/home/ubuntu/repos/buildlib/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ab5e51496707baa10ef23db6152c84b916cf777869c613dfd8865f5ebb38bbb0"
+  },
+  "fixtures": [
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/tiny.tar.xz",
+      "size": 2760,
+      "sha256": "226df13ed30e0f4d0b2e20d530021a9f33e07f0b4c4fc17de0465fa3ee2efd35"
+    },
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/1mib.tar.xz",
+      "size": 1054080,
+      "sha256": "5893074f7875f69c3bce80efb9910902a7dbf781a7ac12ecb10deb428139e6e0"
+    },
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/invalid.tar.xz",
+      "size": 2808,
+      "sha256": "8485df104bf5e0c3417388f5914915bd17e358ed333ccbbc334628f518e58c1c"
+    }
+  ],
+  "readiness": {
+    "ready-one": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-chain-16": {
+      "nodes": {
+        "n00": [],
+        "n01": [
+          "n00"
+        ],
+        "n02": [
+          "n01"
+        ],
+        "n03": [
+          "n02"
+        ],
+        "n04": [
+          "n03"
+        ],
+        "n05": [
+          "n04"
+        ],
+        "n06": [
+          "n05"
+        ],
+        "n07": [
+          "n06"
+        ],
+        "n08": [
+          "n07"
+        ],
+        "n09": [
+          "n08"
+        ],
+        "n10": [
+          "n09"
+        ],
+        "n11": [
+          "n10"
+        ],
+        "n12": [
+          "n11"
+        ],
+        "n13": [
+          "n12"
+        ],
+        "n14": [
+          "n13"
+        ],
+        "n15": [
+          "n14"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j1": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 1,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j4": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-diamond": {
+      "nodes": {
+        "root": [],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "join": [
+          "left",
+          "right"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-installed": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    }
+  },
+  "commands": {
+    "ready-one": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib/buildlib.toml": "1d03688812a6d0ddf9f5674a4b94b74877095e9a874248b3fa5b61410c41eff2"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise/mise.toml": "401ec458dccc5d57bb5da375dd045c5fea58398bbde15c0f7ead6486756177cb",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct/buildlib.toml": "74e59c19dbd896c23d10168dae0f2a530ee88109673c15c1e4962b362841826b"
+        }
+      }
+    },
+    "ready-chain-16": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib/buildlib.toml": "a4a82f3fb83a79256f3c24ae9c6b9871880b9a94e859a7b6b478178bb56c5eda"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise/mise.toml": "6ddb09fec23863eebffd4238c457524b267c39985723e8c26797de22ff6d7e0f",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct/buildlib.toml": "ca78508227fb691bf18412a5a70af5a88b2b1f17444f6f95b7dd28cd27fdb569"
+        }
+      }
+    },
+    "ready-independent-16-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib/buildlib.toml": "4093561edb7ad6568a8efbb933729b125f7cc802b2ee2261fb0fc7ebc032764b"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise/mise.toml": "2d7d2bd4054dfec5d6eafe522e96915687f8f0420a409872dff0db8442bb3a0c",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j1/buildlib-direct/buildlib.toml": "7f46e6415eb51c94298ff3b1497e8312bb3658b8001792867720855afe968002"
+        }
+      }
+    },
+    "ready-independent-16-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib/buildlib.toml": "5d3a8a5279d9305592bc6f4ce078c0bfb967b5ab1de5c68608d8ade10dd182b9"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise/mise.toml": "3b78fdeabb53dbd4b2ebeb3ab54699919aa0093552b27740da7fc23f8a8be1e6",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct/buildlib.toml": "ce001062a28ab9e6e6107e189bc29e714b9ae8bc31983f1aae814b8e117bf5b6"
+        }
+      }
+    },
+    "ready-diamond": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib/buildlib.toml": "d8ef157fe84ef4a9eefaf5b912fd1dba5010fb8deb8342bd2bcbe90c70c37b62"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise/mise.toml": "f2e2096e7ba42a29ac77f257abbf02c37ac843835190c59b2f05a98b53fc404f",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-diamond/buildlib-direct/buildlib.toml": "4dd72a3e6d1f5aa619307f44c3c6ca5cc9a1518a3f8a3ea61a16fded0d82e0bc"
+        }
+      }
+    },
+    "ready-installed": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib/tools.lock.json": "d42743783a7950fa884bde4b8895bf2e91a387d073989f59b02a828d001a81fb"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise/mise.toml": "9143280b6281ed5161c2ccc4100ca396dd8b4b6b817e4d3393a7313c39420b79",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct/buildlib.toml": "e32eae17492a00b0fe2e757653b770714449bf1e87ff6c118d00fded59e753ad",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct/tools.lock.json": "d42743783a7950fa884bde4b8895bf2e91a387d073989f59b02a828d001a81fb"
+        }
+      }
+    },
+    "installed-cache-hit": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib/tools.lock.json": "d42743783a7950fa884bde4b8895bf2e91a387d073989f59b02a828d001a81fb"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise/mise.toml": "5fe11037cc324e4bbd8c362307dcfc1c3a7edb01518dedb3dc62d83f77d5664c",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "local-fixture-install-tiny": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/tiny.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/buildlib/tools.lock.json": "d42743783a7950fa884bde4b8895bf2e91a387d073989f59b02a828d001a81fb"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "empty application install",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise/mise.toml": "5fe11037cc324e4bbd8c362307dcfc1c3a7edb01518dedb3dc62d83f77d5664c",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-tiny/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "local-fixture-install-1mib": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/1mib.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p2-source/src",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/buildlib/tools.lock.json": "31d06c84e0a5d8807340bff62ccd4912b14b71f2c3f13a02325bb7bc645affde"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "empty application install",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise/mise.toml": "fa28ab3e2b726e3cb8b02e5e7addfde875af8e7656ce1cca1cfdf2d5190d0613",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/local-fixture-install-1mib/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  }
+}

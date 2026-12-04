@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import TypeGuard
 
@@ -11,6 +10,8 @@ _CHUNK = 1 << 20
 
 def digest_file(path: Path) -> tuple[str, int]:
     """Return the lowercase hex SHA-256 and byte size of a file."""
+    import hashlib
+
     digest = hashlib.sha256()
     size = 0
     with Path(path).open("rb") as handle:

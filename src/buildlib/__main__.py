@@ -9,12 +9,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import signal
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
-from . import dag, locks, project, targets, tools
+from . import targets
 
 
 def _default_cache() -> Path:
@@ -52,36 +50,40 @@ class CommandParser(argparse.ArgumentParser):
 
 
 
-def _parser() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
+def _parser(argv: list[str]) -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     parser = CommandParser(
         prog="buildlib",
         description="Shared helpers for the laputa-systems build repositories. Ctrl-C stops checks and exits by signal (130 in a shell); a second signal forces exit.",
     )
     subcommands = parser.add_subparsers(dest="command", metavar="COMMAND")
     tool_parser = subcommands.add_parser("tools", help="install owned tools from pinned releases")
-    actions = tool_parser.add_subparsers(dest="action", metavar="ACTION")
-
-    lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release", epilog="Example: buildlib tools lock gluon --tag release-example")
-    lock.add_argument("tool", help="tool name from the buildlib tool table")
-    lock.add_argument("--tag", required=True, help="release tag to lock, e.g. release-<sha>")
-    lock.add_argument("--lock", default="tools.lock.json", help="lock file path (default: tools.lock.json)")
-
-    install = actions.add_parser("install", help="install tools and print one bin directory per tool", epilog="Example: buildlib tools install gluon --lock tools.lock.json")
-    install.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
-    install.add_argument("--lock", required=True, help="tools.lock.json path")
-    install.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
-    install.add_argument("--target", help="target triple (default: this host)")
-
-    key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries", epilog="Example: buildlib tools cache-key gluon --lock tools.lock.json")
-    key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
-    key.add_argument("--lock", required=True, help="tools.lock.json path")
-    key.add_argument("--target", help="target triple (default: this host)")
     check = subcommands.add_parser("check", help="check project readiness", epilog="Example: buildlib check dev --json")
-    check.add_argument("profile", help="readiness profile")
-    check.add_argument("--json", action="store_true", required=True, help="emit a JSON report")
     execute = subcommands.add_parser("exec", help="execute after readiness checks", epilog="Example: buildlib exec --require dev -- make test")
-    execute.add_argument("--require", required=True, dest="profile", help="required readiness profile")
-    execute.add_argument("argv", nargs=argparse.REMAINDER, help="command after --")
+    command = argv[0] if argv else None
+    if command not in ("tools", "exec"):
+        check.add_argument("profile", help="readiness profile")
+        check.add_argument("--json", action="store_true", required=True, help="emit a JSON report")
+    if command not in ("tools", "check"):
+        execute.add_argument("--require", required=True, dest="profile", help="required readiness profile")
+        execute.add_argument("argv", nargs=argparse.REMAINDER, help="command after --")
+    if command not in ("check", "exec"):
+        actions = tool_parser.add_subparsers(dest="action", metavar="ACTION")
+
+        lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release", epilog="Example: buildlib tools lock gluon --tag release-example")
+        lock.add_argument("tool", help="tool name from the buildlib tool table")
+        lock.add_argument("--tag", required=True, help="release tag to lock, e.g. release-<sha>")
+        lock.add_argument("--lock", default="tools.lock.json", help="lock file path (default: tools.lock.json)")
+
+        install = actions.add_parser("install", help="install tools and print one bin directory per tool", epilog="Example: buildlib tools install gluon --lock tools.lock.json")
+        install.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        install.add_argument("--lock", required=True, help="tools.lock.json path")
+        install.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
+        install.add_argument("--target", help="target triple (default: this host)")
+
+        key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries", epilog="Example: buildlib tools cache-key gluon --lock tools.lock.json")
+        key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        key.add_argument("--lock", required=True, help="tools.lock.json path")
+        key.add_argument("--target", help="target triple (default: this host)")
     return parser, tool_parser
 
 
@@ -89,9 +91,35 @@ def _target_arg(value: str | None) -> str | targets.Target | None:
     return None if value is None else targets.target_for_triple(value)
 
 
+def _run_tools(args: argparse.Namespace) -> None:
+    from . import tools
+
+    if args.action == "lock":
+        entry = tools.lock_entry(args.tool, args.tag)
+        tools.write_lock(args.lock, entry)
+        print(f"locked {entry.tool} {entry.tag} -> {args.lock}")
+    elif args.action == "install":
+        lock = tools.load_lock(args.lock)
+        cache = Path(args.cache) if args.cache else _default_cache()
+        target = _target_arg(args.target)
+        for tool in args.tools:
+            print(tools.install(lock, tool, cache, target=target))
+    elif args.action == "cache-key":
+        target = _target_arg(args.target)
+        print(tools.cache_key(args.lock, args.tools, target=target))
+
+
+def _command_errors() -> tuple[type[Exception], ...]:
+    from . import dag, locks, project, tools
+
+    return (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError,
+            project.ProjectError, dag.GraphError, OSError)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI; return the process exit code."""
-    parser, tool_parser = _parser()
+    argv = sys.argv[1:] if argv is None else argv
+    parser, tool_parser = _parser(argv)
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
@@ -101,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         if args.command in ("check", "exec"):
+            import signal
+
+            from . import project
+
             root = Path.cwd().resolve()
             if args.command == "exec" and (not args.argv or args.argv[0] != "--" or len(args.argv) < 2):
                 raise project.ProjectError("exec requires -- followed by a command")
@@ -128,21 +160,14 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             if args.command == "exec":
                 os.execvpe(args.argv[1], args.argv[1:], env)
-        elif args.action == "lock":
-            entry = tools.lock_entry(args.tool, args.tag)
-            tools.write_lock(args.lock, entry)
-            print(f"locked {entry.tool} {entry.tag} -> {args.lock}")
-        elif args.action == "install":
-            lock = tools.load_lock(args.lock)
-            cache = Path(args.cache) if args.cache else _default_cache()
-            target = _target_arg(args.target)
-            for tool in args.tools:
-                print(tools.install(lock, tool, cache, target=target))
-        elif args.action == "cache-key":
-            target = _target_arg(args.target)
-            print(tools.cache_key(args.lock, args.tools, target=target))
-    except (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError, project.ProjectError, dag.GraphError, OSError) as error:
+        else:
+            _run_tools(args)
+    except _command_errors() as error:
         if args.command == "check":
+            from datetime import UTC, datetime
+
+            from . import tools
+
             if isinstance(error, tools.ToolError):
                 cause, hint = "tool unavailable", str(error)
             elif isinstance(error, targets.UnsupportedTargetError):

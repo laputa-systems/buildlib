@@ -1,0 +1,312 @@
+{
+  "workloads": {
+    "ready-layered-j1": {
+      "median_paired_buildlib_over_mise": 2.1933478875058054,
+      "ratio_ci95": [
+        2.1706163617725016,
+        2.2976962836743953
+      ],
+      "median_paired_added_ms": 63.59274,
+      "lanes": {
+        "mise": {
+          "median_ms": 54.324151,
+          "p95_ms": 56.091802,
+          "mad_ms": 1.767651
+        },
+        "buildlib": {
+          "median_ms": 117.916891,
+          "p95_ms": 128.881925,
+          "mad_ms": 4.055243
+        },
+        "python-startup": {
+          "median_ms": 12.691292,
+          "p95_ms": 12.992106,
+          "mad_ms": 0.300814
+        },
+        "candidate": {
+          "median_ms": 116.51675,
+          "p95_ms": 119.883887,
+          "mad_ms": 1.15538
+        }
+      },
+      "target": "exploratory",
+      "raw_median_paired_buildlib_over_mise": 2.1933478875058054,
+      "raw_ratio_ci95": [
+        2.1706163617725016,
+        2.2976962836743953
+      ],
+      "normalized_buildlib_ms": {
+        "median_ms": 105.225599,
+        "p95_ms": 116.695343,
+        "mad_ms": 4.356057
+      },
+      "candidate_vs_mise": {
+        "median_paired_buildlib_over_mise": 2.206824861377033,
+        "ratio_ci95": [
+          2.056652949035226,
+          2.2444938393263203
+        ],
+        "median_paired_added_ms": 64.604489,
+        "lanes": {
+          "mise": {
+            "median_ms": 54.324151,
+            "p95_ms": 56.091802,
+            "mad_ms": 1.767651
+          },
+          "buildlib": {
+            "median_ms": 117.916891,
+            "p95_ms": 128.881925,
+            "mad_ms": 4.055243
+          },
+          "python-startup": {
+            "median_ms": 12.691292,
+            "p95_ms": 12.992106,
+            "mad_ms": 0.300814
+          },
+          "candidate": {
+            "median_ms": 116.51675,
+            "p95_ms": 119.883887,
+            "mad_ms": 1.15538
+          }
+        },
+        "target": "exploratory",
+        "raw_median_paired_buildlib_over_mise": 2.206824861377033,
+        "raw_ratio_ci95": [
+          2.056652949035226,
+          2.2444938393263203
+        ],
+        "normalized_buildlib_ms": {
+          "median_ms": 103.524644,
+          "p95_ms": 107.192595,
+          "mad_ms": 0.349856
+        }
+      }
+    },
+    "ready-layered-j4": {
+      "median_paired_buildlib_over_mise": 3.249159029734641,
+      "ratio_ci95": [
+        3.1954731719514613,
+        3.4144841906820873
+      ],
+      "median_paired_added_ms": 59.878956,
+      "lanes": {
+        "candidate": {
+          "median_ms": 84.12817,
+          "p95_ms": 85.712813,
+          "mad_ms": 0.654203
+        },
+        "mise": {
+          "median_ms": 26.618727,
+          "p95_ms": 26.62282,
+          "mad_ms": 0.004093
+        },
+        "buildlib": {
+          "median_ms": 85.059428,
+          "p95_ms": 86.501776,
+          "mad_ms": 0.164691
+        },
+        "python-startup": {
+          "median_ms": 12.195191,
+          "p95_ms": 12.252237,
+          "mad_ms": 0.057046
+        }
+      },
+      "target": "exploratory",
+      "raw_median_paired_buildlib_over_mise": 3.249159029734641,
+      "raw_ratio_ci95": [
+        3.1954731719514613,
+        3.4144841906820873
+      ],
+      "normalized_buildlib_ms": {
+        "median_ms": 72.995643,
+        "p95_ms": 74.306585,
+        "mad_ms": 0.353143
+      },
+      "candidate_vs_mise": {
+        "median_paired_buildlib_over_mise": 3.2195241901496536,
+        "ratio_ci95": [
+          3.1359113078548044,
+          3.3836527045959874
+        ],
+        "median_paired_added_ms": 59.089993,
+        "lanes": {
+          "candidate": {
+            "median_ms": 84.12817,
+            "p95_ms": 85.712813,
+            "mad_ms": 0.654203
+          },
+          "mise": {
+            "median_ms": 26.618727,
+            "p95_ms": 26.62282,
+            "mad_ms": 0.004093
+          },
+          "buildlib": {
+            "median_ms": 85.059428,
+            "p95_ms": 86.501776,
+            "mad_ms": 0.164691
+          },
+          "python-startup": {
+            "median_ms": 12.195191,
+            "p95_ms": 12.252237,
+            "mad_ms": 0.057046
+          }
+        },
+        "target": "exploratory",
+        "raw_median_paired_buildlib_over_mise": 3.2195241901496536,
+        "raw_ratio_ci95": [
+          3.1359113078548044,
+          3.3836527045959874
+        ],
+        "normalized_buildlib_ms": {
+          "median_ms": 71.875933,
+          "p95_ms": 73.517622,
+          "mad_ms": 0.465751
+        }
+      }
+    },
+    "ready-closure-j1": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.8303936375921006,
+      "candidate_over_baseline_ci95": [
+        0.8086451980356253,
+        0.8425956860282482
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 172.317834,
+          "p95_ms": 173.724668,
+          "mad_ms": 1.406834
+        },
+        "candidate": {
+          "median_ms": 140.044617,
+          "p95_ms": 144.259859,
+          "mad_ms": 0.700628
+        }
+      }
+    },
+    "ready-closure-j4": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.8167159392732801,
+      "candidate_over_baseline_ci95": [
+        0.8058731997146094,
+        0.8261807419358692
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 132.723849,
+          "p95_ms": 134.644902,
+          "mad_ms": 0.037044
+        },
+        "candidate": {
+          "median_ms": 108.506718,
+          "p95_ms": 109.623283,
+          "mad_ms": 0.109035
+        }
+      }
+    },
+    "native-evidence-1k-j1": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 1.0178853324252957,
+      "candidate_over_baseline_ci95": [
+        1.0122516770085335,
+        1.0462049861922909
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 76.108438,
+          "p95_ms": 77.447596,
+          "mad_ms": 0.866775
+        },
+        "candidate": {
+          "median_ms": 78.718203,
+          "p95_ms": 78.832772,
+          "mad_ms": 0.114569
+        }
+      }
+    },
+    "native-evidence-1k-j4": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 1.0051165619700517,
+      "candidate_over_baseline_ci95": [
+        0.9933534607445805,
+        1.0172861252831262
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 74.849284,
+          "p95_ms": 82.487485,
+          "mad_ms": 1.36608
+        },
+        "candidate": {
+          "median_ms": 75.232255,
+          "p95_ms": 83.913374,
+          "mad_ms": 2.23746
+        }
+      }
+    },
+    "native-evidence-48k-j1": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 1.0103538035071125,
+      "candidate_over_baseline_ci95": [
+        0.5929890013233348,
+        1.0274162323958649
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 97.355536,
+          "p95_ms": 205.546637,
+          "mad_ms": 2.787197
+        },
+        "candidate": {
+          "median_ms": 100.024658,
+          "p95_ms": 121.886895,
+          "mad_ms": 4.477177
+        }
+      }
+    },
+    "native-evidence-48k-j4": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 1.0228365685199445,
+      "candidate_over_baseline_ci95": [
+        0.9910114190211154,
+        1.0258334075864641
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 88.447449,
+          "p95_ms": 91.463269,
+          "mad_ms": 0.597648
+        },
+        "candidate": {
+          "median_ms": 90.641144,
+          "p95_ms": 90.732348,
+          "mad_ms": 0.091204
+        }
+      }
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "paired",
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.3623046875,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.58447265625,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

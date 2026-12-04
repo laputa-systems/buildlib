@@ -1,0 +1,216 @@
+"""Retain compact shootout evidence and replay the ordered observations offline."""
+
+import argparse
+import gzip
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path, PurePosixPath
+
+REQUIRED = ("provenance.json", "controls.jsonl.gz", "samples.jsonl.gz", "summary.json")
+MANIFEST = "SHA256SUMS"
+EXTRAS = (
+    "discarded-summary.json",
+    "prepare-fixtures/manifest.json",
+)
+ATTRIBUTION_SUFFIXES = {".json", ".jsonl", ".stderr", ".stdout", ".strace", ".txt"}
+STATE_FILES = {"buildlib.toml", "mise.toml", "mise.lock", "tools.lock.json", "sources.lock.json", "transport.json"}
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def packed(source: Path, destination: Path) -> None:
+    with destination.open("wb") as output, gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
+        if source.is_file():
+            with source.open("rb") as data:
+                shutil.copyfileobj(data, compressed)
+
+
+def retain(source: Path, destination: Path) -> None:
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
+    with tempfile.TemporaryDirectory(prefix=".retain-", dir=destination.parent) as pending:
+        bundle = Path(pending) / "bundle"
+        pack(source.resolve(strict=True), bundle)
+        bundle.rename(destination)
+
+
+def pack(source: Path, destination: Path) -> None:
+    for name in ("provenance.json", "controls.jsonl", "summary.json"):
+        if not (source / name).is_file():
+            raise ValueError(f"missing run file: {source / name}")
+    destination.mkdir()
+    for name in ("controls.jsonl", "samples.jsonl"):
+        packed(source / name, destination / f"{name}.gz")
+    extras = [source / name for name in EXTRAS if (source / name).is_file()]
+    attribution = source / "attribution"
+    if attribution.is_dir():
+        extras.extend(p for p in attribution.iterdir() if p.suffix in ATTRIBUTION_SUFFIXES)
+    provenance = json.loads((source / "provenance.json").read_bytes())
+    workdirs = {Path(spec["cwd"]) for lanes in provenance["commands"].values() for spec in lanes.values()}
+    controls = source / "controls.jsonl"
+    with controls.open(encoding="utf-8") as report:
+        for line in report:
+            if cwd := json.loads(line).get("cwd"):
+                workdirs.add(Path(cwd))
+    root = source.resolve()
+    states = [workdir / name for workdir in sorted(workdirs) if workdir.is_relative_to(root)
+              for name in sorted(STATE_FILES) if (workdir / name).is_file()]
+    catalogs = source / "catalogs"
+    if catalogs.is_dir():
+        states.extend(sorted(catalogs.glob("*.json")))
+    if states:
+        paths = {}
+        contents = {}
+        for path in states:
+            data = path.read_bytes()
+            key = hashlib.sha256(data).hexdigest()
+            paths[path.relative_to(root).as_posix()] = key
+            contents.setdefault(key, data.decode("utf-8"))
+        (destination / "state.json.gz").write_bytes(gzip.compress(
+            (json.dumps({"paths": paths, "contents": contents}, sort_keys=True) + "\n").encode(), mtime=0
+        ))
+    for path in (source / "provenance.json", source / "summary.json", *extras):
+        target = destination / path.resolve().relative_to(root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix == ".txt":
+            packed(path, target.with_suffix(".txt.gz"))
+        else:
+            shutil.copyfile(path, target)
+    files = sorted(p for p in destination.rglob("*") if p.is_file())
+    (destination / MANIFEST).write_text(
+        "".join(f"{digest(path)}  {path.relative_to(destination).as_posix()}\n" for path in files), encoding="utf-8"
+    )
+
+
+def verify(root: Path) -> None:
+    entries = set()
+    for line in (root / MANIFEST).read_text(encoding="utf-8").splitlines():
+        expected, sep, relative = line.partition("  ")
+        path = PurePosixPath(relative)
+        if not sep or not path.parts or path.is_absolute() or ".." in path.parts or path.as_posix() != relative or relative in entries:
+            raise ValueError(f"invalid bundle checksum entry: {line!r}")
+        actual = root / relative
+        if not actual.resolve().is_relative_to(root.resolve()) or digest(actual) != expected:
+            raise ValueError(f"bundle checksum mismatch: {relative}")
+        entries.add(relative)
+    if not set(REQUIRED) <= entries or entries != {
+        path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file() and path != root / MANIFEST
+    }:
+        raise ValueError("bundle file inventory does not match checksums")
+
+
+def records(path: Path) -> Iterator[dict[str, object]]:
+    with gzip.open(path, "rt", encoding="utf-8") as report:
+        for line in report:
+            yield json.loads(line)
+
+
+type Score = Callable[..., Mapping[str, object]]
+
+
+def replay(root: Path, score: Score) -> dict[str, object]:
+    verify(root)
+    provenance = json.loads((root / "provenance.json").read_bytes())
+    historical = "comparison_kind" not in provenance
+    if provenance.get("summary_version", 1) not in (1, 2):
+        raise ValueError("unsupported summary format")
+    commands: dict[str, dict[str, object]] = provenance["commands"]
+    selection = provenance.get("selection", commands)
+    if commands.keys() != selection.keys():
+        raise ValueError("bundle commands differ from its workload selection")
+    failed: set[str] = set()
+    for row in records(root / "controls.jsonl.gz"):
+        if "failure" in row:
+            control = row["control"]
+            if not isinstance(control, str):
+                raise ValueError("expected a named control in the bundle")
+            failed.add(control)
+    groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}
+    broken = set()
+    unsafe_after = set()
+    for row in records(root / "samples.jsonl.gz"):
+        name, block, lane, elapsed = row["workload"], row["block"], row["lane"], row["elapsed_ns"]
+        if (not isinstance(name, str) or not isinstance(lane, str) or type(block) is not int
+                or type(elapsed) is not int or name not in groups or lane not in commands.get(name, {})
+                or block not in range(-provenance["warmups"], provenance["samples"]) or row["warmup"] is not (block < 0)):
+            raise ValueError(f"unexpected observation identity: {name}, {block}, {lane}")
+        seen = groups[name].setdefault(block, {})
+        if lane in seen or row["position"] != len(seen):
+            raise ValueError(f"duplicate or out-of-order lane: {name}, {block}, {lane}")
+        seen[lane] = elapsed
+        validation = row.get("validation")
+        if (row["status"] != 0 or elapsed <= 0 or "process_failure" in row or "cleanup_failure" in row
+                or (not historical and (not isinstance(validation, dict) or "outcome" not in validation
+                                        or "failure" in validation))):
+            broken.add(name)
+        if "cleanup_failure" in row:
+            unsafe_after.add(name)
+
+    workloads: dict[str, Mapping[str, object]] = {}
+    shared_failure = bool(failed - selection.keys())
+    gate = provenance.get("perf_gate")
+    host_status = gate.get("status") if gate else None
+    unsafe = False
+    for name, blocks in groups.items():
+        if shared_failure or name in failed or unsafe:
+            workloads[name] = {"target": "incomplete"}
+            continue
+        if provenance["controls_only"]:
+            if blocks:
+                raise ValueError(f"controls-only bundle includes timed observations: {name}")
+            workloads[name] = {"target": "not measured"}
+            continue
+        expected = commands.get(name, {})
+        all_blocks = range(-provenance["warmups"], provenance["samples"])
+        if name in broken or blocks.keys() != set(all_blocks) or any(blocks[b].keys() != expected.keys() for b in all_blocks):
+            failed.add(name)
+            workloads[name] = {"target": "incomplete"}
+            unsafe |= name in unsafe_after
+            continue
+        samples = [blocks[index] for index in range(provenance["samples"])]
+        exploratory = provenance["samples"] < 30 or provenance["warmups"] < 3
+        stats = dict(score(name, samples, exploratory=exploratory, legacy=provenance.get("summary_version", 1) == 1))
+        override = ("inconclusive" if host_status == "busy" else "exploratory"
+                    if host_status == "unavailable" or provenance.get("comparison_kind") == "A/A"
+                    or provenance.get("tier") == "change" else None)
+        if override is not None:
+            stats["target"] = override
+            if isinstance(candidate := stats.get("candidate_vs_mise"), dict):
+                candidate["target"] = override
+            if "candidate_vs_baseline_outcome" in stats:
+                stats["candidate_vs_baseline_outcome"] = "inconclusive"
+        workloads[name] = stats
+    result: dict[str, object] = {"workloads": workloads, "failed_controls": sorted(failed)}
+    if not historical:
+        result.update(comparison_kind=provenance["comparison_kind"], perf_gate=gate, skipped=provenance["skipped"])
+    saved = json.loads((root / "summary.json").read_bytes())
+    canonical = json.loads(json.dumps(result))
+    if canonical != saved:
+        changed = [name for name, row in workloads.items()
+                   if json.loads(json.dumps(row)) != saved.get("workloads", {}).get(name)]
+        raise ValueError(f"replayed summary differs from saved summary: {', '.join(changed) or 'run metadata'}")
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path, help="completed shootout result directory")
+    parser.add_argument("bundle", type=Path, help="new directory for retained evidence")
+    args = parser.parse_args()
+    try:
+        retain(args.run, args.bundle)
+    except (OSError, ValueError) as error:
+        sys.stderr.write(f"shootout retention: {error}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

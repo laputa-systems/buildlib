@@ -1,0 +1,13 @@
+{
+  "errors": [],
+  "checks": [
+    {
+      "name": "one",
+      "description": null,
+      "source": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise/mise.toml",
+      "status": "pass",
+      "message": null,
+      "hint": null
+    }
+  ]
+}

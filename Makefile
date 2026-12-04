@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check
 
 test:
 	uv run --locked pytest -q
@@ -27,3 +27,13 @@ clean:
 mutants-diff:
 	@test -n "$(BASE)" -a -n "$(SHARD)" || { printf '%s\n' 'set BASE and SHARD'; exit 2; }
 	uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"
+
+PYTHON ?= python3.15
+shootout:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
+
+shootout-list:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --list $(SHOOTOUT_ARGS)
+
+shootout-check:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --controls-only $(SHOOTOUT_ARGS)

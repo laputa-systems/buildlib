@@ -8,27 +8,21 @@ extraction, extracts defensively, and publishes the directory atomically.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import posixpath
 import re
-import shlex
-import shutil
-import tarfile
-import tempfile
-import urllib.parse
-import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
 
-from . import _atomic, hashing, locks, release, targets
+from . import hashing, targets
+from ._lock_support import USER_AGENT as USER_AGENT
+from ._lock_support import lock_error
 
 LOCK_SCHEMA = 1
-USER_AGENT = locks.USER_AGENT
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
@@ -87,6 +81,8 @@ class ToolSpec:
             return self._bare_asset_name(target)
         if self.layout == "mold":
             return f"{self.product}-{version}-{target.machine}-linux-musl.tar.gz"
+        from . import release
+
         return release.archive_name(self.product, version, target.triple)
 
     def match_asset(self, name: str, triple: str) -> str | None:
@@ -218,11 +214,11 @@ def _read_json(path: Path | str) -> tuple[Path, dict[str, Any]]:
     try:
         document = json.loads(path.read_bytes())
     except (OSError, UnicodeDecodeError) as error:
-        raise locks.LockError(path, f"cannot read: {error}") from error
+        raise lock_error(path, f"cannot read: {error}") from error
     except json.JSONDecodeError as error:
-        raise locks.LockError(path, f"invalid JSON: {error}") from error
+        raise lock_error(path, f"invalid JSON: {error}") from error
     if not isinstance(document, dict):
-        raise locks.LockError(path, "expected a JSON object")
+        raise lock_error(path, "expected a JSON object")
     return path, document
 
 
@@ -235,59 +231,59 @@ def _require_keys(path: Path, where: str, entry: Mapping[str, Any], allowed: fro
             parts.append(f"missing {missing}")
         if extra:
             parts.append(f"unexpected {extra}")
-        raise locks.LockError(path, f"{where}: {'; '.join(parts)}")
+        raise lock_error(path, f"{where}: {'; '.join(parts)}")
 
 
 def _text(path: Path, where: str, entry: Mapping[str, Any], key: str) -> str:
     value = entry.get(key)
     if not isinstance(value, str) or not value:
-        raise locks.LockError(path, f"{where}: {key} must be a nonempty string")
+        raise lock_error(path, f"{where}: {key} must be a nonempty string")
     return value
 
 
 def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
     spec = TOOLS.get(tool)
     if spec is None:
-        raise locks.LockError(path, f"tools.{tool}: unknown tool (known: {sorted(TOOLS)})")
+        raise lock_error(path, f"tools.{tool}: unknown tool (known: {sorted(TOOLS)})")
     where = f"tools.{tool}"
     if not isinstance(raw, dict):
-        raise locks.LockError(path, f"{where}: expected an object")
+        raise lock_error(path, f"{where}: expected an object")
     _require_keys(path, where, raw, _LOCK_KEYS)
     repository = _text(path, where, raw, "repository")
     if repository != spec.repository:
-        raise locks.LockError(path, f"{where}: repository {repository!r} != {spec.repository!r}")
+        raise lock_error(path, f"{where}: repository {repository!r} != {spec.repository!r}")
     tag = _text(path, where, raw, "tag")
     product = _text(path, where, raw, "product")
     if product != spec.product:
-        raise locks.LockError(path, f"{where}: product {product!r} != {spec.product!r}")
+        raise lock_error(path, f"{where}: product {product!r} != {spec.product!r}")
     version = raw.get("version")
     if not isinstance(version, str):
-        raise locks.LockError(path, f"{where}: version must be a string")
+        raise lock_error(path, f"{where}: version must be a string")
     if spec.versioned and not version:
-        raise locks.LockError(path, f"{where}: version must be nonempty for {tool}")
+        raise lock_error(path, f"{where}: version must be nonempty for {tool}")
     if not spec.versioned and version:
-        raise locks.LockError(path, f"{where}: {tool} is unversioned; version must be empty")
+        raise lock_error(path, f"{where}: {tool} is unversioned; version must be empty")
     raw_assets = raw.get("assets")
     if not isinstance(raw_assets, dict) or not raw_assets:
-        raise locks.LockError(path, f"{where}: assets must be a nonempty object")
+        raise lock_error(path, f"{where}: assets must be a nonempty object")
     assets: dict[str, AssetPin] = {}
     for triple, pin_raw in raw_assets.items():
         asset_where = f"{where}.assets.{triple}"
         if triple not in targets.TARGETS:
-            raise locks.LockError(path, f"{asset_where}: unsupported target {triple!r}")
+            raise lock_error(path, f"{asset_where}: unsupported target {triple!r}")
         if not isinstance(pin_raw, dict):
-            raise locks.LockError(path, f"{asset_where}: expected an object")
+            raise lock_error(path, f"{asset_where}: expected an object")
         _require_keys(path, asset_where, pin_raw, _ASSET_KEYS)
         name = _text(path, asset_where, pin_raw, "name")
         expected = spec.asset_name(version, triple)
         if name != expected:
-            raise locks.LockError(path, f"{asset_where}: name {name!r} != {expected!r}")
+            raise lock_error(path, f"{asset_where}: name {name!r} != {expected!r}")
         size = pin_raw.get("size")
         if type(size) is not int or size < 0:
-            raise locks.LockError(path, f"{asset_where}: size must be a nonnegative integer")
+            raise lock_error(path, f"{asset_where}: size must be a nonnegative integer")
         sha256 = pin_raw.get("sha256")
         if not hashing.is_sha256(sha256):
-            raise locks.LockError(path, f"{asset_where}: sha256 must be 64 lowercase hex digits")
+            raise lock_error(path, f"{asset_where}: sha256 must be 64 lowercase hex digits")
         assets[triple] = AssetPin(name=name, size=size, sha256=sha256)
     return ToolEntry(
         tool=tool,
@@ -305,27 +301,33 @@ def load_lock(path: Path | str) -> ToolsLock:
     _require_keys(path, "lock", document, frozenset({"schema", "tools"}))
     schema = document.get("schema")
     if type(schema) is not int or schema != LOCK_SCHEMA:
-        raise locks.LockError(path, f"schema must be {LOCK_SCHEMA}, found {schema!r}")
+        raise lock_error(path, f"schema must be {LOCK_SCHEMA}, found {schema!r}")
     raw_tools = document.get("tools")
     if not isinstance(raw_tools, dict):
-        raise locks.LockError(path, "tools must be an object")
+        raise lock_error(path, "tools must be an object")
     entries = {tool: _entry(path, tool, raw) for tool, raw in raw_tools.items()}
     return ToolsLock(path, MappingProxyType(entries))
 
 
 def _fetch(url: str) -> bytes:
+    import urllib.request
+
     request = urllib.request.Request(url, headers=_USER_AGENT_HEADERS)
     with urllib.request.urlopen(request, timeout=_DOWNLOAD_TIMEOUT) as response:
         return bytes(response.read())
 
 
 def _release_url(repository: str, tag: str, name: str) -> str:
-    base = urllib.parse.quote(f"{repository}/releases/download/{tag}")
-    return f"https://github.com/{base}/{urllib.parse.quote(name)}"
+    from urllib.parse import quote
+
+    base = quote(f"{repository}/releases/download/{tag}")
+    return f"https://github.com/{base}/{quote(name)}"
 
 
 def _api_url(repository: str, tag: str) -> str:
-    return f"https://api.github.com/repos/{repository}/releases/tags/{urllib.parse.quote(tag)}"
+    from urllib.parse import quote
+
+    return f"https://api.github.com/repos/{repository}/releases/tags/{quote(tag)}"
 
 
 def _parse_sums(text: str, path: Path) -> dict[str, str]:
@@ -333,13 +335,13 @@ def _parse_sums(text: str, path: Path) -> dict[str, str]:
     for number, line in enumerate(text.splitlines(), 1):
         match = _SUMS_LINE.fullmatch(line)
         if match is None:
-            raise locks.LockError(path, f"line {number}: malformed checksum line {line!r}")
+            raise lock_error(path, f"line {number}: malformed checksum line {line!r}")
         digest, name = match.groups()
         if name in sums:
-            raise locks.LockError(path, f"line {number}: duplicate asset {name!r}")
+            raise lock_error(path, f"line {number}: duplicate asset {name!r}")
         sums[name] = digest
     if not sums:
-        raise locks.LockError(path, "checksum file lists no assets")
+        raise lock_error(path, "checksum file lists no assets")
     return sums
 
 
@@ -398,6 +400,8 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
 
 def write_lock(path: Path | str, entry: ToolEntry) -> ToolsLock:
     """Add or replace `entry` in the lock file at `path` and return the reloaded lock."""
+    from . import _atomic
+
     path = Path(path)
     tools_map: dict[str, Any] = {}
     if path.exists():
@@ -437,6 +441,8 @@ def _install_entries(lock: ToolsLock, tool: str) -> tuple[ToolEntry, ...]:
 
 def cache_key(lock: ToolsLock | Path | str, tools: list[str], target: str | targets.Target | None = None) -> str:
     """A stable digest of the selected entries' pins for one target, for CI caching."""
+    import hashlib
+
     resolved = _resolve_lock(lock)
     triple = _resolve_target(target)
     selected = []
@@ -475,11 +481,13 @@ def _check_link(member_dir: str, linkname: str) -> None:
 
 def _extract(archive: Path, destination: Path) -> None:
     """Extract `archive` into `destination`, rejecting escapes and non-file members."""
+    import shutil
+    import tarfile
+
     try:
         with tarfile.open(archive) as tar:
-            members = tar.getmembers()
-            checked: list[tuple[tarfile.TarInfo, list[str]]] = []
-            for member in members:
+            root_real = destination.resolve()
+            for member in tar:
                 parts = _member_parts(member.name)
                 member_dir = posixpath.dirname(posixpath.join(*parts))
                 if member.issym():
@@ -488,11 +496,10 @@ def _extract(archive: Path, destination: Path) -> None:
                     raise ToolError(
                         f"{archive.name}: unsupported member type {member.type!r} in {member.name!r}"
                     )
-                checked.append((member, parts))
-            root_real = destination.resolve()
-            for member, parts in checked:
                 target = destination.joinpath(*parts)
-                if not _inside(root_real, target.parent.resolve()):
+                if not _inside(root_real, target.parent.resolve()) or (
+                    not member.issym() and target.is_symlink() and not _inside(root_real, target.resolve())
+                ):
                     raise ToolError(f"{archive.name}: member path escapes the root: {member.name!r}")
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)
@@ -559,6 +566,8 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
         raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
     if not _inside(root.resolve(), program_dir.resolve()):
+        import shlex
+
         raise ToolError(
             f"{tool}: locked program directory {program_dir} escapes {root}; "
             f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
@@ -567,6 +576,8 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     for name in spec_for(tool).programs:
         program = program_dir / name
         if not program.is_file() or not os.access(program, os.X_OK) or not _inside(root.resolve(), program.resolve()):
+            import shlex
+
             raise ToolError(
                 f"{tool}: locked executable {program} is missing or not executable; "
                 f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
@@ -600,9 +611,16 @@ def install(
     cached = spec.program_dir(final)
     if final.is_symlink() or (final.exists() and not final.is_dir()):
         raise ToolError(f"{tool}: cache path {final} is not a directory")
-    if final.is_dir():
-        if cached.is_dir():
-            return cached
+    final_is_dir = final.is_dir()
+    if final_is_dir and cached.is_dir():
+        return cached
+
+    import shutil
+    import tempfile
+
+    from . import locks
+
+    if final_is_dir:
         shutil.rmtree(final)
     cache.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(dir=cache))

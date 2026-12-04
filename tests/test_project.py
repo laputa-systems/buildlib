@@ -19,6 +19,39 @@ def config(root: Path, checks: str, selected: str = '"first"') -> None:
     (root / 'buildlib.toml').write_text('[project]\ntools = []\njobs = 2\n[profiles.test]\nchecks = [' + selected + ']\n' + checks)
 
 
+@pytest.mark.parametrize(("args", "extra"), [
+    (["--help"], ("buildlib.project", "buildlib.dag")),
+    (["check", "test", "--json"], ()),
+])
+def test_cli_defers_unused_imports(tmp_path: Path, args: list[str], extra: tuple[str, ...]) -> None:
+    config(tmp_path, '[checks.first]\ncommand = ["/bin/sh", "-c", ":"]\n')
+    skipped = ("buildlib.tools", "buildlib.locks", "ssl", "tarfile", "urllib.request", *extra)
+    env = os.environ | {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / 'src')}
+    result = subprocess.run(
+        [sys.executable, "-X", "importtime", "-m", "buildlib", *args],
+        cwd=tmp_path, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
+    assert not imported.intersection(skipped)
+    if args[0] == "check":
+        assert json.loads(result.stdout)["ready"]
+        assert "concurrent.futures" not in imported
+
+
+def test_parallel_readiness_does_not_import_futures(tmp_path: Path) -> None:
+    config(tmp_path, '[checks.first]\ncommand = ["/bin/sh", "-c", ":"]\n'
+           '[checks.second]\ncommand = ["/bin/sh", "-c", ":"]\n', '"first", "second"')
+    env = os.environ | {"PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
+    result = subprocess.run(
+        [sys.executable, "-X", "importtime", "-m", "buildlib", "check", "test", "--json"],
+        cwd=tmp_path, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert [row["name"] for row in json.loads(result.stdout)["results"]] == ["first", "second"]
+    assert "concurrent.futures" not in result.stderr
+
+
 def test_exec_requires_success_in_same_directory_and_environment(tmp_path: Path) -> None:
     config(tmp_path, '''[project.env]
 RUSTUP_AUTO_INSTALL = "0"

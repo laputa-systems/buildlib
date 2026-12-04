@@ -38,6 +38,21 @@ jobs:
           version: 0.13.7
       - name: test
         run: make test
+      - name: Enable user namespaces for the offline smoke
+        if: runner.os == 'Linux'
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if sysctl "$key" 2>/dev/null; then
+            sudo sysctl -w "$key=0"
+            sysctl "$key"
+          else
+            echo "$key is unavailable"
+          fi
+      - name: Offline shootout controls (no timings)
+        run: >-
+          make shootout-check
+          SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm
+          --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
 
   mutation:
     if: github.event_name == 'pull_request'

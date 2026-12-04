@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
+from itertools import pairwise
 from typing import Literal
 
 
@@ -77,6 +77,8 @@ class Graph:
         return [self.tasks[name] for name in names]
 
     def inspect(self) -> list[tuple[Task, Probe]]:
+        from concurrent.futures import ThreadPoolExecutor
+
         tasks = self.order()
         with ThreadPoolExecutor(max_workers=min(len(tasks), default_jobs()) or 1) as pool:
             probes = list(pool.map(lambda task: task.probe(), tasks))
@@ -97,17 +99,13 @@ class Graph:
         return {name: measure(name) for name in self.tasks}
 
     def run(self, jobs: int | None = None) -> list[Result]:
+        return self._run(jobs, inline_single=False)
+
+    def _run(self, jobs: int | None, *, inline_single: bool) -> list[Result]:
         if jobs is None:
             jobs = default_jobs()
         if jobs < 1:
             raise GraphError("jobs must be positive")
-        priority = self._priority()
-        sorter = TopologicalSorter({name: task.needs for name, task in self.tasks.items()})
-        sorter.prepare()
-        ready: list[str] = sorted(sorter.get_ready(), key=lambda name: (-priority[name], name))
-        running: dict[Future[Result], Task] = {}
-        busy: set[str] = set()
-        finished: dict[str, Result] = {}
 
         def execute(task: Task) -> Result:
             try:
@@ -123,6 +121,26 @@ class Graph:
                 return Result(task.name, "applied", actual.detail)
             except Exception as exc:
                 return Result(task.name, "failed", f"{type(exc).__name__}: {exc}")
+
+        if inline_single:
+            if len(self.tasks) <= 1:
+                return [execute(task) for task in self.tasks.values()]
+            order = self.order()
+            if jobs == 1 or all(left.name in right.needs for left, right in pairwise(order)):
+                return self._run_serial(order, execute)
+            from ._readiness import run_parallel
+
+            return run_parallel(self, jobs, order, execute)
+
+        from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+
+        priority = self._priority()
+        sorter = TopologicalSorter({name: task.needs for name, task in self.tasks.items()})
+        sorter.prepare()
+        ready: list[str] = sorted(sorter.get_ready(), key=lambda name: (-priority[name], name))
+        running: dict[Future[Result], Task] = {}
+        busy: set[str] = set()
+        finished: dict[str, Result] = {}
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             while ready or running:
@@ -155,3 +173,21 @@ class Graph:
                 elif ready and not made_progress:
                     raise GraphError("scheduler cannot make progress")
         return [finished[task.name] for task in self.order()]
+
+    def _run_serial(self, order: list[Task], execute: Callable[[Task], Result]) -> list[Result]:
+        priority = self._priority()
+        sorter = TopologicalSorter({name: task.needs for name, task in self.tasks.items()})
+        sorter.prepare()
+        ready = list(sorter.get_ready())
+        finished: dict[str, Result] = {}
+
+        while ready:
+            name = min(ready, key=lambda item: (-priority[item], item))
+            ready.remove(name)
+            task = self.tasks[name]
+            bad = [dep for dep in task.needs if finished[dep].state in ("blocked", "failed")]
+            finished[name] = (Result(name, "blocked", "failed prerequisites: " + ", ".join(bad))
+                              if bad else execute(task))
+            sorter.done(name)
+            ready.extend(sorter.get_ready())
+        return [finished[task.name] for task in order]

@@ -90,31 +90,66 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | Identity | Reason |
 | --- | --- |
 | `buildlib.locks.x__read_object__mutmut_7` | Equivalent: UTF-8 and utf-8 name the same Python codec. |
-| `buildlib.locks.x__read_object__mutmut_21` | Diagnostic only: decorates non-object rejection text; rejection and path remain. |
-| `buildlib.locks.x__urls__mutmut_44` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x__urls__mutmut_45` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x__urls__mutmut_46` | Diagnostic only: changes missing-host detail; invalid URL rejection and cause remain. |
-| `buildlib.locks.x_load_sources__mutmut_12` | Diagnostic only: decorates non-list rejection text. |
-| `buildlib.locks.x_load_budgets__mutmut_12` | Diagnostic only: decorates non-object rejection text. |
-| `buildlib.locks.x__download__mutmut_7` | Equivalent: HTTP header names are case-insensitive and urllib normalizes their case. |
-| `buildlib.locks.x__download__mutmut_8` | Equivalent: HTTP header names are case-insensitive and urllib normalizes their case. |
-| `buildlib.locks.x_fetch_input__mutmut_24` | Diagnostic only: changes the separator between retained URL failure details. |
+| `buildlib.locks.x__download__mutmut_7` | Equivalent: urllib normalizes lowercase `user-agent` to the same request header key as `User-Agent`. |
+| `buildlib.locks.x__download__mutmut_8` | Equivalent: urllib normalizes uppercase `USER-AGENT` to the same request header key as `User-Agent`. |
 
 ## release
 
 | Identity | Reason |
 | --- | --- |
-| `buildlib.release.x__stem__mutmut_3` | Diagnostic only: changes the version label in an error. |
-| `buildlib.release.x__stem__mutmut_4` | Diagnostic only: changes the version label in an error. |
-| `buildlib.release.x__ordered_object__mutmut_4` | Diagnostic only: decorates the rejected-key error text. |
 | `buildlib.release.x_write_manifest__mutmut_60` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_write_sha256sums__mutmut_20` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_verify_sha256sums__mutmut_8` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_verify_sha256sums__mutmut_45` | Equivalent: names decoded from UTF-8 have the same Unicode and UTF-8 byte order. |
 | `buildlib.release.x_verify_sha256sums__mutmut_47` | Equivalent: names decoded from UTF-8 have the same Unicode and UTF-8 byte order. |
-| `buildlib.release.x_create_archive__mutmut_38` | Equivalent: explicit None or omitted tar format selects the PAX default on supported CPython. |
-| `buildlib.release.x_create_archive__mutmut_39` | Equivalent: explicit None or omitted compression preset selects default level six. |
-| `buildlib.release.x_create_archive__mutmut_42` | Equivalent: explicit None or omitted tar format selects the PAX default on supported CPython. |
-| `buildlib.release.x_create_archive__mutmut_43` | Equivalent: explicit None or omitted compression preset selects default level six. |
-| `buildlib.release.x__checksum_assets__mutmut_3` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
-| `buildlib.release.x__checksum_assets__mutmut_5` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
+| `buildlib.release.x_create_archive__mutmut_68` | Equivalent: passing None selects the LZMA default preset, level six. |
+| `buildlib.release.x_create_archive__mutmut_72` | Equivalent: omitting the preset passes None to LZMA, selecting default level six. |
+
+## dag
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_7` | Leaf-to-root priority is transformed from depth to twice that depth plus one, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_13` | Adds two to every priority, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_14` | Subtracts one from every priority, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁrun__mutmut_2` | None and False both skip the inline execution branch. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_95` | None is falsy like the original False progress sentinel. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_96` | The initial sentinel is never used: the iteration either starts or waits on work, or processes at least one blocked task and sets progress to True. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_122` | Text sorting after blocking cannot change the dispatch snapshot; if workers remain, completion re-sorts, and otherwise all remaining tasks only propagate failures. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_124` | Reversing the priority after blocking cannot change the dispatch snapshot. A running task causes a fresh priority sort, while no running tasks leaves only blocked descendants. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_139` | The changed sentinel is not read after submitting work because the running branch is taken. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_140` | False after submitting work has no effect: the running branch is taken instead of reading progress. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_157` | The stalled-scheduler raise cannot occur for a valid DAG: without running tasks a ready task either starts or is marked blocked. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_158` | The decorated stalled-scheduler diagnostic is unreachable because ready tasks cannot be resource-blocked without a running task. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_159` | The uppercase diagnostic is unreachable because processing a blocked task makes progress, and submitting any task takes the running branch. |
+
+## _readiness
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib._readiness.x_run_parallel__mutmut_18` | Replaces the prior completed count with None. The count is only compared when no worker runs and ready tasks remain. In that case at least one task was blocked and added to the finished set; otherwise a ready task would have started. Both comparisons are false. |
+| `buildlib._readiness.x_run_parallel__mutmut_81` | The stalled-scheduler error cannot occur for a valid DAG: with no running worker, a ready task either starts or is blocked and advances the completed count. |
+| `buildlib._readiness.x_run_parallel__mutmut_82` | The decorated stall message is unreachable: without running workers there are no held resources, and each ready task either starts or advances the completed count. |
+| `buildlib._readiness.x_run_parallel__mutmut_83` | The uppercase stall message is unreachable: if no worker was started and ready tasks remain, blocked tasks must have advanced the completed count. |
+
+## project
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.project.x_check__mutmut_67` | Failed native evidence sets the code to an empty string instead of None. Both compare unequal to zero, yielding the same failed probe and stored evidence. |
+| `buildlib.project.x_check__mutmut_77` | Sets the probe detail to None; the report's detail comes from the already populated evidence map, not the graph result's detail. |
+| `buildlib.project.x_check__mutmut_79` | Uses detail as the current flag. On failure the conflict flag still wins; on success the detail is nonempty (`passed` or `<level> passed`), so the graph still returns current. Public report detail still comes from the evidence map. |
+| `buildlib.project.x_check__mutmut_80` | Uses the probe's default empty detail; state still uses the exit code and displayed details still come from the evidence map. |
+| `buildlib.project.x_check__mutmut_90` | Replaces the no-op apply callback with None. Without reconciliation the probe either conflicts or is already current, so apply is never called. |
+| `buildlib.project.x_check__mutmut_91` | Replaces the success verification callback with None. Conflicts and current probes both return before the verification call. |
+| `buildlib.project.x_check__mutmut_101` | Makes the apply callback return zero rather than None. No apply stage is reached: conflict and current cover all probe results. |
+| `buildlib.project.x_check__mutmut_102` | Makes the verification callback return None instead of a successful probe. Execution ends on conflict or current before verification. |
+| `buildlib.project.x_check__mutmut_103` | Changes the verification probe's current field to None. It cannot affect readiness because the initial probe always exits before verification. |
+| `buildlib.project.x_check__mutmut_104` | Makes the verification probe non-current. Verification is unreachable with reconciliation off and the initial probe always current or conflicting. |
+| `buildlib.project.x_load__mutmut_56` | Passes None instead of False for the profile list's `empty` flag; both are falsy and reject an empty profile list. |
+| `buildlib.project.x_load__mutmut_179` | Passes None instead of False for the command list's `empty` flag; both reject an empty command list. |
+| `buildlib.project.x_load__mutmut_215` | Passes None to a redundant project type guard's error. The first project guard already rejects every non-dict project before this point. |
+| `buildlib.project.x_load__mutmut_216` | Replaces the redundant project guard's message with a decorated string. The earlier project type check makes the changed raise unreachable. |
+| `buildlib.project.x_load__mutmut_217` | Uppercases the redundant project guard's message. Non-dict project values have already failed the first check, so the message is never emitted. |
+| `buildlib.project.x_load__mutmut_218` | Replaces the type argument to `typing.cast` with None; the runtime return value is still the original project dict. |
+| `buildlib.project.x_strings__mutmut_14` | Replaces the type argument to `typing.cast` with None; the same validated list is passed to `tuple`. |
