@@ -142,6 +142,15 @@ assembly validates all staged bytes. Tree controls exercise extraction, mutation
 and byte-identical repacking, with separate phase timings. Results retain
 compressed archive bytes and peak driver RSS.
 
+### Binary inspection
+
+`--workloads binary-tree` scans a 15 MiB distribution fixture, compares
+discovery and inspection of 128 ELF and 128 Mach-O images, and checks every
+normalization digest against the generator's independent allowed byte ranges.
+Edit uses 64 regular files; Change and Scenario use the full 1,024. Nothing
+from the generated images is executed. Native macOS signing is recorded as
+a separate control; other hosts record it as unavailable.
+
 ### Matched readiness diagnostics
 
 `--workloads ready-layered,ready-closure,native-evidence` selects the expanded
