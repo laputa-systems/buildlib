@@ -28,23 +28,23 @@
       "assets": {
         "aarch64-apple-darwin": {
           "name": "ffmpeg-runtime-9.0.2-aarch64-apple-darwin.tar.xz",
-          "sha256": "380471e07416eb636836d8428e8b2c6bf8052b8df030cff85e4008ccab70369d",
-          "size": 3122496
+          "sha256": "48222a3748cff4d4e2662b6626f2d1daa572eae6f90b59664f670111493753c1",
+          "size": 4007444
         },
         "aarch64-unknown-linux-musl": {
           "name": "ffmpeg-runtime-9.0.2-aarch64-unknown-linux-musl.tar.xz",
-          "sha256": "db6364f646b763a7fe2560d38b29e985232c3925ab48347d3a4fa39a94b86549",
-          "size": 3930040
+          "sha256": "c1de3989192224c967e147461a5fa5d8c30c0c011f0093a2bd7f03af7accf14a",
+          "size": 5416876
         },
         "x86_64-unknown-linux-musl": {
           "name": "ffmpeg-runtime-9.0.2-x86_64-unknown-linux-musl.tar.xz",
-          "sha256": "9b917fe0939b31430a338b12033d80bac3d32b62777f26ffe44d4a71fc850e65",
-          "size": 4735840
+          "sha256": "e0beb5205ec641f63351d11528fd0916064960c4f828bd8dab0e7f91de56ecd8",
+          "size": 6178556
         }
       },
       "product": "ffmpeg-runtime",
       "repository": "laputa-systems/ffmpeg-build",
-      "tag": "release-ac29c7720327f7dee4ed4677ce8421673fcc3563",
+      "tag": "release-8a1c188ac09b1bdd662386321f25a9f6120229a9",
       "version": "9.0.2"
     },
     "gluon": {
@@ -115,6 +115,29 @@
       "repository": "joshuarli/kache",
       "tag": "release-a9c5a479f3a27426cf4ade018798a37217727829",
       "version": ""
+    },
+    "node": {
+      "assets": {
+        "aarch64-apple-darwin": {
+          "name": "node-26.14.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "bea8b358e166279aaa8950242a81c5498d0b17905120b55c3ed16ce9c70e293a",
+          "size": 22099076
+        },
+        "aarch64-unknown-linux-musl": {
+          "name": "node-26.14.0-aarch64-unknown-linux-musl.tar.xz",
+          "sha256": "7dabb1fd4e6e72849a8bfc2cb4c5731933b57a5d20cad9fa0eea0e12a5283dd3",
+          "size": 26910432
+        },
+        "x86_64-unknown-linux-musl": {
+          "name": "node-26.14.0-x86_64-unknown-linux-musl.tar.xz",
+          "sha256": "f8612497b45399fea4ee91b67c84b8681e8378a33c809c4863e7a8d3204e1d67",
+          "size": 29012512
+        }
+      },
+      "product": "node",
+      "repository": "laputa-systems/node-build",
+      "tag": "release-1be24a834d2eb3f5f558f188e4f3ba42d789d5ea",
+      "version": "26.14.0"
     },
     "rg": {
       "assets": {

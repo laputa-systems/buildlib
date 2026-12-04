@@ -78,9 +78,10 @@ their assets again.
 The Linux builds of cpython, node and the ffmpeg products are musl-dynamic. On a
 glibc runner without `/lib/ld-musl-<arch>.so.1`, the action installs the
 distribution `musl` package with `apt-get` before installing tools. That loader
-is enough for cpython. node also needs musl `libstdc++` and `libgcc_s`, and
-ffmpeg-runtime needs musl `libva`, which Ubuntu does not ship; use those on glibc
-runners only inside a musl container until their producers link them statically.
+is all they need in releases published since 2026-11-25: node links `libstdc++`
+and `libgcc` statically, and ffmpeg-runtime ships `libva.so.2` and
+`libva-drm.so.2` in `lib/`. Older ffmpeg-runtime releases fail on glibc runners
+with a missing `libva.so.2`; relock them.
 python-build's macOS cpython targets macOS 27 (`minos 27.0`), so run it on the
 fleet's `xcode-27` runners; on older macOS images it crashes at startup.
 
