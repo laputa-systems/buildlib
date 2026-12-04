@@ -1,5 +1,8 @@
+import gzip
+import hashlib
 import json
 import runpy
+import shutil
 import subprocess
 from pathlib import Path
 from typing import NoReturn
@@ -114,3 +117,20 @@ def test_regression_gate_exit_requires_flag(monkeypatch: pytest.MonkeyPatch):
     assert gate(rows, False) == 0
     assert gate({"even": {"candidate_vs_baseline_outcome": "inconclusive"}}, True) == 0
 
+
+def test_replay_requires_usage_on_every_retained_sample(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    harness = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    bundle = tmp_path / "bundle"
+    shutil.copytree(RESULTS / "blib-scenario-macos", bundle)
+    samples = bundle / "samples.jsonl.gz"
+    rows = [json.loads(line) for line in gzip.decompress(samples.read_bytes()).splitlines()]
+    retained = next(row for row in rows if row["workload"] == "binary-tree" and row["block"] == 0)
+    del retained["usage"]
+    samples.write_bytes(gzip.compress(b"".join(json.dumps(row).encode() + b"\n" for row in rows)))
+    (bundle / "SHA256SUMS").write_text("".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+        for path in sorted(bundle.iterdir()) if path.name != "SHA256SUMS"
+    ))
+    with pytest.raises(ValueError, match="missing lane resource usage: binary-tree"):
+        harness["evidence"].replay(bundle, harness["score_pairs"])

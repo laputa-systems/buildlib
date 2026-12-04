@@ -1,0 +1,1230 @@
+{
+  "buildlib": {
+    "commit": "232ff3c587ba7561129c22dbec21348ec315a534",
+    "dirty": "",
+    "sha256": "7e8074dbf0148fe9104f7b9a2c56ccf95ba887bcdc1ceb1a973c6fb8574cbe1a"
+  },
+  "harness": {
+    "commit": "2615b9bf6bdd02e187d35bfcdbc104cbf342d050",
+    "dirty": "M benchmarks/README.md\n M benchmarks/evidence.py\n M benchmarks/lane_process.py\n M benchmarks/results/README.md\n M benchmarks/shootout.py\n M tests/test_shootout.py\n M tests/test_shootout_evidence.py\n?? benchmarks/resources.py",
+    "sha256": "293f4020c27f2cac6e82ff6d705353a86978c09028a49d0c7314ef88098ef91f"
+  },
+  "fixture_generator": {
+    "probe_c_sha256": "bf66efe6ba42844a96f13406365b60522c5fd0ae549ef3668872ce4b981347e0",
+    "seed": 3728198
+  },
+  "summary_version": 2,
+  "resource_usage": "wait4 rusage of each lane process, including descendants it reaped; maxrss_bytes is the lane's own peak on macOS and includes reaped descendants on Linux",
+  "candidate": {
+    "commit": "2615b9bf6bdd02e187d35bfcdbc104cbf342d050",
+    "dirty": "M benchmarks/README.md\n M benchmarks/evidence.py\n M benchmarks/lane_process.py\n M benchmarks/results/README.md\n M benchmarks/shootout.py\n M tests/test_shootout.py\n M tests/test_shootout_evidence.py\n?? benchmarks/resources.py",
+    "sha256": "050afa009153c44d8b1b40795080b1ca4a7cdb456096c141a68184ca65ff0ea6"
+  },
+  "comparison_kind": "paired",
+  "selection": {
+    "fetch-state-cold": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "cold",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-cold \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-warm": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "warm",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-warm \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-missing": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "missing",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-missing \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-corrupt": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "corrupt",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-corrupt \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-changed": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "changed",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-changed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-fallback": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "fallback",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-fallback \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "binary-tree": {
+      "area": "binary-tree",
+      "lanes": "baseline/candidate",
+      "scale": "15 MiB binary distribution tree",
+      "state": "read-only",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "elf": 128,
+        "macho": 128,
+        "nonbinary_files": 768,
+        "links": 32,
+        "payload_mib": 15
+      },
+      "estimated_block_ms": 2000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads binary-tree \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-neutral-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-32 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-neutral-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-2048 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-bundle-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-32 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-bundle-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-2048 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-assembly": {
+      "area": "release-assembly",
+      "lanes": "baseline/candidate",
+      "scale": "ten archive/manifest pairs",
+      "state": "fresh staging",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 20,
+        "payload_bytes_per_archive": 262144
+      },
+      "estimated_block_ms": 2000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-assembly \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    }
+  },
+  "skipped": {},
+  "tier": "scenario",
+  "free_space": {
+    "available_bytes": 344551178240,
+    "required_bytes": 679477248
+  },
+  "mise": null,
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.4 (https://github.com/llvm/llvm-project 7a941dfb2877a0b8cf30323fefa8 [python-build aarch64-apple-darwin: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/Users/josh/.local/bin/python3.15",
+    "sha256": "34da08c619adb2b23051b9ded59c908765ca17c1072ba03d389690b1f619eca2",
+    "provenance": "python-build-3.15.1-aarch64-apple-darwin-fdb098969e50"
+  },
+  "host": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "libc": [
+      "",
+      ""
+    ],
+    "cpu": "Apple M5 Max",
+    "logical_cpus": 18,
+    "details": "macOS-arm64-native-no-virtualization-perf-gate-ready-busy-before-run"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/sandbox-exec",
+      "-p",
+      "(version 1) (allow default) (deny network*)"
+    ],
+    "host_namespace": "",
+    "port": 49165,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:49165",
+    "child_namespace": "",
+    "interfaces": [
+      "lo0",
+      "gif0",
+      "stf0",
+      "anpi0",
+      "anpi2",
+      "anpi1",
+      "en3",
+      "en4",
+      "en5",
+      "en1",
+      "en6",
+      "en2",
+      "bridge0",
+      "ap1",
+      "en0",
+      "awdl0",
+      "llw0",
+      "utun0",
+      "utun1",
+      "nan0",
+      "utun2",
+      "utun3",
+      "utun4",
+      "vmenet0",
+      "bridge100",
+      "utun5"
+    ],
+    "connect_errno": 1,
+    "connect_error": "[Errno 1] Operation not permitted"
+  },
+  "seed": 3728198,
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": null,
+  "fixtures": [],
+  "readiness": {},
+  "scoring": {
+    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+    "buildlib_only": "raw candidate divided by raw buildlib"
+  },
+  "commands": {
+    "release-tree-neutral-32": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-neutral-2048": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-bundle-32": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-bundle-2048": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/tree",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate/artifacts"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-assembly": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "assembly",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/assemblies",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib/staging"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh staging",
+        "expected": {
+          "editor-1.0.0-aarch64-apple-darwin.tar.xz": "cc738bdf173f37564693e392aa8ca2053fffd9d2f7c446440a93d367e3be76ab",
+          "editor-1.0.0-aarch64-apple-darwin.manifest.json": "8299929a2b09f189d1ec7ef3dc246c22fa1578d9045f35cf3ec88e70025a57d4",
+          "editor-1.0.0-aarch64-unknown-linux-musl.tar.xz": "749c27941c3ecc3a27642faac94bd2820da6644aef4e88dd762a8e0738bc59fd",
+          "editor-1.0.0-aarch64-unknown-linux-musl.manifest.json": "82692dde35526263e56f742b1647f0b0b3054b95f71f71175adf730948b98a25",
+          "editor-1.0.0-x86_64-unknown-linux-musl.tar.xz": "34523d5f08e345e6c4ce6445e70d22564ae0c73888755ebd95331e2e069384d2",
+          "editor-1.0.0-x86_64-unknown-linux-musl.manifest.json": "023d2d5fc645e1a168a65ab369e747ef93fc4a5ca9a577feb481ec325404a12e",
+          "server-1.0.0-aarch64-apple-darwin.tar.xz": "9b579b9202548024236bfc786e4a072cb41c944ba349ab613b5533b983f86391",
+          "server-1.0.0-aarch64-apple-darwin.manifest.json": "8349435fb45170ee83c3a60226550b1981e8bd867441fe9b07f11109cbf381dc",
+          "server-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ba3e837785658766ff79334b4f27a8949112a9931bc6992a45724ab8aaa45f26",
+          "server-1.0.0-aarch64-unknown-linux-musl.manifest.json": "4c162d5437c11ad6edb066da049e29f1e1aef6e17711085c95880222915957dc",
+          "server-1.0.0-x86_64-unknown-linux-musl.tar.xz": "519117674d62f272eebf3b3464ca9d4c97eb3c1a46c8e2431cce47c05731183e",
+          "server-1.0.0-x86_64-unknown-linux-musl.manifest.json": "48773965620204ddbcab09b9c0da5823dd788831b8c15e08d6e64947c5ad10d4",
+          "utility-1.0.0-aarch64-apple-darwin.tar.xz": "1c7edf078f82d56e456debd5ce3b275b9e37daf688baae0572168fbc280f5b42",
+          "utility-1.0.0-aarch64-apple-darwin.manifest.json": "d1a6c6ce7b11aff19590a83adf2ed2a54f9be8248b8ec8d1ccfdc44ef5134c2f",
+          "utility-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ed31e07a9d7b65ad598a0f583aa80b50f3e601dc66b0b8432c4010af2e98f0bd",
+          "utility-1.0.0-aarch64-unknown-linux-musl.manifest.json": "f700603c12141084181cde1d5e97df22b18b942543e622c0ebfbd0d56340920a",
+          "utility-1.0.0-x86_64-unknown-linux-musl.tar.xz": "71ae37f72ec4d1d4ceba7536e32fa5102fc474f548d95a0f04e1b589df048321",
+          "utility-1.0.0-x86_64-unknown-linux-musl.manifest.json": "00eb92a733f937159a7916e0c5aaebcdfa42c0af751a62e313c25bc0f463aa9e",
+          "fixture-1.0.0-aarch64-apple-darwin.tar.xz": "c5723b1bc830bdbf2129133eb3bd11d7b45d62ee08ed9080a76bce783d175472",
+          "fixture-1.0.0-aarch64-apple-darwin.manifest.json": "bb519acb53262b6cdc2cc36cbc16b8753c754a0d6e39fc5e01e301b4fa757c2a"
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/release_driver.py",
+          "assembly",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/assemblies",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate/staging"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh staging",
+        "expected": {
+          "editor-1.0.0-aarch64-apple-darwin.tar.xz": "cc738bdf173f37564693e392aa8ca2053fffd9d2f7c446440a93d367e3be76ab",
+          "editor-1.0.0-aarch64-apple-darwin.manifest.json": "8299929a2b09f189d1ec7ef3dc246c22fa1578d9045f35cf3ec88e70025a57d4",
+          "editor-1.0.0-aarch64-unknown-linux-musl.tar.xz": "749c27941c3ecc3a27642faac94bd2820da6644aef4e88dd762a8e0738bc59fd",
+          "editor-1.0.0-aarch64-unknown-linux-musl.manifest.json": "82692dde35526263e56f742b1647f0b0b3054b95f71f71175adf730948b98a25",
+          "editor-1.0.0-x86_64-unknown-linux-musl.tar.xz": "34523d5f08e345e6c4ce6445e70d22564ae0c73888755ebd95331e2e069384d2",
+          "editor-1.0.0-x86_64-unknown-linux-musl.manifest.json": "023d2d5fc645e1a168a65ab369e747ef93fc4a5ca9a577feb481ec325404a12e",
+          "server-1.0.0-aarch64-apple-darwin.tar.xz": "9b579b9202548024236bfc786e4a072cb41c944ba349ab613b5533b983f86391",
+          "server-1.0.0-aarch64-apple-darwin.manifest.json": "8349435fb45170ee83c3a60226550b1981e8bd867441fe9b07f11109cbf381dc",
+          "server-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ba3e837785658766ff79334b4f27a8949112a9931bc6992a45724ab8aaa45f26",
+          "server-1.0.0-aarch64-unknown-linux-musl.manifest.json": "4c162d5437c11ad6edb066da049e29f1e1aef6e17711085c95880222915957dc",
+          "server-1.0.0-x86_64-unknown-linux-musl.tar.xz": "519117674d62f272eebf3b3464ca9d4c97eb3c1a46c8e2431cce47c05731183e",
+          "server-1.0.0-x86_64-unknown-linux-musl.manifest.json": "48773965620204ddbcab09b9c0da5823dd788831b8c15e08d6e64947c5ad10d4",
+          "utility-1.0.0-aarch64-apple-darwin.tar.xz": "1c7edf078f82d56e456debd5ce3b275b9e37daf688baae0572168fbc280f5b42",
+          "utility-1.0.0-aarch64-apple-darwin.manifest.json": "d1a6c6ce7b11aff19590a83adf2ed2a54f9be8248b8ec8d1ccfdc44ef5134c2f",
+          "utility-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ed31e07a9d7b65ad598a0f583aa80b50f3e601dc66b0b8432c4010af2e98f0bd",
+          "utility-1.0.0-aarch64-unknown-linux-musl.manifest.json": "f700603c12141084181cde1d5e97df22b18b942543e622c0ebfbd0d56340920a",
+          "utility-1.0.0-x86_64-unknown-linux-musl.tar.xz": "71ae37f72ec4d1d4ceba7536e32fa5102fc474f548d95a0f04e1b589df048321",
+          "utility-1.0.0-x86_64-unknown-linux-musl.manifest.json": "00eb92a733f937159a7916e0c5aaebcdfa42c0af751a62e313c25bc0f463aa9e",
+          "fixture-1.0.0-aarch64-apple-darwin.tar.xz": "c5723b1bc830bdbf2129133eb3bd11d7b45d62ee08ed9080a76bce783d175472",
+          "fixture-1.0.0-aarch64-apple-darwin.manifest.json": "bb519acb53262b6cdc2cc36cbc16b8753c754a0d6e39fc5e01e301b4fa757c2a"
+        },
+        "config_sha256": {}
+      }
+    },
+    "binary-tree": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/binary_driver.py",
+          "scan",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-fixture"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib-state/tmpdir"
+        },
+        "cache_state": "read-only",
+        "expected": {
+          "elf": 128,
+          "macho": 128
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/binary_driver.py",
+          "scan",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-fixture"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate-state/tmpdir"
+        },
+        "cache_state": "read-only",
+        "expected": {
+          "elf": 128,
+          "macho": 128
+        },
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-cold": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib-state/tmpdir"
+        },
+        "cache_state": "cold",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate-state/tmpdir"
+        },
+        "cache_state": "cold",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-warm": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate-state/tmpdir"
+        },
+        "cache_state": "warm",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-missing": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib-state/tmpdir"
+        },
+        "cache_state": "missing",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate-state/tmpdir"
+        },
+        "cache_state": "missing",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-corrupt": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib-state/tmpdir"
+        },
+        "cache_state": "corrupt",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate-state/tmpdir"
+        },
+        "cache_state": "corrupt",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-changed": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib-state/tmpdir"
+        },
+        "cache_state": "changed",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate-state/tmpdir"
+        },
+        "cache_state": "changed",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    },
+    "fetch-state-fallback": {
+      "buildlib": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib-state/tmpdir"
+        },
+        "cache_state": "fallback",
+        "expected": "silent success",
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/Users/josh/.local/bin/python3.15",
+          "/Users/josh/repos/laputa-systems/buildlib/benchmarks/input_driver.py",
+          "fetch",
+          "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate"
+        ],
+        "cwd": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/Users/josh/repos/laputa-systems/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/fixture-sessions",
+          "HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/home",
+          "XDG_CONFIG_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/xdg_state_home",
+          "TMPDIR": "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate-state/tmpdir"
+        },
+        "cache_state": "fallback",
+        "expected": "silent success",
+        "config_sha256": {}
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-32/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-neutral-2048/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-32/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-tree-bundle-2048/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-missing/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-duplicate/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-extra-target/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-embedded-revision/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-swapped/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-corrupt-copy/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-existing-destination/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-missing/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-duplicate/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-extra-target/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-embedded-revision/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-swapped/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-corrupt-copy/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/release-assembly-existing-destination/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/binary-tree/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-cold/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-warm/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-missing/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-corrupt/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-changed/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-fallback/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-wrong-mirrors/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-oversized/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-symlink/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-interrupt/buildlib": [
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/.work/wt/ref-v0.9.0/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-wrong-mirrors/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-oversized/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-symlink/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ],
+    "/Users/josh/repos/laputa-systems/buildlib/.work/shootout-9ye7wjlz/fetch-state-interrupt/candidate": [
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__init__.py",
+      "/Users/josh/repos/laputa-systems/buildlib/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 6.19189453125,
+      "visible_cpus": 18,
+      "quota_cpus": null,
+      "allocated_cpus": 18,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 16.033203125,
+      "visible_cpus": 18,
+      "quota_cpus": null,
+      "allocated_cpus": 18,
+      "status": "busy"
+    },
+    "status": "busy"
+  }
+}

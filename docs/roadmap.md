@@ -670,9 +670,10 @@ Closeout does not convert missing evidence into completion:
   collection remain unavailable, as recorded in
   [availability](../benchmarks/results/availability.json). P4's outstanding native
   Python qualification is deferred; it is not a prerequisite for starting X0.
-- Missing resource attribution and real macOS signing evidence remain explicit.
-  BLIB-6–9 stay open for their unmet evidence; stopping optimization does not
-  close those backlog records or imply whole-library performance parity.
+- Release, fetch and binary rows now have per-sample CPU, peak RSS and block
+  I/O, a regression gate, and a native macOS arm64 Scenario with real signing
+  ([evidence](../benchmarks/results/README.md#release-fetch-and-binary-resources-on-macos-arm64)),
+  which closed BLIB-6–9. That does not imply whole-library performance parity.
 - Keep offline correctness smoke, validators, fixtures, retained raw bundles and
   replay available. Do not rewrite historical scores under XSH's new raw rule.
 
@@ -693,6 +694,3 @@ authorization to restart the closed campaign.
   staging-cleanup workaround once the pin includes the fix.
 - Migrate an operational consumer and then a Python-free bootstrap, with separate
   behavioral/rollback proof and release/pin adoption decisions.
-- Remaining release/fetch/binary performance evidence and attribution: BLIB-6–9;
-  preserve their open state and existing implemented workloads.
-- Domain-model cleanup: BLIB-5; independent of this performance spike.

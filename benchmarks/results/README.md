@@ -34,8 +34,60 @@ headline, with startup diagnostic. No conclusion qualifies another host.
 
 Elapsed time is fresh-process wall time; recorded initial cache/output states
 do not control OS page-cache warmth. Release rows retain scoped driver peak
-RSS and archive size; there is no bundle-wide process-tree peak. Missing
-CPU, allocation, filesystem and I/O profiles are unavailable, not zero.
+RSS and archive size; there is no bundle-wide process-tree peak. These VM
+bundles predate per-sample resource capture: their missing CPU, allocation,
+filesystem and I/O profiles are unavailable, not zero.
+
+## Release, fetch and binary resources on macOS arm64
+
+The [Scenario bundle](blib-scenario-macos/) pairs the v0.9.0 release
+(`232ff3c`, baseline) against `2615b9b` (candidate) on the 12 release-tree,
+release-assembly, binary-tree and fetch-state rows. It used native macOS arm64
+(18 logical CPUs, no virtualization) and the python-build CPython 3.15.1, with
+three warmup and 30 retained blocks per row. It is the first bundle with
+per-sample `wait4` CPU, peak RSS and block I/O, and it replays with
+`--fail-on-regression` exiting 0.
+
+An XSH lane was compiling in another worktree during the run. `perf-gate-ready`
+reported busy before and after, and the harness host check marked the run busy,
+so every outcome is inconclusive. Contention slows both lanes of an
+interleaved pair, so the paired ratios still decide the release-to-main
+regression question: no row regresses beyond its spread and 10%. The widest
+upper bound is 1.049 on elapsed time and 1.026 on CPU. Absolute times are
+diagnostic only.
+
+| Row | Baseline ms | Candidate ms | Elapsed ratio (95% CI) | CPU ratio (95% CI) | Candidate CPU ms | Candidate peak RSS MiB |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| `release-tree-neutral-32` | 1496.136 | 1469.600 | 0.993 (0.989–1.000) | 0.996 (0.993–1.003) | 1446 | 119.2 |
+| `release-tree-neutral-2048` | 2052.656 | 2033.620 | 1.001 (0.979–1.011) | 0.999 (0.980–1.008) | 1967 | 125.2 |
+| `release-tree-bundle-32` | 1563.149 | 1554.186 | 1.003 (0.990–1.018) | 1.005 (0.989–1.018) | 1520 | 119.9 |
+| `release-tree-bundle-2048` | 3007.204 | 3114.083 | 1.013 (0.982–1.049) | 1.005 (0.990–1.020) | 2853 | 129.0 |
+| `release-assembly` | 252.366 | 253.931 | 0.999 (0.974–1.021) | 1.003 (0.990–1.013) | 232 | 25.9 |
+| `binary-tree` | 919.327 | 907.068 | 0.977 (0.938–1.015) | 0.967 (0.943–1.005) | 734 | 23.8 |
+| `fetch-state-cold` | 178.838 | 179.111 | 0.997 (0.976–1.031) | 1.003 (0.989–1.026) | 152 | 32.6 |
+| `fetch-state-warm` | 129.355 | 129.976 | 0.997 (0.978–1.018) | 1.003 (0.991–1.018) | 113 | 29.2 |
+| `fetch-state-missing` | 157.116 | 156.969 | 1.004 (0.988–1.022) | 1.002 (0.982–1.008) | 139 | 32.4 |
+| `fetch-state-corrupt` | 161.479 | 162.393 | 1.007 (0.985–1.020) | 1.004 (0.999–1.015) | 143 | 32.5 |
+| `fetch-state-changed` | 161.168 | 159.772 | 0.991 (0.968–1.014) | 0.995 (0.987–1.011) | 139 | 32.4 |
+| `fetch-state-fallback` | 172.200 | 176.066 | 0.995 (0.982–1.023) | 1.004 (0.986–1.018) | 149 | 32.6 |
+
+Completed work is checked by each sample's oracle: archive bytes, digest and
+member count for release trees; 20 assets for assembly; 256 inspected ELF and
+Mach-O images for the binary scan; and 24 files with the exact request order
+for fetch. Byte totals are fixed by the pinned fixtures in the registry.
+macOS counts block I/O only for operations that reach the device, so cached
+reads and writes record zero; these rows' I/O volume is the completed byte
+count. Real `codesign` verification passed in the binary-tree control on both
+lanes. Linux musl rows were not rerun.
+
+Reproduce it from a quiet macOS arm64 host:
+
+```sh
+git worktree add --detach .work/wt/ref-v0.9.0 v0.9.0
+TMPDIR="$PWD/.work/tmp" make shootout SHOOTOUT_ARGS="--baseline-source .work/wt/ref-v0.9.0 --source . \
+  --workloads fetch-state,binary-tree,release-tree,release-assembly --tier scenario --fail-on-regression \
+  --python-provenance '<python build>' --host-details '<host>'"
+```
 
 ## XSH X0: single readiness check
 
