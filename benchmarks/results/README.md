@@ -138,3 +138,18 @@ asset naming, and error hints still load their existing helpers when needed.
 The installed-cache-hit paired raw candidate/baseline 95% interval was
 0.918–0.980; installed readiness was inconclusive (0.994–1.031). Neither
 row reaches 1.25×.
+
+## P3: command-specific CLI parser construction
+
+The [nine-row comparison](p3-parser-common-vm/) uses main at `50cc94b` as
+the baseline. The candidate avoids registering arguments for unrelated
+commands when the first token identifies a command. Root help still uses
+the full parser, and argparse still parses every invocation.
+
+| Workload | Main net | Candidate net | Candidate/mise net | Paired raw ratio (95% CI) |
+| --- | ---: | ---: | ---: | ---: |
+| `ready-one` | 43.205 ms | 42.138 ms | 3.269× | 0.984 (0.970–0.992) |
+| `ready-installed` | 50.358 ms | 49.122 ms | 3.368× | 0.982 (0.972–0.994) |
+
+The other seven rows were inconclusive. All nine still missed 1.25× on the
+Ubuntu x86-64 VM; this is not native qualification.

@@ -52,36 +52,40 @@ class CommandParser(argparse.ArgumentParser):
 
 
 
-def _parser() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
+def _parser(argv: list[str]) -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     parser = CommandParser(
         prog="buildlib",
         description="Shared helpers for the laputa-systems build repositories. Ctrl-C stops checks and exits by signal (130 in a shell); a second signal forces exit.",
     )
     subcommands = parser.add_subparsers(dest="command", metavar="COMMAND")
     tool_parser = subcommands.add_parser("tools", help="install owned tools from pinned releases")
-    actions = tool_parser.add_subparsers(dest="action", metavar="ACTION")
-
-    lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release", epilog="Example: buildlib tools lock gluon --tag release-example")
-    lock.add_argument("tool", help="tool name from the buildlib tool table")
-    lock.add_argument("--tag", required=True, help="release tag to lock, e.g. release-<sha>")
-    lock.add_argument("--lock", default="tools.lock.json", help="lock file path (default: tools.lock.json)")
-
-    install = actions.add_parser("install", help="install tools and print one bin directory per tool", epilog="Example: buildlib tools install gluon --lock tools.lock.json")
-    install.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
-    install.add_argument("--lock", required=True, help="tools.lock.json path")
-    install.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
-    install.add_argument("--target", help="target triple (default: this host)")
-
-    key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries", epilog="Example: buildlib tools cache-key gluon --lock tools.lock.json")
-    key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
-    key.add_argument("--lock", required=True, help="tools.lock.json path")
-    key.add_argument("--target", help="target triple (default: this host)")
     check = subcommands.add_parser("check", help="check project readiness", epilog="Example: buildlib check dev --json")
-    check.add_argument("profile", help="readiness profile")
-    check.add_argument("--json", action="store_true", required=True, help="emit a JSON report")
     execute = subcommands.add_parser("exec", help="execute after readiness checks", epilog="Example: buildlib exec --require dev -- make test")
-    execute.add_argument("--require", required=True, dest="profile", help="required readiness profile")
-    execute.add_argument("argv", nargs=argparse.REMAINDER, help="command after --")
+    command = argv[0] if argv else None
+    if command not in ("tools", "exec"):
+        check.add_argument("profile", help="readiness profile")
+        check.add_argument("--json", action="store_true", required=True, help="emit a JSON report")
+    if command not in ("tools", "check"):
+        execute.add_argument("--require", required=True, dest="profile", help="required readiness profile")
+        execute.add_argument("argv", nargs=argparse.REMAINDER, help="command after --")
+    if command not in ("check", "exec"):
+        actions = tool_parser.add_subparsers(dest="action", metavar="ACTION")
+
+        lock = actions.add_parser("lock", help="add or update a tools.lock.json entry from a release", epilog="Example: buildlib tools lock gluon --tag release-example")
+        lock.add_argument("tool", help="tool name from the buildlib tool table")
+        lock.add_argument("--tag", required=True, help="release tag to lock, e.g. release-<sha>")
+        lock.add_argument("--lock", default="tools.lock.json", help="lock file path (default: tools.lock.json)")
+
+        install = actions.add_parser("install", help="install tools and print one bin directory per tool", epilog="Example: buildlib tools install gluon --lock tools.lock.json")
+        install.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        install.add_argument("--lock", required=True, help="tools.lock.json path")
+        install.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
+        install.add_argument("--target", help="target triple (default: this host)")
+
+        key = actions.add_parser("cache-key", help="print a stable digest of the selected lock entries", epilog="Example: buildlib tools cache-key gluon --lock tools.lock.json")
+        key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        key.add_argument("--lock", required=True, help="tools.lock.json path")
+        key.add_argument("--target", help="target triple (default: this host)")
     return parser, tool_parser
 
 
@@ -116,7 +120,8 @@ def _command_errors() -> tuple[type[Exception], ...]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI; return the process exit code."""
-    parser, tool_parser = _parser()
+    argv = sys.argv[1:] if argv is None else argv
+    parser, tool_parser = _parser(argv)
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()

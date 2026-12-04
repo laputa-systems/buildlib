@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import FrameType
+from unittest.mock import patch
 
 import pytest
 
@@ -74,6 +75,51 @@ def test_invalid_cli_usage(
     output = capsys.readouterr()
     assert output.out == ""
     assert message in output.err
+
+
+@pytest.mark.parametrize("argv", [
+    ["check", "--help"],
+    ["check", "dev", "--json", "--unknown"],
+    ["check", "dev"],
+    ["exec", "--help"],
+    ["exec"],
+    ["tools", "--help"],
+    ["tools", "invalid"],
+    ["tools", "install", "--help"],
+    ["tools", "install", "gluon"],
+    ["tools", "install", "gluon", "--lock", "tools.lock.json", "--unknown"],
+])
+def test_selected_cli_help_and_errors_match_full_parser(
+    argv: list[str], capsys: pytest.CaptureFixture[str],
+) -> None:
+    full, _ = cli._parser([])
+    with pytest.raises(SystemExit) as expected:
+        full.parse_args(argv)
+    output = capsys.readouterr()
+    with pytest.raises(SystemExit) as actual:
+        cli.main(argv)
+    assert actual.value.code == expected.value.code
+    assert capsys.readouterr() == output
+
+
+@pytest.mark.parametrize(("argv", "omitted"), [
+    (["check", "--help"], {"--require", "--tag"}),
+    (["exec", "--help"], {"--json", "--tag"}),
+    (["tools", "install", "--help"], {"--json", "--require"}),
+])
+def test_cli_skips_unrelated_option_construction(
+    argv: list[str], omitted: set[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["buildlib", *argv])
+    with (
+        patch.object(argparse.ArgumentParser, "add_argument", autospec=True,
+                     side_effect=argparse.ArgumentParser.add_argument) as add_argument,
+        pytest.raises(SystemExit) as error,
+    ):
+        cli.main()
+    assert error.value.code == 0
+    registered = {option for call in add_argument.call_args_list for option in call.args[1:]}
+    assert registered & {"--json", "--require", "--tag"} == {"--json", "--require", "--tag"} - omitted
 
 
 @pytest.mark.parametrize("argv", [[], ["--"], ["tool", "arg"]])
