@@ -61,6 +61,7 @@ def elf_image(
     interp: str | None = "/lib/ld-musl-x86_64.so.1",
     needed: tuple[str, ...] = (),
     runpath: str | None = None,
+    soname: str | None = None,
     bind_now: bool = True,
     flags_1: int = 0,
     relro: bool = True,
@@ -70,13 +71,15 @@ def elf_image(
 ) -> bytes:
     strtab = b"\x00"
     offsets: dict[str, int] = {}
-    for name in (*needed, *([runpath] if runpath else [])):
+    for name in (*needed, *([runpath] if runpath else []), *([soname] if soname else [])):
         offsets[name] = len(strtab)
         strtab += name.encode() + b"\x00"
 
     dynamic_entries = [(elf.DT_NEEDED, offsets[name]) for name in needed]
     if runpath:
         dynamic_entries.append((elf.DT_RUNPATH, offsets[runpath]))
+    if soname:
+        dynamic_entries.append((elf.DT_SONAME, offsets[soname]))
     if bind_now:
         dynamic_entries.append((elf.DT_FLAGS, elf.DF_BIND_NOW))
     if flags_1:
