@@ -8,13 +8,17 @@ This is the single plan for this repository: all current and future work, and th
 rolling callback dispatch. Performance: mixed, native macOS arm64 only.
 Migration recommendation: one XSH prerequisite before widening; see the
 [disposition](#x4-bounded-optimization-and-disposition).** The XSH pin is
-`66a1e397e4f66e2553d34e164376c492bc83e58e`, built unpatched for
-aarch64-apple-darwin. `make test-xsh XSH_AREA=all` passes every scoped area.
-The final 15-row [Scenario](../benchmarks/results/x4-scenario-macos/) measures
-one integrated tree (`b2a87af`) with 30 retained blocks and replays exactly.
-Earlier VM bundles stay as exploratory history. Nothing in this campaign
-remains to resume. The owner-approved next step is TOML declaration-order
-adoption (XSH-217), first under [Later](#later).
+`ca83060451d49e676bc93e50ae19b97696e1f4fc`, built unpatched for
+aarch64-apple-darwin, which adds `toml.declared_keys` (XSH-217); the
+configuration loader reads check order from it instead of rescanning the
+source. `make test-xsh XSH_AREA=all` passes every scoped area. The frozen
+15-row [X4 Scenario](../benchmarks/results/x4-scenario-macos/) measures
+`b2a87af` on the previous pin; the
+[adoption Scenario](../benchmarks/results/xsh217-scenario-macos/) measures
+`7b25e53` on the new one (see
+[TOML declaration order](#xsh-217-toml-declaration-order)). Both replay
+exactly. Earlier VM bundles stay as exploratory history. Nothing in this
+campaign remains to resume.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -124,7 +128,7 @@ a reference inside an experiment.
 | --- | --- |
 | Python behavior/reference checkout | `497ea4481d365510de1bd2afb0a09fa47d203877`, prepared Python 3.15+ with recorded distribution, build, executable and digest. This checkout needs a new same-host measurement. |
 | Historical optimized Python evidence | `ce510d256e69c5914a9967dcb080e93397cf2dc4`, Round 5 VM evidence in the closed campaign below. It is a retained observation, not the new host's baseline. |
-| XSH runtime | `66a1e397e4f66e2553d34e164376c492bc83e58e` (current `xsh/runtime.lock`), locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. See the [refreshed provenance](../benchmarks/results/x0-ready-one-xsh66-vm/provenance.json). The frozen [original pilot](../benchmarks/results/x0-ready-one-vm/provenance.json) used `14151381cf51f5c079c1214fe483edfc914cd052`. |
+| XSH runtime | `66a1e397e4f66e2553d34e164376c492bc83e58e` (the X0–X4 pin; `xsh/runtime.lock` is now `ca83060`), locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. See the [refreshed provenance](../benchmarks/results/x0-ready-one-xsh66-vm/provenance.json). The frozen [original pilot](../benchmarks/results/x0-ready-one-vm/provenance.json) used `14151381cf51f5c079c1214fe483edfc914cd052`. |
 | Mise | v2026.12.2, source `0fcd81954543cce79e4777fda01ad3d32872efcf`; use the verified official host-matched release artifact and keep it pinned within the experiment. |
 | Harness, application and fixtures | Record separate harness revision, XSH application source closure/digest, Python reference revision, fixture/config digests, selector, jobs, seeds and generated-state manifests. |
 
@@ -523,6 +527,31 @@ working library can be a promising migration candidate despite a mise miss;
 that is a recommendation, not a performance success. Stop at this disposition:
 a complete port or operational migration requires a separately planned campaign.
 
+### XSH-217: TOML declaration order
+
+XSH `ca8306045` adds `toml.declared_keys(text, path)`, which returns a
+table's keys in first-definition order from the runtime decoder.
+`check_config.load` calls it for `[checks]`; `toml_order.xsh` and its tests
+are deleted, and their hard cases are XSH native codec tests. xsh master was
+history-rewritten after X4: the old pin `66a1e397e` is on no branch, and its
+tree equals master's `530415a90`. The temporary-root `close()` rework
+(`92a94d40a`) was already in that tree, so the bump changes no cleanup
+behavior, and the XSH-215 workaround in `tool_install.xsh` stays.
+
+`make test-xsh XSH_AREA=all` passes at the new pin. The
+[adoption Scenario](../benchmarks/results/xsh217-scenario-macos/) reruns the
+X4 command on the same host and contestants (3 warmups, 30 blocks, every
+control passing, built-in load gate valid before and after). Unrelated
+workstation load kept the stricter post-run host check just over its 2-core
+limit, so these timings are not a performance-gate pass. Paired XSH/Python
+ratios against the frozen X4 bundle: `ready-closure-j4` 1.055 → 0.969
+(regression → improvement; XSH median 346 → 324 ms), `ready-closure-j1`
+1.111 → 1.076, `ready-independent-16-j1` 1.049 → 1.009 (regression →
+inconclusive), `ready-layered-j1` 1.067 → 1.073. Other readiness rows moved
+1–4% in XSH's favor; install and reconciliation rows, which read no TOML,
+changed within noise. XSH still meets 1.25x mise on the same five rows, with
+`ready-independent-16-j1` now inconclusive rather than missed.
+
 ### Commands and acceptance
 
 **Existing commands, usable before X0:**
@@ -657,24 +686,6 @@ authorization to restart the closed campaign.
 
 ## Later
 
-- **Next, owner-approved (2026-12-04): adopt XSH TOML declaration order.**
-  First land XSH-217 (`toml.declared_keys`) in laputa-systems/xsh. Then:
-  bump `xsh/runtime.lock` to that commit; replace `toml_order.table_keys` in
-  `xsh/check_config.xsh` with `toml.declared_keys(source, ["checks"])`;
-  delete `xsh/toml_order.xsh` and its native tests, moving the hard-case test
-  to XSH-217's coverage. The bump also brings XSH's reworked temporary-root
-  `close()` (92a94d40a, breaking). Recheck `xsh/tool_install.xsh` and keep its
-  XSH-215 workaround until that ticket is fixed. Acceptance:
-  `make test-xsh XSH_AREA=all` and the 15-row macOS Scenario as a newly named
-  bundle with the new pin. Compare paired ratios with
-  `x4-scenario-macos`, which stays frozen. Prepare this host as X4 did, all
-  under `.work/`: build the pin with the `build` command in the runtime
-  manifest (`--locked --release`, nightly-2026-11-09) and write
-  `.work/xsh-runtime.json` with target `aarch64-apple-darwin`; create the Python
-  reference worktree at `497ea44`; download
-  `mise-v2026.12.2-macos-arm64` from the jdx/mise release and check it against
-  `MISE_DIGESTS` in `benchmarks/shootout.py`. Use python-build CPython 3.15.1.
-  The exact Scenario command is in `x4-scenario-macos/provenance.json`.
 - XSH prerequisite from X4: a callback completion primitive (XSH-216) so
   `check_graph.reconcile` can dispatch as slots free (the `rolling` journey
   is the acceptance test). Then plan a widened port of the remaining library

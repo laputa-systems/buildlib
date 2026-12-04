@@ -121,6 +121,18 @@ readiness rows against the frozen tree `b027638` in a separate run with the
 same host and contestants. Compare its paired XSH/Python ratios with the final
 bundle's, not raw medians across runs.
 
+## XSH-217: TOML declaration-order adoption
+
+The [adoption Scenario](xsh217-scenario-macos/) reruns the X4 command on the
+same host and contestants against tree `7b25e53` and XSH pin `ca8306045`,
+which reads check order through `toml.declared_keys`. It keeps 3 warmups and
+30 blocks per row; every semantic control passed and the built-in load gate
+was valid before and after. The stricter post-run host check read just over
+its limit because of unrelated workstation load, so treat it as evidence, not
+a performance pass. Compare its paired ratios with the frozen
+[X4 Scenario](x4-scenario-macos/); values are in the
+[roadmap](../../docs/roadmap.md#xsh-217-toml-declaration-order).
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and
