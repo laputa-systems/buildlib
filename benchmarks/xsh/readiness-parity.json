@@ -2,7 +2,7 @@
   {
     "behavior": "Closed keys, defaults and bounds, profiles, whole-graph validation, and exact selected closure",
     "reference": ["tests/test_project.py::test_invalid_configuration_returns_json", "tests/test_project.py::test_empty_profile_fails_closed", "tests/test_dag.py::test_select_validate_and_block_failures"],
-    "xsh": ["benchmarks/xsh_check.py::compare_readiness", "xsh/check_graph_test.xsh", "xsh/toml_order_test.xsh", "ready-closure-j1", "ready-closure-j4"],
+    "xsh": ["benchmarks/xsh_check.py::compare_readiness", "xsh/check_graph_test.xsh", "ready-closure-j1", "ready-closure-j4"],
     "status": "covered"
   },
   {

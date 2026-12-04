@@ -1,7 +1,6 @@
 ##! Load the command-readiness configuration.
 
 use check_graph
-use toml_order
 
 ## Execution settings for one command task.
 export type Job = {command: List[Str], resources: List[Str], timeout: Float, hint: Str, level: Str}
@@ -61,7 +60,7 @@ export proc load(profile: Str, cwd: Path) -> Result[Config, Error] {
   }
   let selected = strings(profiles.get(profile)?.require(Map[Any])?.get("checks")?.require(List[Str])?, required: true)?
   let raw = root.get("checks")?
-  let declared = toml_order.table_keys(source, "checks", raw.keys())?
+  let declared = toml.declared_keys(source, ["checks"])?
   var checks: Map[Job] = {}
   var needs: Map[List[Str]] = {}
   for name in declared {

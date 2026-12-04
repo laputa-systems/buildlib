@@ -17,7 +17,7 @@ ENTRY = Path("xsh/buildlib.xsh")
 INSTALL_ADAPTER = Path("benchmarks/xsh/local_install.xsh")
 INSTALL_CLOSURE = (INSTALL_ADAPTER, Path("xsh/tool_install.xsh"), Path("xsh/tool_cache.xsh"))
 SOURCES = (ENTRY, *(Path(f"xsh/{name}.xsh") for name in (
-    "check_config", "check_graph", "lifecycle", "readiness", "toml_order", "tool_cache",
+    "check_config", "check_graph", "lifecycle", "readiness", "tool_cache",
 )))
 PYTHON_REFERENCE = "497ea4481d365510de1bd2afb0a09fa47d203877"
 QUOTED = r'"(?:[^"\\]|\\.)*"'
