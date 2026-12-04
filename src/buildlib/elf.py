@@ -21,7 +21,7 @@ MACHINE_NAMES = {EM_X86_64: "x86_64", EM_AARCH64: "aarch64"}
 PT_NULL, PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_NOTE = 0, 1, 2, 3, 4
 PT_GNU_EH_FRAME, PT_GNU_STACK, PT_GNU_RELRO = 0x6474E550, 0x6474E551, 0x6474E552
 
-DT_NULL, DT_NEEDED, DT_STRTAB, DT_STRSZ = 0, 1, 5, 10
+DT_NULL, DT_NEEDED, DT_STRTAB, DT_STRSZ, DT_SONAME = 0, 1, 5, 10, 14
 DT_RPATH, DT_RUNPATH, DT_FLAGS = 15, 29, 30
 DT_FLAGS_1 = 0x6FFFFFFB
 DF_BIND_NOW, DF_1_NOW, DF_1_PIE = 0x8, 0x1, 0x08000000
@@ -206,6 +206,12 @@ def dependencies(path: Path) -> list[str]:
     """Every DT_NEEDED library name, in file order."""
     entries, table = _dynamic_entries(path)
     return [_dyn_string(table, val) for tag, val in entries if tag == DT_NEEDED]
+
+
+def soname(path: Path) -> str | None:
+    """The DT_SONAME value, or None when the image declares none."""
+    entries, table = _dynamic_entries(path)
+    return next((_dyn_string(table, val) for tag, val in entries if tag == DT_SONAME), None)
 
 
 def rpaths(path: Path) -> list[str]:
