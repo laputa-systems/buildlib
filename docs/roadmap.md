@@ -15,10 +15,12 @@ At planning time, main is `c70c22471657c9296b446ab34b8c7a4bca1998d7`.
 those in-flight changes before editing their harness; do not rebuild it or erase
 the reported baseline. Their integration/CI status must be refreshed, not assumed.
 
-That report records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
+The [P2 baseline and attribution](../benchmarks/README.md#p2-baseline-linux-x86-64)
+records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
 using CPython 3.15.1/mise musl binaries with a separately supplied musl loader.
 All nine common rows miss 1.25x (median paired ratios 3.02x–8.77x); `ready-one`
-is 112.24 ms versus 12.88 ms. These are reported observations, not new measurements
+is 112.24 ms versus 12.88 ms. Bare Python startup was 12.04 ms median.
+These are reported observations, not new measurements
 or native Alpine qualification. Its raw `.work/` run is not durable evidence yet.
 The expanded rows have no baseline and cannot be called passing.
 
@@ -637,4 +639,3 @@ only parser/normalization behavior. Full larger-scale sweeps remain manual-only.
 - [Pinned project diagnostics](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/docs/configuration/project-diagnostics.md)
 - [Pinned local-file HTTP backend](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/docs/dev-tools/backends/http.md)
 - [Pinned mise settings](https://github.com/jdx/mise/blob/0fcd81954543cce79e4777fda01ad3d32872efcf/settings.toml)
-

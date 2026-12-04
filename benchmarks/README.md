@@ -66,3 +66,69 @@ the median of paired buildlib/mise elapsed-time ratios with a fixed-seed
 percentile bootstrap interval (10,000 resamples). The target is demonstrated
 only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
 inconclusive. A small run, missing workload or failed control cannot qualify.
+
+## Attribution runs
+
+Use a completed run's `provenance.json` to replay the same `argv`, `cwd`, and
+`environment` from `commands`. Keep the recorded source checkout and prepared
+workspace available. Run these diagnostics on warm prepared lanes separately
+from the headline timing, under an independently verified OS network guard:
+
+- For interpreter startup, use the `ready-one` buildlib lane's interpreter,
+  working directory, and environment, and launch `python -c pass` with
+  the same three warmups, 30 samples, and pre/post host-load checks.
+- For the same lane, insert `-X importtime` after the interpreter and save
+  stderr. Run it again with `-m cProfile -o <absolute-path>` after the
+  interpreter; read that profile by cumulative time with `pstats`.
+- On Linux, prefix the recorded command with
+  `strace -f -c -e trace=%process,%file --` to count process and file calls.
+  Compare counts, not strace timings. An `execve` count includes the original
+  CLI and any shell `exec`, not just newly created processes.
+
+These diagnostics explain costs but do not change the headline medians.
+
+## P2 baseline: Linux x86-64
+
+Buildlib source `c70c22471657c9296b446ab34b8c7a4bca1998d7` and harness
+`6ced98d226c425e3f3a434c1e1a952bef15057ba` were both clean. The interpreter
+was the consumer-pinned python-build CPython 3.15.1 x86-64 musl release
+`release-fdb098969e501918275485685ef4298b4c9fb8e3` (ThinLTO); the competitor
+was the pinned mise v2026.12.2 linux-x64-musl binary. The Ubuntu 22.04 KVM host
+used an Intel Xeon CPU and mounted the locked Alpine 3.24.2 musl loader in a
+private namespace, without an interpreter wrapper or emulation. The shell
+and C probe used glibc: this was not a native Alpine run.
+
+The host-load checks passed before and after timing. The isolated child had
+only `lo` and could not reach the host canary (errno 101). All 44 control
+observations completed as expected. All 792 process observations succeeded,
+including 72 warmups: 30 measured blocks and 3 warmups per workload, with
+the direct argv lane included where present. The full local run is
+`.work/shootout-ykbtjyoh/`, with separate diagnostics in `attribution/`.
+
+Times are median / p95 / MAD in ms. The ratio is the median of paired
+buildlib/mise elapsed-time ratios, with its deterministic 95% paired bootstrap
+interval. Added ms is the median paired difference. Direct argv is not scored.
+
+| Workload | Buildlib | mise | Buildlib direct | Ratio [95% CI] | Added ms |
+| --- | --- | --- | --- | --- | --- |
+| ready-one | 112.24 / 130.32 / 1.60 | 12.88 / 15.26 / 0.61 | 113.29 / 150.49 / 2.24 | 8.77 [8.56, 9.24] | 99.48 |
+| ready-chain-16 | 127.23 / 145.52 / 2.96 | 25.70 / 28.20 / 0.80 | 120.15 / 133.60 / 2.62 | 4.99 [4.89, 5.08] | 100.87 |
+| ready-independent-16-j1 | 127.04 / 140.31 / 1.70 | 25.96 / 28.50 / 0.62 | 120.12 / 130.11 / 1.58 | 4.92 [4.85, 5.06] | 101.25 |
+| ready-independent-16-j4 | 116.78 / 123.22 / 0.83 | 16.73 / 20.66 / 0.54 | 115.40 / 121.55 / 1.04 | 7.02 [6.88, 7.19] | 99.84 |
+| ready-diamond | 113.20 / 121.67 / 2.03 | 13.98 / 15.09 / 0.35 | 110.82 / 122.47 / 1.49 | 8.15 [8.03, 8.28] | 99.12 |
+| ready-installed | 110.50 / 119.95 / 1.34 | 14.01 / 15.09 / 0.34 | 111.15 / 119.13 / 2.24 | 7.95 [7.80, 8.13] | 96.58 |
+| installed-cache-hit | 107.98 / 111.45 / 1.09 | 19.46 / 20.51 / 0.30 | — | 5.53 [5.47, 5.59] | 88.42 |
+| local-fixture-install-tiny | 118.45 / 128.88 / 0.97 | 32.19 / 35.08 / 0.78 | — | 3.73 [3.65, 3.78] | 86.46 |
+| local-fixture-install-1mib | 134.52 / 148.43 / 1.45 | 44.52 / 47.84 / 0.99 | — | 3.02 [2.98, 3.07] | 89.87 |
+
+All nine workloads missed the 1.25 target. Bare interpreter startup
+(`python -c pass`) measured 12.042 / 13.395 / 0.182 ms. The separate
+`ready-one` profile recorded 107 ms cumulative in top-level import loading
+out of 114 ms profiled, 6 ms in `project.check`, and 2 ms in `run_process`.
+`-X importtime` reported 44.1 ms cumulative for `buildlib.locks` and 8.99 ms
+for `buildlib.project`. These instrumented times are not projected savings.
+
+The matched `ready-one` trace counted 974 `stat` calls and 3 `execve` calls
+for buildlib, versus 192 and 3 for mise. Direct buildlib used one fewer
+`execve` without lowering the `ready-one` median. Start P3 with the eager
+download/archive imports rather than removing the shell from the matched lane.
