@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-from . import dag, targets, tools
+from . import dag, targets
 
 cancelled = threading.Event()
 
@@ -159,6 +159,8 @@ def environment(root: Path, project: dict[str, object]) -> dict[str, str]:
         lock_name = project.get('lock', 'tools.lock.json')
         if not isinstance(lock_name, str) or not lock_name:
             raise ProjectError('invalid tool lock')
+        from . import tools
+
         lock = tools.load_lock(root / lock_name)
         cache_home = env.get('XDG_CACHE_HOME') or str(Path(env.get('HOME') or str(Path.home())) / '.cache')
         cache = Path(cache_home) / 'laputa-tools'

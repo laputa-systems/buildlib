@@ -14,7 +14,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import dag, locks, project, targets, tools
+from . import targets
 
 
 def _default_cache() -> Path:
@@ -89,6 +89,31 @@ def _target_arg(value: str | None) -> str | targets.Target | None:
     return None if value is None else targets.target_for_triple(value)
 
 
+def _run_tools(args: argparse.Namespace) -> None:
+    from . import tools
+
+    if args.action == "lock":
+        entry = tools.lock_entry(args.tool, args.tag)
+        tools.write_lock(args.lock, entry)
+        print(f"locked {entry.tool} {entry.tag} -> {args.lock}")
+    elif args.action == "install":
+        lock = tools.load_lock(args.lock)
+        cache = Path(args.cache) if args.cache else _default_cache()
+        target = _target_arg(args.target)
+        for tool in args.tools:
+            print(tools.install(lock, tool, cache, target=target))
+    elif args.action == "cache-key":
+        target = _target_arg(args.target)
+        print(tools.cache_key(args.lock, args.tools, target=target))
+
+
+def _command_errors() -> tuple[type[Exception], ...]:
+    from . import dag, locks, project, tools
+
+    return (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError,
+            project.ProjectError, dag.GraphError, OSError)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI; return the process exit code."""
     parser, tool_parser = _parser()
@@ -101,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         if args.command in ("check", "exec"):
+            from . import project
+
             root = Path.cwd().resolve()
             if args.command == "exec" and (not args.argv or args.argv[0] != "--" or len(args.argv) < 2):
                 raise project.ProjectError("exec requires -- followed by a command")
@@ -128,21 +155,12 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             if args.command == "exec":
                 os.execvpe(args.argv[1], args.argv[1:], env)
-        elif args.action == "lock":
-            entry = tools.lock_entry(args.tool, args.tag)
-            tools.write_lock(args.lock, entry)
-            print(f"locked {entry.tool} {entry.tag} -> {args.lock}")
-        elif args.action == "install":
-            lock = tools.load_lock(args.lock)
-            cache = Path(args.cache) if args.cache else _default_cache()
-            target = _target_arg(args.target)
-            for tool in args.tools:
-                print(tools.install(lock, tool, cache, target=target))
-        elif args.action == "cache-key":
-            target = _target_arg(args.target)
-            print(tools.cache_key(args.lock, args.tools, target=target))
-    except (locks.LockError, locks.FetchError, tools.ToolError, targets.UnsupportedTargetError, project.ProjectError, dag.GraphError, OSError) as error:
+        else:
+            _run_tools(args)
+    except _command_errors() as error:
         if args.command == "check":
+            from . import tools
+
             if isinstance(error, tools.ToolError):
                 cause, hint = "tool unavailable", str(error)
             elif isinstance(error, targets.UnsupportedTargetError):
