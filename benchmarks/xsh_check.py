@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -22,6 +23,12 @@ from workloads import Project, archive
 from buildlib import targets
 
 TRUE = Path("/usr/bin/true")
+
+
+def drop_observed_at(report: dict[str, Any]) -> None:
+    observed = datetime.fromisoformat(report.pop("observed_at"))
+    if abs((datetime.now(UTC) - observed).total_seconds()) > 60:
+        raise ValueError(f"report observed_at is not the current UTC time: {observed.isoformat()}")
 
 
 def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
@@ -47,7 +54,7 @@ def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
             if result.stderr:
                 raise ValueError(f"{command[0]}: {result.stderr.decode(errors='replace')}")
             report = json.loads(result.stdout)
-            del report["observed_at"]
+            drop_observed_at(report)
             for row in report["results"]:
                 del row["duration_seconds"]
             results.append((result.returncode, report))
@@ -61,7 +68,7 @@ def readiness_report(command: list[str], cwd: Path, env: dict[str, str]) -> tupl
     if result.stderr:
         raise ValueError(f"unexpected readiness stderr: {result.stderr!r}")
     report = json.loads(result.stdout)
-    del report["observed_at"]
+    drop_observed_at(report)
     for row in report["results"]:
         del row["duration_seconds"]
     return result.returncode, report
