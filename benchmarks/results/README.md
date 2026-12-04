@@ -178,3 +178,17 @@ workers.
 All nine rows missed 1.25×. The host gate was valid, all 79 controls passed,
 and 1,584 observations were retained. This VM run does not qualify a native
 host.
+
+## P3 round 3: one-pass tool archive extraction
+
+The [nine-row comparison](p3-round3-common-vm/) interleaves clean main
+(`340c7fe`) with the clean extraction candidate (`d86dd3b`). Assets
+still pass size and SHA-256 verification before extraction, and the
+installation is published only after all members pass validation.
+
+The 1 MiB install improved from 108.060 to 103.637 ms net of paired
+Python startup (paired raw ratio 0.971; 95% CI 0.958–0.984). The cache-hit
+row also measured an improvement, but it does not execute the changed
+extraction path. The other seven results were inconclusive. All nine
+missed 1.25×. The host gate was valid, all 79 controls passed, and 1,584
+observations were retained. This VM run does not qualify a native host.

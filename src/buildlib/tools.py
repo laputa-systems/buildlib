@@ -486,9 +486,8 @@ def _extract(archive: Path, destination: Path) -> None:
 
     try:
         with tarfile.open(archive) as tar:
-            members = tar.getmembers()
-            checked: list[tuple[tarfile.TarInfo, list[str]]] = []
-            for member in members:
+            root_real = destination.resolve()
+            for member in tar:
                 parts = _member_parts(member.name)
                 member_dir = posixpath.dirname(posixpath.join(*parts))
                 if member.issym():
@@ -497,11 +496,10 @@ def _extract(archive: Path, destination: Path) -> None:
                     raise ToolError(
                         f"{archive.name}: unsupported member type {member.type!r} in {member.name!r}"
                     )
-                checked.append((member, parts))
-            root_real = destination.resolve()
-            for member, parts in checked:
                 target = destination.joinpath(*parts)
-                if not _inside(root_real, target.parent.resolve()):
+                if not _inside(root_real, target.parent.resolve()) or (
+                    not member.issym() and target.is_symlink() and not _inside(root_real, target.resolve())
+                ):
                     raise ToolError(f"{archive.name}: member path escapes the root: {member.name!r}")
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)
