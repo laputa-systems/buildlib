@@ -113,15 +113,24 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.dag.xǁGraphǁ_priority__mutmut_13` | Adds two to every priority, preserving order and ties. |
 | `buildlib.dag.xǁGraphǁ_priority__mutmut_14` | Subtracts one from every priority, preserving order and ties. |
 | `buildlib.dag.xǁGraphǁrun__mutmut_2` | None and False both skip the inline execution branch. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_87` | None is falsy like the original False progress sentinel. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_88` | The initial sentinel is never used: the iteration either starts or waits on work, or processes at least one blocked task and sets progress to True. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_114` | Text sorting after blocking cannot change the dispatch snapshot; if workers remain, completion re-sorts, and otherwise all remaining tasks only propagate failures. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_116` | Reversing the priority after blocking cannot change the dispatch snapshot. A running task causes a fresh priority sort, while no running tasks leaves only blocked descendants. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_131` | The changed sentinel is not read after submitting work because the running branch is taken. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_132` | False after submitting work has no effect: the running branch is taken instead of reading progress. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_149` | The stalled-scheduler raise cannot occur for a valid DAG: without running tasks a ready task either starts or is marked blocked. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_150` | The decorated stalled-scheduler diagnostic is unreachable because ready tasks cannot be resource-blocked without a running task. |
-| `buildlib.dag.xǁGraphǁ_run__mutmut_151` | The uppercase diagnostic is unreachable because processing a blocked task makes progress, and submitting any task takes the running branch. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_95` | None is falsy like the original False progress sentinel. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_96` | The initial sentinel is never used: the iteration either starts or waits on work, or processes at least one blocked task and sets progress to True. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_122` | Text sorting after blocking cannot change the dispatch snapshot; if workers remain, completion re-sorts, and otherwise all remaining tasks only propagate failures. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_124` | Reversing the priority after blocking cannot change the dispatch snapshot. A running task causes a fresh priority sort, while no running tasks leaves only blocked descendants. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_139` | The changed sentinel is not read after submitting work because the running branch is taken. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_140` | False after submitting work has no effect: the running branch is taken instead of reading progress. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_157` | The stalled-scheduler raise cannot occur for a valid DAG: without running tasks a ready task either starts or is marked blocked. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_158` | The decorated stalled-scheduler diagnostic is unreachable because ready tasks cannot be resource-blocked without a running task. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_159` | The uppercase diagnostic is unreachable because processing a blocked task makes progress, and submitting any task takes the running branch. |
+
+## _readiness
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib._readiness.x_run_parallel__mutmut_18` | Replaces the prior completed count with None. The count is only compared when no worker runs and ready tasks remain. In that case at least one task was blocked and added to the finished set; otherwise a ready task would have started. Both comparisons are false. |
+| `buildlib._readiness.x_run_parallel__mutmut_81` | The stalled-scheduler error cannot occur for a valid DAG: with no running worker, a ready task either starts or is blocked and advances the completed count. |
+| `buildlib._readiness.x_run_parallel__mutmut_82` | The decorated stall message is unreachable: without running workers there are no held resources, and each ready task either starts or advances the completed count. |
+| `buildlib._readiness.x_run_parallel__mutmut_83` | The uppercase stall message is unreachable: if no worker was started and ready tasks remain, blocked tasks must have advanced the completed count. |
 
 ## project
 
