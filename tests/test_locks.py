@@ -466,3 +466,35 @@ def _only_from(base: str, download: Any) -> Any:
         download(item, url, destination, timeout)
 
     return guarded
+
+
+@pytest.mark.parametrize(
+    ("urls", "expected_mirror_attempts"),
+    [
+        (("https://example.test/alpine/musl-1.2.6-r0.apk",), 0),
+        (("https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/APKINDEX.tar.gz",), 0),
+        (
+            (
+                "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r0.apk",
+                f"https://mirror.test/sha256-{DIGEST}.apk",
+            ),
+            1,
+        ),
+    ],
+)
+def test_only_alpine_cdn_apks_fall_back_and_the_mirror_is_tried_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, urls: tuple[str, ...], expected_mirror_attempts: int
+) -> None:
+    monkeypatch.setattr(locks, "APK_MIRROR", "https://mirror.test/")
+    attempted: list[str] = []
+
+    def unreachable(item: locks.Input, url: str, destination: Path, timeout: float) -> None:
+        attempted.append(url)
+        raise locks.FetchError(f"{item.name}: {url}: offline")
+
+    monkeypatch.setattr(locks, "_download", unreachable)
+    pinned = locks.Input(name="musl", version="1.2.6-r0", sha256=DIGEST, urls=urls, size=len(PAYLOAD))
+    with pytest.raises(locks.FetchError):
+        locks.fetch_input(pinned, tmp_path / "musl.apk")
+    assert sum(url.startswith("https://mirror.test/") for url in attempted) == expected_mirror_attempts
+    assert attempted[: len(urls)] == list(urls)
