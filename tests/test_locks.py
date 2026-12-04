@@ -148,6 +148,8 @@ def test_load_sources_rejects_invalid_documents(tmp_path: Path, document: Any, r
     assert raised.value.path == path
     assert reason in raised.value.reason
     assert str(raised.value) == f"{path}: {raised.value.reason}"
+    if reason in {"expected a JSON object", "inputs must be a list"}:
+        assert raised.value.reason == reason
 
 
 def test_unreadable_file_names_the_path(tmp_path: Path) -> None:
@@ -191,6 +193,8 @@ def test_load_budgets_rejects_invalid_documents(tmp_path: Path, document: Any, r
     with pytest.raises(locks.LockError, match=reason) as raised:
         locks.load_budgets(path)
     assert raised.value.path == path
+    if reason == "targets must be an object":
+        assert raised.value.reason == reason
 
 
 def test_load_bootstrap_checks_only_the_schema(tmp_path: Path) -> None:
@@ -320,6 +324,13 @@ def test_fetch_failure_lists_every_url_and_leaves_nothing_behind(origin: Origin,
     assert f"served {len(PAYLOAD) - 1} bytes" in message
     assert "more than the pinned" in message
     assert "served sha256" in message
+    incidents = message.split(": no URL served the pinned bytes: ", 1)[1].split("; ")
+    assert incidents == [
+        f"tarball: {origin.base}/missing: HTTP Error 404: Not Found",
+        f"tarball: {origin.base}/short served {len(PAYLOAD) - 1} bytes, pinned {len(PAYLOAD)}",
+        f"tarball: {origin.base}/long served more than the pinned {len(PAYLOAD)} bytes",
+        f"tarball: {origin.base}/wrong served sha256 {hashlib.sha256(origin.files['/wrong']).hexdigest()}, pinned {DIGEST}",
+    ]
     assert list(destination.parent.iterdir()) == []
 
 
@@ -394,6 +405,13 @@ def test_verify_file_checks_size_and_digest(tmp_path: Path) -> None:
 def test_load_sources_rejects_malformed_urls(tmp_path: Path, url: str) -> None:
     with pytest.raises(locks.LockError, match="URL"):
         locks.load_sources(write(tmp_path, sources(entry(url=url))))
+
+
+def test_load_sources_reports_missing_url_host(tmp_path: Path) -> None:
+    path = write(tmp_path, sources(entry(url="https:///archive")))
+    with pytest.raises(locks.LockError) as raised:
+        locks.load_sources(path)
+    assert raised.value.reason == "input 'cpython': invalid URL 'https:///archive': missing host"
 
 
 def test_bad_redirect_falls_back_to_verified_mirror(origin: Origin, tmp_path: Path) -> None:

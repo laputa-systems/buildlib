@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import os
+import subprocess
+import sys
 import tarfile
 import urllib.parse
 import urllib.request
@@ -414,6 +416,62 @@ def test_install_kache_pairs_locked_binaries(github: FakeGitHub, tmp_path: Path,
     assert (updated / "kache-engine").read_text() == "#!/bin/sh\necho updated engine\n"
 
 
+def test_cached_resolves_the_pair_for_an_explicit_target(tmp_path: Path) -> None:
+    triple = next(triple for triple in targets.TARGETS if triple != targets.native_target().triple)
+    entries = [lock_for(name, "t1", triple, name.encode()) for name in ("kache", "kache-engine")]
+    lock = tools.load_lock(write_lock(tmp_path, *entries))
+    cache = tmp_path / "cache"
+    bindir = cache / "kache" / tools.cache_key(lock, ["kache"], target=triple)
+    bindir.mkdir(parents=True)
+    for name in ("kache", "kache-engine"):
+        program = bindir / name
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(0o755)
+    assert tools.cached(lock, "kache", cache, target=triple) == bindir
+
+
+@pytest.mark.parametrize("state", ["missing bin", "linked root", "escaped bin", "directory", "not executable"])
+def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Path, state: str) -> None:
+    name = "oxish"
+    triple = targets.native_target().triple
+    entry = lock_for(name, "t1", triple, b"locked archive")
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache dir"
+    root = cache / name / entry.asset_for(triple).sha256
+    bindir = root / "bin"
+    program = bindir / name
+    outside = tmp_path / "outside"
+    if state == "linked root":
+        root.parent.mkdir(parents=True)
+        (outside / "bin").mkdir(parents=True)
+        root.symlink_to(outside, target_is_directory=True)
+    elif state == "escaped bin":
+        root.mkdir(parents=True)
+        outside.mkdir()
+        bindir.symlink_to(outside, target_is_directory=True)
+    elif state == "missing bin":
+        root.mkdir(parents=True)
+    else:
+        bindir.mkdir(parents=True)
+        if state == "directory":
+            program.mkdir(mode=0o755)
+        else:
+            program.write_text("#!/bin/sh\nexit 0\n")
+            program.chmod(0o644)
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.cached(lock, name, cache)
+    if state in ("missing bin", "linked root"):
+        assert str(raised.value) == f"{name}: locked tool is not installed; run buildlib tools install"
+    else:
+        problem = (f"program directory {bindir} escapes {root}" if state == "escaped bin"
+                   else f"executable {program} is missing or not executable")
+        assert str(raised.value) == (
+            f"{name}: locked {problem}; remove '{root}' and run buildlib tools install {name} "
+            f"--lock {lock.path} --cache '{cache}'"
+        )
+
+
 def test_install_kache_rejects_an_archive_without_its_binary(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     tag = "release-kache"
@@ -465,6 +523,38 @@ def test_install_cache_hit_makes_no_network_request(github: FakeGitHub, tmp_path
     second = tools.install(path, "rg", cache, target=triple)
     assert second == first
     assert github.requests == []
+
+
+def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = targets.native_target().triple
+    archive = flat_archive("rg", triple)
+    entry = lock_for("rg", "t1", triple, archive)
+    pin = entry.asset_for(triple)
+    github.add_release(entry.repository, entry.tag, "SHA256SUMS", {pin.name: archive})
+    lock = write_lock(tmp_path, entry)
+    cache_home = tmp_path / "cache"
+    bindir = tools.install(lock, "rg", cache_home / "laputa-tools")
+    (tmp_path / "buildlib.toml").write_text(
+        '[project]\ntools = ["rg"]\n[profiles.test]\nchecks = ["rg"]\n[checks.rg]\ncommand = ["rg"]\n'
+    )
+    env = os.environ | {
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+        "XDG_CACHE_HOME": str(cache_home),
+        "PATH": "/usr/bin:/bin",
+    }
+    outputs = []
+    for args in (("check", "test", "--json"), ("tools", "install", "rg", "--lock", str(lock))):
+        result = subprocess.run(
+            [sys.executable, "-X", "importtime", "-m", "buildlib", *args],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
+        assert not imported.intersection({"urllib.request", "http.client", "ssl"})
+        outputs.append(result.stdout)
+    report, install = outputs
+    assert json.loads(report)["results"][0]["state"] == "passed"
+    assert install.strip() == str(bindir)
 
 
 def test_install_rejects_digest_and_size_mismatch(github: FakeGitHub, tmp_path: Path) -> None:

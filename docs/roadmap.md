@@ -29,6 +29,13 @@ and tool imports reduced the single-check median from 113.66 to 67.36 ms
 (mise: 13.14 ms); installed-tool readiness showed no clear change. The
 nine-row comparison does not qualify the expanded campaign.
 
+The second import experiment deferred HTTP/TLS imports. Installed readiness
+fell from 120.06 to 91.04 ms and the install cache hit from 96.95 to 71.42 ms.
+A separate guarded 30-block diagnostic found 12.26 ms median bare Python
+startup versus 11.09 ms for mise's single check, leaving 1.55 ms of median
+paired headroom against the unadjusted 1.25x budget. That VM diagnostic is
+not a bound on native performance.
+
 R0–R5 make the benchmark requirements of BLIB-6, BLIB-7, BLIB-8, and BLIB-9
 **immediate campaign work**. Their [backlog records](../TODO.md) remain open until
 their evidence exists; planning is not completion. Other backlog work stays
