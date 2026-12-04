@@ -83,3 +83,44 @@ def test_shootout_scores_median_of_paired_ratios(monkeypatch: pytest.MonkeyPatch
     assert result["target"] == "inconclusive"
     assert compare([{"buildlib": 125, "mise": 100}])["target"] == "demonstrated"
     assert compare([{"buildlib": 126, "mise": 100}])["target"] == "missed"
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_shootout_interleaves_candidate_with_baseline_and_mise(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    baseline, candidate = tmp_path / "baseline", tmp_path / "candidate"
+    shootout = code["Shootout"](tmp_path, tmp_path / "mise", baseline, tmp_path / "probe", candidate)
+    workload = "ready-one"
+    graph = code["READINESS"][workload]
+    durations = {"buildlib": 200, "candidate": 120, "mise": 100, "buildlib-direct": 190, "candidate-direct": 110}
+
+    def execute(run):
+        lane = run.project.lane
+        return {"elapsed_ns": durations[lane], "status": status if lane == "candidate" else 0, "stdout": "", "stderr": ""}
+
+    monkeypatch.setattr(code["Run"], "execute", execute)
+    runs = {}
+    for lane in shootout.readiness_lanes:
+        project = shootout.project(workload, lane)
+        runs[lane] = code["Run"](project.readiness(graph, installed=False, markers=False), project)
+    assert runs["buildlib"].project.env["PYTHONPATH"] == str(baseline / "src")
+    assert runs["candidate"].project.env["PYTHONPATH"] == str(candidate / "src")
+    for lane in ("buildlib", "candidate"):
+        assert '"/bin/sh", "-c"' in runs[lane].project.config.read_text()
+        assert '"/bin/sh", "-c"' not in runs[f"{lane}-direct"].project.config.read_text()
+
+    result = code["measure"](shootout, {workload: list(runs.values())}, 2, 1)[workload]
+
+    rows = [json.loads(line) for line in (tmp_path / "samples.jsonl").read_text().splitlines()]
+    for block in (-1, 0, 1):
+        block_rows = [row for row in rows if row["block"] == block]
+        assert [row["position"] for row in block_rows] == list(range(5))
+        assert {row["lane"] for row in block_rows} == durations.keys()
+    if status:
+        assert result == {"target": "incomplete"}
+        assert shootout.incomplete == {workload}
+    else:
+        assert result["median_paired_buildlib_over_mise"] == 2
+        assert result["candidate_vs_mise"]["median_paired_buildlib_over_mise"] == 1.2
+        assert result["candidate_vs_mise"]["target"] == "exploratory"
