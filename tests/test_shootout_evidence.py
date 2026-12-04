@@ -49,3 +49,17 @@ def test_new_scoring_reports_raw_baseline_delta_separately(monkeypatch: pytest.M
     assert summary["median_paired_candidate_minus_baseline_ms"] == 10
     assert summary["median_paired_candidate_over_baseline"] == 1.125
     assert summary["candidate_vs_mise"]["target"] == "missed"
+
+
+def test_xsh_raw_scoring_requires_exact_lanes_and_never_subtracts_startup(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    score = runpy.run_path(str(BENCHMARKS / "shootout.py"))["score_pairs"]
+    pair = {"buildlib": 80_000_000, "xsh": 18_000_000, "mise": 16_000_000}
+    summary = score("ready-one", [pair] * 30, exploratory=False, xsh=True)
+    assert summary["xsh_over_buildlib"]["median"] == 0.225
+    assert summary["xsh_over_mise"]["median"] == 1.125
+    assert summary["xsh_over_mise"]["added_ms"] == 2
+    assert summary["target"] == "met"
+    for malformed in ({"buildlib": 80, "xsh": 18}, pair | {"python-startup": 12}):
+        with pytest.raises(ValueError, match="wrong raw XSH lane set"):
+            score("ready-one", [malformed], exploratory=False, xsh=True)

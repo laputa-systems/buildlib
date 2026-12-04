@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check test-xsh
 
 test:
 	uv run --locked pytest -q
@@ -29,6 +29,14 @@ mutants-diff:
 	uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"
 
 PYTHON ?= python3.15
+XSH ?=
+XSHT ?=
+XSH_AREA ?= pilot
+XSH_PROVENANCE ?= .work/xsh-runtime.json
+
+test-xsh:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/xsh_check.py --xsh "$(XSH)" --xsht "$(XSHT)" --area "$(XSH_AREA)" --provenance "$(XSH_PROVENANCE)"
+
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
 

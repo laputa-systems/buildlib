@@ -29,12 +29,13 @@ import lane_process
 import native_evidence
 import readiness_matrix
 import release_workloads
+import xsh_product
 from input_driver import FETCH_ROWS, LOCK_ROWS
 from lane_process import Observation
 from prepare_fixtures import create_fixtures
 from prepare_repeat import ROWS, SWITCH, Preparation
 from release_contract import ASSEMBLY_ROW, TREE_ROWS
-from selection import BUILD_LIB_ONLY, INSTALLS, MATCHED, describe, selection
+from selection import BUILD_LIB_ONLY, INSTALLS, MATCHED, XSH_REGISTRY, XSH_SUPPORTED, describe, selection, xsh_lanes
 from workloads import (
     GRAPH_CONTROLS,
     HERE,
@@ -211,12 +212,13 @@ class Shootout:
         self.unsafe = False
         self.imports: dict[Path, list[str]] = {}
         self.verify_imports = False
+        self.xsh: xsh_product.Product | None = None
 
     def project(self, name: str, lane: str) -> Project:
         source = self.candidate if lane in CANDIDATE_LANES else self.source
         assert source is not None
         project = Project(self.workspace / name / lane, lane, self.mise, source, self.probe)
-        if self.verify_imports and not project.is_mise and not self.unsafe:
+        if self.verify_imports and not project.is_mise and lane != "xsh" and not self.unsafe:
             self.imports[project.root] = source_import(source, project.root, project.env, project.registry)
         return project
 
@@ -301,6 +303,47 @@ class Shootout:
                     continue
                 self.readiness_control(name, self.project(name, lane), graph, None)
         return matrix
+
+    def xsh_pilot_runs(self) -> dict[str, list[Run]]:
+        assert self.xsh is not None
+        name = "ready-one"
+        graph = READINESS[name]
+        runs = []
+        for lane in xsh_lanes(name):
+            project = self.project(name, lane)
+            if lane == "xsh":
+                project.readiness(graph, installed=False, markers=True)
+                command = self.xsh.argv(("check", "dev", "--json"))
+                attribution = self.workspace / "attribution"
+                attribution.mkdir()
+                trace = attribution / "xsh-admission.strace"
+
+                def verify(
+                    stdout: str, status: int, project: Project = project, trace: Path = trace,
+                ) -> dict[str, object]:
+                    outcome = validate_graph(project, graph, stdout, status, self.probe)
+                    report = json.loads(stdout)
+                    report["results"][0]["state"] = "failed"
+                    try:
+                        readiness_oracle(project, graph, None, json.dumps(report), 0)
+                    except ValueError:
+                        pass
+                    else:
+                        raise ValueError("XSH oracle accepted a forged success")
+                    project.check_leftovers()
+                    return {"checks": outcome, "launch": self.xsh.verify_trace(trace, project.root, self.probe),
+                            "forged_success": "rejected"}
+
+                self.control(name, Run(self.xsh.traced(trace, command), project), verify)
+                for marker in project.root.glob("mark-*"):
+                    marker.unlink()
+                project.readiness(graph, installed=False, markers=False)
+            else:
+                self.readiness_control(name, project, graph, None)
+                command = project.readiness(graph, installed=False, markers=False)
+            runs.append(Run(command, project, oracle=partial(readiness_oracle, project, graph, None),
+                            expected={"checks": graph.expected(), "fixture": None}))
+        return {name: runs}
 
     def rejected_install(self, name: str, fixture: Fixture, incoming: Path, diagnostics: tuple[str, str]) -> None:
         for lane in self.matched_lanes:
@@ -675,6 +718,15 @@ class Comparison(Unscored, total=False):
     candidate_over_baseline_ci95: tuple[float, float]
     median_paired_candidate_minus_baseline_ms: float
     candidate_vs_baseline_outcome: str
+    xsh_over_buildlib: RawRatio
+    xsh_over_mise: RawRatio
+
+
+class RawRatio(TypedDict):
+    median: float
+    ci95: tuple[float, float]
+    added_ms: float
+    outcome: str
 
 
 def ratio_ci95(ratios: list[float]) -> tuple[float, float]:
@@ -714,18 +766,45 @@ def startup_run(buildlib: Run) -> Run:
                    oracle=successful_exit, expected="silent success")
 
 
-def command_specs(runs: list[Run]) -> dict[str, dict[str, object]]:
+def command_specs(runs: list[Run], *, xsh: bool = False) -> dict[str, dict[str, object]]:
     specs = {run.project.lane: run.spec() for run in runs}
     baseline = next((run for run in runs if run.project.lane == "buildlib"), None)
-    if baseline is not None and "mise" in specs:
+    if not xsh and baseline is not None and "mise" in specs:
         specs[STARTUP_LANE] = startup_run(baseline).spec()
     return specs
 
 
 def score_pairs(
-    workload: str, pairs: list[dict[str, int]], *, exploratory: bool, legacy: bool = False,
+    workload: str, pairs: list[dict[str, int]], *, exploratory: bool, legacy: bool = False, xsh: bool = False,
 ) -> Comparison:
     first = pairs[0]
+    if xsh:
+        if any(pair.keys() != set(xsh_lanes(workload)) for pair in pairs):
+            raise ValueError(f"wrong raw XSH lane set for {workload}")
+
+        def ratio(reference: str, target: float) -> RawRatio:
+            ratios = [pair["xsh"] / pair[reference] for pair in pairs]
+            lo, hi = ratio_ci95(ratios)
+            outcome = "inconclusive"
+            if not exploratory:
+                if reference == "mise":
+                    outcome = "met" if hi <= target else "missed" if lo > target else "inconclusive"
+                else:
+                    outcome = "improvement" if hi < target else "regression" if lo > target else "inconclusive"
+            return {"median": statistics.median(ratios), "ci95": (lo, hi),
+                    "added_ms": statistics.median(pair["xsh"] - pair[reference] for pair in pairs) / 1e6,
+                    "outcome": outcome}
+
+        stats: Comparison = {
+            "target": "exploratory" if exploratory else "not applicable",
+            "lanes": {lane: lane_stats([pair[lane] for pair in pairs]) for lane in first},
+            "xsh_over_buildlib": ratio("buildlib", 1.0),
+        }
+        if "mise" in first:
+            stats["xsh_over_mise"] = ratio("mise", 1.25)
+            if not exploratory:
+                stats["target"] = stats["xsh_over_mise"]["outcome"]
+        return stats
     if "mise" not in first:
         ratios = [pair["candidate"] / pair["buildlib"] for pair in pairs]
         lo, hi = ratio_ci95(ratios)
@@ -768,7 +847,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             summary[workload] = {"target": "incomplete"}
             continue
         buildlib_only = workload in BUILD_LIB_ONLY
-        expected = ("buildlib", "candidate") if buildlib_only else (
+        expected = xsh_lanes(workload) if shootout.xsh else ("buildlib", "candidate") if buildlib_only else (
             shootout.readiness_lanes if workload in READINESS else shootout.matched_lanes
         )
         actual = [run.project.lane for run in runs]
@@ -779,7 +858,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
         pairs = []
         valid = True
         paired_runs = [(run.project.lane, run) for run in runs]
-        if not buildlib_only:
+        if not buildlib_only and not shootout.xsh:
             baseline = next(run for run in runs if run.project.lane == "buildlib")
             paired_runs.append((STARTUP_LANE, startup_run(baseline)))
         for block in range(-warmups, samples):
@@ -807,7 +886,9 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             if block >= 0:
                 pairs.append(pair)
         if valid:
-            summary[workload] = score_pairs(workload, pairs, exploratory=samples < 30 or warmups < 3)
+            summary[workload] = score_pairs(
+                workload, pairs, exploratory=samples < 30 or warmups < 3, xsh=shootout.xsh is not None,
+            )
         else:
             shootout.incomplete.add(workload)
             summary[workload] = {"target": "incomplete"}
@@ -854,6 +935,9 @@ def diagnostic_summary(summary: dict[str, Comparison], status: str) -> None:
             row["candidate_vs_mise"]["target"] = status
         if "candidate_vs_baseline_outcome" in row:
             row["candidate_vs_baseline_outcome"] = "inconclusive"
+        for name in ("xsh_over_buildlib", "xsh_over_mise"):
+            if name in row:
+                row[name]["outcome"] = "inconclusive"
 
 
 def run(
@@ -870,9 +954,18 @@ def run(
         if not os.access(mise, os.X_OK):
             raise ValueError(f"mise is not executable: {mise}")
     source, candidate, kind = comparison_sources(args)
+    xsh = None
+    if args.xsh is not None:
+        xsh = xsh_product.Product.admit(args.xsh, args.xsh_source, args.xsh_provenance)
+        kind = "xsh-raw"
     if any(name in BUILD_LIB_ONLY for name in selected) and candidate is None:
         raise ValueError("buildlib-only workloads need --baseline-source and --source")
     baseline_revision = revision(source, "src/buildlib/*.py")
+    if xsh is not None and (
+        baseline_revision["commit"] != xsh_product.PYTHON_REFERENCE
+        or output("git", "status", "--porcelain", "--untracked-files=all", "--", "src/buildlib", cwd=source)
+    ):
+        raise ValueError(f"XSH mode requires the unchanged Python reference {xsh_product.PYTHON_REFERENCE}")
     candidate_revision = revision(candidate, "src/buildlib/*.py") if candidate is not None else None
     if candidate_revision is not None and baseline_revision["sha256"] == candidate_revision["sha256"]:
         if not args.allow_aa:
@@ -908,10 +1001,14 @@ def run(
     large = archive(workspace / "1mib.tar.xz", probe, large=True) if "local-fixture-install-1mib" in selected else None
     invalid = archive(workspace / "invalid.tar.xz", probe, invalid=True) if installs else None
     shootout = Shootout(workspace, mise, source, probe, candidate)
+    shootout.xsh = xsh
     shootout.verify_imports = True
     if uses_probe:
         shootout.containment_control()
-    matrix = shootout.readiness_runs(tiny, selected) if any(name in READINESS for name in selected) else {}
+    if xsh is not None:
+        matrix = shootout.xsh_pilot_runs()
+    else:
+        matrix = shootout.readiness_runs(tiny, selected) if any(name in READINESS for name in selected) else {}
     if installs:
         assert tiny is not None
         assert invalid is not None
@@ -932,9 +1029,14 @@ def run(
     provenance = {
         "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*.py"),
         "fixture_generator": {"probe_c_sha256": sha256(HERE / "probe.c"), "seed": MATRIX_SEED},
-        "summary_version": 2,
+        "summary_version": 3 if xsh else 2,
         **({"candidate": candidate_revision} if candidate_revision is not None else {}),
-        "comparison_kind": kind, "selection": describe(selected), "skipped": skipped, "tier": args.tier,
+        **({"xsh": {"runtime": xsh.runtime, "executable": str(xsh.binary),
+                    "application": {"commit": output("git", "rev-parse", "HEAD", cwd=xsh.source),
+                                    "checkout": str(xsh.source), "closure": xsh.sources},
+                    "support": describe(tuple(XSH_REGISTRY), xsh=True)},
+            "invocation": [sys.executable, *sys.argv]} if xsh else {}),
+        "comparison_kind": kind, "selection": describe(selected, xsh=xsh is not None), "skipped": skipped, "tier": args.tier,
         "free_space": {"available_bytes": disk.free, "required_bytes": required_bytes},
         "mise": pin, "python": {"version": sys.version, "build": platform.python_build(),
                                 "executable": sys.executable, "sha256": sha256(Path(sys.executable)),
@@ -947,10 +1049,11 @@ def run(
         "probe": probe_info,
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid) if f is not None],
         "readiness": {name: asdict(READINESS[name]) for name in selected if name in READINESS},
-        "scoring": {"ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+        "scoring": {"xsh": "paired raw elapsed, no startup subtraction"} if xsh else {
+                    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
                     "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
                     "buildlib_only": "raw candidate divided by raw buildlib"},
-        "commands": {name: command_specs(runs) for name, runs in matrix.items()},
+        "commands": {name: command_specs(runs, xsh=xsh is not None) for name, runs in matrix.items()},
         "imported_buildlib": {str(path): imports for path, imports in shootout.imports.items()},
     }
     if prep:
@@ -985,7 +1088,13 @@ def run(
     for name, row in summary.items():
         result = row["target"]
         ci = "raw CI" if name in readiness_matrix.LAYERED else "normalized CI"
-        if "lanes" in row and "mise" not in row["lanes"]:
+        if "xsh_over_buildlib" in row:
+            stats = row["xsh_over_buildlib"]
+            result += f": raw XSH/Python {stats['median']:.3f} (CI {stats['ci95']})"
+            if "xsh_over_mise" in row:
+                stats = row["xsh_over_mise"]
+                result += f", raw XSH/mise {stats['median']:.3f} (CI {stats['ci95']})"
+        elif "lanes" in row and "mise" not in row["lanes"]:
             result += (f": baseline {row['lanes']['buildlib']['median_ms']:.3f} ms, candidate "
                        f"{row['lanes']['candidate']['median_ms']:.3f} ms; paired candidate/baseline "
                        f"{row['median_paired_candidate_over_baseline']:.3f} (CI {row['candidate_over_baseline_ci95']})")
@@ -1022,6 +1131,9 @@ def main() -> int:
     parser.add_argument("--baseline-source", type=Path, help="interleave this baseline with --source and mise")
     parser.add_argument("--candidate", type=Path, help="legacy second-contender option; prefer --baseline-source with --source")
     parser.add_argument("--allow-aa", action="store_true", help="label identical runtime sources as an A/A self-check")
+    parser.add_argument("--xsh", type=Path, help="pinned XSH runtime executable")
+    parser.add_argument("--xsh-source", type=Path, help="checkout containing the XSH application")
+    parser.add_argument("--xsh-provenance", type=Path, help="pinned XSH runtime build and digest manifest")
     parser.add_argument("--cc", default="cc", help="native C compiler for the quiet child")
     parser.add_argument("--python-provenance", help="interpreter distribution and build/release")
     parser.add_argument("--host-details", help="host virtualization, emulation and loader details")
@@ -1046,8 +1158,14 @@ def main() -> int:
         except (OSError, ValueError, KeyError, TypeError) as error:
             sys.stderr.write(f"shootout replay: {error}\n")
             return 1
+    xsh_options = (args.xsh, args.xsh_source, args.xsh_provenance)
+    xsh = any(xsh_options)
+    if xsh and not all(xsh_options):
+        parser.error("XSH mode requires --xsh, --xsh-source and --xsh-provenance together")
+    if xsh and (args.baseline_source or args.candidate or args.allow_aa):
+        parser.error("XSH mode uses --source as the Python reference and cannot use Python pairing options")
     try:
-        selected, skipped = selection(args.workloads, args.skip, listing=args.list)
+        selected, skipped = selection(args.workloads, args.skip, listing=args.list, xsh=xsh)
     except ValueError as error:
         parser.error(str(error))
     if args.tier == "full" and args.workloads is None and not args.list:
@@ -1058,8 +1176,10 @@ def main() -> int:
     args.controls_only |= args.tier == "edit"
     if args.samples < int(not args.controls_only) or args.warmups < 0:
         parser.error("need positive samples and non-negative warmups")
+    if xsh and not args.list and (unsupported := set(selected) - XSH_SUPPORTED):
+        parser.error(f"workloads without XSH support: {', '.join(sorted(unsupported))}")
     if args.list or args.dry_run:
-        emit(json.dumps({"workloads": describe(selected), "skipped": skipped, "tier": args.tier,
+        emit(json.dumps({"workloads": describe(selected, xsh=xsh), "skipped": skipped, "tier": args.tier,
                          "samples": args.samples, "warmups": args.warmups, "controls_only": args.controls_only}, indent=2))
         return 0
     if not args.python_provenance or not args.host_details:
