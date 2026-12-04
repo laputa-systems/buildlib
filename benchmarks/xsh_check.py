@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -21,10 +21,12 @@ from workloads import Project, archive
 
 from buildlib import targets
 
+TRUE = Path("/usr/bin/true")
+
 
 def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
     root = xsh_product.ROOT
-    project = Project(directory / "project", "xsh", None, root, Path("/bin/true"))
+    project = Project(directory / "project", "xsh", None, root, TRUE)
     for program in (
         'test "$PILOT_SELECTED" = "exact bytes" && test "$PWD" = "$1" && ! read line',
         "printf hidden; printf hidden >&2; exit 7",
@@ -71,12 +73,12 @@ def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
     contender = [str(xsh), str(xsh_product.ROOT / xsh_product.ENTRY), "--", *args]
     config = cwd / "buildlib.toml"
     base = '[project]\n[profiles.dev]\nchecks=["join","solo"]\n[profiles.other]\nchecks=["outside"]\n'
-    job = 'command=["/bin/true"]\n'
+    job = 'command=["/usr/bin/true"]\n'
     graph = (
         '[checks.join]\nneeds=["failed","pass"]\nhint="fix inputs"\n' + job
         + '[checks.solo]\n' + job
         + '[checks.pass]\n' + job
-        + '[checks.failed]\ncommand=["/bin/false"]\nlevel="custom"\n'
+        + '[checks.failed]\ncommand=["/usr/bin/false"]\nlevel="custom"\n'
         + '[checks.outside]\ncommand=["/bin/sh","-c","touch ran-outside"]\n'
     )
     cases = [base + graph, base + graph.replace("failed", "zeta").replace("solo", "alpha"),
@@ -109,7 +111,7 @@ def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
     status, report = readiness_report(contender, cwd, env)
     if status != 1 or "outside the XSH readiness subset" not in report["error"]["hint"]:
         raise ValueError(f"unexpected native-evidence rejection: {status}, {report!r}")
-    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", "/bin/true"],
+    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", "/usr/bin/true"],
                                   cwd=cwd, env=env, capture_output=True, timeout=15, check=False)
     if exec_request.returncode != 2 or b"outside the XSH readiness subset" not in exec_request.stderr:
         raise ValueError("exec --require was not explicitly rejected")
@@ -260,12 +262,12 @@ def compare_parallel_interrupt(xsh: Path, directory: Path, env: dict[str, str]) 
 def compare_install(xsh: Path, directory: Path) -> int:
     root = xsh_product.ROOT
     fixtures = [
-        archive(directory / "tiny.tar.xz", Path("/bin/true")),
-        archive(directory / "large.tar.xz", Path("/bin/true"), large=True),
+        archive(directory / "tiny.tar.xz", TRUE),
+        archive(directory / "large.tar.xz", TRUE, large=True),
     ]
     for index, fixture in enumerate(fixtures):
         for lane in ("buildlib", "xsh"):
-            project = Project(directory / f"install-{index}-{lane}", lane, None, root, Path("/bin/true"))
+            project = Project(directory / f"install-{index}-{lane}", lane, None, root, TRUE)
             if lane == "xsh":
                 command = xsh_install.command(xsh, root, project, fixture, fixture.path)
             else:
@@ -281,7 +283,7 @@ def compare_install(xsh: Path, directory: Path) -> int:
             install_oracle(project, fixture, identity, result.stdout, result.returncode)
 
     fixture = fixtures[0]
-    project = Project(directory / "escaped-tag", "xsh", None, root, Path("/bin/true"))
+    project = Project(directory / "escaped-tag", "xsh", None, root, TRUE)
     triple = targets.native_target().triple
     tag = "release/sub +#é"
     url = f"https://github.com/laputa-systems/rg/releases/download/{quote(tag)}/rg-{triple}.tar.xz"
@@ -306,7 +308,7 @@ def compare_reconciliation(xsh: Path, directory: Path) -> int:
     cases = (("normal", 1, True), ("normal", 4, True), ("failure", 4, False), ("coordination", 4, False))
     for variant, jobs, repeat in cases:
         for lane in ("buildlib", "xsh"):
-            project = Project(directory / f"reconcile-{variant}-{jobs}-{lane}", lane, None, root, Path("/bin/true"))
+            project = Project(directory / f"reconcile-{variant}-{jobs}-{lane}", lane, None, root, TRUE)
             journey = reconcile_workload.Journey(project, variant)
             journey.reset()
             command = journey.command(xsh if lane == "xsh" else None, root, jobs, repeat=repeat)
@@ -319,16 +321,127 @@ def compare_reconciliation(xsh: Path, directory: Path) -> int:
     return len(cases)
 
 
+SCHEDULING_DIVERGENCE = {"name": "a-waiting", "state": "failed", "detail": "independent apply did not overlap"}
+
+
+def compare_scheduling(xsh: Path, directory: Path) -> str:
+    """Pin the known difference between Python's rolling dispatch and XSH's batch barrier.
+
+    Two slots: ``first`` fails at once and ``a-waiting`` waits for ``z-release``. Python fills the
+    freed slot with ``z-release``; XSH waits for the whole batch, so ``a-waiting`` reaches its deadline.
+    """
+    root = xsh_product.ROOT
+    receipts = {}
+    for lane in ("buildlib", "xsh"):
+        project = Project(directory / f"scheduling-{lane}", lane, None, root, TRUE)
+        journey = reconcile_workload.Journey(project, "rolling")
+        journey.reset()
+        result = subprocess.run(journey.command(xsh if lane == "xsh" else None, root, 2, repeat=False),
+                                cwd=project.root, env=project.env, capture_output=True, text=True,
+                                check=False, timeout=15)
+        if lane == "buildlib":
+            receipts[lane] = journey.validate(result.stdout, result.returncode, repeat=False)[0]
+            continue
+        try:
+            journey.validate(result.stdout, result.returncode, repeat=False)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("XSH callback scheduling now matches Python rolling dispatch; retire the limitation")
+        if result.returncode:
+            raise ValueError(f"XSH rolling journey failed: {result.stderr.strip()}")
+        receipts[lane] = json.loads(result.stdout)
+        if (journey.root / "tree/a-waiting").exists():
+            raise ValueError("XSH published a task that reported a failed apply")
+    expected = receipts["buildlib"]
+    expected["outcomes"] = [SCHEDULING_DIVERGENCE if row["name"] == "a-waiting" else row
+                            for row in expected["outcomes"]]
+    if receipts["xsh"] != expected:
+        raise ValueError(f"unexpected XSH rolling journey: {receipts['xsh']!r}")
+    return "XSH callback scheduling divergence reproduced (batch barrier; Python dispatches the freed slot)"
+
+
+AREAS = ("pilot", "readiness", "install", "reconcile")
+PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)
+GRAPH_TESTS = (
+    "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
+    "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
+    "toml_order_test.xsh::test_order_for_headers_dotted_keys_and_inline_tables",
+    "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
+)
+STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "reconcile", "scheduling")
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Native tests, checked entry files, and differential steps for one or more areas."""
+
+    native_tests: tuple[str, ...]
+    entries: tuple[str, ...]
+    install_entries: tuple[str, ...]
+    steps: tuple[str, ...]
+
+
+def area_plan(area: str) -> Plan:
+    if area == "all":
+        parts = [area_plan(name) for name in AREAS]
+
+        def union(field: str) -> tuple[str, ...]:
+            return tuple(dict.fromkeys(item for part in parts for item in getattr(part, field)))
+
+        steps = set(union("steps"))
+        return Plan(union("native_tests"), union("entries"), union("install_entries"),
+                    tuple(step for step in STEPS if step in steps))
+    if area not in AREAS:
+        raise ValueError(f"unknown XSH area {area!r}")
+    graph = area in ("readiness", "reconcile")
+    steps = ["pilot", "lifecycle"]
+    if graph:
+        steps += ["readiness", "cached", "parallel-interrupt"]
+    if area == "install":
+        steps += ["install", "cached"]
+    if area == "reconcile":
+        steps += ["reconcile", "scheduling"]
+    return Plan(
+        native_tests=PILOT_TESTS + (GRAPH_TESTS if graph else ()),
+        entries=("buildlib.xsh", *(("examples/reconcile.xsh",) if area == "reconcile" else ())),
+        install_entries=("install.xsh", "../benchmarks/xsh/local_install.xsh") if area == "install" else (),
+        steps=tuple(step for step in STEPS if step in steps),
+    )
+
+
+def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
+    if step == "pilot":
+        compare_pilot(xsh, directory, env)
+        return "XSH pilot differential checks passed (2 cases)"
+    if step == "lifecycle":
+        compare_lifecycle(xsh, directory, env)
+        return "XSH lifecycle differential checks passed (5 cases)"
+    if step == "readiness":
+        return f"XSH readiness differential checks passed ({compare_readiness(xsh, directory, env)} cases)"
+    if step == "cached":
+        return f"XSH cached-tool differential checks passed ({compare_cached(xsh, directory, env)} cases)"
+    if step == "parallel-interrupt":
+        compare_parallel_interrupt(xsh, directory, env)
+        return "XSH parallel interruption check passed (4 running checks)"
+    if step == "install":
+        return f"XSH install differential checks passed ({compare_install(xsh, directory)} cases)"
+    if step == "reconcile":
+        return f"XSH reconciliation differential checks passed ({compare_reconciliation(xsh, directory)} journeys)"
+    if step == "scheduling":
+        return compare_scheduling(xsh, directory)
+    raise ValueError(f"unknown XSH check step {step!r}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xsh", required=True, type=Path)
     parser.add_argument("--xsht", required=True, type=Path)
     parser.add_argument("--provenance", required=True, type=Path)
-    parser.add_argument("--area", choices=("pilot", "readiness", "install", "reconcile", "all"), required=True)
+    parser.add_argument("--area", choices=(*AREAS, "all"), required=True)
     args = parser.parse_args()
     try:
-        if args.area not in ("pilot", "readiness", "install", "reconcile"):
-            raise ValueError(f"XSH area {args.area!r} includes required cases not implemented")
+        plan = area_plan(args.area)
         xsh = args.xsh.resolve(strict=True)
         xsht = args.xsht.resolve(strict=True)
         xsh_product.runtime_identity(xsh, args.provenance)
@@ -336,42 +449,19 @@ def main() -> int:
         root = xsh_product.ROOT
         env = {**os.environ, "PYTHONPATH": str(root / "src"), "XSH_BIN": str(xsh)}
         env.pop("XSH_MODULE_PATH", None)
-        if args.area == "install":
-            env["XSH_MODULE_PATH"] = str(root / "xsh")
-        native_tests = ["readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration"]
-        if args.area in ("readiness", "reconcile"):
-            native_tests += [
-                "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
-                "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
-                "toml_order_test.xsh::test_order_for_headers_dotted_keys_and_inline_tables",
-                "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
-            ]
-        install_files = ["install.xsh", "../benchmarks/xsh/local_install.xsh"] if args.area == "install" else []
-        examples = ["examples/reconcile.xsh"] if args.area == "reconcile" else []
-        commands = ([xsht, "check", "buildlib.xsh", *install_files, *examples, *sorted({item.split("::")[0] for item in native_tests})],
-                    [xsht, "test", *(part for item in native_tests for part in ("--exact-id", f"./{item}"))])
-        for command in commands:
-            subprocess.run(command, cwd=root / "xsh", env=env, timeout=60, check=True)
+        test_files = sorted({item.split("::")[0] for item in plan.native_tests})
+        commands = [(env, [xsht, "check", *plan.entries, *test_files]),
+                    (env, [xsht, "test", *(part for item in plan.native_tests for part in ("--exact-id", f"./{item}"))])]
+        if plan.install_entries:
+            commands.append(({**env, "XSH_MODULE_PATH": str(root / "xsh")}, [xsht, "check", *plan.install_entries]))
+        for command_env, command in commands:
+            subprocess.run(command, cwd=root / "xsh", env=command_env, timeout=60, check=True)
         temporary = root / ".work/tmp"
         temporary.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="xsh-check-", dir=temporary) as directory:
-            compare_pilot(xsh, Path(directory), env)
-            compare_lifecycle(xsh, Path(directory), env)
-            if args.area in ("readiness", "reconcile"):
-                count = compare_readiness(xsh, Path(directory), env)
-                count += compare_cached(xsh, Path(directory), env)
-                sys.stdout.write(f"XSH readiness differential checks passed ({count} cases)\n")
-                compare_parallel_interrupt(xsh, Path(directory), env)
-                sys.stdout.write("XSH parallel interruption check passed (4 running checks)\n")
-            if args.area == "install":
-                count = compare_install(xsh, Path(directory))
-                count += compare_cached(xsh, Path(directory), env)
-                sys.stdout.write(f"XSH install and cache differential checks passed ({count} cases)\n")
-            if args.area == "reconcile":
-                count = compare_reconciliation(xsh, Path(directory))
-                sys.stdout.write(f"XSH reconciliation differential checks passed ({count} journeys)\n")
-        sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
-        sys.stdout.write("XSH lifecycle differential checks passed (5 cases)\n")
+            for step in plan.steps:
+                sys.stdout.write(run_step(step, xsh, Path(directory), env) + "\n")
+                sys.stdout.flush()
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.stderr.write(f"test-xsh: {error}\n")
         return 1
