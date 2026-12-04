@@ -27,11 +27,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-26.04-arm
-            tools: gluon rg cpython
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes'
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: ubuntu-26.04
-            tools: cpython
-            check: python3 -c 'import ssl, sqlite3, ctypes'
+            tools: cpython node ffmpeg-runtime
+            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
@@ -57,11 +57,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-26.04-arm
-            tools: gluon rg cpython
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes'
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: ubuntu-26.04
-            tools: cpython
-            check: python3 -c 'import ssl, sqlite3, ctypes'
+            tools: cpython node ffmpeg-runtime
+            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
