@@ -967,14 +967,10 @@ def test_install_rejects_unreadable_archive(github: FakeGitHub, tmp_path: Path) 
     assert str(raised.value).startswith("rg-aarch64-apple-darwin.tar.xz: not a readable tar archive:")
 
 
-def test_install_rejects_hardlink_and_device_members(github: FakeGitHub, tmp_path: Path) -> None:
+def test_install_rejects_device_members(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
-        info = tarfile.TarInfo("hard")
-        info.type = tarfile.LNKTYPE
-        info.linkname = "target"
-        tar.addfile(info)
         info = tarfile.TarInfo("null")
         info.type = tarfile.CHRTYPE
         tar.addfile(info)

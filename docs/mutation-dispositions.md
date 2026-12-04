@@ -153,3 +153,9 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.project.x_load__mutmut_217` | Uppercases the redundant project guard's message. Non-dict project values have already failed the first check, so the message is never emitted. |
 | `buildlib.project.x_load__mutmut_218` | Replaces the type argument to `typing.cast` with None; the runtime return value is still the original project dict. |
 | `buildlib.project.x_strings__mutmut_14` | Replaces the type argument to `typing.cast` with None; the same validated list is passed to `tuple`. |
+
+## archive
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.archive.x__below_link__mutmut_10` | Equivalent: depth 0 joins to the empty string, and normalized member names are never empty, so it is never a recorded symlink. |

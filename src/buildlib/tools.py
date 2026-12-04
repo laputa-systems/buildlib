@@ -10,11 +10,10 @@ from __future__ import annotations
 
 import json
 import os
-import posixpath
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
@@ -454,15 +453,6 @@ def cache_key(lock: ToolsLock | Path | str, tools: list[str], target: str | targ
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def _member_parts(name: str) -> list[str]:
-    if PurePosixPath(name).is_absolute():
-        raise ToolError(f"unsafe archive member path: {name!r}")
-    parts = [part for part in name.split("/") if part not in ("", ".")]
-    if not parts or any(part == ".." for part in parts):
-        raise ToolError(f"unsafe archive member path: {name!r}")
-    return parts
-
-
 def _inside(root: Path, candidate: Path) -> bool:
     try:
         candidate.relative_to(root)
@@ -471,52 +461,13 @@ def _inside(root: Path, candidate: Path) -> bool:
     return True
 
 
-def _check_link(member_dir: str, linkname: str) -> None:
-    if not linkname or PurePosixPath(linkname).is_absolute():
-        raise ToolError(f"unsafe archive link target: {linkname!r}")
-    resolved = posixpath.normpath(posixpath.join(member_dir, linkname))
-    if resolved == ".." or resolved.startswith("../"):
-        raise ToolError(f"archive link escapes the root: {linkname!r}")
-
-
 def _extract(archive: Path, destination: Path) -> None:
-    """Extract `archive` into `destination`, rejecting escapes and non-file members."""
-    import shutil
-    import tarfile
+    from . import archive as archives
 
     try:
-        with tarfile.open(archive) as tar:
-            root_real = destination.resolve()
-            for member in tar:
-                parts = _member_parts(member.name)
-                member_dir = posixpath.dirname(posixpath.join(*parts))
-                if member.issym():
-                    _check_link(member_dir, member.linkname)
-                elif not (member.isreg() or member.isdir()):
-                    raise ToolError(
-                        f"{archive.name}: unsupported member type {member.type!r} in {member.name!r}"
-                    )
-                target = destination.joinpath(*parts)
-                if not _inside(root_real, target.parent.resolve()) or (
-                    not member.issym() and target.is_symlink() and not _inside(root_real, target.resolve())
-                ):
-                    raise ToolError(f"{archive.name}: member path escapes the root: {member.name!r}")
-                if member.isdir():
-                    target.mkdir(parents=True, exist_ok=True)
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if member.issym():
-                    if target.is_symlink() or target.exists():
-                        target.unlink()
-                    os.symlink(member.linkname, target)
-                    continue
-                source = tar.extractfile(member)
-                assert source is not None
-                with source, target.open("wb") as output:
-                    shutil.copyfileobj(source, output)
-                target.chmod(member.mode & 0o777 or 0o644)
-    except tarfile.TarError as error:
-        raise ToolError(f"{archive.name}: not a readable tar archive: {error}") from error
+        archives.extract(archive, destination)
+    except archives.ArchiveError as error:
+        raise ToolError(str(error)) from error
 
 
 def _payload(root: Path, spec: ToolSpec) -> Path:
