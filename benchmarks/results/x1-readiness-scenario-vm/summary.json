@@ -1,0 +1,380 @@
+{
+  "workloads": {
+    "ready-one": {
+      "target": "missed",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 42.2680275,
+          "p95_ms": 68.887637,
+          "mad_ms": 2.1208485
+        },
+        "xsh": {
+          "median_ms": 31.8639165,
+          "p95_ms": 43.320444,
+          "mad_ms": 1.9386045
+        },
+        "mise": {
+          "median_ms": 12.8085105,
+          "p95_ms": 14.88303,
+          "mad_ms": 1.0573175
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.7489926840707265,
+        "ci95": [
+          0.7364809758549745,
+          0.7694124536762041
+        ],
+        "added_ms": -10.4996895,
+        "outcome": "improvement"
+      },
+      "xsh_over_mise": {
+        "median": 2.6119368189815924,
+        "ci95": [
+          2.5466466053343093,
+          2.716507577972764
+        ],
+        "added_ms": 19.489022,
+        "outcome": "missed"
+      }
+    },
+    "ready-chain-16": {
+      "target": "missed",
+      "lanes": {
+        "xsh": {
+          "median_ms": 80.9832355,
+          "p95_ms": 172.94231,
+          "mad_ms": 3.5970515
+        },
+        "buildlib": {
+          "median_ms": 59.573257,
+          "p95_ms": 85.430101,
+          "mad_ms": 3.0320985
+        },
+        "mise": {
+          "median_ms": 28.120145,
+          "p95_ms": 43.592162,
+          "mad_ms": 2.154562
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 1.3782001541070428,
+        "ci95": [
+          1.3414042896680591,
+          1.4198819919071384
+        ],
+        "added_ms": 21.8005225,
+        "outcome": "regression"
+      },
+      "xsh_over_mise": {
+        "median": 2.9310451110509392,
+        "ci95": [
+          2.7233787166071863,
+          3.0953042408796456
+        ],
+        "added_ms": 53.3788065,
+        "outcome": "missed"
+      }
+    },
+    "ready-independent-16-j1": {
+      "target": "missed",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 75.734383,
+          "p95_ms": 118.931668,
+          "mad_ms": 16.0560505
+        },
+        "mise": {
+          "median_ms": 35.8476065,
+          "p95_ms": 111.721856,
+          "mad_ms": 8.0412405
+        },
+        "xsh": {
+          "median_ms": 93.60939,
+          "p95_ms": 200.616953,
+          "mad_ms": 16.0788165
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 1.3690395281219727,
+        "ci95": [
+          1.2910839503867018,
+          1.4370651896787283
+        ],
+        "added_ms": 27.7208475,
+        "outcome": "regression"
+      },
+      "xsh_over_mise": {
+        "median": 3.0033149907521457,
+        "ci95": [
+          2.872412426741535,
+          3.1896200575427347
+        ],
+        "added_ms": 63.3817055,
+        "outcome": "missed"
+      }
+    },
+    "ready-independent-16-j4": {
+      "target": "missed",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 96.5471215,
+          "p95_ms": 128.652056,
+          "mad_ms": 12.5716935
+        },
+        "xsh": {
+          "median_ms": 124.1463165,
+          "p95_ms": 172.110821,
+          "mad_ms": 20.3964135
+        },
+        "mise": {
+          "median_ms": 37.373144,
+          "p95_ms": 67.243077,
+          "mad_ms": 6.959301
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 1.3324246373857584,
+        "ci95": [
+          1.194193294950782,
+          1.4900871988561073
+        ],
+        "added_ms": 31.016635,
+        "outcome": "regression"
+      },
+      "xsh_over_mise": {
+        "median": 3.4720029032569224,
+        "ci95": [
+          2.904784992933362,
+          4.14947203001111
+        ],
+        "added_ms": 88.794026,
+        "outcome": "missed"
+      }
+    },
+    "ready-diamond": {
+      "target": "missed",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 80.539811,
+          "p95_ms": 110.693415,
+          "mad_ms": 11.0430665
+        },
+        "xsh": {
+          "median_ms": 70.258003,
+          "p95_ms": 97.891128,
+          "mad_ms": 12.15089
+        },
+        "mise": {
+          "median_ms": 24.406659,
+          "p95_ms": 48.415253,
+          "mad_ms": 4.3303435
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.8403686734553828,
+        "ci95": [
+          0.7870593999731733,
+          0.9681938383760962
+        ],
+        "added_ms": -14.110623,
+        "outcome": "improvement"
+      },
+      "xsh_over_mise": {
+        "median": 2.8282839071133834,
+        "ci95": [
+          2.5941294459279707,
+          2.99722026101022
+        ],
+        "added_ms": 44.325612,
+        "outcome": "missed"
+      }
+    },
+    "ready-installed": {
+      "target": "missed",
+      "lanes": {
+        "xsh": {
+          "median_ms": 35.0211205,
+          "p95_ms": 44.671289,
+          "mad_ms": 1.588077
+        },
+        "mise": {
+          "median_ms": 16.010721,
+          "p95_ms": 19.250618,
+          "mad_ms": 1.0122055
+        },
+        "buildlib": {
+          "median_ms": 49.7566775,
+          "p95_ms": 69.16888,
+          "mad_ms": 2.380227
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.7131202327647452,
+        "ci95": [
+          0.6669365263474631,
+          0.7780892575044553
+        ],
+        "added_ms": -14.074119,
+        "outcome": "improvement"
+      },
+      "xsh_over_mise": {
+        "median": 2.2110384142055124,
+        "ci95": [
+          2.031749207382844,
+          2.276049985912587
+        ],
+        "added_ms": 18.948087,
+        "outcome": "missed"
+      }
+    },
+    "ready-layered-j1": {
+      "target": "missed",
+      "lanes": {
+        "mise": {
+          "median_ms": 57.271647,
+          "p95_ms": 77.341008,
+          "mad_ms": 3.7480785
+        },
+        "buildlib": {
+          "median_ms": 94.682498,
+          "p95_ms": 127.300792,
+          "mad_ms": 5.1813995
+        },
+        "xsh": {
+          "median_ms": 210.074147,
+          "p95_ms": 237.635381,
+          "mad_ms": 9.4793205
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 2.2343719551688657,
+        "ci95": [
+          2.187148075990631,
+          2.266268439932649
+        ],
+        "added_ms": 112.5074745,
+        "outcome": "regression"
+      },
+      "xsh_over_mise": {
+        "median": 3.6477784702516676,
+        "ci95": [
+          3.440592752144262,
+          3.7228760005082124
+        ],
+        "added_ms": 150.812258,
+        "outcome": "missed"
+      }
+    },
+    "ready-layered-j4": {
+      "target": "missed",
+      "lanes": {
+        "mise": {
+          "median_ms": 35.027372,
+          "p95_ms": 39.799869,
+          "mad_ms": 1.584244
+        },
+        "xsh": {
+          "median_ms": 162.1074575,
+          "p95_ms": 184.635064,
+          "mad_ms": 3.662418
+        },
+        "buildlib": {
+          "median_ms": 66.97148,
+          "p95_ms": 73.030414,
+          "mad_ms": 1.4177425
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 2.416987156858287,
+        "ci95": [
+          2.386522112234138,
+          2.4676562402460354
+        ],
+        "added_ms": 95.8498375,
+        "outcome": "regression"
+      },
+      "xsh_over_mise": {
+        "median": 4.691320896878311,
+        "ci95": [
+          4.644878062359119,
+          4.78106079774083
+        ],
+        "added_ms": 129.0331185,
+        "outcome": "missed"
+      }
+    },
+    "ready-closure-j1": {
+      "target": "not applicable",
+      "lanes": {
+        "xsh": {
+          "median_ms": 347.672008,
+          "p95_ms": 566.952884,
+          "mad_ms": 7.645178
+        },
+        "buildlib": {
+          "median_ms": 98.651088,
+          "p95_ms": 211.562009,
+          "mad_ms": 4.330508
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 3.5409284314667158,
+        "ci95": [
+          3.499444667383268,
+          3.7077092224383725
+        ],
+        "added_ms": 249.2893355,
+        "outcome": "regression"
+      }
+    },
+    "ready-closure-j4": {
+      "target": "not applicable",
+      "lanes": {
+        "xsh": {
+          "median_ms": 399.869483,
+          "p95_ms": 630.618408,
+          "mad_ms": 49.260482
+        },
+        "buildlib": {
+          "median_ms": 90.588811,
+          "p95_ms": 183.781972,
+          "mad_ms": 12.879711
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 4.493230055979954,
+        "ci95": [
+          4.229126848774036,
+          4.661099708902983
+        ],
+        "added_ms": 307.242504,
+        "outcome": "regression"
+      }
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "xsh-raw",
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.2080078125,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.45361328125,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

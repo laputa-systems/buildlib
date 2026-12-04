@@ -4,13 +4,13 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: X0 completed; resume at X1 readiness parity.** The current
+**XSH spike: X1 readiness implemented; next X2 installation and X3 reconciliation.** The current
 XSH pin is `66a1e397e4f66e2553d34e164376c492bc83e58e`. The
 [original single-check VM pilot](../benchmarks/results/x0-ready-one-vm/)
 remains frozen. The [buildlib lifecycle shim](../benchmarks/xsh/) handles
-same-group termination and true INT/TERM exit status for the pilot without
-changing XSH contracts. Finish the second-signal and readiness graph,
-installed lookup, and scaling controls before starting X2 or X3.
+same-group termination and true INT/TERM exit status without changing XSH
+contracts. The [X1 parity register](../benchmarks/xsh/readiness-parity.json)
+records the ordinary command subset and coverage limits.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -370,13 +370,14 @@ Extend it with the explicit XSH mode and commands, not another harness.
 
 **Current disposition:** no optimization was attempted.
 
-1. **Behavior:** `ready-one` passed; the rest of scoped parity is incomplete.
+1. **Behavior:** all ten readiness rows passed their semantic controls;
+   installation and reconciliation are not implemented yet.
    The unmodified runtime still leaves same-group descendants after leader
    exit and returns status 3 on interruption in the reproducer. The buildlib
    shim passes the pilot's differential lifecycle controls for normal exit,
-   timeout, SIGINT, SIGTERM, and INT/TERM queued together. A signal arriving
-   during cleanup, graph, installed lookup, and scaling controls remain at
-   X1; X2 and X3 have not started.
+   timeout, SIGINT, SIGTERM, and INT/TERM queued together, plus a parallel
+   TERM control with four live checks. A second signal that arrives during
+   the final restoration/re-raise window is not independently controlled.
 2. **Performance:** the original VM pilot's XSH median was 9.381 ms, versus Python
    39.981 ms and mise 11.981 ms (raw, fresh processes). The paired ratios were
    0.231× and 0.769× respectively. Against both references the qualification
@@ -384,14 +385,13 @@ Extend it with the explicit XSH mode and commands, not another harness.
    The [refreshed VM pilot](../benchmarks/results/x0-ready-one-xsh66-vm/)
    with the new pin and shim gave paired ratios of 0.296× Python and
    0.989× mise, also exploratory.
-   Not measured: `ready-chain-16`, `ready-independent-16-j1`,
-   `ready-independent-16-j4`, `ready-diamond`, `ready-installed`,
-   `ready-layered-j1`, `ready-layered-j4`, `ready-closure-j1`,
-   `ready-closure-j4`, `installed-cache-hit`, `local-fixture-install-tiny`,
+   X1 measured all ten readiness rows in the
+   [Change](../benchmarks/results/x1-readiness-change-vm/) and
+   [Scenario](../benchmarks/results/x1-readiness-scenario-vm/) VM bundles.
+   Not measured: `installed-cache-hit`, `local-fixture-install-tiny`,
    `local-fixture-install-1mib`, `reconcile-library-j1`, and
    `reconcile-library-j4`.
-3. **Migration:** keep the compatibility policy in buildlib and validate it
-   across concurrent checks before widening the port. The prototype validates
+3. **Migration:** keep the compatibility policy in buildlib. The prototype validates
    ordinary imports and data-driven command execution, not an install/reconcile
    API or a migration of operational tooling. No native target is qualified.
 

@@ -1,0 +1,40 @@
+[
+  {
+    "behavior": "Closed keys, defaults and bounds, profiles, whole-graph validation, and exact selected closure",
+    "reference": ["tests/test_project.py::test_invalid_configuration_returns_json", "tests/test_project.py::test_empty_profile_fails_closed", "tests/test_dag.py::test_select_validate_and_block_failures"],
+    "xsh": ["benchmarks/xsh_check.py::compare_readiness", "xsh/check_graph_test.xsh", "xsh/toml_order_test.xsh", "ready-closure-j1", "ready-closure-j4"],
+    "status": "covered"
+  },
+  {
+    "behavior": "Inherited environment, override validation, cwd, closed stdin and discarded child output",
+    "reference": ["tests/test_project.py::test_invalid_project_environment_blocks_checks_and_command", "tests/test_project.py::test_failure_blocks_dependent_and_redacts_output"],
+    "xsh": ["benchmarks/xsh_check.py::compare_pilot", "benchmarks/xsh_check.py::compare_readiness", "ready-closure-j4"],
+    "status": "covered"
+  },
+  {
+    "behavior": "Locked executable PATH precedence and read-only cache lookup",
+    "reference": ["tests/test_project.py::test_locked_tool_precedes_path_for_check_and_exec", "tests/test_project.py::test_missing_locked_tool_reports_json_without_install"],
+    "xsh": ["benchmarks/xsh_check.py::compare_cached", "ready-installed", "ready-closure-j1", "ready-closure-j4"],
+    "status": "partial",
+    "reason": "Differential controls cover absent, nonexecutable, escaping, and valid rg payloads. Other supported lock layouts have not been compared."
+  },
+  {
+    "behavior": "Jobs limit, dependency and resource ordering, failure roots and direct prerequisites",
+    "reference": ["tests/test_dag.py::test_resource_exclusion_and_parallelism", "tests/test_dag.py::test_run_honors_explicit_worker_limit", "tests/test_project.py::test_failure_roots_and_direct_prerequisites"],
+    "xsh": ["benchmarks/xsh_check.py::compare_readiness", "benchmarks/shootout.py::extended_graph_controls", "ready-layered-j1", "ready-layered-j4"],
+    "status": "covered"
+  },
+  {
+    "behavior": "Deadlines, leader and descendant cleanup, INT, TERM, and queued second signal",
+    "reference": ["tests/test_project.py::test_timeout_terminates_process_group", "tests/test_project.py::test_timeout_kills_descendants", "tests/test_project.py::test_interrupt_stops_running_check"],
+    "xsh": ["benchmarks/xsh_check.py::compare_lifecycle"],
+    "status": "covered"
+  },
+  {
+    "behavior": "Native evidence and exec --require",
+    "reference": ["tests/test_project.py::test_native_skipped_checks_cannot_pass", "tests/test_project.py::test_exec_requires_success_in_same_directory_and_environment"],
+    "xsh": ["benchmarks/xsh_check.py::compare_readiness"],
+    "status": "excluded",
+    "reason": "X1 admits ordinary command readiness only; both operations reject before launching checks."
+  }
+]

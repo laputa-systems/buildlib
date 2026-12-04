@@ -55,6 +55,25 @@ shim. Median wall times were 40.595 ms for Python, 12.051 ms for XSH and
 12.032 ms for mise. Paired raw ratios were 0.296× Python (0.278–0.297) and
 0.989× mise (0.986–1.028). It remains exploratory VM evidence.
 
+## X1: command readiness
+
+The [Change](x1-readiness-change-vm/) and [Scenario](x1-readiness-scenario-vm/)
+bundles cover all ten readiness rows on KVM, with three warmup blocks and
+three or thirty retained blocks per row. Both compare raw fresh-process
+elapsed time; the two closure rows compare only XSH and Python.
+The Scenario's untimed closure profile separates configuration, lock lookup,
+and graph execution. Recovering TOML declaration order is part of preparing
+the configuration and remains inside the timed command. These are not native
+performance qualification runs.
+
+The Scenario missed the 1.25× mise target on all eight matched rows
+(paired medians 2.21–4.69×). Against Python, XSH improved three rows and
+regressed seven; the two closure rows were 3.54× and 4.49×. The closure-j4
+profile observed 225 ms in configuration load, including 206 ms in TOML
+order recovery and 6.5 ms in graph preparation, versus 55 ms running
+checks. The single profiled/unprofiled wall-time comparison is diagnostic
+only and does not establish profiling overhead.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and

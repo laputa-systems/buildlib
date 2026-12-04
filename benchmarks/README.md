@@ -118,11 +118,12 @@ mkdir -p .work/tmp
 export TMPDIR="$PWD/.work/tmp"
 git worktree add --detach .work/python-reference 497ea4481d365510de1bd2afb0a09fa47d203877
 make test-xsh PYTHON=/path/to/python3.15 XSH=/path/to/xsh XSHT=/path/to/xsht \
-  XSH_PROVENANCE=/path/to/runtime.json XSH_AREA=pilot
-args="--source $PWD/.work/python-reference --xsh /path/to/xsh --xsh-source $PWD --xsh-provenance /path/to/runtime.json --mise /path/to/mise --python-provenance distribution-build --host-details actual-host --workloads ready-one"
+  XSH_PROVENANCE=/path/to/runtime.json XSH_AREA=readiness
+args="--source $PWD/.work/python-reference --xsh /path/to/xsh --xsh-source $PWD --xsh-provenance /path/to/runtime.json --mise /path/to/mise --python-provenance distribution-build --host-details actual-host --workloads readiness,ready-layered,ready-closure"
 make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --dry-run"
 make shootout-check PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args"
 make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --tier change"
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --tier scenario"
 make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS='--summarize benchmarks/results/x0-ready-one-vm'
 ```
 
@@ -133,10 +134,14 @@ running unsupported selections fails before creating fixtures. XSH emits an
 ordinary buildlib report from the generated TOML and runs the same shell/exec
 argv as Python and mise. Admission observes the actual imported source
 closure and exec chain, checks the expected probe marker, and rejects a
-forged exit-zero report. The version-3 summary compares raw elapsed wall
-time with no startup subtraction. Older modes and bundles retain their
-original policies. `readiness`, `install`, `reconcile` and `all` are
-reserved test areas that fail until their required tests exist.
+forged exit-zero report. The version-4 summary compares raw elapsed wall
+time with no startup subtraction and records a shared XSH launch admission
+separately from workload controls. Older modes and bundles retain their
+original policies. `install`, `reconcile`, and `all` fail until their
+required tests exist. X1 runs ten readiness rows, with mise excluded from
+the two closure rows. Their caches are prepared by the Python reference
+outside measurement; the XSH readiness command only reads those caches.
+See the [parity register](xsh/readiness-parity.json) for coverage and exclusions.
 
 The [original pilot result](results/x0-ready-one-vm/) is exploratory KVM
 evidence, not a native qualification. See the [buildlib compatibility shim
