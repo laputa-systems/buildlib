@@ -1,0 +1,3903 @@
+{
+  "buildlib": {
+    "commit": "497ea4481d365510de1bd2afb0a09fa47d203877",
+    "dirty": "",
+    "sha256": "3b088eb92bb96e474e2bafacb119357dd2b1402d16a2ab0021cb1bf4e3e8e2c4"
+  },
+  "harness": {
+    "commit": "3ff52f9351f958c9d8f6128be54b89b5810f8be9",
+    "dirty": "M benchmarks/README.md\n M benchmarks/evidence.py\n M benchmarks/selection.py\n M benchmarks/shootout.py\n M benchmarks/xsh_check.py\n M benchmarks/xsh_product.py\n M tests/test_shootout.py\n M xsh/buildlib.xsh\n M xsh/lifecycle.xsh\n M xsh/readiness.xsh\n?? benchmarks/xsh/readiness-parity.json\n?? xsh/check_config.xsh\n?? xsh/check_graph.xsh\n?? xsh/check_graph_test.xsh\n?? xsh/toml_order.xsh\n?? xsh/toml_order_test.xsh\n?? xsh/tool_cache.xsh",
+    "sha256": "367329b7db4c89c78eb488ac706c78048aec1e8246fb38f46d9bdaf67ab06136"
+  },
+  "fixture_generator": {
+    "probe_c_sha256": "bf66efe6ba42844a96f13406365b60522c5fd0ae549ef3668872ce4b981347e0",
+    "seed": 3728198
+  },
+  "summary_version": 4,
+  "xsh": {
+    "runtime": {
+      "source": "66a1e397e4f66e2553d34e164376c492bc83e58e",
+      "build": "nightly-2026-11-09 cargo build --locked --release -p xsh --bin xsh --features xsh/net,xsh/ssh,xsh/tools -p xsht --features xsht/native-tests; cargo build --locked --release -p xsht --features xsht/native-tests",
+      "target": "x86_64-unknown-linux-gnu",
+      "linkage": "dynamically linked glibc 2.35",
+      "patch": null,
+      "sha256": {
+        "xsh": "84718a6e1551d08d48e485e6c6392a388ee6f2b2bb4f9b13555b02ca93f19592",
+        "xsht": "778f9eb38cbcebe4a7728fab5f00ead1a9810790e994cf310aae6e20adb4af56"
+      }
+    },
+    "executable": "/home/ubuntu/repos/xsh/target/release/xsh",
+    "application": {
+      "commit": "3ff52f9351f958c9d8f6128be54b89b5810f8be9",
+      "checkout": "/home/ubuntu/repos/buildlib",
+      "closure": {
+        "xsh/buildlib.xsh": "bafe5f36ddca3f3c73377bfbfc95f4920a1b958e1cbe012b5a3e6993233733fa",
+        "xsh/check_config.xsh": "1e44211bbd9ac080d9c8067d1594bf1dd529002e14ca3086c427e6c8dc883510",
+        "xsh/check_graph.xsh": "38aed4cb4fe14c18d48e52c77d188671f179ba37cddcfa771bbdfa8d92478bb1",
+        "xsh/lifecycle.xsh": "b381de695acb2eee4e18382d91d973fc2f7937ceaa4e0df4fa3f6d2f4c98646a",
+        "xsh/readiness.xsh": "d0c0893d2e721827400401845f6a1676f05241c3ed45042fb5b2fbe1a5189198",
+        "xsh/toml_order.xsh": "37cf16e557a5a1be2610618c9efffa2cb0aa958addde46eda40ebe10f9e82707",
+        "xsh/tool_cache.xsh": "33015a73a3e150cd242c77083f4b2ebdfe93966cc8aebf46e6f8b41378ca0af8"
+      }
+    },
+    "support": {
+      "ready-one": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "1 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 1,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-chain-16": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-chain-16 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-independent-16-j1": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-independent-16-j4": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-diamond": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "4 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 4,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-diamond \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-installed": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "1 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 1,
+          "installed_tools": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "installed-cache-hit": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "tiny",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads installed-cache-hit \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "local-fixture-install-tiny": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "tiny",
+        "state": "empty application install",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-tiny \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "local-fixture-install-1mib": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "1 MiB",
+        "state": "empty application install",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 5
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-1mib \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "lock-scale-32": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "32 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 32,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "lock-scale-512": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "512 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 512,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-512 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "lock-scale-2048": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "2048 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 2048,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-cold": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-warm": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-missing": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "missing",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-missing \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-corrupt": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "corrupt",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-corrupt \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-changed": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "changed",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-changed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-fallback": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "fallback",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-fallback \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-cold": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-warm": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-partial": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-changed": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "changed",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-changed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-readiness": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "readiness",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-readiness \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-kache": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "two assets",
+        "state": "kache",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 2,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-kache \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "binary-tree": {
+        "area": "binary-tree",
+        "lanes": "baseline/candidate",
+        "scale": "15 MiB binary distribution tree",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "elf": 128,
+          "macho": 128,
+          "nonbinary_files": 768,
+          "links": 32,
+          "payload_mib": 15
+        },
+        "estimated_block_ms": 2000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads binary-tree \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-neutral-32": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "32 files, neutral, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 32,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-neutral-2048": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "2048 files, neutral, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 2048,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-bundle-32": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "32 files, bundle, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 32,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-bundle-2048": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "2048 files, bundle, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 2048,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-assembly": {
+        "area": "release-assembly",
+        "lanes": "baseline/candidate",
+        "scale": "ten archive/manifest pairs",
+        "state": "fresh staging",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 20,
+          "payload_bytes_per_archive": 262144
+        },
+        "estimated_block_ms": 2000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-assembly \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "ready-layered-j1": {
+        "area": "ready-layered",
+        "lanes": "matched",
+        "scale": "48 configured checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 48,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-layered-j4": {
+        "area": "ready-layered",
+        "lanes": "matched",
+        "scale": "48 configured checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 48,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-closure-j1": {
+        "area": "ready-closure",
+        "lanes": "baseline/candidate",
+        "scale": "256 configured checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 256,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "ready-closure-j4": {
+        "area": "ready-closure",
+        "lanes": "baseline/candidate",
+        "scale": "256 configured checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 256,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-1k-j1": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "1k per native check, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 1024
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-1k-j4": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "1k per native check, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 1024
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-48k-j1": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "48k per native check, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 49152
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-48k-j4": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "48k per native check, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 49152
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-cold": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-warm": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-sources-only": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "sources-only",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-sources-only \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-partial": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-changed-source": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "changed-source",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-source \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-changed-tool": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "changed-tool",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-tool \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-cold": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-warm": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-sources-only": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "sources-only",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-sources-only \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-partial": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-changed-source": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "changed-source",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-source \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-changed-tool": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "changed-tool",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-tool \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "reconcile-library-j1": {
+        "area": "reconcile-library",
+        "lanes": "buildlib/xsh",
+        "scale": "two consumer invocations, jobs=1",
+        "state": "reset then repeat",
+        "requirements": [
+          "Python 3.15+",
+          "pinned XSH",
+          "OS network guard"
+        ],
+        "work": {
+          "invocations": 2,
+          "jobs": 1
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "reference driver not implemented",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "reconcile-library-j4": {
+        "area": "reconcile-library",
+        "lanes": "buildlib/xsh",
+        "scale": "two consumer invocations, jobs=4",
+        "state": "reset then repeat",
+        "requirements": [
+          "Python 3.15+",
+          "pinned XSH",
+          "OS network guard"
+        ],
+        "work": {
+          "invocations": 2,
+          "jobs": 4
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "reference driver not implemented",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      }
+    }
+  },
+  "invocation": [
+    "/home/ubuntu/.local/bin/python3.15",
+    "benchmarks/shootout.py",
+    "--tier",
+    "scenario",
+    "--workloads",
+    "readiness,ready-layered,ready-closure",
+    "--mise",
+    "/home/ubuntu/repos/buildlib/.work/mise",
+    "--source",
+    "/home/ubuntu/repos/buildlib/.work/python-reference",
+    "--xsh",
+    "/home/ubuntu/repos/xsh/target/release/xsh",
+    "--xsh-source",
+    "/home/ubuntu/repos/buildlib",
+    "--xsh-provenance",
+    "/home/ubuntu/repos/buildlib/.work/xsh-runtime-66.json",
+    "--python-provenance",
+    "uv-CPython-3.15",
+    "--host-details",
+    "KVM-x86_64-glibc-2.35"
+  ],
+  "comparison_kind": "xsh-raw",
+  "selection": {
+    "ready-one": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-chain-16": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-chain-16 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-independent-16-j1": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-independent-16-j4": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-diamond": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "4 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 4,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-diamond \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-installed": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-layered-j1": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-layered-j4": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    },
+    "ready-closure-j1": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign",
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "no equivalent matched workload",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh"
+      ]
+    },
+    "ready-closure-j4": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign",
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "no equivalent matched workload",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh"
+      ]
+    }
+  },
+  "skipped": {},
+  "tier": "scenario",
+  "free_space": {
+    "available_bytes": 115114504192,
+    "required_bytes": 8388608
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/mise",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.2 (main, Oct 26 2026, 14:06:56) [Clang 23.1.3 ]",
+    "build": [
+      "main",
+      "Oct 26 2026 14:06:56"
+    ],
+    "executable": "/home/ubuntu/.local/bin/python3.15",
+    "sha256": "3dc83f9d5dca58d83bab77bef85e70cd77c0072c45ecdb11e4786c12295b7aed",
+    "provenance": "uv-CPython-3.15"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "libc": [
+      "glibc",
+      "2.35"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 4\ncore id\t\t: 0\ncpu cores\t: 4\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 4,
+    "details": "KVM-x86_64-glibc-2.35"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 48911,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:48911",
+    "child_namespace": "net:[4026532263]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network is unreachable"
+  },
+  "seed": 3728198,
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/probe",
+      "/home/ubuntu/repos/buildlib/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/tiny.tar.xz",
+      "size": 3580,
+      "sha256": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+    }
+  ],
+  "readiness": {
+    "ready-one": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-chain-16": {
+      "nodes": {
+        "n00": [],
+        "n01": [
+          "n00"
+        ],
+        "n02": [
+          "n01"
+        ],
+        "n03": [
+          "n02"
+        ],
+        "n04": [
+          "n03"
+        ],
+        "n05": [
+          "n04"
+        ],
+        "n06": [
+          "n05"
+        ],
+        "n07": [
+          "n06"
+        ],
+        "n08": [
+          "n07"
+        ],
+        "n09": [
+          "n08"
+        ],
+        "n10": [
+          "n09"
+        ],
+        "n11": [
+          "n10"
+        ],
+        "n12": [
+          "n11"
+        ],
+        "n13": [
+          "n12"
+        ],
+        "n14": [
+          "n13"
+        ],
+        "n15": [
+          "n14"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j1": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 1,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j4": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-diamond": {
+      "nodes": {
+        "root": [],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "join": [
+          "left",
+          "right"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-installed": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    }
+  },
+  "scoring": {
+    "xsh": "paired raw elapsed, no startup subtraction"
+  },
+  "commands": {
+    "ready-one": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib/buildlib.toml": "d2eb4ff3f757eff39d0104acb30a43c60d4166f2bb698cf471810ea9c74bfdd2"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/xsh/buildlib.toml": "d2eb4ff3f757eff39d0104acb30a43c60d4166f2bb698cf471810ea9c74bfdd2"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise/mise.toml": "bc59601b52e19e8eea40b3110e073b4955b8bc1bdf8ce14c2fd3b92703223ad8",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-chain-16": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib/buildlib.toml": "08990b1943c4c4513bd876a1eb82aae20e53124281ebf2a77860573dd35512d2"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/xsh/buildlib.toml": "08990b1943c4c4513bd876a1eb82aae20e53124281ebf2a77860573dd35512d2"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise/mise.toml": "3390fa4ba9a141f332ccb652c963eca2155e9317c505b2b63ae9f83acb2f524b",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-independent-16-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib/buildlib.toml": "8a2f196157fd8deaef21650bd25914577f1379ab2ed5946f986973781137c1c3"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/xsh/buildlib.toml": "8a2f196157fd8deaef21650bd25914577f1379ab2ed5946f986973781137c1c3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise/mise.toml": "14d1f089096c2fa985c68d1b73bff103d90be53a97094c036d450d09526a0201",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-independent-16-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib/buildlib.toml": "9edf556c7c0a37aa3c7049b2480985043e4a8f6d03f410d89343776f0d5b3f0a"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/xsh/buildlib.toml": "9edf556c7c0a37aa3c7049b2480985043e4a8f6d03f410d89343776f0d5b3f0a"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise/mise.toml": "2cf7e3bdf6f9f631fd1e93759b2dd48eecccadc056a6526ec60a47ec7ea53098",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-diamond": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib/buildlib.toml": "c0b7aedcc2ff1ecf3c85c2e55260e81f9a7ff4d209ca96997124efa172fb06ee"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/xsh/buildlib.toml": "c0b7aedcc2ff1ecf3c85c2e55260e81f9a7ff4d209ca96997124efa172fb06ee"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise/mise.toml": "2cfd5ef3e86a92268b75bc5b2f66c2c747f2500db6607bdea087c6a7200c5935",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-installed": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/xsh/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise/mise.toml": "24048e6f0b95e930d009055456ff6246c36cc977ecc5d77c211dfc72d0b5f783",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-layered-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib/buildlib.toml": "a6c9ebfa308f18558044fad32e31bc32be2137458c5f665919a5fbb3179708f1"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/xsh/buildlib.toml": "b0c23b9ecf110aa8beb59855f46c30b9f5a06c99a7521fa0e971f537da6d2e2d"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise/mise.toml": "2fbd661f15fa4e5cc0b3841f0425b9af381c766043c8409a37ada869d3b38790",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-layered-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib/buildlib.toml": "2e6c7d0c0d47508cf612b29c4abfcf15d9c1cfd878e6a077cecdae4302b23f80"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/xsh/buildlib.toml": "d534b322fd7230a03d462674204dfcfbfe3cae89c624676452f486356b8d2192"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise/mise.toml": "e2aa34a0b63809fe6e9857b933f671b9c15cc7ac41a3a5275999b7eda85e9a7d",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    },
+    "ready-closure-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib/buildlib.toml": "3dc703cfcad0062c57b667ca4c9682b6147ecb405202a41bbc7e73a094432340",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh/buildlib.toml": "0245485ed96efba95c79a6e56d2a45eee45e9992db7456594aaf6d8b0013dc54",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/xsh/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "ready-closure-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/.local/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib/buildlib.toml": "059cbe3e3ff9b4ade93b7ffcb4c8ccf549556e2013c9c89a24bda8bb7ea1feed",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh",
+        "environment": {
+          "PATH": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state:/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh-state/tmpdir",
+          "SHOOTOUT_MARK": "inherited",
+          "SHOOTOUT_INHERITED": "inherited"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "root-0": "passed",
+          "root-1": "passed",
+          "root-2": "passed",
+          "root-3": "passed",
+          "root-4": "passed",
+          "root-5": "passed",
+          "root-6": "passed",
+          "root-7": "passed",
+          "step-0-0": "passed",
+          "step-0-1": "passed",
+          "step-0-2": "passed",
+          "step-1-0": "passed",
+          "step-1-1": "passed",
+          "step-1-2": "passed",
+          "step-2-0": "passed",
+          "step-2-1": "passed",
+          "step-2-2": "passed",
+          "step-3-0": "passed",
+          "step-3-1": "passed",
+          "step-3-2": "passed",
+          "step-4-0": "passed",
+          "step-4-1": "passed",
+          "step-4-2": "passed",
+          "step-5-0": "passed",
+          "step-5-1": "passed",
+          "step-5-2": "passed",
+          "step-6-0": "passed",
+          "step-6-1": "passed",
+          "step-6-2": "passed",
+          "step-7-0": "passed",
+          "step-7-1": "passed",
+          "step-7-2": "passed",
+          "join-0": "passed",
+          "join-1": "passed",
+          "join-2": "passed",
+          "join-3": "passed",
+          "join-4": "passed",
+          "join-5": "passed",
+          "join-6": "passed",
+          "join-7": "passed",
+          "leaf-0": "passed",
+          "leaf-1": "passed",
+          "leaf-2": "passed",
+          "leaf-3": "passed",
+          "leaf-4": "passed",
+          "leaf-5": "passed",
+          "leaf-6": "passed",
+          "leaf-7": "passed"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh/buildlib.toml": "353320a680964b58f077465395b7a194ceac816003fff934509bdbaf854a50ef",
+          "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/xsh/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-one/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-chain-16/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-independent-16-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-diamond/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-installed/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/failed-root/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/unknown-dependency/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/dependency-cycle/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/resource-exclusion/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-layered-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/ready-closure-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/layered-failed-root/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/layered-unknown-dependency/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/layered-dependency-cycle/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/layered-resource-exclusion/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-wr3n_34a/changed-readiness-state/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.2080078125,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.45361328125,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "status": "valid"
+  }
+}

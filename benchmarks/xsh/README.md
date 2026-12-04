@@ -45,6 +45,8 @@ and TERM with Python. When INT and TERM are queued together before dispatch,
 both return TERM status; XSH also cleans up, whereas Python can exit before
 cleanup. Captured signals are drained again after interruption cleanup, but
 XSH's capture API coalesces repeats and does not expose arrival order within
-one drain. Second signals arriving during cleanup and ownership across
-concurrent checks still need X1 coverage. No XSH contract or runtime source
+one drain. `make test-xsh XSH_AREA=readiness` also cancels four simultaneously
+running checks with TERM and verifies that their descendants stop and a
+dependent check never starts. A second signal during the final re-raise
+window is not independently controlled. No XSH contract or runtime source
 is changed.

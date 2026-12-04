@@ -11,7 +11,9 @@ from workloads import HERE, sha256
 
 ROOT = HERE.parent
 ENTRY = Path("xsh/buildlib.xsh")
-SOURCES = (ENTRY, Path("xsh/readiness.xsh"), Path("xsh/lifecycle.xsh"))
+SOURCES = (ENTRY, *(Path(f"xsh/{name}.xsh") for name in (
+    "check_config", "check_graph", "lifecycle", "readiness", "toml_order", "tool_cache",
+)))
 PYTHON_REFERENCE = "497ea4481d365510de1bd2afb0a09fa47d203877"
 QUOTED = r'"(?:[^"\\]|\\.)*"'
 EXEC = re.compile(rf'\bexecve\(({QUOTED}),')

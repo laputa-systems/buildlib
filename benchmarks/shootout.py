@@ -262,7 +262,7 @@ class Shootout:
         command = project.readiness(graph, installed=fixture is not None, markers=True)
         if config:
             project.config.write_text(project.config.read_text() + config)
-        ok = self.control(name, Run(command, project),
+        ok = self.control(name, Run(self.readiness_command(project, command), project),
                           lambda stdout, code: validate_graph(project, graph, stdout, code, program))
         for marker in project.root.glob("mark-*"):
             marker.unlink()
@@ -273,6 +273,22 @@ class Shootout:
     ) -> bool:
         return self.control(name, run, partial(install_oracle, run.project, fixture, reused))
 
+    def readiness_command(self, project: Project, command: tuple[str, ...]) -> tuple[str, ...]:
+        if project.lane == "xsh":
+            assert self.xsh is not None
+            return self.xsh.argv(("check", "dev", "--json"))
+        return command
+
+    def prepare_readiness_install(self, name: str, project: Project, fixture: Fixture) -> bool:
+        command = project.install(fixture, fixture.path, cached=False)
+        if project.lane == "xsh":
+            project.env["PYTHONPATH"] = str(self.source / "src")
+        try:
+            return self.successful_install(name, Run(command, project), fixture)
+        finally:
+            if project.lane == "xsh":
+                del project.env["PYTHONPATH"]
+
     def readiness_runs(self, fixture: Fixture | None, selected: tuple[str, ...] | None = None) -> dict[str, list[Run]]:
         matrix: dict[str, list[Run]] = {}
         for name, graph in READINESS.items():
@@ -280,14 +296,13 @@ class Shootout:
                 continue
             installed = name == "ready-installed"
             runs = matrix[name] = []
-            for lane in self.readiness_lanes:
+            for lane in xsh_lanes(name) if self.xsh else self.readiness_lanes:
                 project = self.project(name, lane)
                 selected_fixture = fixture if installed else None
                 mise_config = ""
                 if installed:
                     assert fixture is not None
-                    install = Run(project.install(fixture, fixture.path, cached=False), project)
-                    if not self.successful_install(name, install, fixture):
+                    if not self.prepare_readiness_install(name, project, fixture):
                         continue
                     if project.is_mise:
                         mise_config = project.config.read_text()
@@ -295,49 +310,53 @@ class Shootout:
                 command = project.readiness(graph, installed=installed, markers=False)
                 if mise_config:
                     project.config.write_text(project.config.read_text() + mise_config)
-                runs.append(Run(command, project, oracle=partial(readiness_oracle, project, graph, selected_fixture),
+                runs.append(Run(self.readiness_command(project, command), project, oracle=partial(readiness_oracle, project, graph, selected_fixture),
                                 expected={"checks": graph.expected(), "fixture": selected_fixture.digest if selected_fixture else None}))
         for name, graph in GRAPH_CONTROLS.items():
-            for lane in self.readiness_lanes:
+            for lane in ("buildlib", "xsh", "mise") if self.xsh else self.readiness_lanes:
                 if graph.resource and lane == "mise":
                     continue
                 self.readiness_control(name, self.project(name, lane), graph, None)
         return matrix
 
-    def xsh_pilot_runs(self) -> dict[str, list[Run]]:
+    def xsh_admission(self, project: Project, label: str) -> tuple[str, ...]:
         assert self.xsh is not None
+        graph = READINESS["ready-one"]
+        project.readiness(graph, installed=False, markers=True)
+        command = self.xsh.argv(("check", "dev", "--json"))
+        attribution = self.workspace / "attribution"
+        attribution.mkdir()
+        trace = attribution / "xsh-admission.strace"
+
+        def verify(stdout: str, status: int) -> dict[str, object]:
+            assert self.xsh is not None
+            outcome = validate_graph(project, graph, stdout, status, self.probe)
+            report = json.loads(stdout)
+            report["results"][0]["state"] = "failed"
+            try:
+                readiness_oracle(project, graph, None, json.dumps(report), 0)
+            except ValueError:
+                pass
+            else:
+                raise ValueError("XSH oracle accepted a forged success")
+            project.check_leftovers()
+            return {"checks": outcome, "launch": self.xsh.verify_trace(trace, project.root, self.probe),
+                    "forged_success": "rejected"}
+
+        self.control(label, Run(self.xsh.traced(trace, command), project), verify)
+        for marker in project.root.glob("mark-*"):
+            marker.unlink()
+        project.readiness(graph, installed=False, markers=False)
+        return command
+
+    def xsh_pilot_runs(self) -> dict[str, list[Run]]:
         name = "ready-one"
         graph = READINESS[name]
         runs = []
         for lane in xsh_lanes(name):
             project = self.project(name, lane)
             if lane == "xsh":
-                project.readiness(graph, installed=False, markers=True)
-                command = self.xsh.argv(("check", "dev", "--json"))
-                attribution = self.workspace / "attribution"
-                attribution.mkdir()
-                trace = attribution / "xsh-admission.strace"
-
-                def verify(
-                    stdout: str, status: int, project: Project = project, trace: Path = trace,
-                ) -> dict[str, object]:
-                    outcome = validate_graph(project, graph, stdout, status, self.probe)
-                    report = json.loads(stdout)
-                    report["results"][0]["state"] = "failed"
-                    try:
-                        readiness_oracle(project, graph, None, json.dumps(report), 0)
-                    except ValueError:
-                        pass
-                    else:
-                        raise ValueError("XSH oracle accepted a forged success")
-                    project.check_leftovers()
-                    return {"checks": outcome, "launch": self.xsh.verify_trace(trace, project.root, self.probe),
-                            "forged_success": "rejected"}
-
-                self.control(name, Run(self.xsh.traced(trace, command), project), verify)
-                for marker in project.root.glob("mark-*"):
-                    marker.unlink()
-                project.readiness(graph, installed=False, markers=False)
+                command = self.xsh_admission(project, name)
             else:
                 self.readiness_control(name, project, graph, None)
                 command = project.readiness(graph, installed=False, markers=False)
@@ -435,12 +454,13 @@ def extended_readiness_runs(shootout: Shootout, selected: tuple[str, ...], fixtu
             continue
         closure = name in readiness_matrix.CLOSURE
         matrix[name] = []
-        for lane in ("buildlib", "candidate") if closure else shootout.matched_lanes:
+        for lane in (xsh_lanes(name) if shootout.xsh else
+                     ("buildlib", "candidate") if closure else shootout.matched_lanes):
             project = shootout.project(name, lane)
             program = project.probe
             if closure:
                 assert fixture is not None
-                if not shootout.successful_install(name, Run(project.install(fixture, fixture.path, cached=False), project), fixture):
+                if not shootout.prepare_readiness_install(name, project, fixture):
                     continue
                 program = project.installed_program(fixture)
                 decoy = project.state / TOOL
@@ -450,19 +470,21 @@ def extended_readiness_runs(shootout: Shootout, selected: tuple[str, ...], fixtu
                                    SHOOTOUT_INHERITED="inherited")
             control = readiness_matrix.configure(project, graph, closure=closure, control=True, intervals=True)
             oracle = partial(readiness_matrix.validate, project, graph)
-            if not shootout.control(name, Run(control, project), partial(oracle, program=program, intervals=True)):
+            if not shootout.control(name, Run(shootout.readiness_command(project, control), project), partial(oracle, program=program, intervals=True)):
                 continue
             for marker in project.root.glob("mark-*"):
                 marker.unlink()
             command = readiness_matrix.configure(project, graph, closure=closure)
-            matrix[name].append(Run(command, project, oracle=oracle, expected=graph.expected()))
+            matrix[name].append(Run(shootout.readiness_command(project, command), project, oracle=oracle, expected=graph.expected()))
     if matrix:
         extended_graph_controls(shootout, any(name in readiness_matrix.LAYERED for name in matrix))
     return matrix
 
 
 def extended_graph_controls(shootout: Shootout, matched: bool) -> None:
-    lanes = shootout.matched_lanes if matched else ("buildlib", "candidate")
+    lanes = (("buildlib", "xsh", "mise") if matched else ("buildlib", "xsh")) if shootout.xsh else (
+        shootout.matched_lanes if matched else ("buildlib", "candidate")
+    )
     controls = GRAPH_CONTROLS | {"failed-root": Graph(readiness_matrix.NODES, failed="root-0")}
     for label, graph in controls.items():
         name = f"layered-{label}"
@@ -471,19 +493,20 @@ def extended_graph_controls(shootout: Shootout, matched: bool) -> None:
                 continue
             project = shootout.project(name, lane)
             command = readiness_matrix.configure(project, graph, control=True)
-            shootout.control(name, Run(command, project), partial(readiness_matrix.validate, project, graph, program=project.probe))
+            shootout.control(name, Run(shootout.readiness_command(project, command), project),
+                             partial(readiness_matrix.validate, project, graph, program=project.probe))
     for lane in lanes:
         project = shootout.project("changed-readiness-state", lane)
         graph = Graph({"state": ()})
         state = project.root / "ready-state"
         state.touch()
         command = readiness_matrix.configure(project, graph, stateful=True)
-        run = Run(command, project)
+        run = Run(shootout.readiness_command(project, command), project)
         shootout.control("changed-readiness-state-before", run, partial(readiness_matrix.validate, project, graph, program=project.probe))
         (project.root / "mark-state").unlink(missing_ok=True)
         state.unlink()
         shootout.control("changed-readiness-state-after", run, partial(readiness_matrix.validate, project, replace(graph, failed="state")))
-        if not project.is_mise:
+        if not project.is_mise and lane != "xsh":
             duplicate = Run((sys.executable, "-c", "from buildlib import dag; "
                              "task = dag.Task('same', (), lambda: dag.Probe(True), lambda: None, lambda: dag.Probe(True)); "
                              "dag.Graph([task, task])"), project)
@@ -958,7 +981,7 @@ def run(
     if args.xsh is not None:
         xsh = xsh_product.Product.admit(args.xsh, args.xsh_source, args.xsh_provenance)
         kind = "xsh-raw"
-    if any(name in BUILD_LIB_ONLY for name in selected) and candidate is None:
+    if any(name in BUILD_LIB_ONLY for name in selected) and candidate is None and xsh is None:
         raise ValueError("buildlib-only workloads need --baseline-source and --source")
     baseline_revision = revision(source, "src/buildlib/*.py")
     if xsh is not None and (
@@ -1006,7 +1029,12 @@ def run(
     if uses_probe:
         shootout.containment_control()
     if xsh is not None:
-        matrix = shootout.xsh_pilot_runs()
+        matrix = shootout.xsh_pilot_runs() if "ready-one" in selected else {}
+        if "ready-one" not in selected:
+            shootout.xsh_admission(shootout.project("xsh-source-admission", "xsh"), "xsh-source-admission")
+        others = tuple(name for name in selected if name != "ready-one")
+        if any(name in READINESS for name in others):
+            matrix.update(shootout.readiness_runs(tiny, others))
     else:
         matrix = shootout.readiness_runs(tiny, selected) if any(name in READINESS for name in selected) else {}
     if installs:
@@ -1029,7 +1057,7 @@ def run(
     provenance = {
         "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*.py"),
         "fixture_generator": {"probe_c_sha256": sha256(HERE / "probe.c"), "seed": MATRIX_SEED},
-        "summary_version": 3 if xsh else 2,
+        "summary_version": 4 if xsh else 2,
         **({"candidate": candidate_revision} if candidate_revision is not None else {}),
         **({"xsh": {"runtime": xsh.runtime, "executable": str(xsh.binary),
                     "application": {"commit": output("git", "rev-parse", "HEAD", cwd=xsh.source),

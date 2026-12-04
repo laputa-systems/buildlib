@@ -89,13 +89,14 @@ def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pyt
     assert rows["ready-one"]["required_lanes"] == ("buildlib", "xsh", "mise")
     assert rows["ready-one"]["contenders"]["xsh"] == "supported"
     assert rows["reconcile-library-j4"]["required_lanes"] == ("buildlib", "xsh")
-    assert rows["ready-closure-j4"]["contenders"]["xsh"] == "not yet ported"
+    assert rows["ready-closure-j4"]["contenders"]["xsh"] == "supported"
+    assert rows["ready-closure-j4"]["required_lanes"] == ("buildlib", "xsh")
     assert sum(row["contenders"]["xsh"] == "outside the scoped port" for row in rows.values()) == 37
 
 
 @pytest.mark.parametrize("candidate", [False, True])
 def test_xsh_preflight_rejects_unsupported_rows_and_python_pairing(candidate: bool):
-    args = ["--candidate", "."] if candidate else ["--workloads", "ready-diamond"]
+    args = ["--candidate", "."] if candidate else ["--workloads", "installed-cache-hit"]
     result = subprocess.run([
         sys.executable, str(BENCHMARKS / "shootout.py"), "--xsh", "xsh", "--xsh-source", ".",
         "--xsh-provenance", "runtime.json", "--dry-run", *args,

@@ -9,9 +9,12 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
 
 import xsh_product
 from workloads import Project
+
+from buildlib import targets
 
 
 def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
@@ -44,6 +47,107 @@ def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
         if results[0] != results[1]:
             raise ValueError(f"pilot differential mismatch: {results!r}")
         project.check_leftovers()
+
+
+def readiness_report(command: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=15, check=False)
+    if result.stderr:
+        raise ValueError(f"unexpected readiness stderr: {result.stderr!r}")
+    report = json.loads(result.stdout)
+    del report["observed_at"]
+    for row in report["results"]:
+        del row["duration_seconds"]
+    return result.returncode, report
+
+
+def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
+    args = ["check", "dev", "--json"]
+    python = [sys.executable, "-m", "buildlib", *args]
+    contender = [str(xsh), str(xsh_product.ROOT / xsh_product.ENTRY), "--", *args]
+    config = cwd / "buildlib.toml"
+    base = '[project]\n[profiles.dev]\nchecks=["join","solo"]\n[profiles.other]\nchecks=["outside"]\n'
+    job = 'command=["/bin/true"]\n'
+    graph = (
+        '[checks.join]\nneeds=["failed","pass"]\nhint="fix inputs"\n' + job
+        + '[checks.solo]\n' + job
+        + '[checks.pass]\n' + job
+        + '[checks.failed]\ncommand=["/bin/false"]\nlevel="custom"\n'
+        + '[checks.outside]\ncommand=["/bin/sh","-c","touch ran-outside"]\n'
+    )
+    cases = [base + graph, base + graph.replace("failed", "zeta").replace("solo", "alpha"),
+             base + graph + 'needs=["join-missing"]\n',
+             base + graph + 'needs=["outside"]\n',
+             base.replace('"join","solo"', '""') + graph,
+             base.replace('"join","solo"', '') + graph,
+             base.replace('profiles.dev', 'profiles.absent') + graph,
+             base.replace('[project]', '[project]\njobs=true') + graph,
+             base.replace('[project]', '[project]\njobs=65') + graph,
+             base.replace('[project]', '[project]\nunknown=true') + graph,
+             base.replace('[project]', '[project.env]\nPATH="/bin"') + graph,
+             base.replace('[project]', '[project.env]\n"bad-name"="value"') + graph,
+             base.replace('[project]', '[project.env]\nBAD="\\u0000"') + graph,
+             base.replace('[project]', '[project.env]\nBAD=3') + graph,
+             base + graph + 'unknown=true\n',
+             base + graph + 'timeout=0\n',
+             base + graph + 'timeout=true\n',
+             base + graph + 'timeout=0.75\n',
+             base + graph + '[malformed\n']
+    for index, source in enumerate(cases):
+        config.write_text(source)
+        expected = readiness_report(python, cwd, env)
+        actual = readiness_report(contender, cwd, env)
+        if expected != actual:
+            raise ValueError(f"readiness case {index}: Python={expected!r}, XSH={actual!r}")
+        if (cwd / "ran-outside").exists():
+            raise ValueError(f"readiness case {index}: unselected check ran")
+    config.write_text(base + graph + 'kind="native"\nnative_operation="sample"\n')
+    status, report = readiness_report(contender, cwd, env)
+    if status != 1 or "outside the XSH readiness subset" not in report["error"]["hint"]:
+        raise ValueError(f"unexpected native-evidence rejection: {status}, {report!r}")
+    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", "/bin/true"],
+                                  cwd=cwd, env=env, capture_output=True, timeout=15, check=False)
+    if exec_request.returncode != 2 or b"outside the XSH readiness subset" not in exec_request.stderr:
+        raise ValueError("exec --require was not explicitly rejected")
+    return len(cases) + 2
+
+
+def compare_cached(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
+    triple = targets.native_target().triple
+    digest = "d" * 64
+    lock = {"schema": 1, "tools": {"rg": {"repository": "laputa-systems/rg", "product": "rg", "tag": "probe",
+            "version": "", "assets": {triple: {"name": f"rg-{triple}.tar.xz", "size": 1, "sha256": digest}}}}}
+    (cwd / "custom.lock").write_text(json.dumps(lock))
+    (cwd / "buildlib.toml").write_text(
+        '[project]\ntools=["rg"]\nlock="custom.lock"\n[project.env]\nXDG_CACHE_HOME="cache path"\n'
+        '[profiles.dev]\nchecks=["one"]\n[checks.one]\ncommand=["rg"]\n'
+    )
+    args = ["check", "dev", "--json"]
+    python = [sys.executable, "-m", "buildlib", *args]
+    contender = [str(xsh), str(xsh_product.ROOT / xsh_product.ENTRY), "--", *args]
+    payload = cwd / "cache path" / "laputa-tools" / "rg" / digest
+    decoy = cwd / "rg"
+    decoy.write_text("#!/bin/sh\nexit 3\n")
+    decoy.chmod(0o755)
+    env = dict(env, PATH=f"{cwd}:{env['PATH']}")
+    program = payload / "rg"
+    for state in ("absent", "nonexecutable", "escaped", "valid"):
+        if state == "nonexecutable":
+            payload.mkdir(parents=True)
+            program.write_text("#!/bin/sh\nexit 0\n")
+        if state == "escaped":
+            program.unlink()
+            program.symlink_to(decoy)
+        if state == "valid":
+            program.unlink()
+            program.write_text("#!/bin/sh\nexit 0\n")
+            program.chmod(0o755)
+        expected = readiness_report(python, cwd, env)
+        actual = readiness_report(contender, cwd, env)
+        if expected != actual or actual[0] != int(state != "valid"):
+            raise ValueError(f"cache {state}: Python={expected!r}, XSH={actual!r}")
+        if state == "absent" and (cwd / "cache path").exists():
+            raise ValueError("readiness created a missing cache")
+    return 4
 
 
 def child_is_live(pid: int) -> bool:
@@ -108,6 +212,46 @@ def compare_lifecycle(xsh: Path, directory: Path, env: dict[str, str]) -> None:
                             pass
 
 
+def compare_parallel_interrupt(xsh: Path, directory: Path, env: dict[str, str]) -> None:
+    commands = {
+        "Python": [sys.executable, "-m", "buildlib", "check", "parallel", "--json"],
+        "XSH": [str(xsh), str(xsh_product.ROOT / xsh_product.ENTRY), "--", "check", "parallel", "--json"],
+    }
+    markers = [directory / f"active-{index}" for index in range(4)]
+    source = '[project]\njobs=4\n[profiles.parallel]\nchecks=["a","b","c","d","queued"]\n'
+    for name, marker in zip("abcd", markers, strict=True):
+        argv = ["/bin/sh", "-c", 'sleep 20 & echo "$!" > "$1"; wait', "parallel", str(marker)]
+        source += f"[checks.{name}]\ncommand={json.dumps(argv)}\n"
+    source += '[checks.queued]\nneeds=["a"]\ncommand=["/bin/sh","-c","touch ran-queued"]\n'
+    (directory / "buildlib.toml").write_text(source)
+    for tool, argv in commands.items():
+        for marker in markers:
+            marker.unlink(missing_ok=True)
+        with subprocess.Popen(argv, cwd=directory, env=env, start_new_session=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            try:
+                deadline = time.monotonic() + 5
+                while not all(marker.exists() and marker.stat().st_size for marker in markers):
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise ValueError(f"{tool}: four concurrent checks did not start")
+                    time.sleep(0.005)
+                process.send_signal(signal.SIGTERM)
+                stdout, stderr = process.communicate(timeout=5)
+                if (process.returncode, stdout, stderr) != (
+                    -signal.SIGTERM, b"", b"buildlib: interrupted; stopping checks\n",
+                ) or any(child_is_live(int(marker.read_text())) for marker in markers) or (directory / "ran-queued").exists():
+                    raise ValueError(f"{tool}: parallel interrupt left work or returned the wrong status")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                for marker in markers:
+                    if marker.exists() and (pid := marker.read_text().strip()) and child_is_live(int(pid)):
+                        try:
+                            os.kill(int(pid), signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xsh", required=True, type=Path)
@@ -116,8 +260,8 @@ def main() -> int:
     parser.add_argument("--area", choices=("pilot", "readiness", "install", "reconcile", "all"), required=True)
     args = parser.parse_args()
     try:
-        if args.area != "pilot":
-            raise ValueError(f"XSH area {args.area!r} includes required cases not implemented by X0")
+        if args.area not in ("pilot", "readiness"):
+            raise ValueError(f"XSH area {args.area!r} includes required cases not implemented")
         xsh = args.xsh.resolve(strict=True)
         xsht = args.xsht.resolve(strict=True)
         xsh_product.runtime_identity(xsh, args.provenance)
@@ -125,8 +269,16 @@ def main() -> int:
         root = xsh_product.ROOT
         env = {**os.environ, "PYTHONPATH": str(root / "src"), "XSH_BIN": str(xsh)}
         env.pop("XSH_MODULE_PATH", None)
-        commands = ([xsht, "check", "buildlib.xsh", "readiness_test.xsh"],
-                    [xsht, "test", "--exact-id", "./readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration"])
+        native_tests = ["readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration"]
+        if args.area == "readiness":
+            native_tests += [
+                "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
+                "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
+                "toml_order_test.xsh::test_order_for_headers_dotted_keys_and_inline_tables",
+                "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
+            ]
+        commands = ([xsht, "check", "buildlib.xsh", *sorted({item.split("::")[0] for item in native_tests})],
+                    [xsht, "test", *(part for item in native_tests for part in ("--exact-id", f"./{item}"))])
         for command in commands:
             subprocess.run(command, cwd=root / "xsh", env=env, timeout=60, check=True)
         temporary = root / ".work/tmp"
@@ -134,6 +286,12 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="xsh-check-", dir=temporary) as directory:
             compare_pilot(xsh, Path(directory), env)
             compare_lifecycle(xsh, Path(directory), env)
+            if args.area == "readiness":
+                count = compare_readiness(xsh, Path(directory), env)
+                count += compare_cached(xsh, Path(directory), env)
+                sys.stdout.write(f"XSH readiness differential checks passed ({count} cases)\n")
+                compare_parallel_interrupt(xsh, Path(directory), env)
+                sys.stdout.write("XSH parallel interruption check passed (4 running checks)\n")
         sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
         sys.stdout.write("XSH lifecycle differential checks passed (5 cases)\n")
     except (OSError, ValueError, subprocess.SubprocessError) as error:

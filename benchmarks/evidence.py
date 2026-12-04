@@ -122,9 +122,9 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     provenance = json.loads((root / "provenance.json").read_bytes())
     historical = "comparison_kind" not in provenance
     version = provenance.get("summary_version", 1)
-    if version not in (1, 2, 3):
+    if version not in (1, 2, 3, 4):
         raise ValueError("unsupported summary format")
-    xsh = version == 3
+    xsh = version in (3, 4)
     commands: dict[str, dict[str, object]] = provenance["commands"]
     selection = provenance.get("selection", commands)
     if commands.keys() != selection.keys():
@@ -150,16 +150,20 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             failed.add(control)
         elif xsh and row.get("lane") == "xsh":
             control = row["control"]
-            if (not isinstance(control, str) or control not in commands or control in admitted
+            outcome = row["outcome"]
+            if version == 4 and not (isinstance(outcome, dict) and "launch" in outcome):
+                continue
+            allowed = commands.keys() if version == 3 else {"ready-one", "xsh-source-admission"}
+            if (not isinstance(control, str) or control not in allowed or control in admitted
                     or row.get("status") != 0 or "process_failure" in row or "cleanup_failure" in row):
                 raise ValueError("invalid raw XSH admission control")
-            outcome = row["outcome"]
             expected_exec = [identity["executable"], "/bin/sh", provenance["probe"]["argv"][-2]]
             if (not isinstance(outcome, dict) or outcome.get("forged_success") != "rejected"
                     or outcome.get("launch") != {"sources": application["closure"], "exec": expected_exec}):
                 raise ValueError("raw XSH admission disagrees with the recorded source or executable")
             admitted.add(control)
-    if xsh and admitted != commands.keys() - failed:
+    required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version == 4 else commands.keys()
+    if xsh and admitted != required_admission - failed:
         raise ValueError("missing raw XSH admission control")
     groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}
     broken = set()
