@@ -64,7 +64,7 @@ def classify(path, status):
     if (path in GATE or path.startswith(('.github/', 'bootstrap/', 'setup/')) or path == 'src/buildlib/py.typed' or
             ('/' not in path and path.startswith('requirements') and path.endswith(('.in', '.txt')))):
         return 'configuration'
-    if path.startswith(('tests/', 'fixtures/')):
+    if path.startswith(('tests/', 'fixtures/', 'benchmarks/')):
         return 'tests or fixtures'
     if path.endswith('.md') or path == 'LICENSE':
         return 'irrelevant'
