@@ -24,9 +24,11 @@ import host_gate
 import lane_process
 import native_evidence
 import readiness_matrix
+import release_workloads
 from lane_process import Observation
 from prepare_fixtures import create_fixtures
 from prepare_repeat import ROWS, SWITCH, Preparation
+from release_contract import ASSEMBLY_ROW, TREE_ROWS
 from selection import BUILD_LIB_ONLY, INSTALLS, MATCHED, describe, selection
 from workloads import (
     GRAPH_CONTROLS,
@@ -462,6 +464,67 @@ def native_runs(shootout: Shootout, selected: tuple[str, ...]) -> dict[str, list
     return matrix
 
 
+def release_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: bool) -> dict[str, list[Run]]:
+    matrix: dict[str, list[Run]] = {}
+    for name in selected:
+        if name not in TREE_ROWS:
+            continue
+        matrix[name] = []
+        layout, files = TREE_ROWS[name]
+        root = shootout.workspace / name
+        root.mkdir()
+        source = root / "tree"
+        expected = release_workloads.create_tree(source, layout, 32 if reduced else files, reduced=reduced)
+        renamed = root / "renamed tree"
+        release_workloads.repack_tree(source, renamed, expected)
+        mutated = root / "changed tree"
+        changed = release_workloads.repack_tree(source, mutated, expected, changed=True)
+        for lane in ("buildlib", "candidate"):
+            project = shootout.project(name, lane)
+            output = project.root / "artifacts"
+            run = partial(release_workloads.command, "tree")
+            oracle = partial(release_workloads.validate_tree, output, expected)
+            reset = partial(release_workloads.reset, project, output)
+            if not shootout.control(name, Run(run(source, output, "--audit"), project),
+                                    partial(oracle, extraction=project.root / "extract path with spaces")):
+                continue
+            digest = sha256(output / f"{release_workloads.TREE_NAME}.tar.xz")
+            if not shootout.control(name, Run(run(renamed, output), project, setup=reset), partial(oracle, previous=digest)):
+                continue
+            if not shootout.control(name, Run(run(mutated, output), project, setup=reset),
+                                    partial(release_workloads.validate_tree, output, changed, previous=digest, changed=True)):
+                continue
+            matrix[name].append(Run(run(source, output), project, oracle=oracle,
+                                    expected={"members": len(expected) + 1}, setup=reset, initial_state="fresh output"))
+    if ASSEMBLY_ROW in selected:
+        matrix[ASSEMBLY_ROW] = assembly_runs(shootout)
+    return matrix
+
+
+def assembly_runs(shootout: Shootout) -> list[Run]:
+    source = shootout.workspace / "assemblies"
+    expected, total = release_workloads.create_assembly(source)
+    runs = []
+    for lane in ("buildlib", "candidate"):
+        project = shootout.project(ASSEMBLY_ROW, lane)
+        destination = project.root / "staging"
+        command = release_workloads.command("assembly", source, destination)
+        oracle = partial(release_workloads.validate_assembly, destination, expected, total)
+        if shootout.control(ASSEMBLY_ROW, Run(command, project), oracle):
+            runs.append(Run(command, project, oracle=oracle, expected=expected, initial_state="fresh staging",
+                            setup=partial(release_workloads.reset, project, destination)))
+        for variant in release_workloads.ASSEMBLY_FAILURES:
+            name = f"{ASSEMBLY_ROW}-{variant}"
+            rejected = shootout.project(name, lane)
+            modified = rejected.root / "assets"
+            output = rejected.root / "staging"
+            release_workloads.assembly_failure(modified, output, source, variant)
+            flags = ("--corrupt-copy",) if variant == "corrupt-copy" else ()
+            run = Run(release_workloads.command("assembly", modified, output, *flags), rejected)
+            shootout.control(name, run, partial(release_workloads.validate_rejection, output, variant), stream="stderr")
+    return runs
+
+
 class Unscored(TypedDict):
     target: str
     failure: NotRequired[str]
@@ -664,7 +727,8 @@ def run(
     work = ROOT / ".work"
     disk = shutil.disk_usage(work if work.exists() else ROOT)
     required_bytes = ((32 if "local-fixture-install-1mib" in selected else 8) +
-                      (256 if prep else 0)) * 1024 * 1024
+                      (256 if prep else 0) + (512 if any(name in TREE_ROWS or name == ASSEMBLY_ROW for name in selected) else 0)
+                      ) * 1024 * 1024
     if disk.free < required_bytes:
         raise ValueError(f"insufficient free space in {work}: need {required_bytes} bytes, have {disk.free}")
     workspace = prepare_workspace(ROOT)
@@ -690,6 +754,7 @@ def run(
     matrix.update(extended_readiness_runs(shootout, selected, tiny))
     if any(name in native_evidence.ROWS for name in selected):
         matrix.update(native_runs(shootout, selected))
+    matrix.update(release_runs(shootout, selected, reduced=args.tier == "edit"))
     if pin is not None:
         pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")

@@ -131,6 +131,17 @@ pass time are attribution only. The fixture manifest contains pinned input and
 tool payload identities; its digest is in `provenance.json`. Edit tests use
 reduced payloads with the same states and topology.
 
+### Release artifacts
+
+`--workloads release-tree,release-assembly` selects the buildlib-only release
+rows. Tree rows pack 32 or 2,048 files in neutral and application-bundle layouts
+with 16 MiB of payload; assembly stages ten archives and ten manifests from
+separate input directories. Both commands write and verify `SHA256SUMS`.
+Validation checks every tree archive member, the manifest, and checksum coverage;
+assembly validates all staged bytes. Tree controls exercise extraction, mutations
+and byte-identical repacking, with separate phase timings. Results retain
+compressed archive bytes and peak driver RSS.
+
 ### Matched readiness diagnostics
 
 `--workloads ready-layered,ready-closure,native-evidence` selects the expanded
