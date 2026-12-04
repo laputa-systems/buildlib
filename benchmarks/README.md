@@ -103,6 +103,36 @@ inconclusive. A small run, missing workload or failed control cannot qualify.
 
 ## Attribution runs
 
+### Repeated preparation
+
+`--workloads prepare-repeat` selects the 12 buildlib-only preparation rows
+(six initial states, each run as an in-process four-pass loop and a session
+of four fresh processes). For example, from the R1 branch with Python 3.15
+installed:
+
+```sh
+mkdir -p .work/tmp
+git worktree add --detach .work/prepare-reference 003cc8f76dacee9b6cce1c222c94dce0b663db0b
+export TMPDIR="$PWD/.work/tmp"
+args="--python-provenance CPython-3.15 --host-details Linux-x86_64-glibc --baseline-source .work/prepare-reference --source . --workloads prepare-repeat"
+make shootout-check SHOOTOUT_ARGS="$args"
+make shootout SHOOTOUT_ARGS="$args --tier change"
+```
+
+These rows require a compiler for the native executable fixture, but not mise.
+They report the full elapsed time and a paired candidate/baseline ratio without
+a mise target or startup subtraction. The host guard still applies. Each pass
+reloads both locks and writes a numbered receipt. The driver validates receipts,
+all source and installed bytes, modes, link targets, and untouched cache
+identities after the timer stops. Separate instrumented controls in
+`controls.jsonl` report per-pass transport, source verification, lock loading,
+extraction, and installed-tool validation. Their per-operation times and total
+pass time are attribution only. The fixture manifest contains pinned input and
+tool payload identities; its digest is in `provenance.json`. Edit tests use
+reduced payloads with the same states and topology.
+
+### Matched readiness diagnostics
+
 Use a completed run's `provenance.json` to replay the same `argv`, `cwd`, and
 `environment` from `commands`. Keep the recorded source checkout and prepared
 workspace available. Run these diagnostics on warm prepared lanes separately

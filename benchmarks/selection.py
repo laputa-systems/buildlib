@@ -2,6 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
+from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
+from prepare_repeat import ROWS
 from workloads import READINESS
 
 
@@ -36,10 +38,18 @@ REGISTRY = {
                    f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
     for name, (scale, state, files) in INSTALLS.items()
 }
+DEFAULT_WORKLOADS = tuple(REGISTRY)
+REGISTRY.update({
+    name: Workload("prepare-repeat", "baseline/candidate", f"standard, four passes ({shape})", state,
+                   tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+                   {"passes": PASS_COUNT, "inputs_per_pass": INPUT_COUNT, "tools_per_pass": len(TOOL_NAMES)}, 1000,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, (shape, state) in ROWS.items()
+})
 
 
-def selection(names: str | None, exclusions: list[str]) -> tuple[tuple[str, ...], dict[str, str]]:
-    selected = set(REGISTRY) if names is None else set()
+def selection(names: str | None, exclusions: list[str], *, listing: bool = False) -> tuple[tuple[str, ...], dict[str, str]]:
+    selected = set(REGISTRY if listing else DEFAULT_WORKLOADS) if names is None else set()
     areas = {row.area for row in REGISTRY.values()}
     if names is not None:
         for name in names.split(","):

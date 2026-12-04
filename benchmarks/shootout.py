@@ -23,7 +23,9 @@ import guard
 import host_gate
 import lane_process
 from lane_process import Observation
-from selection import INSTALLS, describe, selection
+from prepare_fixtures import create_fixtures
+from prepare_repeat import ROWS, SWITCH, Preparation
+from selection import DEFAULT_WORKLOADS, INSTALLS, describe, selection
 from workloads import (
     GRAPH_CONTROLS,
     HERE,
@@ -160,15 +162,20 @@ class Run:
     reset: bool = False
     oracle: Oracle = successful_exit
     expected: object = "silent success"
+    setup: Callable[[], None] | None = None
+    initial_state: str | None = None
 
     @property
     def registry(self) -> Path:
         return self.project.registry
 
     def execute(self) -> Observation:
-        if self.reset:
+        if self.reset or self.setup is not None:
             try:
-                self.project.reset_install()
+                if self.setup is not None:
+                    self.setup()
+                else:
+                    self.project.reset_install()
             except OSError as error:
                 return {"elapsed_ns": 0, "status": -1, "stdout": "", "stderr": f"reset failed: {error}"}
         return lane_process.execute(self.command, self.project.root, self.project.env, self.registry)
@@ -177,12 +184,13 @@ class Run:
         project = self.project
         configs = [project.config, project.lock, project.global_config, project.system_config]
         return {"argv": self.command, "cwd": str(project.root), "environment": project.env,
-                "cache_state": "empty application install" if self.reset else "warm prepared", "expected": self.expected,
+                "cache_state": self.initial_state or ("empty application install" if self.reset else "warm prepared"),
+                "expected": self.expected,
                 "config_sha256": {str(path): sha256(path) for path in configs if path.exists()}}
 
 
 class Shootout:
-    def __init__(self, workspace: Path, mise: Path, source: Path, probe: Path, candidate: Path | None = None):
+    def __init__(self, workspace: Path, mise: Path | None, source: Path, probe: Path, candidate: Path | None = None):
         self.workspace = workspace
         self.mise = mise
         self.source = source
@@ -345,6 +353,28 @@ class Shootout:
         return matrix
 
 
+def preparation_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: bool) -> dict[str, list[Run]]:
+    fixtures = create_fixtures(shootout.workspace / "prepare-fixtures", shootout.probe, reduced=reduced)
+    matrix: dict[str, list[Run]] = {name: [] for name in selected if name in ROWS}
+    for name, pair in (*((name, ROWS[name]) for name in matrix), ("prepare-repeat-target-switch", ("loop", SWITCH))):
+        shape, state = pair
+        for lane in ("buildlib", "candidate"):
+            project = shootout.project(name, lane)
+            preparation = Preparation(project, fixtures, state, shape)
+            preparation.setup_template()
+            if preparation.initial_counts() != (0, 0) and not shootout.control(
+                name, Run(preparation.command(setup=True), project), successful_exit,
+            ):
+                continue
+            oracle = partial(preparation.validate, audit=True)
+            if not shootout.control(name, Run(preparation.command(audit=True), project, setup=preparation.reset), oracle):
+                continue
+            if name in matrix:
+                matrix[name].append(Run(preparation.command(), project, oracle=preparation.validate,
+                                        expected=preparation.receipt(), setup=preparation.reset, initial_state=state))
+    return matrix
+
+
 class Unscored(TypedDict):
     target: str
     failure: NotRequired[str]
@@ -359,6 +389,8 @@ class Comparison(Unscored, total=False):
     raw_ratio_ci95: tuple[float, float]
     normalized_buildlib_ms: dict[str, float]
     candidate_vs_mise: Comparison
+    median_paired_candidate_over_baseline: float
+    candidate_over_baseline_ci95: tuple[float, float]
 
 
 def ratio_ci95(ratios: list[float]) -> tuple[float, float]:
@@ -400,7 +432,7 @@ def startup_run(buildlib: Run) -> Run:
 def command_specs(runs: list[Run]) -> dict[str, dict[str, object]]:
     specs = {run.project.lane: run.spec() for run in runs}
     baseline = next((run for run in runs if run.project.lane == "buildlib"), None)
-    if baseline is not None:
+    if baseline is not None and "mise" in specs:
         specs[STARTUP_LANE] = startup_run(baseline).spec()
     return specs
 
@@ -413,7 +445,10 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
         if workload in shootout.incomplete or failed_shared_controls or shootout.unsafe:
             summary[workload] = {"target": "incomplete"}
             continue
-        expected = shootout.readiness_lanes if workload in READINESS else shootout.matched_lanes
+        buildlib_only = workload in ROWS
+        expected = ("buildlib", "candidate") if buildlib_only else (
+            shootout.readiness_lanes if workload in READINESS else shootout.matched_lanes
+        )
         actual = [run.project.lane for run in runs]
         if sorted(actual) != sorted(expected):
             shootout.incomplete.add(workload)
@@ -421,9 +456,10 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             continue
         pairs = []
         valid = True
-        baseline = next(run for run in runs if run.project.lane == "buildlib")
         paired_runs = [(run.project.lane, run) for run in runs]
-        paired_runs.append((STARTUP_LANE, startup_run(baseline)))
+        if not buildlib_only:
+            baseline = next(run for run in runs if run.project.lane == "buildlib")
+            paired_runs.append((STARTUP_LANE, startup_run(baseline)))
         for block in range(-warmups, samples):
             order = rng.sample(paired_runs, k=len(paired_runs))
             pair = {}
@@ -449,9 +485,15 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             if block >= 0:
                 pairs.append(pair)
         if valid:
-            stats = comparison(pairs)
-            if shootout.candidate is not None:
-                stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0])
+            if buildlib_only:
+                ratios = [pair["candidate"] / pair["buildlib"] for pair in pairs]
+                stats: Comparison = {"target": "baseline/candidate", "median_paired_candidate_over_baseline": statistics.median(ratios),
+                                     "candidate_over_baseline_ci95": ratio_ci95(ratios),
+                                     "lanes": {lane: lane_stats([pair[lane] for pair in pairs]) for lane in expected}}
+            else:
+                stats = comparison(pairs)
+                if shootout.candidate is not None:
+                    stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0])
             if samples < 30 or warmups < 3:
                 stats["target"] = "exploratory"
                 if "candidate_vs_mise" in stats:
@@ -507,13 +549,17 @@ def run(
     args: argparse.Namespace, isolation: dict[str, object], selected: tuple[str, ...], skipped: dict[str, str],
 ) -> int:
     lane_process.adopt_orphans()
-    if args.mise is None:
-        raise ValueError("--mise is required for the selected matched workloads")
-    mise = args.mise.resolve(strict=True)
-    pin = mise_pin(mise)
-    if not os.access(mise, os.X_OK):
-        raise ValueError(f"mise is not executable: {mise}")
+    matched = any(name in DEFAULT_WORKLOADS for name in selected)
+    prep = any(name in ROWS for name in selected)
+    mise = args.mise.resolve(strict=True) if matched else None
+    pin = None
+    if mise is not None:
+        pin = mise_pin(mise)
+        if not os.access(mise, os.X_OK):
+            raise ValueError(f"mise is not executable: {mise}")
     source, candidate, kind = comparison_sources(args)
+    if prep and candidate is None:
+        raise ValueError("prepare-repeat needs --baseline-source and --source")
     baseline_revision = revision(source, "src/buildlib/*.py")
     candidate_revision = revision(candidate, "src/buildlib/*.py") if candidate is not None else None
     if candidate_revision is not None and baseline_revision["sha256"] == candidate_revision["sha256"]:
@@ -527,7 +573,8 @@ def run(
         raise ValueError(f"native probe compiler not found: {args.cc}")
     work = ROOT / ".work"
     disk = shutil.disk_usage(work if work.exists() else ROOT)
-    required_bytes = (32 if "local-fixture-install-1mib" in selected else 8) * 1024 * 1024
+    required_bytes = ((32 if "local-fixture-install-1mib" in selected else 8) +
+                      (256 if prep else 0)) * 1024 * 1024
     if disk.free < required_bytes:
         raise ValueError(f"insufficient free space in {work}: need {required_bytes} bytes, have {disk.free}")
     workspace = prepare_workspace(ROOT)
@@ -548,7 +595,10 @@ def run(
         assert tiny is not None
         assert invalid is not None
         matrix.update(shootout.installation_runs(tiny, large, invalid, selected))
-    pin["banner"] = output(str(mise), "--version")
+    if prep:
+        matrix.update(preparation_runs(shootout, selected, reduced=args.tier == "edit"))
+    if pin is not None:
+        pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
     provenance = {
         "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*"),
@@ -570,6 +620,9 @@ def run(
         "commands": {name: command_specs(runs) for name, runs in matrix.items()},
         "imported_buildlib": {str(path): imports for path, imports in shootout.imports.items()},
     }
+    if prep:
+        manifest = workspace / "prepare-fixtures/manifest.json"
+        provenance["prepare_fixture_manifest"] = {"path": str(manifest), "sha256": sha256(manifest)}
     write_json(workspace / "provenance.json", provenance)
     failed_shared_controls = shootout.incomplete - matrix.keys()
     summary: dict[str, Comparison]
@@ -598,7 +651,11 @@ def run(
     })
     for name, row in summary.items():
         result = row["target"]
-        if "lanes" in row:
+        if "median_paired_candidate_over_baseline" in row:
+            result += (f": baseline {row['lanes']['buildlib']['median_ms']:.3f} ms, candidate "
+                       f"{row['lanes']['candidate']['median_ms']:.3f} ms; paired candidate/baseline "
+                       f"{row['median_paired_candidate_over_baseline']:.3f} (CI {row['candidate_over_baseline_ci95']})")
+        elif "lanes" in row:
             b, m = (row["lanes"][lane]["median_ms"] for lane in LANES[:2])
             net = row["normalized_buildlib_ms"]["median_ms"]
             result += (f": median buildlib {b:.3f} ms raw / {net:.3f} ms net, mise {m:.3f} ms; "
@@ -642,7 +699,7 @@ def main() -> int:
     if sys.version_info < MINIMUM_PYTHON:
         parser.error("requires Python 3.15 or later")
     try:
-        selected, skipped = selection(args.workloads, args.skip)
+        selected, skipped = selection(args.workloads, args.skip, listing=args.list)
     except ValueError as error:
         parser.error(str(error))
     if args.tier == "full" and args.workloads is None and not args.list:
@@ -657,8 +714,10 @@ def main() -> int:
         emit(json.dumps({"workloads": describe(selected), "skipped": skipped, "tier": args.tier,
                          "samples": args.samples, "warmups": args.warmups, "controls_only": args.controls_only}, indent=2))
         return 0
-    if not args.mise or not args.python_provenance or not args.host_details:
-        parser.error("selected matched workloads require --mise, --python-provenance and --host-details")
+    if not args.python_provenance or not args.host_details:
+        parser.error("selected workloads require --python-provenance and --host-details")
+    if not args.mise and any(name in DEFAULT_WORKLOADS for name in selected):
+        parser.error("selected matched workloads require --mise")
     encoded = os.environ.pop("SHOOTOUT_GUARD", "")
     try:
         if encoded:
