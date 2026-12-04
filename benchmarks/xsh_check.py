@@ -375,6 +375,7 @@ GRAPH_TESTS = (
     "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
     "toml_order_test.xsh::test_order_for_headers_dotted_keys_and_inline_tables",
     "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
+    "toml_order_test.xsh::test_order_survives_quoted_delimiters_escapes_and_whitespace",
 )
 STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "reconcile", "scheduling")
 

@@ -29,3 +29,27 @@ command = ["true"]
   let parsed = toml.decode(source)?.require(Map[Map[Any]])?
   assert toml_order.table_keys(source, "checks", parsed.get("checks")?.keys())? == ["z", "a"]
 }
+
+test test_order_survives_quoted_delimiters_escapes_and_whitespace {
+  let source = [
+    "[project]",
+    "note = \"escaped \\\" quote, [checks.fake] and \\\\\"",
+    "literal = 'C:\\path\\[checks.fake]'",
+    "block = \"\"\"",
+    "[checks.fake]",
+    "escaped \\\"\"\" still open",
+    "\"\"\"\"\"",
+    "raw = '''",
+    "[checks.fake]",
+    "''''",
+    "[checks.\"b=c]d\"]",
+    "command = [\"true\"]",
+    "[checks . 'é.x']",
+    "command = [\"true\"]",
+    "[checks]",
+    "a . command = [\"true\"]",
+    "\"z=y\".command = [\"true\"]",
+  ].join("\n")
+  let parsed = toml.decode(source)?.require(Map[Map[Any]])?
+  assert toml_order.table_keys(source, "checks", parsed.get("checks")?.keys())? == ["b=c]d", "é.x", "a", "z=y"]
+}
