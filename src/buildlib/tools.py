@@ -13,7 +13,6 @@ import os
 import posixpath
 import re
 import shlex
-import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -317,12 +316,16 @@ def _fetch(url: str) -> bytes:
 
 
 def _release_url(repository: str, tag: str, name: str) -> str:
-    base = urllib.parse.quote(f"{repository}/releases/download/{tag}")
-    return f"https://github.com/{base}/{urllib.parse.quote(name)}"
+    from urllib.parse import quote
+
+    base = quote(f"{repository}/releases/download/{tag}")
+    return f"https://github.com/{base}/{quote(name)}"
 
 
 def _api_url(repository: str, tag: str) -> str:
-    return f"https://api.github.com/repos/{repository}/releases/tags/{urllib.parse.quote(tag)}"
+    from urllib.parse import quote
+
+    return f"https://api.github.com/repos/{repository}/releases/tags/{quote(tag)}"
 
 
 def _parse_sums(text: str, path: Path) -> dict[str, str]:

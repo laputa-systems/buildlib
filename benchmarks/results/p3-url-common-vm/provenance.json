@@ -1,0 +1,699 @@
+{
+  "buildlib": {
+    "commit": "087da0a46d973b8c9966b529aa890b85bf430959",
+    "dirty": "",
+    "sha256": "03c6d3e15da58dcf25f50734f302deab633e9be5a38e3f0e4847632de5fd9a23"
+  },
+  "harness": {
+    "commit": "314d4435475f51f30bcb04e22c1a1d12491c1812",
+    "dirty": "",
+    "sha256": "c58f24d0b7ab0127c05262f580623365073e76cd5648b92a97ae02d780e81b8a"
+  },
+  "fixture_generator": {
+    "probe_c_sha256": "bf66efe6ba42844a96f13406365b60522c5fd0ae549ef3668872ce4b981347e0",
+    "seed": 3728198
+  },
+  "summary_version": 2,
+  "candidate": {
+    "commit": "314d4435475f51f30bcb04e22c1a1d12491c1812",
+    "dirty": "",
+    "sha256": "4d7f87fd8381cf48511746b90cbc0d4d6b99ed10c90277b572a5e240ff0e147b"
+  },
+  "comparison_kind": "paired",
+  "selection": {
+    "ready-installed": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "installed-cache-hit": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "tiny",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads installed-cache-hit \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    }
+  },
+  "skipped": {},
+  "tier": "scenario",
+  "free_space": {
+    "available_bytes": 111188623360,
+    "required_bytes": 8388608
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.5 ] [python-build x86_64-unknown-linux-musl: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+    "sha256": "73c65e32f9e09e9d749eef30ca708b48ebc8d19ff50db89735894f3c48e1ffa4",
+    "provenance": "python-build-3.15.1-release"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-musl1",
+    "machine": "x86_64",
+    "libc": [
+      "musl",
+      "1"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 8\ncore id\t\t: 0\ncpu cores\t: 8\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 8,
+    "details": "Ubuntu-x86_64-KVM-private-musl-loader"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 57777,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:57777",
+    "child_namespace": "net:[4026532424]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network unreachable"
+  },
+  "seed": 3728198,
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/probe",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/tiny.tar.xz",
+      "size": 3580,
+      "sha256": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+    },
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/invalid.tar.xz",
+      "size": 3632,
+      "sha256": "86f7edb0bbdd22e30dc2bb8d8b18f0d87d466986a0163a43f620354df33e35af"
+    }
+  ],
+  "readiness": {
+    "ready-installed": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    }
+  },
+  "scoring": {
+    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+    "buildlib_only": "raw candidate divided by raw buildlib"
+  },
+  "commands": {
+    "ready-installed": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise:/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise/mise.toml": "9845758d2ec5df6bc3366b4999ddc3c2d9c3b16e95d28c86e098bde6844910d3",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct/buildlib.toml": "e32eae17492a00b0fe2e757653b770714449bf1e87ff6c118d00fded59e753ad",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct/buildlib.toml": "e32eae17492a00b0fe2e757653b770714449bf1e87ff6c118d00fded59e753ad",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "installed-cache-hit": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              3690144,
+              1796362238756931771
+            ],
+            "rg": [
+              64769,
+              3690146,
+              1796362238756931771
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise:/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              3925349,
+              1796362238849931458
+            ],
+            "rg": [
+              64769,
+              3925350,
+              1796362238849931458
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise/mise.toml": "b9a81e67b38e67ab88202db291b25e9f25472e04f19ed93c9db28788ff4a910f",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              3925363,
+              1796362239005930933
+            ],
+            "rg": [
+              64769,
+              3925365,
+              1796362239005930933
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/ready-installed/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/failed-root/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/failed-root/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/failed-root/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/failed-root/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unknown-dependency/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unknown-dependency/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unknown-dependency/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unknown-dependency/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/dependency-cycle/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/dependency-cycle/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/dependency-cycle/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/dependency-cycle/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/resource-exclusion/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/resource-exclusion/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/resource-exclusion/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/resource-exclusion/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/corrupt-same-size/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/corrupt-same-size/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/truncated/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/truncated/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/wrong-size/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/wrong-size/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unsafe-member/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/unsafe-member/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-hash/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/p3-url/.work/shootout-ylfbdgz5/installed-cache-hit/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-url/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "after": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "status": "valid"
+  }
+}
