@@ -328,7 +328,7 @@ class Shootout:
         command = self.xsh.argv(("check", "dev", "--json"))
         attribution = self.workspace / "attribution"
         attribution.mkdir()
-        trace = attribution / "xsh-admission.strace"
+        trace = attribution / "xsh-admission.trace"
 
         def verify(stdout: str, status: int) -> dict[str, object]:
             assert self.xsh is not None
@@ -398,7 +398,7 @@ class Shootout:
         product = self.xsh
         project = self.project(label, "xsh")
         command = self.install_command(project, fixture, fixture.path, cached=False)
-        trace = self.workspace / "attribution" / f"{label}.strace"
+        trace = self.workspace / "attribution" / f"{label}.trace"
         sources = product.source_digests(product.source, xsh_product.INSTALL_CLOSURE)
 
         def verify(stdout: str, status: int) -> dict[str, object]:
@@ -556,7 +556,7 @@ def reconciliation_runs(shootout: Shootout, selected: tuple[str, ...]) -> dict[s
     project = shootout.project(label, "xsh")
     journey = reconcile_workload.Journey(project, "normal")
     command = journey.command(product.binary, product.source, 4, repeat=False)
-    trace = shootout.workspace / "attribution" / f"{label}.strace"
+    trace = shootout.workspace / "attribution" / f"{label}.trace"
     closure = product.source_digests(product.source, reconcile_workload.CLOSURE)
 
     def verify(stdout: str, status: int) -> dict[str, object]:

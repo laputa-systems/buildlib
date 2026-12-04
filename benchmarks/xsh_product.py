@@ -4,6 +4,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,13 +46,101 @@ def runtime_identity(binary: Path, provenance: Path, *, tool: str = "xsh") -> di
     return record
 
 
+DARWIN_UNOBSERVED = "macOS purges DYLD_* variables when SIP-protected /bin/sh starts, so its exec of the probe is proven by the probe marker oracle, not the trace"
+
+
+@dataclass(frozen=True)
+class Tracer:
+    """Untimed observation of the files and programs an XSH process opens and launches.
+
+    Linux uses strace. macOS uses ``launch_trace.c`` through DYLD_INSERT_LIBRARIES because dtruss
+    requires disabling System Integrity Protection.
+    """
+
+    program: Path
+    interposer: bool
+
+    @classmethod
+    def for_host(cls, workspace: Path) -> Tracer:
+        if sys.platform == "linux" and (strace := shutil.which("strace")):
+            return cls(Path(strace), interposer=False)
+        if sys.platform != "darwin":
+            raise ValueError("XSH source/launch admission requires Linux strace or macOS")
+        if not (cc := shutil.which("cc", path="/usr/bin:/bin")):
+            raise ValueError("macOS XSH admission requires cc to build the launch observer")
+        source = HERE / "launch_trace.c"
+        library = workspace / f"launch_trace-{sha256(source)[:16]}.dylib"
+        if not library.is_file():
+            workspace.mkdir(parents=True, exist_ok=True)
+            pending = library.with_suffix(".pending")
+            subprocess.run([cc, "-std=c11", "-O2", "-dynamiclib", "-o", str(pending), str(source)],
+                           env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace)}, check=True)
+            pending.replace(library)
+        return cls(library, interposer=True)
+
+    def argv(self, trace: Path, argv: tuple[str, ...]) -> tuple[str, ...]:
+        if self.interposer:
+            return ("/usr/bin/env", f"DYLD_INSERT_LIBRARIES={self.program}", f"BUILDLIB_LAUNCH_TRACE={trace}", *argv)
+        return (str(self.program), "-f", "-qq", "-yy", "-s", "4096", "-o", str(trace),
+                "-e", "trace=execve,execveat,open,openat,openat2", *argv)
+
+    def observe(self, trace: Path, cwd: Path) -> tuple[list[str], set[Path]]:
+        return self.interposed(trace) if self.interposer else self.straced(trace, cwd)
+
+    @staticmethod
+    def straced(trace: Path, cwd: Path) -> tuple[list[str], set[Path]]:
+        opened = set()
+        launched = []
+        for line in trace.read_text().splitlines():
+            if line.endswith(" = 0") and (match := EXEC.search(line)):
+                launched.append(json.loads(match[1]))
+            elif "execveat(" in line:
+                raise ValueError("unexpected execveat in XSH pilot")
+            if match := OPEN.search(line):
+                if not re.search(r"\) += [0-9]+(?:<|$)", line):
+                    continue
+                name = Path(json.loads(match[2]))
+                if name.suffix == ".xsh":
+                    opened.add((Path(match[1]) if match[1] else cwd).joinpath(name).resolve(strict=True))
+        return launched, opened
+
+    @staticmethod
+    def interposed(trace: Path) -> tuple[list[str], set[Path]]:
+        opened = set()
+        launched: list[str] = []
+        observed: list[str] = []
+        for line in trace.read_text().splitlines():
+            event, _, path = line.partition(" ")
+            if event == "image":
+                if not launched:
+                    launched.append(path)
+                elif path in observed:
+                    observed.remove(path)
+                else:
+                    launched.append(path)
+            elif event in ("exec", "spawn"):
+                launched.append(path)
+                observed.append(str(Path(path).resolve()))
+            elif event == "exec-failed":
+                if not launched or launched[-1] != path:
+                    raise ValueError(f"unmatched failed exec in launch trace: {path}")
+                launched.pop()
+                observed.remove(str(Path(path).resolve()))
+            elif event == "open":
+                if path.endswith(".xsh"):
+                    opened.add(Path(path).resolve(strict=True))
+            else:
+                raise ValueError(f"unexpected launch trace line: {line!r}")
+        return launched, opened
+
+
 @dataclass(frozen=True)
 class Product:
     binary: Path
     source: Path
     runtime: dict[str, object]
     sources: dict[str, str]
-    tracer: str
+    tracer: Tracer
 
     @classmethod
     def admit(cls, binary: Path, source: Path, provenance: Path) -> Product:
@@ -58,9 +148,7 @@ class Product:
         source = source.resolve(strict=True)
         runtime = runtime_identity(binary, provenance)
         sources = cls.source_digests(source, SOURCES)
-        if not (tracer := shutil.which("strace")):
-            raise ValueError("XSH source/launch admission requires Linux strace")
-        return cls(binary, source, runtime, sources, tracer)
+        return cls(binary, source, runtime, sources, Tracer.for_host(ROOT / ".work" / "launch-trace"))
 
     @staticmethod
     def source_digests(source: Path, closure: tuple[Path, ...]) -> dict[str, str]:
@@ -76,29 +164,18 @@ class Product:
         return str(self.binary), str(self.source / ENTRY), "--", *argv
 
     def traced(self, trace: Path, argv: tuple[str, ...]) -> tuple[str, ...]:
-        return (self.tracer, "-f", "-qq", "-yy", "-s", "4096", "-o", str(trace),
-                "-e", "trace=execve,execveat,open,openat,openat2", *argv)
+        return self.tracer.argv(trace, argv)
 
     def verify_trace(
         self, trace: Path, cwd: Path, probe: Path | None, *, sources: dict[str, str] | None = None,
     ) -> dict[str, object]:
-        opened = set()
-        launched = []
-        for line in trace.read_text().splitlines():
-            if line.endswith(" = 0") and (match := EXEC.search(line)):
-                launched.append(json.loads(match[1]))
-            elif "execveat(" in line:
-                raise ValueError("unexpected execveat in XSH pilot")
-            if match := OPEN.search(line):
-                if not re.search(r"\) += [0-9]+(?:<|$)", line):
-                    continue
-                name = Path(json.loads(match[2]))
-                if name.suffix == ".xsh":
-                    opened.add((Path(match[1]) if match[1] else cwd).joinpath(name).resolve(strict=True))
+        launched, opened = self.tracer.observe(trace, cwd)
         sources = self.sources if sources is None else sources
         expected = {self.source / relative: digest for relative, digest in sources.items()}
         if opened != expected.keys() or any(sha256(path) != digest for path, digest in expected.items()):
             raise ValueError(f"XSH opened a different source closure: {sorted(map(str, opened))}")
-        if launched != [str(self.binary), *(("/bin/sh", str(probe)) if probe is not None else ())]:
+        chain = ("/bin/sh",) if self.tracer.interposer else ("/bin/sh", str(probe))
+        if launched != [str(self.binary), *(chain if probe is not None else ())]:
             raise ValueError(f"XSH launched a different process chain: {launched}")
-        return {"sources": sources, "exec": launched}
+        return {"sources": sources, "exec": launched,
+                **({"observer": "dyld-interpose", "unobserved": DARWIN_UNOBSERVED} if self.tracer.interposer else {})}

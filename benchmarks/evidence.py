@@ -20,7 +20,7 @@ EXTRAS = (
     "discarded-summary.json",
     "prepare-fixtures/manifest.json",
 )
-ATTRIBUTION_SUFFIXES = {".json", ".jsonl", ".stderr", ".stdout", ".strace", ".txt"}
+ATTRIBUTION_SUFFIXES = {".json", ".jsonl", ".stderr", ".stdout", ".strace", ".trace", ".txt"}
 STATE_FILES = {"buildlib.toml", "mise.toml", "mise.lock", "tools.lock.json", "sources.lock.json", "transport.json"}
 
 
