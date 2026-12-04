@@ -4,12 +4,14 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**Active plan: XSH buildlib spike; next slice X0.** Owner decision
-(Joshua, 2026-12-04): close the Python performance campaign and make this bounded
-port the next performance work. No XSH implementation or timing result is
-accepted yet. The surveyed Python reference is
-`497ea4481d365510de1bd2afb0a09fa47d203877`; its current test/lint status and
-local loop costs must be established in X0, not inferred from historical runs.
+**XSH spike: X0 completed; X1 parked on process lifecycle parity.** X0
+implementation `c5767c1` admits the pinned XSH tip
+`14151381cf51f5c079c1214fe483edfc914cd052` and retains the
+[single-check VM pilot](../benchmarks/results/x0-ready-one-vm/). The
+[lifecycle reproducer](../benchmarks/xsh/) isolates the outstanding blocker.
+Resume at X1 only after descendant cleanup and true signal status can both
+be preserved with the ordinary XSH runtime. X2 and X3 depend on that
+checkpoint; do not run their comparison or an optimization pass yet.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -17,9 +19,7 @@ All nine original rows miss 1.25x mise after the authorized Python startup
 adjustment. Native qualification and the expanded rows' missing evidence remain
 unavailable/deferred. See [closeout](#closed-campaign-python-performance).
 
-Resume with X0's existing registry/replay checks and one config-driven XSH
-`ready-one` pilot. This plan does not start implementation, publish a release,
-or change a consumer pin.
+No buildlib release or consumer pin was changed.
 
 ## Charter
 
@@ -50,12 +50,12 @@ or change a consumer pin.
 
 ## Sequence
 
-The XSH-specific targets and flags marked proposed below are X0 deliverables,
-not existing capabilities. The extra baseline-XSH flags belong to X4.
+The XSH-specific pilot targets and flags are implemented in X0. The extra
+baseline-XSH flags are optional future work in X4.
 
 | Slice | Outcome and ownership | Prerequisites | Local acceptance |
 | --- | --- | --- | --- |
-| X0 · M | Freeze references, add XSH contender admission and raw-score replay, and deliver one real `ready-one` pilot. Owns `benchmarks/shootout.py`, `selection.py`, `workloads.py`, `evidence.py`, shared tests/Make targets, and initial `xsh/` entry/library skeleton. | Existing Python harness and prepared XSH product. | Existing harness tests; proposed `make test-xsh XSH_AREA=pilot`; proposed `shootout-check` and three-block Change for `ready-one`; old and new bundles replay exactly. |
+| X0 · M | Freeze references, add XSH contender admission and raw-score replay, and deliver one real `ready-one` pilot. Owns `benchmarks/shootout.py`, `selection.py`, `workloads.py`, `evidence.py`, shared tests/Make targets, and initial `xsh/` entry/library skeleton. | Existing Python harness and prepared XSH product. | Existing harness tests; `make test-xsh XSH_AREA=pilot`; `shootout-check` and three-block Change for `ready-one`; old and new bundles replay exactly. |
 | X1 · M | Config-driven readiness library and CLI, installed-tool lookup, graph/scaling parity. Owns `xsh/` readiness/config/graph modules, their native tests, and readiness differential cases. | X0. | `make test-xsh XSH_AREA=readiness`; `shootout-check` then selected Change/Scenario for `readiness,ready-layered,ready-closure`; all ten rows and required controls represented. |
 | X2 · M | Verified bare-tool installation and cache hits. Owns `xsh/` tool/fetch modules, `benchmarks/xsh/` local transport, and install differential cases. | X1 semantic and scope checkpoint; freeze its shared tool/graph interface first. | `make test-xsh XSH_AREA=install`; controls and Change for the three original install rows; exact bytes/layout/state and rejection controls. |
 | X3 · M | Shared graph-library callback/reconciliation implementation and independent imported consumer. Owns the required graph edits (integrator, serial), `xsh/examples/`, consumer tests, and `benchmarks/reconcile_*` fixtures/oracles. | X1 shared graph interface. | `make test-xsh XSH_AREA=reconcile`; rerun readiness parity for shared graph edits; controls and Change for proposed `reconcile-library` rows at jobs 1 and 4; initial/repeat receipts and failure/resource controls agree with Python. |
@@ -73,7 +73,7 @@ tests/lint run after X0, after X2/X3 integration, and at X4.
 
 ### Goal and decisions
 
-State: **ready for X0; implementation feasibility and performance are unproven**.
+State: **pilot demonstrated; scoped behavior incomplete and native performance unqualified**.
 Determine whether ordinary XSH can implement a useful buildlib library with lower
 fresh-process cost, while preserving the tested contracts. The longer-term goal
 is to remove Python from operational tooling. This spike supplies evidence for
@@ -121,15 +121,18 @@ a reference inside an experiment.
 | --- | --- |
 | Python behavior/reference checkout | `497ea4481d365510de1bd2afb0a09fa47d203877`, prepared Python 3.15+ with recorded distribution, build, executable and digest. This checkout needs a new same-host measurement. |
 | Historical optimized Python evidence | `ce510d256e69c5914a9967dcb080e93397cf2dc4`, Round 5 VM evidence in the closed campaign below. It is a retained observation, not the new host's baseline. |
-| XSH source seed | `445834f6cff45b9d95ac8c7ffbe94f9b8f4355f5`; prepare the ordinary optimized distribution and matching `xsht`, record exact runtime source/build/target/linkage, binary digests and any patch. Prefer an identified release artifact built from the chosen source; otherwise build outside timing. |
+| XSH runtime | `14151381cf51f5c079c1214fe483edfc914cd052` (upstream tip at setup, pinned in `xsh/runtime.lock`). Locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. Exact build and both binary digests are in the [pilot provenance](../benchmarks/results/x0-ready-one-vm/provenance.json). |
 | Mise | v2026.12.2, source `0fcd81954543cce79e4777fda01ad3d32872efcf`; use the verified official host-matched release artifact and keep it pinned within the experiment. |
 | Harness, application and fixtures | Record separate harness revision, XSH application source closure/digest, Python reference revision, fixture/config digests, selector, jobs, seeds and generated-state manifests. |
 
-Known red: the previous Python campaign's target is unmet. No XSH buildlib parity
-or benchmark currently exists. X0 records the current Python test/lint outcome,
-pre-existing failures, required runtime/tool availability, and measured Edit and
-Change loop costs before using them as gates. Do not invent green status or claim
-that reviewing stored evidence ran a new benchmark.
+The previous Python campaign's target is unmet. For X0, the frozen Python
+reference passed 616 tests (51.37 s) and both lint checks; the integration
+branch baseline passed 620 tests (50.54 s) and both lint checks before changes.
+The initial Edit harness/replay check took 28.39 s. In the accepted VM pilot the
+native/type and differential checks took 0.44 s, the guarded controls 2.09 s,
+and the guarded Change run 2.38 s. Both the historical and pilot summaries
+replayed exactly. Native hardware was unavailable and no musl XSH product
+was prepared here; the KVM host passed the load check but remains exploratory.
 
 Reuse these owners:
 
@@ -366,6 +369,28 @@ Extend it with the explicit XSH mode and commands, not another harness.
 
 ### X4: bounded optimization and disposition
 
+**Disposition at the pinned runtime:** no optimization was attempted.
+
+1. **Behavior:** `ready-one` passed; the rest of scoped parity is incomplete.
+   X1's same-group descendant cleanup and signal behavior did not match the
+   Python reference, even when trying owned spawn/wait with hooks. Graph,
+   installed lookup, and scaling admission were not reached. X2 install and
+   X3 reconciliation were not started because their X1 checkpoint was not met.
+2. **Performance:** the VM pilot's XSH median was 9.381 ms, versus Python
+   39.981 ms and mise 11.981 ms (raw, fresh processes). The paired ratios were
+   0.231× and 0.769× respectively. Against both references the qualification
+   is inconclusive: three retained blocks on a VM are not a Scenario pass.
+   Not measured: `ready-chain-16`, `ready-independent-16-j1`,
+   `ready-independent-16-j4`, `ready-diamond`, `ready-installed`,
+   `ready-layered-j1`, `ready-layered-j4`, `ready-closure-j1`,
+   `ready-closure-j4`, `installed-cache-hit`, `local-fixture-install-tiny`,
+   `local-fixture-install-1mib`, `reconcile-library-j1`, and
+   `reconcile-library-j4`.
+3. **Migration:** keep the pilot and wait for the process lifecycle
+   prerequisite before widening the port. The two-module prototype validates
+   ordinary imports and data-driven command execution, not an install/reconcile
+   API or a migration of operational tooling. No native target is qualified.
+
 Once scoped behavior works, capture one untimed profile of the largest actionable
 cost in an ordinary factored program. Freeze the first correct XSH implementation
 as the pre-optimization reference. Spend at most one focused optimization pass
@@ -417,7 +442,7 @@ Use the prepared interpreter consistently via `PYTHON=/absolute/path/python3.15`
 These commands assume the documented Python/test prerequisites. X0 must report
 a missing prerequisite before starting a run.
 
-**Proposed command surface, implemented by X0:**
+**X0 pilot commands:**
 
 ```sh
 make test-xsh XSH=/absolute/path/xsh XSHT=/absolute/path/xsht XSH_AREA=pilot

@@ -37,6 +37,18 @@ do not control OS page-cache warmth. Release rows retain scoped driver peak
 RSS and archive size; there is no bundle-wide process-tree peak. Missing
 CPU, allocation, filesystem and I/O profiles are unavailable, not zero.
 
+## XSH X0: single readiness check
+
+The [ready-one Change pilot](x0-ready-one-vm/) retains three warmup and
+three measured blocks. In raw fresh-process wall time the median was
+39.981 ms for Python, 9.381 ms for XSH and 11.981 ms for mise. The paired
+ratios were 0.231× Python (95% interval 0.223–0.235) and 0.769× mise
+(0.756–0.790). This is an exploratory managed KVM run, not a qualified
+speedup or mise target pass. The actual opened application modules and
+exec chain were observed in an untimed control. No process-tree RSS, I/O
+or allocation measurements were collected; the fixture completes one check
+with no installation state.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and
