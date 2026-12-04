@@ -1,0 +1,224 @@
+{
+  "workloads": {
+    "ready-one": {
+      "median_paired_buildlib_over_mise": 8.765220272134343,
+      "ratio_ci95": [
+        8.56367112387905,
+        9.237979591478627
+      ],
+      "median_paired_added_ms": 99.475289,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 112.240033,
+          "p95_ms": 130.318155,
+          "mad_ms": 1.5955005
+        },
+        "mise": {
+          "median_ms": 12.883119,
+          "p95_ms": 15.257457,
+          "mad_ms": 0.605919
+        },
+        "buildlib-direct": {
+          "median_ms": 113.2913355,
+          "p95_ms": 150.493413,
+          "mad_ms": 2.2428095
+        }
+      },
+      "target": "missed"
+    },
+    "ready-chain-16": {
+      "median_paired_buildlib_over_mise": 4.988559969139216,
+      "ratio_ci95": [
+        4.885919843294346,
+        5.081102728349871
+      ],
+      "median_paired_added_ms": 100.869469,
+      "lanes": {
+        "mise": {
+          "median_ms": 25.700289,
+          "p95_ms": 28.195199,
+          "mad_ms": 0.79969
+        },
+        "buildlib": {
+          "median_ms": 127.226869,
+          "p95_ms": 145.515838,
+          "mad_ms": 2.957213
+        },
+        "buildlib-direct": {
+          "median_ms": 120.1506755,
+          "p95_ms": 133.601552,
+          "mad_ms": 2.6208465
+        }
+      },
+      "target": "missed"
+    },
+    "ready-independent-16-j1": {
+      "median_paired_buildlib_over_mise": 4.918438284806261,
+      "ratio_ci95": [
+        4.854803842663134,
+        5.062563681225571
+      ],
+      "median_paired_added_ms": 101.2514135,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 127.039053,
+          "p95_ms": 140.305208,
+          "mad_ms": 1.7021545
+        },
+        "buildlib-direct": {
+          "median_ms": 120.1217525,
+          "p95_ms": 130.106768,
+          "mad_ms": 1.5820335
+        },
+        "mise": {
+          "median_ms": 25.961978,
+          "p95_ms": 28.504583,
+          "mad_ms": 0.619059
+        }
+      },
+      "target": "missed"
+    },
+    "ready-independent-16-j4": {
+      "median_paired_buildlib_over_mise": 7.021169447692447,
+      "ratio_ci95": [
+        6.884388168276121,
+        7.187235469657001
+      ],
+      "median_paired_added_ms": 99.8400535,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 116.77638,
+          "p95_ms": 123.21735,
+          "mad_ms": 0.831213
+        },
+        "mise": {
+          "median_ms": 16.7300075,
+          "p95_ms": 20.663397,
+          "mad_ms": 0.537401
+        },
+        "buildlib-direct": {
+          "median_ms": 115.4047045,
+          "p95_ms": 121.550395,
+          "mad_ms": 1.0425345
+        }
+      },
+      "target": "missed"
+    },
+    "ready-diamond": {
+      "median_paired_buildlib_over_mise": 8.153064558908127,
+      "ratio_ci95": [
+        8.034962366772861,
+        8.279139559557668
+      ],
+      "median_paired_added_ms": 99.1235495,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 113.201466,
+          "p95_ms": 121.671863,
+          "mad_ms": 2.0309525
+        },
+        "mise": {
+          "median_ms": 13.978047,
+          "p95_ms": 15.093899,
+          "mad_ms": 0.3453545
+        },
+        "buildlib-direct": {
+          "median_ms": 110.824389,
+          "p95_ms": 122.47073,
+          "mad_ms": 1.4891515
+        }
+      },
+      "target": "missed"
+    },
+    "ready-installed": {
+      "median_paired_buildlib_over_mise": 7.945109314568304,
+      "ratio_ci95": [
+        7.80416742476403,
+        8.131533130171281
+      ],
+      "median_paired_added_ms": 96.5825795,
+      "lanes": {
+        "mise": {
+          "median_ms": 14.006649,
+          "p95_ms": 15.085319,
+          "mad_ms": 0.341177
+        },
+        "buildlib-direct": {
+          "median_ms": 111.1475425,
+          "p95_ms": 119.128648,
+          "mad_ms": 2.243489
+        },
+        "buildlib": {
+          "median_ms": 110.4957115,
+          "p95_ms": 119.945194,
+          "mad_ms": 1.3419585
+        }
+      },
+      "target": "missed"
+    },
+    "installed-cache-hit": {
+      "median_paired_buildlib_over_mise": 5.52848618806247,
+      "ratio_ci95": [
+        5.474188950484435,
+        5.594533305328258
+      ],
+      "median_paired_added_ms": 88.418499,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 107.9816145,
+          "p95_ms": 111.447737,
+          "mad_ms": 1.0871475
+        },
+        "mise": {
+          "median_ms": 19.4583065,
+          "p95_ms": 20.512825,
+          "mad_ms": 0.295043
+        }
+      },
+      "target": "missed"
+    },
+    "local-fixture-install-tiny": {
+      "median_paired_buildlib_over_mise": 3.72843097564979,
+      "ratio_ci95": [
+        3.6545903707028122,
+        3.7848225074831285
+      ],
+      "median_paired_added_ms": 86.4552895,
+      "lanes": {
+        "buildlib": {
+          "median_ms": 118.449663,
+          "p95_ms": 128.882752,
+          "mad_ms": 0.967635
+        },
+        "mise": {
+          "median_ms": 32.1872525,
+          "p95_ms": 35.082557,
+          "mad_ms": 0.780344
+        }
+      },
+      "target": "missed"
+    },
+    "local-fixture-install-1mib": {
+      "median_paired_buildlib_over_mise": 3.0154938798482873,
+      "ratio_ci95": [
+        2.9814806805486738,
+        3.067086463589934
+      ],
+      "median_paired_added_ms": 89.870425,
+      "lanes": {
+        "mise": {
+          "median_ms": 44.5232595,
+          "p95_ms": 47.842878,
+          "mad_ms": 0.994532
+        },
+        "buildlib": {
+          "median_ms": 134.519378,
+          "p95_ms": 148.429391,
+          "mad_ms": 1.4512375
+        }
+      },
+      "target": "missed"
+    }
+  },
+  "failed_controls": []
+}

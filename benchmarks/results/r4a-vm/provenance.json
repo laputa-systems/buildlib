@@ -1,0 +1,631 @@
+{
+  "buildlib": {
+    "commit": "b23023e7963c95d1b3feaedab32a49478c6b35bd",
+    "dirty": "",
+    "sha256": "e371f6798ca5b050263a9af119386ddcc900c8a4594ce35139afd8c2691e0430"
+  },
+  "harness": {
+    "commit": "f2a25c8884c3a6fce0a6b9b8fa1d21b8602798dd",
+    "dirty": "",
+    "sha256": "27ef0c89921ce21ed51b06f706037895ec1b8941a187803025c6143893f08ab0"
+  },
+  "candidate": {
+    "commit": "f2a25c8884c3a6fce0a6b9b8fa1d21b8602798dd",
+    "dirty": "",
+    "sha256": "87b25881cad51d1fd1b602c2a88c79b9170f7ab65a06b54fd85856cf79347738"
+  },
+  "comparison_kind": "paired",
+  "selection": {
+    "release-tree-neutral-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-32 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "release-tree-neutral-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-2048 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "release-tree-bundle-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-32 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "release-tree-bundle-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-2048 \u2026'",
+      "output": "samples.jsonl"
+    },
+    "release-assembly": {
+      "area": "release-assembly",
+      "lanes": "baseline/candidate",
+      "scale": "ten archive/manifest pairs",
+      "state": "fresh staging",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 20,
+        "payload_bytes_per_archive": 262144
+      },
+      "estimated_block_ms": 2000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-assembly \u2026'",
+      "output": "samples.jsonl"
+    }
+  },
+  "skipped": {},
+  "tier": "change",
+  "free_space": {
+    "available_bytes": 115484880896,
+    "required_bytes": 545259520
+  },
+  "mise": null,
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.5 ] [python-build x86_64-unknown-linux-musl: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+    "sha256": "73c65e32f9e09e9d749eef30ca708b48ebc8d19ff50db89735894f3c48e1ffa4",
+    "provenance": "python-build-3.15.1-release-fdb098969e501918275485685ef4298b4c9fb8e3"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-musl1",
+    "machine": "x86_64",
+    "libc": [
+      "musl",
+      "1"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 8\ncore id\t\t: 0\ncpu cores\t: 8\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 8,
+    "details": "Ubuntu-x86_64-KVM-private-Alpine-musl-loader"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 50569,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:50569",
+    "child_namespace": "net:[4026532301]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network unreachable"
+  },
+  "seed": 3728198,
+  "samples": 3,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/probe",
+      "/home/ubuntu/repos/buildlib/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [],
+  "readiness": {},
+  "scoring": {
+    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+    "buildlib_only": "raw candidate divided by raw buildlib"
+  },
+  "commands": {
+    "release-tree-neutral-32": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-neutral-2048": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-bundle-32": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 225
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-tree-bundle-2048": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/tree",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate/artifacts"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh output",
+        "expected": {
+          "members": 2241
+        },
+        "config_sha256": {}
+      }
+    },
+    "release-assembly": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "assembly",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/assemblies",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib/staging"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib-state/tmpdir"
+        },
+        "cache_state": "fresh staging",
+        "expected": {
+          "editor-1.0.0-aarch64-apple-darwin.tar.xz": "cc738bdf173f37564693e392aa8ca2053fffd9d2f7c446440a93d367e3be76ab",
+          "editor-1.0.0-aarch64-apple-darwin.manifest.json": "8299929a2b09f189d1ec7ef3dc246c22fa1578d9045f35cf3ec88e70025a57d4",
+          "editor-1.0.0-aarch64-unknown-linux-musl.tar.xz": "749c27941c3ecc3a27642faac94bd2820da6644aef4e88dd762a8e0738bc59fd",
+          "editor-1.0.0-aarch64-unknown-linux-musl.manifest.json": "82692dde35526263e56f742b1647f0b0b3054b95f71f71175adf730948b98a25",
+          "editor-1.0.0-x86_64-unknown-linux-musl.tar.xz": "34523d5f08e345e6c4ce6445e70d22564ae0c73888755ebd95331e2e069384d2",
+          "editor-1.0.0-x86_64-unknown-linux-musl.manifest.json": "023d2d5fc645e1a168a65ab369e747ef93fc4a5ca9a577feb481ec325404a12e",
+          "server-1.0.0-aarch64-apple-darwin.tar.xz": "9b579b9202548024236bfc786e4a072cb41c944ba349ab613b5533b983f86391",
+          "server-1.0.0-aarch64-apple-darwin.manifest.json": "8349435fb45170ee83c3a60226550b1981e8bd867441fe9b07f11109cbf381dc",
+          "server-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ba3e837785658766ff79334b4f27a8949112a9931bc6992a45724ab8aaa45f26",
+          "server-1.0.0-aarch64-unknown-linux-musl.manifest.json": "4c162d5437c11ad6edb066da049e29f1e1aef6e17711085c95880222915957dc",
+          "server-1.0.0-x86_64-unknown-linux-musl.tar.xz": "519117674d62f272eebf3b3464ca9d4c97eb3c1a46c8e2431cce47c05731183e",
+          "server-1.0.0-x86_64-unknown-linux-musl.manifest.json": "48773965620204ddbcab09b9c0da5823dd788831b8c15e08d6e64947c5ad10d4",
+          "utility-1.0.0-aarch64-apple-darwin.tar.xz": "1c7edf078f82d56e456debd5ce3b275b9e37daf688baae0572168fbc280f5b42",
+          "utility-1.0.0-aarch64-apple-darwin.manifest.json": "d1a6c6ce7b11aff19590a83adf2ed2a54f9be8248b8ec8d1ccfdc44ef5134c2f",
+          "utility-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ed31e07a9d7b65ad598a0f583aa80b50f3e601dc66b0b8432c4010af2e98f0bd",
+          "utility-1.0.0-aarch64-unknown-linux-musl.manifest.json": "f700603c12141084181cde1d5e97df22b18b942543e622c0ebfbd0d56340920a",
+          "utility-1.0.0-x86_64-unknown-linux-musl.tar.xz": "71ae37f72ec4d1d4ceba7536e32fa5102fc474f548d95a0f04e1b589df048321",
+          "utility-1.0.0-x86_64-unknown-linux-musl.manifest.json": "00eb92a733f937159a7916e0c5aaebcdfa42c0af751a62e313c25bc0f463aa9e",
+          "fixture-1.0.0-aarch64-apple-darwin.tar.xz": "c5723b1bc830bdbf2129133eb3bd11d7b45d62ee08ed9080a76bce783d175472",
+          "fixture-1.0.0-aarch64-apple-darwin.manifest.json": "bb519acb53262b6cdc2cc36cbc16b8753c754a0d6e39fc5e01e301b4fa757c2a"
+        },
+        "config_sha256": {}
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/benchmarks/release_driver.py",
+          "assembly",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/assemblies",
+          "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate/staging"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate-state/tmpdir"
+        },
+        "cache_state": "fresh staging",
+        "expected": {
+          "editor-1.0.0-aarch64-apple-darwin.tar.xz": "cc738bdf173f37564693e392aa8ca2053fffd9d2f7c446440a93d367e3be76ab",
+          "editor-1.0.0-aarch64-apple-darwin.manifest.json": "8299929a2b09f189d1ec7ef3dc246c22fa1578d9045f35cf3ec88e70025a57d4",
+          "editor-1.0.0-aarch64-unknown-linux-musl.tar.xz": "749c27941c3ecc3a27642faac94bd2820da6644aef4e88dd762a8e0738bc59fd",
+          "editor-1.0.0-aarch64-unknown-linux-musl.manifest.json": "82692dde35526263e56f742b1647f0b0b3054b95f71f71175adf730948b98a25",
+          "editor-1.0.0-x86_64-unknown-linux-musl.tar.xz": "34523d5f08e345e6c4ce6445e70d22564ae0c73888755ebd95331e2e069384d2",
+          "editor-1.0.0-x86_64-unknown-linux-musl.manifest.json": "023d2d5fc645e1a168a65ab369e747ef93fc4a5ca9a577feb481ec325404a12e",
+          "server-1.0.0-aarch64-apple-darwin.tar.xz": "9b579b9202548024236bfc786e4a072cb41c944ba349ab613b5533b983f86391",
+          "server-1.0.0-aarch64-apple-darwin.manifest.json": "8349435fb45170ee83c3a60226550b1981e8bd867441fe9b07f11109cbf381dc",
+          "server-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ba3e837785658766ff79334b4f27a8949112a9931bc6992a45724ab8aaa45f26",
+          "server-1.0.0-aarch64-unknown-linux-musl.manifest.json": "4c162d5437c11ad6edb066da049e29f1e1aef6e17711085c95880222915957dc",
+          "server-1.0.0-x86_64-unknown-linux-musl.tar.xz": "519117674d62f272eebf3b3464ca9d4c97eb3c1a46c8e2431cce47c05731183e",
+          "server-1.0.0-x86_64-unknown-linux-musl.manifest.json": "48773965620204ddbcab09b9c0da5823dd788831b8c15e08d6e64947c5ad10d4",
+          "utility-1.0.0-aarch64-apple-darwin.tar.xz": "1c7edf078f82d56e456debd5ce3b275b9e37daf688baae0572168fbc280f5b42",
+          "utility-1.0.0-aarch64-apple-darwin.manifest.json": "d1a6c6ce7b11aff19590a83adf2ed2a54f9be8248b8ec8d1ccfdc44ef5134c2f",
+          "utility-1.0.0-aarch64-unknown-linux-musl.tar.xz": "ed31e07a9d7b65ad598a0f583aa80b50f3e601dc66b0b8432c4010af2e98f0bd",
+          "utility-1.0.0-aarch64-unknown-linux-musl.manifest.json": "f700603c12141084181cde1d5e97df22b18b942543e622c0ebfbd0d56340920a",
+          "utility-1.0.0-x86_64-unknown-linux-musl.tar.xz": "71ae37f72ec4d1d4ceba7536e32fa5102fc474f548d95a0f04e1b589df048321",
+          "utility-1.0.0-x86_64-unknown-linux-musl.manifest.json": "00eb92a733f937159a7916e0c5aaebcdfa42c0af751a62e313c25bc0f463aa9e",
+          "fixture-1.0.0-aarch64-apple-darwin.tar.xz": "c5723b1bc830bdbf2129133eb3bd11d7b45d62ee08ed9080a76bce783d175472",
+          "fixture-1.0.0-aarch64-apple-darwin.manifest.json": "bb519acb53262b6cdc2cc36cbc16b8753c754a0d6e39fc5e01e301b4fa757c2a"
+        },
+        "config_sha256": {}
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-32/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-neutral-2048/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-32/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-tree-bundle-2048/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-missing/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-duplicate/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-extra-target/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-embedded-revision/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-swapped/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-corrupt-copy/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-existing-destination/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/p3-slice1/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-missing/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-duplicate/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-extra-target/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-embedded-revision/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-swapped/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-corrupt-copy/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-mwfv0r79/release-assembly-existing-destination/candidate": [
+      "/home/ubuntu/repos/buildlib/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.99267578125,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.0,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "status": "valid"
+  }
+}

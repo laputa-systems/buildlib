@@ -24,6 +24,8 @@ class Workload:
     estimated_block_ms: int
     command: str
     output: str = "samples.jsonl"
+    required: bool = True
+    mise_exclusion: str | None = None
 
 
 INSTALLS = {
@@ -138,4 +140,10 @@ def selection(names: str | None, exclusions: list[str], *, listing: bool = False
 
 
 def describe(selected: tuple[str, ...]) -> dict[str, object]:
-    return {name: asdict(REGISTRY[name]) for name in selected}
+    return {name: {
+        **asdict(REGISTRY[name]),
+        "mise_exclusion": (
+            "mise native backend does not provide the same tool cache validation and kache merge contract"
+            if name in INSTALL_ROWS else "no equivalent matched workload in the campaign" if name in BUILD_LIB_ONLY else None
+        ),
+    } for name in selected}

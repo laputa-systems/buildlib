@@ -1,0 +1,48 @@
+{
+  "workloads": {
+    "binary-tree": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.9959987612864325,
+      "candidate_over_baseline_ci95": [
+        0.9831063156989928,
+        1.0008350125146062
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 430.139795,
+          "p95_ms": 438.70821,
+          "mad_ms": 2.034834
+        },
+        "candidate": {
+          "median_ms": 428.462434,
+          "p95_ms": 431.296812,
+          "mad_ms": 0.043731
+        }
+      }
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "paired",
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.51171875,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.55126953125,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

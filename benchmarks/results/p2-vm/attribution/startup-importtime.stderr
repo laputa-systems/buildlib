@@ -1,0 +1,27 @@
+import time: self [us] | cumulative | imported package
+import time:       191 |        191 |   _io
+import time:        33 |         33 |   marshal
+import time:       308 |        308 |   posix
+import time:       609 |       1140 | _frozen_importlib_external
+import time:        70 |         70 |   time
+import time:       247 |        316 | zipimport
+import time:        45 |         45 |     _codecs
+import time:       511 |        555 |   codecs
+import time:       447 |        447 |   encodings.aliases
+import time:       474 |       1474 | encodings
+import time:       175 |        175 | encodings.utf_8
+import time:       117 |        117 | _signal
+import time:        37 |         37 |       _abc
+import time:       157 |        193 |     abc
+import time:        54 |         54 |       _stat
+import time:        88 |        142 |     stat
+import time:       838 |        838 |     _collections_abc
+import time:        59 |         59 |       errno
+import time:       109 |        109 |       genericpath
+import time:       188 |        354 |     posixpath
+import time:       545 |       2071 |   os
+import time:        91 |         91 |   _sitebuiltins
+import time:       169 |        169 |   sitecustomize
+import time:        69 |         69 |   usercustomize
+import time:       483 |       2880 | site
+import time:       294 |        294 | linecache

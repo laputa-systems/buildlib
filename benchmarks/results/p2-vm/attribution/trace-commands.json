@@ -1,0 +1,272 @@
+[
+  {
+    "name": "ready-one-buildlib",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-one-buildlib.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib"
+  },
+  {
+    "name": "ready-one-mise",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-one-mise.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+      "doctor",
+      "project",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/mise"
+  },
+  {
+    "name": "ready-one-buildlib-direct",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-one-buildlib-direct.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-one/buildlib-direct"
+  },
+  {
+    "name": "ready-chain-16-buildlib",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-chain-16-buildlib.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib"
+  },
+  {
+    "name": "ready-chain-16-mise",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-chain-16-mise.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+      "doctor",
+      "project",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/mise"
+  },
+  {
+    "name": "ready-chain-16-buildlib-direct",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-chain-16-buildlib-direct.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-chain-16/buildlib-direct"
+  },
+  {
+    "name": "ready-independent-16-j4-buildlib",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-independent-16-j4-buildlib.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib"
+  },
+  {
+    "name": "ready-independent-16-j4-mise",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-independent-16-j4-mise.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+      "doctor",
+      "project",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/mise"
+  },
+  {
+    "name": "ready-independent-16-j4-buildlib-direct",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-independent-16-j4-buildlib-direct.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-independent-16-j4/buildlib-direct"
+  },
+  {
+    "name": "ready-installed-buildlib",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-installed-buildlib.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib"
+  },
+  {
+    "name": "ready-installed-mise",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-installed-mise.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+      "doctor",
+      "project",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/mise"
+  },
+  {
+    "name": "ready-installed-buildlib-direct",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/ready-installed-buildlib-direct.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "check",
+      "dev",
+      "--json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/ready-installed/buildlib-direct"
+  },
+  {
+    "name": "installed-cache-hit-buildlib",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/installed-cache-hit-buildlib.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+      "-m",
+      "buildlib",
+      "tools",
+      "install",
+      "rg",
+      "--lock",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib/tools.lock.json"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/buildlib"
+  },
+  {
+    "name": "installed-cache-hit-mise",
+    "argv": [
+      "/usr/bin/strace",
+      "-f",
+      "-c",
+      "-e",
+      "trace=%process,%file",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/attribution/installed-cache-hit-mise.strace",
+      "--",
+      "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+      "install"
+    ],
+    "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-ykbtjyoh/installed-cache-hit/mise"
+  }
+]

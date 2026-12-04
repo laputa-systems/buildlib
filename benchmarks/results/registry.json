@@ -1,0 +1,1038 @@
+{
+  "workloads": {
+    "ready-one": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-chain-16": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-chain-16 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-independent-16-j1": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-independent-16-j4": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-diamond": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "4 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 4,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-diamond \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-installed": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "installed-cache-hit": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "tiny",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads installed-cache-hit \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "local-fixture-install-tiny": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "tiny",
+      "state": "empty application install",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-tiny \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "local-fixture-install-1mib": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "1 MiB",
+      "state": "empty application install",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 5
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-1mib \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "lock-scale-32": {
+      "area": "lock-scale",
+      "lanes": "baseline/candidate",
+      "scale": "32 entries",
+      "state": "read-only",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "entries": 32,
+        "lookups": 64
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-32 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "lock-scale-512": {
+      "area": "lock-scale",
+      "lanes": "baseline/candidate",
+      "scale": "512 entries",
+      "state": "read-only",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "entries": 512,
+        "lookups": 64
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-512 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "lock-scale-2048": {
+      "area": "lock-scale",
+      "lanes": "baseline/candidate",
+      "scale": "2048 entries",
+      "state": "read-only",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "entries": 2048,
+        "lookups": 64
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-2048 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-cold": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "cold",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-cold \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-warm": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "warm",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-warm \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-missing": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "missing",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-missing \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-corrupt": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "corrupt",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-corrupt \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-changed": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "changed",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-changed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "fetch-state-fallback": {
+      "area": "fetch-state",
+      "lanes": "baseline/candidate",
+      "scale": "24 objects, 5.5 MiB",
+      "state": "fallback",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "objects": 24,
+        "payload_bytes": 5767168
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-fallback \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "install-layouts-cold": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "five tools",
+      "state": "cold",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 5,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-cold \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "install-layouts-warm": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "five tools",
+      "state": "warm",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 5,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-warm \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "install-layouts-partial": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "five tools",
+      "state": "partial",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 5,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-partial \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "install-layouts-changed": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "five tools",
+      "state": "changed",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 5,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-changed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "install-layouts-readiness": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "five tools",
+      "state": "readiness",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 5,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-readiness \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "install-layouts-kache": {
+      "area": "install-layouts",
+      "lanes": "baseline/candidate",
+      "scale": "two assets",
+      "state": "kache",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 2,
+        "files_per_asset": 128,
+        "bytes_per_asset": 524288
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-kache \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract"
+    },
+    "binary-tree": {
+      "area": "binary-tree",
+      "lanes": "baseline/candidate",
+      "scale": "15 MiB binary distribution tree",
+      "state": "read-only",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "elf": 128,
+        "macho": 128,
+        "nonbinary_files": 768,
+        "links": 32,
+        "payload_mib": 15
+      },
+      "estimated_block_ms": 2000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads binary-tree \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-neutral-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-32 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-neutral-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, neutral, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-2048 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-bundle-32": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "32 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 32,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-32 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-tree-bundle-2048": {
+      "area": "release-tree",
+      "lanes": "baseline/candidate",
+      "scale": "2048 files, bundle, 16 MiB",
+      "state": "fresh output",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "files": 2048,
+        "directories": 128,
+        "links": 64,
+        "payload_mib": 16
+      },
+      "estimated_block_ms": 8000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-2048 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "release-assembly": {
+      "area": "release-assembly",
+      "lanes": "baseline/candidate",
+      "scale": "ten archive/manifest pairs",
+      "state": "fresh staging",
+      "requirements": [
+        "Python 3.15+",
+        "OS network guard"
+      ],
+      "work": {
+        "assets": 20,
+        "payload_bytes_per_archive": 262144
+      },
+      "estimated_block_ms": 2000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads release-assembly \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "ready-layered-j1": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-layered-j4": {
+      "area": "ready-layered",
+      "lanes": "matched",
+      "scale": "48 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 48,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-closure-j1": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "ready-closure-j4": {
+      "area": "ready-closure",
+      "lanes": "baseline/candidate",
+      "scale": "256 configured checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "configured_checks": 256,
+        "selected_checks": 48
+      },
+      "estimated_block_ms": 1500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "native-evidence-1k-j1": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "1k per native check, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 1024
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "native-evidence-1k-j4": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "1k per native check, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 1024
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "native-evidence-48k-j1": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "48k per native check, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 49152
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "native-evidence-48k-j4": {
+      "area": "native-evidence",
+      "lanes": "baseline/candidate",
+      "scale": "48k per native check, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 17,
+        "native_checks": 8,
+        "bytes_per_native_check": 49152
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-cold": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "cold",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-cold \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-warm": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "warm",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-warm \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-sources-only": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "sources-only",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-sources-only \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-partial": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "partial",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-partial \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-changed-source": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "changed-source",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-source \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-loop-changed-tool": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (loop)",
+      "state": "changed-tool",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-tool \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-cold": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "cold",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-cold \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-warm": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "warm",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-warm \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-sources-only": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "sources-only",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-sources-only \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-partial": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "partial",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-partial \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-changed-source": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "changed-source",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-source \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    },
+    "prepare-repeat-session-changed-tool": {
+      "area": "prepare-repeat",
+      "lanes": "baseline/candidate",
+      "scale": "standard, four passes (session)",
+      "state": "changed-tool",
+      "requirements": [
+        "Python 3.15+",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "passes": 4,
+        "inputs_per_pass": 20,
+        "tools_per_pass": 5
+      },
+      "estimated_block_ms": 1000,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-tool \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": "no equivalent matched workload in the campaign"
+    }
+  },
+  "skipped": {},
+  "tier": "full",
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false
+}

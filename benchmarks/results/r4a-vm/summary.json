@@ -1,0 +1,128 @@
+{
+  "workloads": {
+    "release-tree-neutral-32": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.972760603265276,
+      "candidate_over_baseline_ci95": [
+        0.9723388374644766,
+        1.066977222609246
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 1937.468385,
+          "p95_ms": 2008.986713,
+          "mad_ms": 71.518328
+        },
+        "candidate": {
+          "median_ms": 1939.471284,
+          "p95_ms": 1953.415805,
+          "mad_ms": 13.944521
+        }
+      }
+    },
+    "release-tree-neutral-2048": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.9977650079233962,
+      "candidate_over_baseline_ci95": [
+        0.9272895809997171,
+        1.143609170771239
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 3029.117233,
+          "p95_ms": 3137.372417,
+          "mad_ms": 108.255184
+        },
+        "candidate": {
+          "median_ms": 2909.252754,
+          "p95_ms": 3464.126247,
+          "mad_ms": 31.194073
+        }
+      }
+    },
+    "release-tree-bundle-32": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.9511537906108818,
+      "candidate_over_baseline_ci95": [
+        0.7597165655616173,
+        1.021422337628603
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 2074.984124,
+          "p95_ms": 2644.234075,
+          "mad_ms": 107.826957
+        },
+        "candidate": {
+          "median_ms": 2008.86843,
+          "p95_ms": 2009.298272,
+          "mad_ms": 0.429842
+        }
+      }
+    },
+    "release-tree-bundle-2048": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 0.8416565471683181,
+      "candidate_over_baseline_ci95": [
+        0.7777947750312032,
+        0.9955022921794872
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 3587.366562,
+          "p95_ms": 4567.031982,
+          "mad_ms": 606.69073
+        },
+        "candidate": {
+          "median_ms": 3019.330554,
+          "p95_ms": 3552.213613,
+          "mad_ms": 52.060931
+        }
+      }
+    },
+    "release-assembly": {
+      "target": "exploratory",
+      "median_paired_candidate_over_baseline": 1.0049801540992758,
+      "candidate_over_baseline_ci95": [
+        0.9940748093375374,
+        1.0061835448996306
+      ],
+      "lanes": {
+        "buildlib": {
+          "median_ms": 214.365085,
+          "p95_ms": 218.203154,
+          "mad_ms": 1.812626
+        },
+        "candidate": {
+          "median_ms": 213.611003,
+          "p95_ms": 219.552423,
+          "mad_ms": 0.516072
+        }
+      }
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "paired",
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.99267578125,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 1.0,
+      "visible_cpus": 8,
+      "quota_cpus": null,
+      "allocated_cpus": 8,
+      "status": "valid"
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

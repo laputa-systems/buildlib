@@ -4,25 +4,31 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**Active: expand benchmark coverage and rigor before accepting further performance
-claims. Next slice: R0, then the R1 repeated-preparation pilot.** Preserve the nine
-startup/install rows; they remain required even after larger workloads are added.
+**R5: the 50-row expanded registry and replayable VM reference are frozen.**
+R0–R4 benchmark coverage is implemented in the stack through
+[PR #56](https://github.com/laputa-systems/buildlib/pull/56)
+(`5381e9a2f1a1e3620f83514ed34e1db78b378cca`); the R5 evidence lives in
+[the result index](../benchmarks/results/README.md). It identifies every
+source and harness via the bundles' recorded commits and digests. The original
+nine rows have a new 30-block comparison against `c70c224`; all nine candidates
+still miss 1.25x. The 41 expanded rows are guarded three-block VM pilots, not
+performance passes, and preserve their separate baseline/candidate and matched
+mise lanes.
 
-At planning time, main is `c70c22471657c9296b446ab34b8c7a4bca1998d7`.
-[PR #47](https://github.com/laputa-systems/buildlib/pull/47) implements P1;
-[PR #48](https://github.com/laputa-systems/buildlib/pull/48), head
-`8fae7cd0c8aad65ad7478f18880c494511d146b8`, is its stacked P2 report. Reconcile
-those in-flight changes before editing their harness; do not rebuild it or erase
-the reported baseline. Their integration/CI status must be refreshed, not assumed.
+**Next:** use the frozen matrix for focused P3 experiments; track native
+qualification separately under P4. All 50 rows are explicitly unavailable for
+native Linux x86-64 musl, Linux arm64 musl, and macOS arm64 in this collection.
+The VM measurements do not substitute for them. The normal CI smoke runs
+offline correctness controls without comparing elapsed time.
 
 The [P2 baseline and attribution](../benchmarks/README.md#p2-baseline-linux-x86-64)
 records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
 using CPython 3.15.1/mise musl binaries with a separately supplied musl loader.
 All nine common rows miss 1.25x (median paired ratios 3.02x–8.77x); `ready-one`
 is 112.24 ms versus 12.88 ms. Bare Python startup was 12.04 ms median.
-These are reported observations, not new measurements
-or native Alpine qualification. Its raw `.work/` run is not durable evidence yet.
-The expanded rows have no baseline and cannot be called passing.
+These are historical VM observations, not native Alpine qualification.
+The original [P2 raw bundle](../benchmarks/results/p2-vm/) is now retained
+and replays its raw-scored summary; it predates R0 sample admission.
 
 The first P3 import experiment predates R0. On the same VM, deferring project
 and tool imports reduced the single-check median from 113.66 to 67.36 ms

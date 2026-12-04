@@ -1,0 +1,19 @@
+{
+  "command": [
+    "/usr/bin/unshare",
+    "--user",
+    "--map-root-user",
+    "--net",
+    "--"
+  ],
+  "host_namespace": "net:[4026531840]",
+  "port": 55525,
+  "host_canary_connected": true,
+  "host_canary": "127.0.0.1:55525",
+  "child_namespace": "net:[4026532301]",
+  "interfaces": [
+    "lo"
+  ],
+  "connect_errno": 101,
+  "connect_error": "[Errno 101] Network unreachable"
+}

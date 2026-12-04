@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
 import binary_fixtures
+import evidence
 import guard
 import host_gate
 import input_fixtures
@@ -672,6 +673,8 @@ class Comparison(Unscored, total=False):
     candidate_vs_mise: Comparison
     median_paired_candidate_over_baseline: float
     candidate_over_baseline_ci95: tuple[float, float]
+    median_paired_candidate_minus_baseline_ms: float
+    candidate_vs_baseline_outcome: str
 
 
 def ratio_ci95(ratios: list[float]) -> tuple[float, float]:
@@ -717,6 +720,43 @@ def command_specs(runs: list[Run]) -> dict[str, dict[str, object]]:
     if baseline is not None and "mise" in specs:
         specs[STARTUP_LANE] = startup_run(baseline).spec()
     return specs
+
+
+def score_pairs(
+    workload: str, pairs: list[dict[str, int]], *, exploratory: bool, legacy: bool = False,
+) -> Comparison:
+    first = pairs[0]
+    if "mise" not in first:
+        ratios = [pair["candidate"] / pair["buildlib"] for pair in pairs]
+        lo, hi = ratio_ci95(ratios)
+        stats: Comparison = {
+            "target": "baseline/candidate", "median_paired_candidate_over_baseline": statistics.median(ratios),
+            "candidate_over_baseline_ci95": (lo, hi),
+            "lanes": {lane: lane_stats([pair[lane] for pair in pairs]) for lane in first},
+        }
+    else:
+        raw_headline = workload in readiness_matrix.LAYERED
+        stats = comparison(pairs, raw_headline=raw_headline)
+        if "candidate" in first:
+            stats["candidate_vs_mise"] = comparison(pairs, "candidate", raw_headline=raw_headline)
+    if not legacy and "candidate" in first:
+        ratios = [pair["candidate"] / pair["buildlib"] for pair in pairs]
+        lo, hi = stats.get("candidate_over_baseline_ci95") or ratio_ci95(ratios)
+        stats.update(
+            median_paired_candidate_over_baseline=statistics.median(ratios),
+            candidate_over_baseline_ci95=(lo, hi),
+            median_paired_candidate_minus_baseline_ms=statistics.median(
+                pair["candidate"] - pair["buildlib"] for pair in pairs
+            ) / 1e6,
+            candidate_vs_baseline_outcome="improvement" if hi < 1 else "regression" if lo > 1 else "inconclusive",
+        )
+    if exploratory:
+        stats["target"] = "exploratory"
+        if "candidate_vs_mise" in stats:
+            stats["candidate_vs_mise"]["target"] = "exploratory"
+        if "candidate_vs_baseline_outcome" in stats:
+            stats["candidate_vs_baseline_outcome"] = "inconclusive"
+    return stats
 
 
 def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warmups: int) -> dict[str, Comparison]:
@@ -767,21 +807,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             if block >= 0:
                 pairs.append(pair)
         if valid:
-            if buildlib_only:
-                ratios = [pair["candidate"] / pair["buildlib"] for pair in pairs]
-                stats: Comparison = {"target": "baseline/candidate", "median_paired_candidate_over_baseline": statistics.median(ratios),
-                                     "candidate_over_baseline_ci95": ratio_ci95(ratios),
-                                     "lanes": {lane: lane_stats([pair[lane] for pair in pairs]) for lane in expected}}
-            else:
-                raw_headline = workload in readiness_matrix.LAYERED
-                stats = comparison(pairs, raw_headline=raw_headline)
-                if shootout.candidate is not None:
-                    stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0], raw_headline=raw_headline)
-            if samples < 30 or warmups < 3:
-                stats["target"] = "exploratory"
-                if "candidate_vs_mise" in stats:
-                    stats["candidate_vs_mise"]["target"] = "exploratory"
-            summary[workload] = stats
+            summary[workload] = score_pairs(workload, pairs, exploratory=samples < 30 or warmups < 3)
         else:
             shootout.incomplete.add(workload)
             summary[workload] = {"target": "incomplete"}
@@ -826,6 +852,8 @@ def diagnostic_summary(summary: dict[str, Comparison], status: str) -> None:
         row["target"] = status
         if "candidate_vs_mise" in row:
             row["candidate_vs_mise"]["target"] = status
+        if "candidate_vs_baseline_outcome" in row:
+            row["candidate_vs_baseline_outcome"] = "inconclusive"
 
 
 def run(
@@ -902,7 +930,9 @@ def run(
         pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
     provenance = {
-        "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*"),
+        "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*.py"),
+        "fixture_generator": {"probe_c_sha256": sha256(HERE / "probe.c"), "seed": MATRIX_SEED},
+        "summary_version": 2,
         **({"candidate": candidate_revision} if candidate_revision is not None else {}),
         "comparison_kind": kind, "selection": describe(selected), "skipped": skipped, "tier": args.tier,
         "free_space": {"available_bytes": disk.free, "required_bytes": required_bytes},
@@ -955,7 +985,7 @@ def run(
     for name, row in summary.items():
         result = row["target"]
         ci = "raw CI" if name in readiness_matrix.LAYERED else "normalized CI"
-        if "median_paired_candidate_over_baseline" in row:
+        if "lanes" in row and "mise" not in row["lanes"]:
             result += (f": baseline {row['lanes']['buildlib']['median_ms']:.3f} ms, candidate "
                        f"{row['lanes']['candidate']['median_ms']:.3f} ms; paired candidate/baseline "
                        f"{row['median_paired_candidate_over_baseline']:.3f} (CI {row['candidate_over_baseline_ci95']})")
@@ -971,6 +1001,11 @@ def run(
             net = stats["normalized_buildlib_ms"]["median_ms"]
             emit(f"{name} candidate: {stats['target']}: median {candidate_ms:.3f} ms raw / {net:.3f} ms net; "
                  f"raw ratio {stats['raw_median_paired_buildlib_over_mise']:.3f}, {ci} {stats['ratio_ci95']}")
+        if "candidate_vs_baseline_outcome" in row:
+            emit(f"{name} candidate vs baseline: {row['candidate_vs_baseline_outcome']}; "
+                 f"paired ratio {row['median_paired_candidate_over_baseline']:.3f} "
+                 f"(CI {row['candidate_over_baseline_ci95']}); "
+                 f"paired delta {row['median_paired_candidate_minus_baseline_ms']:+.3f} ms")
     if shootout.incomplete:
         emit(f"Incomplete: {', '.join(sorted(shootout.incomplete))}; see controls.jsonl and samples.jsonl")
     return int(bool(shootout.incomplete))
@@ -996,12 +1031,21 @@ def main() -> int:
     parser.add_argument("--perf-gate", help="optional host-load gate executable instead of the built-in check")
     parser.add_argument("--controls-only", action="store_true", help="run semantic controls without collecting timings")
     parser.add_argument("--list", action="store_true", help="print workload registry without running anything")
+    parser.add_argument("--summarize", type=Path, metavar="BUNDLE", help="verify and replay a retained result bundle")
     parser.add_argument("--dry-run", action="store_true", help="print the selected plan without generating fixtures")
     parser.add_argument("--workloads", help="comma-separated workload names or areas")
     parser.add_argument("--skip", action="append", default=[], metavar="NAME=REASON", help="exclude a selected row with a reason")
     args = parser.parse_args()
     if sys.version_info < MINIMUM_PYTHON:
         parser.error("requires Python 3.15 or later")
+    if args.summarize is not None:
+        try:
+            payload = evidence.replay(args.summarize, score_pairs)
+            emit(json.dumps(payload, indent=2))
+            return int(bool(payload["failed_controls"]))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            sys.stderr.write(f"shootout replay: {error}\n")
+            return 1
     try:
         selected, skipped = selection(args.workloads, args.skip, listing=args.list)
     except ValueError as error:
