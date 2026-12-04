@@ -8,10 +8,8 @@ Other top-level source and budget keys are discarded.
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
 import urllib.parse
-import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -222,6 +220,8 @@ def verify_file(path: Path | str, item: Input) -> None:
 
 
 def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
+    import urllib.request
+
     try:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         response = urllib.request.urlopen(request, timeout=timeout)
@@ -258,13 +258,15 @@ def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0)
         return destination
     if destination.is_symlink():
         raise FetchError(f"{item.name}: refusing to replace symlink {destination}")
+    from http.client import HTTPException
+
     failures = []
     for url in item.urls:
         try:
             _download(item, url, destination, timeout)
         except FetchError as error:
             failures.append(str(error))
-        except (OSError, http.client.HTTPException) as error:
+        except (OSError, HTTPException) as error:
             failures.append(f"{item.name}: {url}: {error}")
         else:
             return destination
