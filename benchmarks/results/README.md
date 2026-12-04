@@ -49,6 +49,12 @@ exec chain were observed in an untimed control. No process-tree RSS, I/O
 or allocation measurements were collected; the fixture completes one check
 with no installation state.
 
+The separate [66a1e397 compatibility pilot](x0-ready-one-xsh66-vm/) repeats
+the same three-block Change with the new XSH pin and the buildlib lifecycle
+shim. Median wall times were 40.595 ms for Python, 12.051 ms for XSH and
+12.032 ms for mise. Paired raw ratios were 0.296× Python (0.278–0.297) and
+0.989× mise (0.986–1.028). It remains exploratory VM evidence.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and

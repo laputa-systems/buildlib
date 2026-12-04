@@ -54,7 +54,7 @@ def child_is_live(pid: int) -> bool:
 
 def compare_lifecycle(xsh: Path, directory: Path, env: dict[str, str]) -> None:
     root = xsh_product.ROOT
-    for event in (None, "timeout", signal.SIGINT, signal.SIGTERM):
+    for event in (None, "timeout", signal.SIGINT, signal.SIGTERM, "queued INT+TERM"):
         for tool in ("Python", "XSH"):
             marker = directory / "child"
             marker.unlink(missing_ok=True)
@@ -80,14 +80,23 @@ def compare_lifecycle(xsh: Path, directory: Path, env: dict[str, str]) -> None:
                     pid = int(marker.read_text())
                     if isinstance(event, signal.Signals):
                         process.send_signal(event)
+                    elif event == "queued INT+TERM":
+                        process.send_signal(signal.SIGSTOP)
+                        if not os.WIFSTOPPED(os.waitpid(process.pid, os.WUNTRACED)[1]):
+                            raise ValueError(f"{tool}: could not queue signals before dispatch")
+                        process.send_signal(signal.SIGINT)
+                        process.send_signal(signal.SIGTERM)
+                        process.send_signal(signal.SIGCONT)
                     output, errors = process.communicate(timeout=5)
-                    if isinstance(event, signal.Signals):
-                        expected = (-event, b"", b"buildlib: interrupted; stopping checks\n")
+                    if isinstance(event, signal.Signals) or event == "queued INT+TERM":
+                        status = -event if isinstance(event, signal.Signals) else -signal.SIGTERM
+                        expected = (status, b"", b"buildlib: interrupted; stopping checks\n")
                         actual = (process.returncode, output, errors)
                     else:
                         expected = (1, "timed out", b"") if event == "timeout" else (0, "passed", b"")
                         actual = (process.returncode, json.loads(output)["results"][0]["evidence"], errors)
-                    if actual != expected or child_is_live(pid):
+                    require_cleanup = event != "queued INT+TERM" or tool == "XSH"
+                    if actual != expected or (require_cleanup and child_is_live(pid)):
                         raise ValueError(f"{tool} {event}: lifecycle mismatch, expected {expected!r}, got {actual!r}")
                 finally:
                     if process.poll() is None:
@@ -126,7 +135,7 @@ def main() -> int:
             compare_pilot(xsh, Path(directory), env)
             compare_lifecycle(xsh, Path(directory), env)
         sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
-        sys.stdout.write("XSH lifecycle differential checks passed (4 cases)\n")
+        sys.stdout.write("XSH lifecycle differential checks passed (5 cases)\n")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.stderr.write(f"test-xsh: {error}\n")
         return 1
