@@ -10,7 +10,8 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
-from selection import XSH_SUPPORTED, xsh_lanes
+from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
+from xsh_product import INSTALL_ADAPTER, INSTALL_CLOSURE
 
 REQUIRED = ("provenance.json", "controls.jsonl.gz", "samples.jsonl.gz", "summary.json")
 MANIFEST = "SHA256SUMS"
@@ -132,13 +133,19 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     if xsh:
         identity = provenance["xsh"]
         application = identity["application"]
-        entry = str(Path(application["checkout"]) / "xsh/buildlib.xsh")
+        checkout = Path(application["checkout"])
+        install_rows = commands.keys() & INSTALLS.keys()
+        if install_rows and (
+            version != 4 or application.get("install_closure", {}).keys() != {path.as_posix() for path in INSTALL_CLOSURE}
+        ):
+            raise ValueError("missing raw XSH installation source closure")
         if provenance.get("comparison_kind") != "xsh-raw" or not commands:
             raise ValueError("raw XSH bundle has the wrong comparison kind or empty selection")
         for name, lanes in commands.items():
             if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
                 raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
-            if lanes["xsh"]["argv"][:3] != [identity["executable"], entry, "--"]:
+            entry = checkout / (INSTALL_ADAPTER if name in install_rows else "xsh/buildlib.xsh")
+            if lanes["xsh"]["argv"][:3] != [identity["executable"], str(entry), "--"]:
                 raise ValueError(f"wrong XSH source or executable: {name}")
     failed: set[str] = set()
     admitted = set()
@@ -154,15 +161,23 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             if version == 4 and not (isinstance(outcome, dict) and "launch" in outcome):
                 continue
             allowed = commands.keys() if version == 3 else {"ready-one", "xsh-source-admission"}
+            if install_rows:
+                allowed |= {"xsh-install-admission"}
             if (not isinstance(control, str) or control not in allowed or control in admitted
                     or row.get("status") != 0 or "process_failure" in row or "cleanup_failure" in row):
                 raise ValueError("invalid raw XSH admission control")
             expected_exec = [identity["executable"], "/bin/sh", provenance["probe"]["argv"][-2]]
-            if (not isinstance(outcome, dict) or outcome.get("forged_success") != "rejected"
-                    or outcome.get("launch") != {"sources": application["closure"], "exec": expected_exec}):
+            expected_sources = application["closure"]
+            if control == "xsh-install-admission":
+                expected_exec = [identity["executable"]]
+                expected_sources = application["install_closure"]
+            if (not isinstance(outcome, dict) or (control != "xsh-install-admission" and outcome.get("forged_success") != "rejected")
+                    or outcome.get("launch") != {"sources": expected_sources, "exec": expected_exec}):
                 raise ValueError("raw XSH admission disagrees with the recorded source or executable")
             admitted.add(control)
     required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version == 4 else commands.keys()
+    if xsh and install_rows:
+        required_admission |= {"xsh-install-admission"}
     if xsh and admitted != required_admission - failed:
         raise ValueError("missing raw XSH admission control")
     groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}

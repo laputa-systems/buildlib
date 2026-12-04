@@ -137,11 +137,19 @@ closure and exec chain, checks the expected probe marker, and rejects a
 forged exit-zero report. The version-4 summary compares raw elapsed wall
 time with no startup subtraction and records a shared XSH launch admission
 separately from workload controls. Older modes and bundles retain their
-original policies. `install`, `reconcile`, and `all` fail until their
-required tests exist. X1 runs ten readiness rows, with mise excluded from
+original policies. `reconcile` and `all` fail until their required tests
+exist. X1 runs ten readiness rows, with mise excluded from
 the two closure rows. Their caches are prepared by the Python reference
 outside measurement; the XSH readiness command only reads those caches.
 See the [parity register](xsh/readiness-parity.json) for coverage and exclusions.
+
+For X2, use `--workloads install` and `make test-xsh XSH_AREA=install` with the
+same runtime options. The adapter accepts only the supplied release URL and
+returns the fixture's bytes to the regular installer. The entire adapter
+invocation is timed, and source admission verifies its distinct closure.
+The untimed oracle checks each lane's payload and publication identity;
+the bare install's directory-only fast path is not readiness's executable
+validation, nor does it claim equivalence with mise for partial state.
 
 The [original pilot result](results/x0-ready-one-vm/) is exploratory KVM
 evidence, not a native qualification. See the [buildlib compatibility shim

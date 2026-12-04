@@ -8,11 +8,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
+import xsh_install
 import xsh_product
-from workloads import Project
+from shootout import install_oracle, publication_identity
+from workloads import Project, archive
 
 from buildlib import targets
 
@@ -252,6 +256,50 @@ def compare_parallel_interrupt(xsh: Path, directory: Path, env: dict[str, str]) 
                             pass
 
 
+def compare_install(xsh: Path, directory: Path) -> int:
+    root = xsh_product.ROOT
+    fixtures = [
+        archive(directory / "tiny.tar.xz", Path("/bin/true")),
+        archive(directory / "large.tar.xz", Path("/bin/true"), large=True),
+    ]
+    for index, fixture in enumerate(fixtures):
+        for lane in ("buildlib", "xsh"):
+            project = Project(directory / f"install-{index}-{lane}", lane, None, root, Path("/bin/true"))
+            if lane == "xsh":
+                command = xsh_install.command(xsh, root, project, fixture, fixture.path)
+            else:
+                command = project.install(fixture, fixture.path, cached=False)
+            result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
+                                    text=True, check=True, timeout=15)
+            program = Path(install_oracle(project, fixture, None, result.stdout, result.returncode))
+            identity = publication_identity(program, fixture)
+            command = ((str(xsh), str(root / "xsh/install.xsh"), "--", *command[5:]) if lane == "xsh"
+                       else project.install(fixture, directory / "absent.tar.xz", cached=True))
+            result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
+                                    text=True, check=True, timeout=15)
+            install_oracle(project, fixture, identity, result.stdout, result.returncode)
+
+    fixture = fixtures[0]
+    project = Project(directory / "escaped-tag", "xsh", None, root, Path("/bin/true"))
+    triple = targets.native_target().triple
+    tag = "release/sub +#é"
+    url = f"https://github.com/laputa-systems/rg/releases/download/{quote(tag)}/rg-{triple}.tar.xz"
+    command = xsh_install.command(xsh, root, project, fixture, fixture.path, url=url)
+    lock = json.loads(project.lock.read_text())
+    lock["tools"]["rg"]["tag"] = tag
+    project.lock.write_text(json.dumps(lock))
+    result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
+                            text=True, check=True, timeout=15)
+    install_oracle(project, fixture, None, result.stdout, result.returncode)
+    project.reset_install()
+    command = xsh_install.command(xsh, root, project, replace(fixture, size=fixture.size + 1), fixture.path)
+    result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
+                            text=True, timeout=15, check=False)
+    if result.returncode != 1 or "bytes, pinned" not in result.stderr or any(project.install_root.glob("rg/*")):
+        raise ValueError(f"XSH accepted a wrong-size asset or did not clean up: {result!r}")
+    return 6
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xsh", required=True, type=Path)
@@ -260,7 +308,7 @@ def main() -> int:
     parser.add_argument("--area", choices=("pilot", "readiness", "install", "reconcile", "all"), required=True)
     args = parser.parse_args()
     try:
-        if args.area not in ("pilot", "readiness"):
+        if args.area not in ("pilot", "readiness", "install"):
             raise ValueError(f"XSH area {args.area!r} includes required cases not implemented")
         xsh = args.xsh.resolve(strict=True)
         xsht = args.xsht.resolve(strict=True)
@@ -269,6 +317,8 @@ def main() -> int:
         root = xsh_product.ROOT
         env = {**os.environ, "PYTHONPATH": str(root / "src"), "XSH_BIN": str(xsh)}
         env.pop("XSH_MODULE_PATH", None)
+        if args.area == "install":
+            env["XSH_MODULE_PATH"] = str(root / "xsh")
         native_tests = ["readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration"]
         if args.area == "readiness":
             native_tests += [
@@ -277,7 +327,8 @@ def main() -> int:
                 "toml_order_test.xsh::test_order_for_headers_dotted_keys_and_inline_tables",
                 "toml_order_test.xsh::test_order_ignores_headers_inside_multiline_values",
             ]
-        commands = ([xsht, "check", "buildlib.xsh", *sorted({item.split("::")[0] for item in native_tests})],
+        install_files = ["install.xsh", "../benchmarks/xsh/local_install.xsh"] if args.area == "install" else []
+        commands = ([xsht, "check", "buildlib.xsh", *install_files, *sorted({item.split("::")[0] for item in native_tests})],
                     [xsht, "test", *(part for item in native_tests for part in ("--exact-id", f"./{item}"))])
         for command in commands:
             subprocess.run(command, cwd=root / "xsh", env=env, timeout=60, check=True)
@@ -292,6 +343,10 @@ def main() -> int:
                 sys.stdout.write(f"XSH readiness differential checks passed ({count} cases)\n")
                 compare_parallel_interrupt(xsh, Path(directory), env)
                 sys.stdout.write("XSH parallel interruption check passed (4 running checks)\n")
+            if args.area == "install":
+                count = compare_install(xsh, Path(directory))
+                count += compare_cached(xsh, Path(directory), env)
+                sys.stdout.write(f"XSH install and cache differential checks passed ({count} cases)\n")
         sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
         sys.stdout.write("XSH lifecycle differential checks passed (5 cases)\n")
     except (OSError, ValueError, subprocess.SubprocessError) as error:

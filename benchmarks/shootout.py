@@ -29,6 +29,7 @@ import lane_process
 import native_evidence
 import readiness_matrix
 import release_workloads
+import xsh_install
 import xsh_product
 from input_driver import FETCH_ROWS, LOCK_ROWS
 from lane_process import Observation
@@ -365,10 +366,12 @@ class Shootout:
         return {name: runs}
 
     def rejected_install(self, name: str, fixture: Fixture, incoming: Path, diagnostics: tuple[str, str]) -> None:
-        for lane in self.matched_lanes:
+        for lane in ("buildlib", "xsh", "mise") if self.xsh else self.matched_lanes:
             project = self.project(name, lane)
-            run = Run(project.install(fixture, incoming, cached=False), project)
+            run = Run(self.install_command(project, fixture, incoming, cached=False), project)
             diagnostic = diagnostics[int(project.is_mise)]
+            if lane == "xsh" and name == "unsafe-member":
+                diagnostic = "member"
 
             def validate(stderr: str, status: int, project: Project = project, diagnostic: str = diagnostic) -> str:
                 usable = [p for p in project.install_root.rglob("*") if p.is_file() and os.access(p, os.X_OK)]
@@ -379,6 +382,80 @@ class Shootout:
                 return diagnostic
 
             self.control(name, run, validate, stream="stderr")
+
+    def install_command(
+        self, project: Project, fixture: Fixture, incoming: Path, *, cached: bool,
+    ) -> tuple[str, ...]:
+        if project.lane == "xsh":
+            assert self.xsh is not None
+            return xsh_install.command(self.xsh.binary, self.xsh.source, project, fixture, incoming)
+        return project.install(fixture, incoming, cached=cached)
+
+    def xsh_install_admission(self, fixture: Fixture) -> None:
+        assert self.xsh is not None
+        label = "xsh-install-admission"
+        product = self.xsh
+        project = self.project(label, "xsh")
+        command = self.install_command(project, fixture, fixture.path, cached=False)
+        trace = self.workspace / "attribution" / f"{label}.strace"
+        sources = product.source_digests(product.source, xsh_product.INSTALL_CLOSURE)
+
+        def verify(stdout: str, status: int) -> dict[str, object]:
+            program = install_oracle(project, fixture, None, stdout, status)
+            return {"program": program, "launch": product.verify_trace(trace, project.root, None, sources=sources)}
+
+        self.control(label, Run(product.traced(trace, command), project), verify)
+
+    def xsh_install_variations(self, tiny: Fixture) -> None:
+        assert self.xsh is not None
+        for name, fixture in xsh_install.variations(self.workspace / "install-variations", self.probe).items():
+            accepts_directory = name == "wrong-executable-layout"
+            for lane in ("buildlib", "xsh"):
+                project = self.project(name, lane)
+                command = self.install_command(project, fixture, fixture.path, cached=False)
+
+                def validate(
+                    stdout: str, status: int, project: Project = project, fixture: Fixture = fixture,
+                    accepts_directory: bool = accepts_directory,
+                ) -> str:
+                    final = project.install_root / TOOL / fixture.digest
+                    directories = list(final.parent.glob("*"))
+                    program = final / TOOL
+                    if accepts_directory:
+                        if status != 0 or directories != [final] or program.exists() or Path(stdout.strip()) != final:
+                            raise ValueError("wrong bare layout did not preserve the unusable-directory behavior")
+                        return "install returns directory, but required executable is absent"
+                    if status <= 0 or directories or list(self.workspace.rglob("archive-escape")):
+                        raise ValueError(f"unsafe or conflicting archive published state: {status}, {directories}")
+                    return "rejected without staged or published install"
+
+                self.control(name, Run(command, project), validate)
+        label = "xsh-unknown-release-url"
+        project = self.project(label, "xsh")
+        command = xsh_install.command(self.xsh.binary, self.xsh.source, project, tiny, tiny.path, url="https://example.invalid/other")
+
+        def rejected(stderr: str, status: int) -> str:
+            if status != 1 or "unknown fixture URL" not in stderr or any(project.install_root.glob(f"{TOOL}/*")):
+                raise ValueError("fixture transport accepted an undeclared URL or left staged state")
+            return "undeclared URL rejected"
+
+        self.control(label, Run(command, project), rejected, stream="stderr")
+
+        label = "partial-bare-cache"
+        for lane in ("buildlib", "xsh"):
+            project = self.project(label, lane)
+            command = self.install_command(project, tiny, tiny.path.with_suffix(".absent"), cached=False)
+            directory = project.install_root / TOOL / tiny.digest
+            directory.mkdir(parents=True)
+            marker = directory / "prior-state"
+            marker.write_text("preserve")
+
+            def reused(stdout: str, status: int, directory: Path = directory, marker: Path = marker) -> str:
+                if status != 0 or Path(stdout.strip()) != directory or list(directory.iterdir()) != [marker] or marker.read_text() != "preserve":
+                    raise ValueError("bare fast path replaced the pre-existing directory or fetched")
+                return "partial directory preserved without fetch; not a cached executable"
+
+            self.control(label, Run(command, project), reused)
 
     def installation_runs(
         self, tiny: Fixture, large: Fixture | None, invalid: Fixture, selected: tuple[str, ...] | None = None,
@@ -393,6 +470,9 @@ class Shootout:
         self.rejected_install("truncated", tiny, truncated, ("bytes, pinned", "Checksum mismatch"))
         self.rejected_install("wrong-size", replace(tiny, size=tiny.size + 1), tiny.path, ("bytes, pinned", "Size mismatch"))
         self.rejected_install("unsafe-member", invalid, invalid.path, ("unsafe archive member", "failed to extract tar"))
+        if self.xsh is not None:
+            self.xsh_install_admission(tiny)
+            self.xsh_install_variations(tiny)
         matrix: dict[str, list[Run]] = {}
         for name, fixture, cached in (
             ("installed-cache-hit", tiny, True), ("local-fixture-install-tiny", tiny, False),
@@ -402,9 +482,9 @@ class Shootout:
                 continue
             assert fixture is not None
             runs = matrix[name] = []
-            for lane in self.matched_lanes:
+            for lane in xsh_lanes(name) if self.xsh else self.matched_lanes:
                 project = self.project(name, lane)
-                command = project.install(fixture, fixture.path, cached=False)
+                command = self.install_command(project, fixture, fixture.path, cached=False)
                 if not self.successful_install(name, Run(command, project), fixture):
                     continue
                 before = None
@@ -414,7 +494,7 @@ class Shootout:
                     unavailable = fixture.path.with_suffix(".unavailable")
                     fixture.path.rename(unavailable)
                     try:
-                        command = project.install(fixture, fixture.path, cached=True)
+                        command = self.install_command(project, fixture, fixture.path, cached=True)
                         if not self.successful_install(name, Run(command, project), fixture, reused=before):
                             continue
                     finally:
@@ -1061,7 +1141,9 @@ def run(
         **({"candidate": candidate_revision} if candidate_revision is not None else {}),
         **({"xsh": {"runtime": xsh.runtime, "executable": str(xsh.binary),
                     "application": {"commit": output("git", "rev-parse", "HEAD", cwd=xsh.source),
-                                    "checkout": str(xsh.source), "closure": xsh.sources},
+                                    "checkout": str(xsh.source), "closure": xsh.sources,
+                                    **({"install_closure": xsh.source_digests(xsh.source, xsh_product.INSTALL_CLOSURE)}
+                                       if installs else {})},
                     "support": describe(tuple(XSH_REGISTRY), xsh=True)},
             "invocation": [sys.executable, *sys.argv]} if xsh else {}),
         "comparison_kind": kind, "selection": describe(selected, xsh=xsh is not None), "skipped": skipped, "tier": args.tier,

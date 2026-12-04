@@ -4,13 +4,16 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: X1 readiness implemented; next X2 installation and X3 reconciliation.** The current
+**XSH spike: X2 bare installation implemented; next X3 reconciliation.** The current
 XSH pin is `66a1e397e4f66e2553d34e164376c492bc83e58e`. The
 [original single-check VM pilot](../benchmarks/results/x0-ready-one-vm/)
 remains frozen. The [buildlib lifecycle shim](../benchmarks/xsh/) handles
 same-group termination and true INT/TERM exit status without changing XSH
 contracts. The [X1 parity register](../benchmarks/xsh/readiness-parity.json)
 records the ordinary command subset and coverage limits.
+X2 adds the scoped bare tar.xz installer and the
+[three-row Change](../benchmarks/results/x2-install-change-vm/).
+X3 depends on the X1 graph, not X2's installer.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -246,6 +249,16 @@ waits for X4.
 
 ### X2: verified local installation and cache semantics
 
+The XSH installer supports flat, single-program bare tar.xz assets for
+`rg`, `fd`, `jaq`, and `ast-grep`. Other layouts, including paired kache
+assets, remain unsupported. The archive path accepts regular files and
+directories and refuses links and special members. It uses XSH's ordinary
+permission-bit handling; exact Python behavior for unusual directory modes
+and zero-mode members outside the fixtures is not established. The Python
+bare fast path returns a pre-existing directory even if its executable is
+missing; XSH preserves that behavior, and readiness separately rejects an
+unusable cache. The local adapter is not a live HTTPS qualification.
+
 Implement the supported bare-tool tar.xz path used by the existing `rg` fixture
 as a reusable lock-driven operation. Tool names, targets, pins, digests, source
 bytes and cache paths come from validated inputs and supported tool metadata;
@@ -370,8 +383,8 @@ Extend it with the explicit XSH mode and commands, not another harness.
 
 **Current disposition:** no optimization was attempted.
 
-1. **Behavior:** all ten readiness rows passed their semantic controls;
-   installation and reconciliation are not implemented yet.
+1. **Behavior:** all ten readiness rows and three scoped install rows passed
+   their semantic controls; reconciliation is not implemented yet.
    The unmodified runtime still leaves same-group descendants after leader
    exit and returns status 3 on interruption in the reproducer. The buildlib
    shim passes the pilot's differential lifecycle controls for normal exit,
@@ -388,12 +401,13 @@ Extend it with the explicit XSH mode and commands, not another harness.
    X1 measured all ten readiness rows in the
    [Change](../benchmarks/results/x1-readiness-change-vm/) and
    [Scenario](../benchmarks/results/x1-readiness-scenario-vm/) VM bundles.
-   Not measured: `installed-cache-hit`, `local-fixture-install-tiny`,
-   `local-fixture-install-1mib`, `reconcile-library-j1`, and
-   `reconcile-library-j4`.
+   X2 measured three install rows in the exploratory VM
+   [Change](../benchmarks/results/x2-install-change-vm/).
+   Not measured: `reconcile-library-j1` and `reconcile-library-j4`.
 3. **Migration:** keep the compatibility policy in buildlib. The prototype validates
-   ordinary imports and data-driven command execution, not an install/reconcile
-   API or a migration of operational tooling. No native target is qualified.
+   ordinary imports, data-driven command execution, and the scoped installer,
+   not a reconciliation API or a migration of operational tooling. No native
+   target is qualified.
 
 Once scoped behavior works, capture one untimed profile of the largest actionable
 cost in an ordinary factored program. Freeze the first correct XSH implementation
