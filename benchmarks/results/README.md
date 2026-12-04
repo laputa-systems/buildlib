@@ -36,3 +36,23 @@ Elapsed time is fresh-process wall time; recorded initial cache/output states
 do not control OS page-cache warmth. Release rows retain scoped driver peak
 RSS and archive size; there is no bundle-wide process-tree peak. Missing
 CPU, allocation, filesystem and I/O profiles are unavailable, not zero.
+
+## P3: archive imports on cached tool paths
+
+[Original rows](p3-archive-common-vm/) (30 retained blocks) and
+[expanded rows](p3-archive-expanded-vm/) (three-block pilots) compare the
+archive-import change with the runtime frozen as the R5 candidate
+(`5381e9a`). The original rows still miss 1.25×. All times below are net of
+paired Python startup; the paired delta and interval for the production
+change use raw buildlib runtimes.
+
+| Workload | R5 source net | Candidate net | Candidate/mise net | Paired raw delta |
+| --- | ---: | ---: | ---: | ---: |
+| `ready-installed` | 89.011 ms | 85.059 ms | 4.609× | −3.569 ms |
+| `installed-cache-hit` | 59.933 ms | 53.159 ms | 2.370× | −6.512 ms |
+
+The paired raw candidate/baseline 95% intervals exclude 1 for these two rows
+(0.934–0.998 and 0.894–0.925); the other original rows are inconclusive.
+Pre-change fresh-process import profiles attributed roughly 21 ms to
+`buildlib.tools` on installed readiness and 29 ms on a cache hit, including
+archive and scratch-directory modules that neither command uses.
