@@ -2,6 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
+import native_evidence
+import readiness_matrix
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
 from workloads import READINESS
@@ -39,6 +41,26 @@ REGISTRY = {
     for name, (scale, state, files) in INSTALLS.items()
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
+MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
+BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys()
+REGISTRY.update({
+    name: Workload(
+        "ready-closure" if closure else "ready-layered", "baseline/candidate" if closure else "matched",
+        f"{256 if closure else 48} configured checks, jobs={graph.jobs}", "warm prepared",
+        tuple(item for item in REQUIREMENTS if not closure or item != "pinned mise"),
+        {"configured_checks": 256 if closure else 48, "selected_checks": 48}, 1500,
+        f"make shootout SHOOTOUT_ARGS='--workloads {name} …'",
+    )
+    for closure, rows in ((False, readiness_matrix.LAYERED), (True, readiness_matrix.CLOSURE))
+    for name, graph in rows.items()
+})
+REGISTRY.update({
+    name: Workload("native-evidence", "baseline/candidate", f"{size} per native check, jobs={jobs}", "warm prepared",
+                   tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+                   {"checks": 17, "native_checks": 8, "bytes_per_native_check": native_evidence.SIZES[size]}, 1000,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, (size, jobs) in native_evidence.ROWS.items()
+})
 REGISTRY.update({
     name: Workload("prepare-repeat", "baseline/candidate", f"standard, four passes ({shape})", state,
                    tuple(item for item in REQUIREMENTS if item != "pinned mise"),

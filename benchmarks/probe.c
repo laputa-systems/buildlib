@@ -51,6 +51,15 @@ int main(int argc, char **argv) {
         return 0;
     if (argc == 3 && strcmp(argv[1], "--stuck-grandchild") == 0)
         return stuck_grandchild(argv[2]);
+    if (argc == 2 && strcmp(argv[1], "--hold-stdout") == 0) {
+        pid_t child = fork();
+        if (child < 0)
+            return 8;
+        if (child == 0)
+            for (;;)
+                pause();
+        return 0;
+    }
     if (argc < 4)
         return 2;
     char cwd[4096];
@@ -58,6 +67,10 @@ int main(int argc, char **argv) {
     if (!mark || strcmp(mark, "project") || !getcwd(cwd, sizeof(cwd)) ||
         strcmp(cwd, argv[2]))
         return 3;
+    if (strcmp(argv[3], "verify") == 0)
+        return 0;
+    if (strcmp(argv[3], "state") == 0 && access("ready-state", F_OK))
+        return 1;
     for (int i = 4; i < argc; i++)
         if (access(argv[i], F_OK))
             return 4;
@@ -80,6 +93,18 @@ int main(int argc, char **argv) {
         return 7;
     executable[length] = '\0';
 #endif
+    if (strcmp(argv[3], "interval") == 0) {
+        struct timespec start, finish, pause = {0, 10000000};
+        if (clock_gettime(CLOCK_MONOTONIC, &start) || nanosleep(&pause, NULL) ||
+            clock_gettime(CLOCK_MONOTONIC, &finish))
+            return 8;
+        int fd = open(argv[1], O_CREAT | O_EXCL | O_WRONLY, 0600);
+        if (fd < 0 || dprintf(fd, "%s\n%lld %lld\n", executable,
+                             start.tv_sec * 1000000000LL + start.tv_nsec,
+                             finish.tv_sec * 1000000000LL + finish.tv_nsec) < 0 || close(fd))
+            return 8;
+        return 0;
+    }
     int fd = open(argv[1], O_CREAT | O_EXCL | O_WRONLY, 0600);
     if (fd < 0 || dprintf(fd, "%s\n", executable) < 0 || close(fd))
         return 7;
