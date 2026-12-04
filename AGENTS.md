@@ -37,6 +37,8 @@ Public API and the tests that guard it:
 
 Consumers: cmake-build, node-build, ffmpeg-build, chromium-build, pi-build, and python-build pin a released wheel. A change to the public API reaches them only through a new release, so their tests are the consumer check before that release.
 
-Performance workload: none. Build scripts call these helpers once per input or asset.
+Immediate performance work: follow the [offline mise campaign](docs/roadmap.md).
+Keep its matched-workload contract, offline guard, and fresh-process measurements
+when implementing the shootout or optimizing buildlib.
 
 Mutation gate usage and accepted survivors: [mutation dispositions](docs/mutation-dispositions.md).
