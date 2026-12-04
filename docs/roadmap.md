@@ -13,7 +13,8 @@ aarch64-apple-darwin. `make test-xsh XSH_AREA=all` passes every scoped area.
 The final 15-row [Scenario](../benchmarks/results/x4-scenario-macos/) measures
 one integrated tree (`b2a87af`) with 30 retained blocks and replays exactly.
 Earlier VM bundles stay as exploratory history. Nothing in this campaign
-remains to resume; further XSH work needs a new plan (see [Later](#later)).
+remains to resume. The owner-approved next step is TOML declaration-order
+adoption (XSH-217), first under [Later](#later).
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -656,6 +657,24 @@ authorization to restart the closed campaign.
 
 ## Later
 
+- **Next, owner-approved (2026-12-04): adopt XSH TOML declaration order.**
+  First land XSH-217 (`toml.declared_keys`) in laputa-systems/xsh. Then:
+  bump `xsh/runtime.lock` to that commit; replace `toml_order.table_keys` in
+  `xsh/check_config.xsh` with `toml.declared_keys(source, ["checks"])`;
+  delete `xsh/toml_order.xsh` and its native tests, moving the hard-case test
+  to XSH-217's coverage. The bump also brings XSH's reworked temporary-root
+  `close()` (92a94d40a, breaking). Recheck `xsh/tool_install.xsh` and keep its
+  XSH-215 workaround until that ticket is fixed. Acceptance:
+  `make test-xsh XSH_AREA=all` and the 15-row macOS Scenario as a newly named
+  bundle with the new pin. Compare paired ratios with
+  `x4-scenario-macos`, which stays frozen. Prepare this host as X4 did, all
+  under `.work/`: build the pin with the `build` command in the runtime
+  manifest (`--locked --release`, nightly-2026-11-09) and write
+  `.work/xsh-runtime.json` with target `aarch64-apple-darwin`; create the Python
+  reference worktree at `497ea44`; download
+  `mise-v2026.12.2-macos-arm64` from the jdx/mise release and check it against
+  `MISE_DIGESTS` in `benchmarks/shootout.py`. Use python-build CPython 3.15.1.
+  The exact Scenario command is in `x4-scenario-macos/provenance.json`.
 - XSH prerequisite from X4: a callback completion primitive (XSH-216) so
   `check_graph.reconcile` can dispatch as slots free (the `rolling` journey
   is the acceptance test). Then plan a widened port of the remaining library
