@@ -71,11 +71,11 @@ survivors = [
 ]
 
 [qualified.locks]
-source_sha256 = "f871dfa352695085377d492431dfbbb222d1785f1171de489dc9547b86ba3dcf"
+source_sha256 = "47807cbd7a0378595a1642d8172ef51d4022556bd062f32c3a7e5fcced6de749"
 survivors = [
   "buildlib.locks.x__read_object__mutmut_7=0f863deb9aa8b55b47e67616c7bf713412ff96b2518293cb515d921a0e205561",
-  "buildlib.locks.x__download__mutmut_7=a4c65d3cdfc13fd7890abcfa05c4899548c8ab648c1182fed006c312499fcea7",
-  "buildlib.locks.x__download__mutmut_8=2db88ce616cba309d51fd1e533003724205ba926742d6d6a3519a1d7b4829426",
+  "buildlib.locks.x__download__mutmut_7=429d892e89ab970bd9440aeeede277ea209f2ee0c9f8054909a042814932b3c4",
+  "buildlib.locks.x__download__mutmut_8=324c7fce1bf3122c6581de6b6dff1abb9a5183527ff9ae281b06684f589d0b22",
 ]
 
 [qualified.release]

@@ -7,7 +7,6 @@ Other top-level source and budget keys are discarded.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import urllib.parse
 from collections.abc import Mapping
@@ -220,6 +219,7 @@ def verify_file(path: Path | str, item: Input) -> None:
 
 
 def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
+    import hashlib
     import urllib.request
 
     try:

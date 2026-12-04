@@ -525,6 +525,45 @@ def test_install_cache_hit_makes_no_network_request(github: FakeGitHub, tmp_path
     assert github.requests == []
 
 
+def application_imports(trace: str) -> set[str]:
+    imported: set[str] = set()
+    mutmut_depth: int | None = None
+    for line in reversed(trace.splitlines()):
+        if not line.startswith("import time:") or "|" not in line:
+            continue
+        timing, _, field = line.split("|", 2)
+        module = field.lstrip()
+        depth = len(field) - len(module)
+        instrumented = module == "mutmut" or module.startswith("mutmut.")
+        if timing.removeprefix("import time:").strip() == "cached":
+            if mutmut_depth is None and not instrumented:
+                imported.add(module)
+            continue
+        if mutmut_depth is not None and depth <= mutmut_depth:
+            mutmut_depth = None
+        if instrumented:
+            if mutmut_depth is None:
+                mutmut_depth = depth
+        elif mutmut_depth is None:
+            imported.add(module)
+    return imported
+
+
+def test_application_imports_exclude_only_instrumentation_dependencies() -> None:
+    trace = (
+        "import time:       10 |         10 |       tempfile\n"
+        "import time: cached    | cached     | importlib.metadata\n"
+        "import time:       20 |         30 |     mutmut.configuration\n"
+        "import time:       30 |         60 |   mutmut\n"
+        "import time: cached    | cached     |   tempfile\n"
+        "import time:       40 |        100 | buildlib.tools\n"
+        "import time:       10 |         10 |     hashlib\n"
+        "import time:       20 |         30 |   mutmut.state\n"
+        "import time:       30 |         60 | buildlib.hashing\n"
+    )
+    assert application_imports(trace) == {"tempfile", "buildlib.tools", "buildlib.hashing"}
+
+
 def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp_path: Path) -> None:
     triple = targets.native_target().triple
     archive = flat_archive("rg", triple)
@@ -545,13 +584,14 @@ def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp
     outputs = []
     for args in (("check", "test", "--json"), ("tools", "install", "rg", "--lock", str(lock))):
         result = subprocess.run(
-            [sys.executable, "-X", "importtime", "-m", "buildlib", *args],
+            [sys.executable, "-X", "importtime=2", "-m", "buildlib", *args],
             cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10,
         )
         assert result.returncode == 0, result.stdout + result.stderr
-        imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
+        imported = application_imports(result.stderr)
         assert not imported.intersection({"urllib.request", "http.client", "ssl"})
         assert not imported.intersection({"tarfile", "tempfile"})
+        assert "hashlib" not in imported
         outputs.append(result.stdout)
     report, install = outputs
     assert json.loads(report)["results"][0]["state"] == "passed"

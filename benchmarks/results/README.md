@@ -75,3 +75,22 @@ single-check import profile, `concurrent.futures` accounted for about 8 ms,
 mostly importing logging; a validated single-check closure does not need the
 worker pool. The measured source (`50b6f4b`) and the restacked source
 (`21cf627`) have identical production and harness files.
+
+## P3: hashing imports on cached tool paths
+
+The [original rows](p3-hash-common-vm/) compare deferred hashing imports with
+the single-check slice. Cached single-pin installs and readiness do not hash
+payloads; downloads, verification, and cache keys still use SHA-256.
+
+| Workload | Before net | After net | Candidate/mise net | Candidate/mise raw | Paired raw delta |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ready-installed` | 67.288 ms | 55.775 ms | 3.376× | 4.171× | −10.192 ms |
+| `installed-cache-hit` | 54.445 ms | 45.220 ms | 1.989× | 2.540× | −9.366 ms |
+
+The paired raw candidate/baseline 95% intervals are 0.840–0.889 and
+0.811–0.890. The other original rows are inconclusive, and all nine
+still miss 1.25×.
+
+The [expanded pilot](p3-hash-expanded-vm/) covers 34 selected buildlib-only
+rows against the frozen R5 runtime. Its three-block comparisons are
+exploratory, not speedup or regression verdicts.
