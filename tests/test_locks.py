@@ -417,3 +417,34 @@ def test_all_bad_redirects_preserve_destination(origin: Origin, tmp_path: Path) 
     assert origin.requests == ["/bad", "/also-bad"]
     assert destination.read_bytes() == b"old"
     assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_a_retired_alpine_apk_falls_back_to_the_artifact_mirror_by_digest(
+    origin: Origin, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(locks, "APK_MIRROR", origin.base + "/mirror/")
+    origin.files[f"/mirror/sha256-{DIGEST}.apk"] = PAYLOAD
+    retired = locks.Input(
+        name="musl",
+        version="1.2.6-r0",
+        sha256=DIGEST,
+        urls=("https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r0.apk",),
+        size=len(PAYLOAD),
+    )
+    monkeypatch.setattr(locks, "_download", _only_from(origin.base, locks._download))
+    destination = tmp_path / "musl.apk"
+    assert locks.fetch_input(retired, destination) == destination
+    assert destination.read_bytes() == PAYLOAD
+    tarball = item(origin, "/missing")
+    with pytest.raises(locks.FetchError) as raised:
+        locks.fetch_input(tarball, tmp_path / "tarball")
+    assert "mirror" not in str(raised.value)
+
+
+def _only_from(base: str, download: Any) -> Any:
+    def guarded(item: locks.Input, url: str, destination: Path, timeout: float) -> None:
+        if not url.startswith(base):
+            raise locks.FetchError(f"{item.name}: {url}: offline")
+        download(item, url, destination, timeout)
+
+    return guarded
