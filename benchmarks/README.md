@@ -133,6 +133,15 @@ reduced payloads with the same states and topology.
 
 ### Matched readiness diagnostics
 
+`--workloads ready-layered,ready-closure,native-evidence` selects the expanded
+readiness rows. Use `--mise PATH` for the two 48-node matched graphs (jobs 1
+and 4). Their headline score uses raw elapsed time, with Python startup reported
+separately. The closure and native evidence rows require `--baseline-source`
+and `--source` and do not compare with mise. The closure selects 48 out of 256
+checks and uses a locked tool ahead of an inherited PATH decoy. Native rows
+exercise 1 KiB and 48 KiB records. Controls record observed child concurrency,
+exact prerequisite and failure propagation, and rejected native outputs.
+
 Use a completed run's `provenance.json` to replay the same `argv`, `cwd`, and
 `environment` from `commands`. Keep the recorded source checkout and prepared
 workspace available. Run these diagnostics on warm prepared lanes separately

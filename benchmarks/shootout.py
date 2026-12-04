@@ -22,10 +22,12 @@ from typing import Literal, NotRequired, TypedDict
 import guard
 import host_gate
 import lane_process
+import native_evidence
+import readiness_matrix
 from lane_process import Observation
 from prepare_fixtures import create_fixtures
 from prepare_repeat import ROWS, SWITCH, Preparation
-from selection import DEFAULT_WORKLOADS, INSTALLS, describe, selection
+from selection import BUILD_LIB_ONLY, INSTALLS, MATCHED, describe, selection
 from workloads import (
     GRAPH_CONTROLS,
     HERE,
@@ -375,6 +377,91 @@ def preparation_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: 
     return matrix
 
 
+def extended_readiness_runs(shootout: Shootout, selected: tuple[str, ...], fixture: Fixture | None) -> dict[str, list[Run]]:
+    matrix: dict[str, list[Run]] = {}
+    for name in selected:
+        graph = readiness_matrix.LAYERED.get(name) or readiness_matrix.CLOSURE.get(name)
+        if graph is None:
+            continue
+        closure = name in readiness_matrix.CLOSURE
+        matrix[name] = []
+        for lane in ("buildlib", "candidate") if closure else shootout.matched_lanes:
+            project = shootout.project(name, lane)
+            program = project.probe
+            if closure:
+                assert fixture is not None
+                if not shootout.successful_install(name, Run(project.install(fixture, fixture.path, cached=False), project), fixture):
+                    continue
+                program = project.installed_program(fixture)
+                decoy = project.state / TOOL
+                decoy.write_text("#!/bin/sh\nexit 1\n")
+                decoy.chmod(0o755)
+                project.env.update(PATH=f"{decoy.parent}:{project.env['PATH']}", SHOOTOUT_MARK="inherited",
+                                   SHOOTOUT_INHERITED="inherited")
+            control = readiness_matrix.configure(project, graph, closure=closure, control=True, intervals=True)
+            oracle = partial(readiness_matrix.validate, project, graph)
+            if not shootout.control(name, Run(control, project), partial(oracle, program=program, intervals=True)):
+                continue
+            for marker in project.root.glob("mark-*"):
+                marker.unlink()
+            command = readiness_matrix.configure(project, graph, closure=closure)
+            matrix[name].append(Run(command, project, oracle=oracle, expected=graph.expected()))
+    if matrix:
+        extended_graph_controls(shootout, any(name in readiness_matrix.LAYERED for name in matrix))
+    return matrix
+
+
+def extended_graph_controls(shootout: Shootout, matched: bool) -> None:
+    lanes = shootout.matched_lanes if matched else ("buildlib", "candidate")
+    controls = GRAPH_CONTROLS | {"failed-root": Graph(readiness_matrix.NODES, failed="root-0")}
+    for label, graph in controls.items():
+        name = f"layered-{label}"
+        for lane in lanes:
+            if lane == "mise" and graph.resource:
+                continue
+            project = shootout.project(name, lane)
+            command = readiness_matrix.configure(project, graph, control=True)
+            shootout.control(name, Run(command, project), partial(readiness_matrix.validate, project, graph, program=project.probe))
+    for lane in lanes:
+        project = shootout.project("changed-readiness-state", lane)
+        graph = Graph({"state": ()})
+        state = project.root / "ready-state"
+        state.touch()
+        command = readiness_matrix.configure(project, graph, stateful=True)
+        run = Run(command, project)
+        shootout.control("changed-readiness-state-before", run, partial(readiness_matrix.validate, project, graph, program=project.probe))
+        (project.root / "mark-state").unlink(missing_ok=True)
+        state.unlink()
+        shootout.control("changed-readiness-state-after", run, partial(readiness_matrix.validate, project, replace(graph, failed="state")))
+        if not project.is_mise:
+            duplicate = Run((sys.executable, "-c", "from buildlib import dag; "
+                             "task = dag.Task('same', (), lambda: dag.Probe(True), lambda: None, lambda: dag.Probe(True)); "
+                             "dag.Graph([task, task])"), project)
+            shootout.control("duplicate-task-name", duplicate, duplicate_task_error, stream="stderr")
+
+
+def duplicate_task_error(stderr: str, status: int) -> str:
+    expected = "buildlib.dag.GraphError: duplicate task name"
+    if status != 1 or not stderr.rstrip().endswith(expected):
+        raise ValueError(f"wrong duplicate task rejection: {status}, {stderr}")
+    return expected
+
+
+def native_runs(shootout: Shootout, selected: tuple[str, ...]) -> dict[str, list[Run]]:
+    rows = {name: native_evidence.ROWS[name] for name in selected if name in native_evidence.ROWS}
+    matrix: dict[str, list[Run]] = {name: [] for name in rows}
+    for name, (size, jobs) in (*rows.items(), *((f"native-evidence-reject-{bad}", ("1k", 4)) for bad in native_evidence.NEGATIVES)):
+        bad = name.removeprefix("native-evidence-reject-") if name not in matrix else ""
+        for lane in ("buildlib", "candidate"):
+            project = shootout.project(name, lane)
+            command, expected = native_evidence.configure(project, size, jobs, bad)
+            oracle = partial(native_evidence.validate, project, expected, jobs, bad=bad)
+            run = Run(command, project, oracle=oracle, expected={"jobs": jobs, "bytes_per_native_check": native_evidence.SIZES[size]})
+            if shootout.control(name, run, oracle) and not bad:
+                matrix[name].append(run)
+    return matrix
+
+
 class Unscored(TypedDict):
     target: str
     failure: NotRequired[str]
@@ -406,14 +493,15 @@ def lane_stats(data: list[int]) -> dict[str, float]:
             "mad_ms": statistics.median(abs(value - median) for value in ordered) / 1e6}
 
 
-def comparison(pairs: list[dict[str, int]], buildlib_lane: str = "buildlib") -> Comparison:
+def comparison(pairs: list[dict[str, int]], buildlib_lane: str = "buildlib", *, raw_headline: bool = False) -> Comparison:
     net = [p[buildlib_lane] - p.get(STARTUP_LANE, 0) for p in pairs]
-    ratios = [elapsed / p["mise"] for elapsed, p in zip(net, pairs, strict=True)]
+    elapsed_times = [p[buildlib_lane] for p in pairs] if raw_headline else net
+    ratios = [elapsed / p["mise"] for elapsed, p in zip(elapsed_times, pairs, strict=True)]
     lo, hi = ratio_ci95(ratios)
     result: Comparison = {
         "median_paired_buildlib_over_mise": statistics.median(ratios),
         "ratio_ci95": (lo, hi),
-        "median_paired_added_ms": statistics.median(elapsed - p["mise"] for elapsed, p in zip(net, pairs, strict=True)) / 1e6,
+        "median_paired_added_ms": statistics.median(elapsed - p["mise"] for elapsed, p in zip(elapsed_times, pairs, strict=True)) / 1e6,
         "lanes": {name: lane_stats([p[name] for p in pairs]) for name in pairs[0]},
         "target": "demonstrated" if hi <= 1.25 else "missed" if lo > 1.25 else "inconclusive",
     }
@@ -445,7 +533,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
         if workload in shootout.incomplete or failed_shared_controls or shootout.unsafe:
             summary[workload] = {"target": "incomplete"}
             continue
-        buildlib_only = workload in ROWS
+        buildlib_only = workload in BUILD_LIB_ONLY
         expected = ("buildlib", "candidate") if buildlib_only else (
             shootout.readiness_lanes if workload in READINESS else shootout.matched_lanes
         )
@@ -491,9 +579,10 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
                                      "candidate_over_baseline_ci95": ratio_ci95(ratios),
                                      "lanes": {lane: lane_stats([pair[lane] for pair in pairs]) for lane in expected}}
             else:
-                stats = comparison(pairs)
+                raw_headline = workload in readiness_matrix.LAYERED
+                stats = comparison(pairs, raw_headline=raw_headline)
                 if shootout.candidate is not None:
-                    stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0])
+                    stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0], raw_headline=raw_headline)
             if samples < 30 or warmups < 3:
                 stats["target"] = "exploratory"
                 if "candidate_vs_mise" in stats:
@@ -549,8 +638,9 @@ def run(
     args: argparse.Namespace, isolation: dict[str, object], selected: tuple[str, ...], skipped: dict[str, str],
 ) -> int:
     lane_process.adopt_orphans()
-    matched = any(name in DEFAULT_WORKLOADS for name in selected)
+    matched = any(name in MATCHED for name in selected)
     prep = any(name in ROWS for name in selected)
+    closure = any(name in readiness_matrix.CLOSURE for name in selected)
     mise = args.mise.resolve(strict=True) if matched else None
     pin = None
     if mise is not None:
@@ -558,8 +648,8 @@ def run(
         if not os.access(mise, os.X_OK):
             raise ValueError(f"mise is not executable: {mise}")
     source, candidate, kind = comparison_sources(args)
-    if prep and candidate is None:
-        raise ValueError("prepare-repeat needs --baseline-source and --source")
+    if any(name in BUILD_LIB_ONLY for name in selected) and candidate is None:
+        raise ValueError("buildlib-only workloads need --baseline-source and --source")
     baseline_revision = revision(source, "src/buildlib/*.py")
     candidate_revision = revision(candidate, "src/buildlib/*.py") if candidate is not None else None
     if candidate_revision is not None and baseline_revision["sha256"] == candidate_revision["sha256"]:
@@ -584,7 +674,7 @@ def run(
     compiler_env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace.parent / "tmp")}
     subprocess.run(compile_argv, env=compiler_env, check=True)
     installs = any(name in INSTALLS for name in selected)
-    tiny = archive(workspace / "tiny.tar.xz", probe) if installs or "ready-installed" in selected else None
+    tiny = archive(workspace / "tiny.tar.xz", probe) if installs or closure or "ready-installed" in selected else None
     large = archive(workspace / "1mib.tar.xz", probe, large=True) if "local-fixture-install-1mib" in selected else None
     invalid = archive(workspace / "invalid.tar.xz", probe, invalid=True) if installs else None
     shootout = Shootout(workspace, mise, source, probe, candidate)
@@ -597,6 +687,9 @@ def run(
         matrix.update(shootout.installation_runs(tiny, large, invalid, selected))
     if prep:
         matrix.update(preparation_runs(shootout, selected, reduced=args.tier == "edit"))
+    matrix.update(extended_readiness_runs(shootout, selected, tiny))
+    if any(name in native_evidence.ROWS for name in selected):
+        matrix.update(native_runs(shootout, selected))
     if pin is not None:
         pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
@@ -616,7 +709,9 @@ def run(
         "probe": {"argv": compile_argv, "compiler": output(cc, "--version").splitlines()[0], "sha256": sha256(probe)},
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid) if f is not None],
         "readiness": {name: asdict(READINESS[name]) for name in selected if name in READINESS},
-        "scoring": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+        "scoring": {"ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+                    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+                    "buildlib_only": "raw candidate divided by raw buildlib"},
         "commands": {name: command_specs(runs) for name, runs in matrix.items()},
         "imported_buildlib": {str(path): imports for path, imports in shootout.imports.items()},
     }
@@ -651,6 +746,7 @@ def run(
     })
     for name, row in summary.items():
         result = row["target"]
+        ci = "raw CI" if name in readiness_matrix.LAYERED else "normalized CI"
         if "median_paired_candidate_over_baseline" in row:
             result += (f": baseline {row['lanes']['buildlib']['median_ms']:.3f} ms, candidate "
                        f"{row['lanes']['candidate']['median_ms']:.3f} ms; paired candidate/baseline "
@@ -659,14 +755,14 @@ def run(
             b, m = (row["lanes"][lane]["median_ms"] for lane in LANES[:2])
             net = row["normalized_buildlib_ms"]["median_ms"]
             result += (f": median buildlib {b:.3f} ms raw / {net:.3f} ms net, mise {m:.3f} ms; "
-                       f"raw ratio {row['raw_median_paired_buildlib_over_mise']:.3f}, normalized CI {row['ratio_ci95']}")
+                       f"raw ratio {row['raw_median_paired_buildlib_over_mise']:.3f}, {ci} {row['ratio_ci95']}")
         emit(f"{name}: {result}")
         if "candidate_vs_mise" in row:
             stats = row["candidate_vs_mise"]
             candidate_ms = stats["lanes"]["candidate"]["median_ms"]
             net = stats["normalized_buildlib_ms"]["median_ms"]
             emit(f"{name} candidate: {stats['target']}: median {candidate_ms:.3f} ms raw / {net:.3f} ms net; "
-                 f"raw ratio {stats['raw_median_paired_buildlib_over_mise']:.3f}, normalized CI {stats['ratio_ci95']}")
+                 f"raw ratio {stats['raw_median_paired_buildlib_over_mise']:.3f}, {ci} {stats['ratio_ci95']}")
     if shootout.incomplete:
         emit(f"Incomplete: {', '.join(sorted(shootout.incomplete))}; see controls.jsonl and samples.jsonl")
     return int(bool(shootout.incomplete))
@@ -716,7 +812,7 @@ def main() -> int:
         return 0
     if not args.python_provenance or not args.host_details:
         parser.error("selected workloads require --python-provenance and --host-details")
-    if not args.mise and any(name in DEFAULT_WORKLOADS for name in selected):
+    if not args.mise and any(name in MATCHED for name in selected):
         parser.error("selected matched workloads require --mise")
     encoded = os.environ.pop("SHOOTOUT_GUARD", "")
     try:
