@@ -24,6 +24,11 @@ These are reported observations, not new measurements
 or native Alpine qualification. Its raw `.work/` run is not durable evidence yet.
 The expanded rows have no baseline and cannot be called passing.
 
+The first P3 import experiment predates R0. On the same VM, deferring project
+and tool imports reduced the single-check median from 113.66 to 67.36 ms
+(mise: 13.14 ms); installed-tool readiness showed no clear change. The
+nine-row comparison does not qualify the expanded campaign.
+
 R0–R5 make the benchmark requirements of BLIB-6, BLIB-7, BLIB-8, and BLIB-9
 **immediate campaign work**. Their [backlog records](../TODO.md) remain open until
 their evidence exists; planning is not completion. Other backlog work stays
