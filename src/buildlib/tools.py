@@ -12,14 +12,13 @@ import json
 import os
 import posixpath
 import re
-import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
 
-from . import _atomic, hashing, locks, release, targets
+from . import hashing, locks, targets
 
 LOCK_SCHEMA = 1
 USER_AGENT = locks.USER_AGENT
@@ -81,6 +80,8 @@ class ToolSpec:
             return self._bare_asset_name(target)
         if self.layout == "mold":
             return f"{self.product}-{version}-{target.machine}-linux-musl.tar.gz"
+        from . import release
+
         return release.archive_name(self.product, version, target.triple)
 
     def match_asset(self, name: str, triple: str) -> str | None:
@@ -398,6 +399,8 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
 
 def write_lock(path: Path | str, entry: ToolEntry) -> ToolsLock:
     """Add or replace `entry` in the lock file at `path` and return the reloaded lock."""
+    from . import _atomic
+
     path = Path(path)
     tools_map: dict[str, Any] = {}
     if path.exists():
@@ -564,6 +567,8 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
         raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
     if not _inside(root.resolve(), program_dir.resolve()):
+        import shlex
+
         raise ToolError(
             f"{tool}: locked program directory {program_dir} escapes {root}; "
             f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
@@ -572,6 +577,8 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     for name in spec_for(tool).programs:
         program = program_dir / name
         if not program.is_file() or not os.access(program, os.X_OK) or not _inside(root.resolve(), program.resolve()):
+            import shlex
+
             raise ToolError(
                 f"{tool}: locked executable {program} is missing or not executable; "
                 f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "

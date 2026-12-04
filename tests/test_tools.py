@@ -593,6 +593,7 @@ def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp
         assert not imported.intersection({"tarfile", "tempfile"})
         assert "hashlib" not in imported
         assert "urllib.parse" not in imported
+        assert not imported.intersection({"buildlib._atomic", "buildlib.release", "shlex"})
         outputs.append(result.stdout)
     report, install = outputs
     assert json.loads(report)["results"][0]["state"] == "passed"
