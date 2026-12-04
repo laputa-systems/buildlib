@@ -120,7 +120,7 @@ a reference inside an experiment.
 | --- | --- |
 | Python behavior/reference checkout | `497ea4481d365510de1bd2afb0a09fa47d203877`, prepared Python 3.15+ with recorded distribution, build, executable and digest. This checkout needs a new same-host measurement. |
 | Historical optimized Python evidence | `ce510d256e69c5914a9967dcb080e93397cf2dc4`, Round 5 VM evidence in the closed campaign below. It is a retained observation, not the new host's baseline. |
-| XSH runtime | `66a1e397e4f66e2553d34e164376c492bc83e58e` (current `xsh/runtime.lock`), locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. The frozen [original pilot](../benchmarks/results/x0-ready-one-vm/provenance.json) used `14151381cf51f5c079c1214fe483edfc914cd052`. |
+| XSH runtime | `66a1e397e4f66e2553d34e164376c492bc83e58e` (current `xsh/runtime.lock`), locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. See the [refreshed provenance](../benchmarks/results/x0-ready-one-xsh66-vm/provenance.json). The frozen [original pilot](../benchmarks/results/x0-ready-one-vm/provenance.json) used `14151381cf51f5c079c1214fe483edfc914cd052`. |
 | Mise | v2026.12.2, source `0fcd81954543cce79e4777fda01ad3d32872efcf`; use the verified official host-matched release artifact and keep it pinned within the experiment. |
 | Harness, application and fixtures | Record separate harness revision, XSH application source closure/digest, Python reference revision, fixture/config digests, selector, jobs, seeds and generated-state manifests. |
 
@@ -374,12 +374,16 @@ Extend it with the explicit XSH mode and commands, not another harness.
    The unmodified runtime still leaves same-group descendants after leader
    exit and returns status 3 on interruption in the reproducer. The buildlib
    shim passes the pilot's differential lifecycle controls for normal exit,
-   timeout, SIGINT and SIGTERM. A second-signal control, graph, installed
-   lookup, and scaling admission remain at X1; X2 and X3 have not started.
+   timeout, SIGINT, SIGTERM, and INT/TERM queued together. A signal arriving
+   during cleanup, graph, installed lookup, and scaling controls remain at
+   X1; X2 and X3 have not started.
 2. **Performance:** the original VM pilot's XSH median was 9.381 ms, versus Python
    39.981 ms and mise 11.981 ms (raw, fresh processes). The paired ratios were
    0.231× and 0.769× respectively. Against both references the qualification
    is inconclusive: three retained blocks on a VM are not a Scenario pass.
+   The [refreshed VM pilot](../benchmarks/results/x0-ready-one-xsh66-vm/)
+   with the new pin and shim gave paired ratios of 0.296× Python and
+   0.989× mise, also exploratory.
    Not measured: `ready-chain-16`, `ready-independent-16-j1`,
    `ready-independent-16-j4`, `ready-diamond`, `ready-installed`,
    `ready-layered-j1`, `ready-layered-j4`, `ready-closure-j1`,

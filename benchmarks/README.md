@@ -108,9 +108,9 @@ The experimental X0 mode runs only the single-command `ready-one` pilot.
 `xsht` before running, and use Linux `strace` for untimed admission. The
 runtime manifest is a JSON object with `source` (the pinned commit),
 `build`, `target`, `linkage`, `patch` (null when unpatched), and a
-`sha256` object with `xsh` and `xsht` binary digests. The [original
-pilot provenance](results/x0-ready-one-vm/provenance.json) describes its
-historical pin; use matching products for the current pin. Build and tool
+`sha256` object with `xsh` and `xsht` binary digests. The [refreshed
+pilot provenance](results/x0-ready-one-xsh66-vm/provenance.json) describes
+the build and product identities for the current pin. Build and tool
 acquisition are outside the measured interval.
 
 ```sh

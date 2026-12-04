@@ -1,0 +1,1883 @@
+{
+  "buildlib": {
+    "commit": "497ea4481d365510de1bd2afb0a09fa47d203877",
+    "dirty": "",
+    "sha256": "3b088eb92bb96e474e2bafacb119357dd2b1402d16a2ab0021cb1bf4e3e8e2c4"
+  },
+  "harness": {
+    "commit": "efdf22873ffe352501dd6a9be5dddb1586d81242",
+    "dirty": "",
+    "sha256": "017f22b48059b9735f4900026c8011435d449b84258987863a9723a3ed00a94e"
+  },
+  "fixture_generator": {
+    "probe_c_sha256": "bf66efe6ba42844a96f13406365b60522c5fd0ae549ef3668872ce4b981347e0",
+    "seed": 3728198
+  },
+  "summary_version": 3,
+  "xsh": {
+    "runtime": {
+      "source": "66a1e397e4f66e2553d34e164376c492bc83e58e",
+      "build": "nightly-2026-11-09 cargo build --locked --release -p xsh --bin xsh --features xsh/net,xsh/ssh,xsh/tools -p xsht --features xsht/native-tests; cargo build --locked --release -p xsht --features xsht/native-tests",
+      "target": "x86_64-unknown-linux-gnu",
+      "linkage": "dynamically linked glibc 2.35",
+      "patch": null,
+      "sha256": {
+        "xsh": "84718a6e1551d08d48e485e6c6392a388ee6f2b2bb4f9b13555b02ca93f19592",
+        "xsht": "778f9eb38cbcebe4a7728fab5f00ead1a9810790e994cf310aae6e20adb4af56"
+      }
+    },
+    "executable": "/home/ubuntu/repos/xsh/target/release/xsh",
+    "application": {
+      "commit": "efdf22873ffe352501dd6a9be5dddb1586d81242",
+      "checkout": "/home/ubuntu/repos/buildlib",
+      "closure": {
+        "xsh/buildlib.xsh": "7670125634311057cf9b9cfbbe60dfd9fcc8e6053ae0eca982d1abc026ceb832",
+        "xsh/readiness.xsh": "73b7496aff00961985ff80f4f3824d9851f17b9a8d738589a49b2b33a402c0ab",
+        "xsh/lifecycle.xsh": "e16348dbf0f1be8cd8fdf69ad2a23f487005f65998e0457cef25905fb6abbddc"
+      }
+    },
+    "support": {
+      "ready-one": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "1 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 1,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "supported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-chain-16": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-chain-16 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-independent-16-j1": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-independent-16-j4": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "16 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 16,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-diamond": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "4 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 4,
+          "installed_tools": 0
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-diamond \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-installed": {
+        "area": "readiness",
+        "lanes": "matched + direct argv",
+        "scale": "1 checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 1,
+          "installed_tools": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "installed-cache-hit": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "tiny",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads installed-cache-hit \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "local-fixture-install-tiny": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "tiny",
+        "state": "empty application install",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 1
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-tiny \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "local-fixture-install-1mib": {
+        "area": "install",
+        "lanes": "matched",
+        "scale": "1 MiB",
+        "state": "empty application install",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "tools": 1,
+          "payload_files": 5
+        },
+        "estimated_block_ms": 500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-1mib \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "lock-scale-32": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "32 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 32,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "lock-scale-512": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "512 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 512,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-512 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "lock-scale-2048": {
+        "area": "lock-scale",
+        "lanes": "baseline/candidate",
+        "scale": "2048 entries",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "entries": 2048,
+          "lookups": 64
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads lock-scale-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-cold": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-warm": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-missing": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "missing",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-missing \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-corrupt": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "corrupt",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-corrupt \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-changed": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "changed",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-changed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "fetch-state-fallback": {
+        "area": "fetch-state",
+        "lanes": "baseline/candidate",
+        "scale": "24 objects, 5.5 MiB",
+        "state": "fallback",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "objects": 24,
+          "payload_bytes": 5767168
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads fetch-state-fallback \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-cold": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-warm": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-partial": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-changed": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "changed",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-changed \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-readiness": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "five tools",
+        "state": "readiness",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 5,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-readiness \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "install-layouts-kache": {
+        "area": "install-layouts",
+        "lanes": "baseline/candidate",
+        "scale": "two assets",
+        "state": "kache",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 2,
+          "files_per_asset": 128,
+          "bytes_per_asset": 524288
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads install-layouts-kache \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "mise native backend does not provide the same tool cache validation and kache merge contract",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "binary-tree": {
+        "area": "binary-tree",
+        "lanes": "baseline/candidate",
+        "scale": "15 MiB binary distribution tree",
+        "state": "read-only",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "elf": 128,
+          "macho": 128,
+          "nonbinary_files": 768,
+          "links": 32,
+          "payload_mib": 15
+        },
+        "estimated_block_ms": 2000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads binary-tree \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-neutral-32": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "32 files, neutral, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 32,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-neutral-2048": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "2048 files, neutral, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 2048,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-neutral-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-bundle-32": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "32 files, bundle, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 32,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-32 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-tree-bundle-2048": {
+        "area": "release-tree",
+        "lanes": "baseline/candidate",
+        "scale": "2048 files, bundle, 16 MiB",
+        "state": "fresh output",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "files": 2048,
+          "directories": 128,
+          "links": 64,
+          "payload_mib": 16
+        },
+        "estimated_block_ms": 8000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-tree-bundle-2048 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "release-assembly": {
+        "area": "release-assembly",
+        "lanes": "baseline/candidate",
+        "scale": "ten archive/manifest pairs",
+        "state": "fresh staging",
+        "requirements": [
+          "Python 3.15+",
+          "OS network guard"
+        ],
+        "work": {
+          "assets": 20,
+          "payload_bytes_per_archive": 262144
+        },
+        "estimated_block_ms": 2000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads release-assembly \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "ready-layered-j1": {
+        "area": "ready-layered",
+        "lanes": "matched",
+        "scale": "48 configured checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 48,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-layered-j4": {
+        "area": "ready-layered",
+        "lanes": "matched",
+        "scale": "48 configured checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "pinned mise",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 48,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-layered-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": null,
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "supported",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh",
+          "mise"
+        ]
+      },
+      "ready-closure-j1": {
+        "area": "ready-closure",
+        "lanes": "baseline/candidate",
+        "scale": "256 configured checks, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 256,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "ready-closure-j4": {
+        "area": "ready-closure",
+        "lanes": "baseline/candidate",
+        "scale": "256 configured checks, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "configured_checks": 256,
+          "selected_checks": 48
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads ready-closure-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-1k-j1": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "1k per native check, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 1024
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-1k-j4": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "1k per native check, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 1024
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-1k-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-48k-j1": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "48k per native check, jobs=1",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 49152
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "native-evidence-48k-j4": {
+        "area": "native-evidence",
+        "lanes": "baseline/candidate",
+        "scale": "48k per native check, jobs=4",
+        "state": "warm prepared",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "checks": 17,
+          "native_checks": 8,
+          "bytes_per_native_check": 49152
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads native-evidence-48k-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-cold": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-warm": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-sources-only": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "sources-only",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-sources-only \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-partial": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-changed-source": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "changed-source",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-source \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-loop-changed-tool": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (loop)",
+        "state": "changed-tool",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-loop-changed-tool \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-cold": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "cold",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-cold \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-warm": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "warm",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-warm \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-sources-only": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "sources-only",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-sources-only \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-partial": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "partial",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-partial \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-changed-source": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "changed-source",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-source \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "prepare-repeat-session-changed-tool": {
+        "area": "prepare-repeat",
+        "lanes": "baseline/candidate",
+        "scale": "standard, four passes (session)",
+        "state": "changed-tool",
+        "requirements": [
+          "Python 3.15+",
+          "native C compiler",
+          "OS network guard"
+        ],
+        "work": {
+          "passes": 4,
+          "inputs_per_pass": 20,
+          "tools_per_pass": 5
+        },
+        "estimated_block_ms": 1000,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads prepare-repeat-session-changed-tool \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "supported",
+          "mise": "no equivalent matched workload",
+          "xsh": "outside the scoped port"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "reconcile-library-j1": {
+        "area": "reconcile-library",
+        "lanes": "buildlib/xsh",
+        "scale": "two consumer invocations, jobs=1",
+        "state": "reset then repeat",
+        "requirements": [
+          "Python 3.15+",
+          "pinned XSH",
+          "OS network guard"
+        ],
+        "work": {
+          "invocations": 2,
+          "jobs": 1
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j1 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "reference driver not implemented",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      },
+      "reconcile-library-j4": {
+        "area": "reconcile-library",
+        "lanes": "buildlib/xsh",
+        "scale": "two consumer invocations, jobs=4",
+        "state": "reset then repeat",
+        "requirements": [
+          "Python 3.15+",
+          "pinned XSH",
+          "OS network guard"
+        ],
+        "work": {
+          "invocations": 2,
+          "jobs": 4
+        },
+        "estimated_block_ms": 1500,
+        "command": "make shootout SHOOTOUT_ARGS='--workloads reconcile-library-j4 \u2026'",
+        "output": "samples.jsonl",
+        "required": true,
+        "mise_exclusion": "no equivalent matched workload in the campaign",
+        "contenders": {
+          "buildlib": "reference driver not implemented",
+          "mise": "no equivalent matched workload",
+          "xsh": "not yet ported"
+        },
+        "required_lanes": [
+          "buildlib",
+          "xsh"
+        ]
+      }
+    }
+  },
+  "invocation": [
+    "/home/ubuntu/repos/buildlib/.venv/bin/python",
+    "benchmarks/shootout.py",
+    "--source",
+    "/home/ubuntu/repos/buildlib/.work/python-reference",
+    "--xsh",
+    "/home/ubuntu/repos/xsh/target/release/xsh",
+    "--xsh-source",
+    "/home/ubuntu/repos/buildlib",
+    "--xsh-provenance",
+    "/home/ubuntu/repos/buildlib/.work/xsh-runtime-66.json",
+    "--mise",
+    "/home/ubuntu/repos/buildlib/.work/mise",
+    "--python-provenance",
+    "uv-cpython-3.15.2-gnu",
+    "--host-details",
+    "managed-KVM-Ubuntu-22.04-x86_64-gnu",
+    "--workloads",
+    "ready-one",
+    "--tier",
+    "change",
+    "--samples",
+    "3",
+    "--warmups",
+    "3"
+  ],
+  "comparison_kind": "xsh-raw",
+  "selection": {
+    "ready-one": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null,
+      "contenders": {
+        "buildlib": "supported",
+        "mise": "supported",
+        "xsh": "supported"
+      },
+      "required_lanes": [
+        "buildlib",
+        "xsh",
+        "mise"
+      ]
+    }
+  },
+  "skipped": {},
+  "tier": "change",
+  "free_space": {
+    "available_bytes": 115346096128,
+    "required_bytes": 8388608
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/mise",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.2 (main, Oct 26 2026, 14:06:56) [Clang 23.1.3 ]",
+    "build": [
+      "main",
+      "Oct 26 2026 14:06:56"
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.venv/bin/python",
+    "sha256": "3dc83f9d5dca58d83bab77bef85e70cd77c0072c45ecdb11e4786c12295b7aed",
+    "provenance": "uv-cpython-3.15.2-gnu"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "libc": [
+      "glibc",
+      "2.35"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 4\ncore id\t\t: 0\ncpu cores\t: 4\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 4,
+    "details": "managed-KVM-Ubuntu-22.04-x86_64-gnu"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 59829,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:59829",
+    "child_namespace": "net:[4026532263]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network is unreachable"
+  },
+  "seed": 3728198,
+  "samples": 3,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/probe",
+      "/home/ubuntu/repos/buildlib/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [],
+  "readiness": {
+    "ready-one": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    }
+  },
+  "scoring": {
+    "xsh": "paired raw elapsed, no startup subtraction"
+  },
+  "commands": {
+    "ready-one": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.venv/bin/python",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/python-reference/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib/buildlib.toml": "2b952209edaf2b0360eee3b48fc28a317b88a5a082a41fedc9915a67ddd44938"
+        }
+      },
+      "xsh": {
+        "argv": [
+          "/home/ubuntu/repos/xsh/target/release/xsh",
+          "/home/ubuntu/repos/buildlib/xsh/buildlib.xsh",
+          "--",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/xsh/buildlib.toml": "2b952209edaf2b0360eee3b48fc28a317b88a5a082a41fedc9915a67ddd44938"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/mise",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise:/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise/mise.toml": "3bccb8fb424d471a2880ad31444ec6d6cdc88609db16103b543378e9503fac7e",
+          "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/shootout-nmmfly38/ready-one/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/python-reference/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.50146484375,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.50146484375,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "status": "valid"
+  }
+}
