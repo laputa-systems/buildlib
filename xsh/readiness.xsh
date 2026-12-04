@@ -1,5 +1,7 @@
 ##! Readiness for the single-command pilot.
 
+use lifecycle
+
 type Profile = {checks: List[Str]}
 type Job = {command: List[Str], needs: List[Str], timeout: Int}
 type Project = {jobs: Int, env: Map[Str]}
@@ -11,7 +13,7 @@ type Report = {profile: Str, operation: Str, observed_at: Str, target: Target, r
 error PilotError = Unsupported
 
 ## Run one configured command and return its readiness report.
-export proc check(profile: Str, cwd: Path) -> Result[Report, Error] {
+export proc check(profile: Str, cwd: Path, capture_interrupts: Bool = false) -> Result[Report, Error] {
   let input = toml.read(fp"{cwd}/buildlib.toml")?
   let raw = input.require(Map[Any])?
   let config = input.require(Config)?
@@ -41,12 +43,7 @@ export proc check(profile: Str, cwd: Path) -> Result[Report, Error] {
   }
   let started = time.monotonic()?
   let evidence = env (config.project.env) {
-    let command = process.command_argv(check.command[0], check.command, cwd: cwd, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", timeout: time.seconds(check.timeout))
-    match process.run(command) {
-      Ok(status) => if status.exited_with(0) { "passed" } else { "failed" }
-      Err(is Timeout) => "timed out"
-      Err(_) => "unavailable"
-    }
+    lifecycle.run_check(check.command, cwd, check.timeout, capture_interrupts)?
   }?
   let ready = evidence == "passed"
   let elapsed = (time.monotonic()? - started + 500000) / 1000000

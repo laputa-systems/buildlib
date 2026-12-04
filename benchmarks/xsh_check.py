@@ -3,9 +3,11 @@
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import xsh_product
@@ -44,6 +46,59 @@ def compare_pilot(xsh: Path, directory: Path, env: dict[str, str]) -> None:
         project.check_leftovers()
 
 
+def child_is_live(pid: int) -> bool:
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True,
+                           text=True, timeout=5, check=False).stdout.strip()
+    return bool(state and not state.startswith("Z"))
+
+
+def compare_lifecycle(xsh: Path, directory: Path, env: dict[str, str]) -> None:
+    root = xsh_product.ROOT
+    for event in (None, "timeout", signal.SIGINT, signal.SIGTERM):
+        for tool in ("Python", "XSH"):
+            marker = directory / "child"
+            marker.unlink(missing_ok=True)
+            shell = 'sleep 20 & printf "%s\\n" "$!" > "$1"; ' + ("exit 0" if event is None else "wait")
+            argv = ["/bin/sh", "-c", shell, "lifecycle", str(marker)]
+            timeout = 1 if event == "timeout" else 10
+            (directory / "buildlib.toml").write_text(
+                '[project]\njobs = 1\n[project.env]\n[profiles.lifecycle]\nchecks = ["child"]\n'
+                f"[checks.child]\ncommand = {json.dumps(argv)}\nneeds = []\ntimeout = {timeout}\n"
+            )
+            args = ["check", "lifecycle", "--json"]
+            command = ([sys.executable, "-m", "buildlib", *args] if tool == "Python" else
+                       [str(xsh), str(root / xsh_product.ENTRY), "--", *args])
+            with subprocess.Popen(command, cwd=directory, env=env, start_new_session=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+                pid = None
+                try:
+                    deadline = time.monotonic() + 5
+                    while not (marker.exists() and marker.stat().st_size):
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise ValueError(f"{tool} {event}: check did not start")
+                        time.sleep(0.005)
+                    pid = int(marker.read_text())
+                    if isinstance(event, signal.Signals):
+                        process.send_signal(event)
+                    output, errors = process.communicate(timeout=5)
+                    if isinstance(event, signal.Signals):
+                        expected = (-event, b"", b"buildlib: interrupted; stopping checks\n")
+                        actual = (process.returncode, output, errors)
+                    else:
+                        expected = (1, "timed out", b"") if event == "timeout" else (0, "passed", b"")
+                        actual = (process.returncode, json.loads(output)["results"][0]["evidence"], errors)
+                    if actual != expected or child_is_live(pid):
+                        raise ValueError(f"{tool} {event}: lifecycle mismatch, expected {expected!r}, got {actual!r}")
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                    if pid is not None and child_is_live(pid):
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xsh", required=True, type=Path)
@@ -69,7 +124,9 @@ def main() -> int:
         temporary.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="xsh-check-", dir=temporary) as directory:
             compare_pilot(xsh, Path(directory), env)
+            compare_lifecycle(xsh, Path(directory), env)
         sys.stdout.write("XSH pilot differential checks passed (2 cases)\n")
+        sys.stdout.write("XSH lifecycle differential checks passed (4 cases)\n")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         sys.stderr.write(f"test-xsh: {error}\n")
         return 1

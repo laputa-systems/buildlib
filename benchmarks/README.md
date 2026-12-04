@@ -108,10 +108,10 @@ The experimental X0 mode runs only the single-command `ready-one` pilot.
 `xsht` before running, and use Linux `strace` for untimed admission. The
 runtime manifest is a JSON object with `source` (the pinned commit),
 `build`, `target`, `linkage`, `patch` (null when unpatched), and a
-`sha256` object with `xsh` and `xsht` binary digests. See the [retained
-provenance](results/x0-ready-one-vm/provenance.json) for the exact local
-build, command and product identities. Build and tool acquisition are outside
-the measured interval.
+`sha256` object with `xsh` and `xsht` binary digests. The [original
+pilot provenance](results/x0-ready-one-vm/provenance.json) describes its
+historical pin; use matching products for the current pin. Build and tool
+acquisition are outside the measured interval.
 
 ```sh
 mkdir -p .work/tmp
@@ -138,9 +138,9 @@ time with no startup subtraction. Older modes and bundles retain their
 original policies. `readiness`, `install`, `reconcile` and `all` are
 reserved test areas that fail until their required tests exist.
 
-The [pilot result](results/x0-ready-one-vm/) is exploratory KVM evidence,
-not a native qualification. See the [X1 lifecycle reproducer](xsh/) before
-resuming the scaled readiness port.
+The [original pilot result](results/x0-ready-one-vm/) is exploratory KVM
+evidence, not a native qualification. See the [buildlib compatibility shim
+and unwrapped XSH reproducer](xsh/) before resuming scaled readiness.
 
 ## Retain and replay results
 
