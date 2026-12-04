@@ -1,0 +1,2660 @@
+{
+  "buildlib": {
+    "commit": "340c7fee2f3290d4996715d97d94bf7f478fb291",
+    "dirty": "",
+    "sha256": "00cd5e943a9d836209d89aa7666707058f9d1ba20929c7d408a6cdd36b38bd90"
+  },
+  "harness": {
+    "commit": "d86dd3b453b39d74c8875392f6cc6b35638578f1",
+    "dirty": "",
+    "sha256": "c58f24d0b7ab0127c05262f580623365073e76cd5648b92a97ae02d780e81b8a"
+  },
+  "fixture_generator": {
+    "probe_c_sha256": "bf66efe6ba42844a96f13406365b60522c5fd0ae549ef3668872ce4b981347e0",
+    "seed": 3728198
+  },
+  "summary_version": 2,
+  "candidate": {
+    "commit": "d86dd3b453b39d74c8875392f6cc6b35638578f1",
+    "dirty": "",
+    "sha256": "b62fedf35a76fddf010d17a54ee376e46a630f1b91ad2df5f673b7eef882bc34"
+  },
+  "comparison_kind": "paired",
+  "selection": {
+    "ready-one": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-one \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-chain-16": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-chain-16 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-independent-16-j1": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=1",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j1 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-independent-16-j4": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "16 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 16,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-independent-16-j4 \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-diamond": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "4 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 4,
+        "installed_tools": 0
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-diamond \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "ready-installed": {
+      "area": "readiness",
+      "lanes": "matched + direct argv",
+      "scale": "1 checks, jobs=4",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "checks": 1,
+        "installed_tools": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads ready-installed \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "installed-cache-hit": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "tiny",
+      "state": "warm prepared",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads installed-cache-hit \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "local-fixture-install-tiny": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "tiny",
+      "state": "empty application install",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 1
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-tiny \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    },
+    "local-fixture-install-1mib": {
+      "area": "install",
+      "lanes": "matched",
+      "scale": "1 MiB",
+      "state": "empty application install",
+      "requirements": [
+        "Python 3.15+",
+        "pinned mise",
+        "native C compiler",
+        "OS network guard"
+      ],
+      "work": {
+        "tools": 1,
+        "payload_files": 5
+      },
+      "estimated_block_ms": 500,
+      "command": "make shootout SHOOTOUT_ARGS='--workloads local-fixture-install-1mib \u2026'",
+      "output": "samples.jsonl",
+      "required": true,
+      "mise_exclusion": null
+    }
+  },
+  "skipped": {},
+  "tier": "scenario",
+  "free_space": {
+    "available_bytes": 110061850624,
+    "required_bytes": 33554432
+  },
+  "mise": {
+    "version": "v2026.12.2",
+    "source": "0fcd81954543cce79e4777fda01ad3d32872efcf",
+    "asset": "mise-v2026.12.2-linux-x64-musl",
+    "sha256": "7eda4e5dbf03d08c435a2dc1bc95c70a2f1e03575584bf3e6faa92afcfdf0fd4",
+    "executable": "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+    "banner": "2026.12.2 linux-x64 (2026-12-03)"
+  },
+  "python": {
+    "version": "3.15.1 (main) [Clang 23.1.5 ] [python-build x86_64-unknown-linux-musl: OpenSSL-free TLS+hashing (RTLS/rustls-graviola), mimalloc static, ThinLTO; src fdb098969e50; https://github.com/laputa-systems/python-build]",
+    "build": [
+      "main",
+      ""
+    ],
+    "executable": "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+    "sha256": "73c65e32f9e09e9d749eef30ca708b48ebc8d19ff50db89735894f3c48e1ffa4",
+    "provenance": "python-build-3.15.1-release"
+  },
+  "host": {
+    "platform": "Linux-6.8.0-1060-aws-x86_64-with-musl1",
+    "machine": "x86_64",
+    "libc": [
+      "musl",
+      "1"
+    ],
+    "cpu": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 94\nmodel name\t: Intel(R) Xeon(R) Processor\nstepping\t: 3\nmicrocode\t: 0x1\ncpu MHz\t\t: 2400.000\ncache size\t: 327680 KB\nphysical id\t: 0\nsiblings\t: 8\ncore id\t\t: 0\ncpu cores\t: 8\napicid\t\t: 0\ninitial apicid\t: 0\nfpu\t\t: yes\nfpu_exception\t: yes\ncpuid level\t: 32\nwp\t\t: yes\nflags\t\t: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx rdtscp lm constant_tsc rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap xsaveopt xsavec xgetbv1 xsaves arat vnmi\nvmx flags\t: vnmi preemption_timer posted_intr invvpid ept_x_only ept_ad ept_1gb flexpriority apicv tsc_offset vtpr mtf vapic ept vpid unrestricted_guest vapic_reg vid shadow_vmcs pml tsc_scaling\nbugs\t\t: cpu_meltdown spectre_v1 spectre_v2 spec_store_bypass l1tf mds swapgs itlb_multihit srbds mmio_stale_data retbleed gds bhi ibpb_no_ret its\nbogomips\t: 4800.00\nclflush size\t: 64\ncache_alignment\t: 64\naddress sizes\t: 46 bits physical, 57 bits virtual\npower management:",
+    "logical_cpus": 8,
+    "details": "Ubuntu-x86_64-KVM-private-musl-loader"
+  },
+  "network_guard": {
+    "command": [
+      "/usr/bin/unshare",
+      "--user",
+      "--map-root-user",
+      "--net",
+      "--"
+    ],
+    "host_namespace": "net:[4026531840]",
+    "port": 52723,
+    "host_canary_connected": true,
+    "host_canary": "127.0.0.1:52723",
+    "child_namespace": "net:[4026532364]",
+    "interfaces": [
+      "lo"
+    ],
+    "connect_errno": 101,
+    "connect_error": "[Errno 101] Network unreachable"
+  },
+  "seed": 3728198,
+  "samples": 30,
+  "warmups": 3,
+  "controls_only": false,
+  "probe": {
+    "argv": [
+      "/usr/bin/cc",
+      "-std=c11",
+      "-O2",
+      "-o",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/probe",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/benchmarks/probe.c"
+    ],
+    "compiler": "cc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "sha256": "ffa2edcd2ec5e829b0e5528d880dc4ecd414e2efbcbd6080ba947b187e6bedf1"
+  },
+  "fixtures": [
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/tiny.tar.xz",
+      "size": 3580,
+      "sha256": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+    },
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/1mib.tar.xz",
+      "size": 1054900,
+      "sha256": "35060c24f8b3fea797bbc886d0cd9ffbd3b65313ed069e6edcaee7af2f21da1a"
+    },
+    {
+      "path": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/invalid.tar.xz",
+      "size": 3632,
+      "sha256": "86f7edb0bbdd22e30dc2bb8d8b18f0d87d466986a0163a43f620354df33e35af"
+    }
+  ],
+  "readiness": {
+    "ready-one": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-chain-16": {
+      "nodes": {
+        "n00": [],
+        "n01": [
+          "n00"
+        ],
+        "n02": [
+          "n01"
+        ],
+        "n03": [
+          "n02"
+        ],
+        "n04": [
+          "n03"
+        ],
+        "n05": [
+          "n04"
+        ],
+        "n06": [
+          "n05"
+        ],
+        "n07": [
+          "n06"
+        ],
+        "n08": [
+          "n07"
+        ],
+        "n09": [
+          "n08"
+        ],
+        "n10": [
+          "n09"
+        ],
+        "n11": [
+          "n10"
+        ],
+        "n12": [
+          "n11"
+        ],
+        "n13": [
+          "n12"
+        ],
+        "n14": [
+          "n13"
+        ],
+        "n15": [
+          "n14"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j1": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 1,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-independent-16-j4": {
+      "nodes": {
+        "n00": [],
+        "n01": [],
+        "n02": [],
+        "n03": [],
+        "n04": [],
+        "n05": [],
+        "n06": [],
+        "n07": [],
+        "n08": [],
+        "n09": [],
+        "n10": [],
+        "n11": [],
+        "n12": [],
+        "n13": [],
+        "n14": [],
+        "n15": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-diamond": {
+      "nodes": {
+        "root": [],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "join": [
+          "left",
+          "right"
+        ]
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    },
+    "ready-installed": {
+      "nodes": {
+        "one": []
+      },
+      "jobs": 4,
+      "failed": "",
+      "invalid": false,
+      "resource": false
+    }
+  },
+  "scoring": {
+    "ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
+    "original_matched": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+    "buildlib_only": "raw candidate divided by raw buildlib"
+  },
+  "commands": {
+    "ready-one": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib/buildlib.toml": "c319db1a2f97b7585eec8f07d00ada788b637d8d8f2a14e50026deb5d2eb9802"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise/mise.toml": "92d848c7c2fd94fca539fab1bd92d0a03ce72f76fa012b56878c36d987c713c6",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct/buildlib.toml": "d73ad432b015abbcf7f2ab736074f9e29cec9a87047760c1c54a8a31f25f2a90"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate/buildlib.toml": "c319db1a2f97b7585eec8f07d00ada788b637d8d8f2a14e50026deb5d2eb9802"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct/buildlib.toml": "d73ad432b015abbcf7f2ab736074f9e29cec9a87047760c1c54a8a31f25f2a90"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib/buildlib.toml": "c319db1a2f97b7585eec8f07d00ada788b637d8d8f2a14e50026deb5d2eb9802"
+        }
+      }
+    },
+    "ready-chain-16": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib/buildlib.toml": "1986b2dab563146869f2cfd95dbc42d3118467eccff8a75557db4a041f5134d1"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise/mise.toml": "5957f52c23edd3ec8946d77e365944273712d4504d248fe40c64b13bbb483717",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct/buildlib.toml": "c61f23e9e79adffd583b7e812d178f5c9fccf433a64f61975f04cba2a4414259"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate/buildlib.toml": "1986b2dab563146869f2cfd95dbc42d3118467eccff8a75557db4a041f5134d1"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct/buildlib.toml": "c61f23e9e79adffd583b7e812d178f5c9fccf433a64f61975f04cba2a4414259"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib/buildlib.toml": "1986b2dab563146869f2cfd95dbc42d3118467eccff8a75557db4a041f5134d1"
+        }
+      }
+    },
+    "ready-independent-16-j1": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib/buildlib.toml": "5851c6cdf769bfee2c09b1bb423cbf5ad917ded607a28cdfdb1d9db5f35f7d96"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise/mise.toml": "68e3e15e2324f79475460516423f2dde5b08d279340c6f846422bbf78c1f566f",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct/buildlib.toml": "33b3fc7027ebc19fc1b0ec82091cf6251a80e102cebeeca6bbf2749babb14ef4"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate/buildlib.toml": "5851c6cdf769bfee2c09b1bb423cbf5ad917ded607a28cdfdb1d9db5f35f7d96"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct/buildlib.toml": "33b3fc7027ebc19fc1b0ec82091cf6251a80e102cebeeca6bbf2749babb14ef4"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib/buildlib.toml": "5851c6cdf769bfee2c09b1bb423cbf5ad917ded607a28cdfdb1d9db5f35f7d96"
+        }
+      }
+    },
+    "ready-independent-16-j4": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib/buildlib.toml": "df10212e45ef7b34483f3373adb901f7fc92eacef4a9617423a65b3f07993143"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise/mise.toml": "f333a87be221f87f1c53bac95a6c818cfbf2a99a9f97992907be50cb9347c847",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct/buildlib.toml": "e78d4425575b98f657df0a41c953ff09895eea0bc6763a59a8fce939a046b1f9"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate/buildlib.toml": "df10212e45ef7b34483f3373adb901f7fc92eacef4a9617423a65b3f07993143"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "n00": "passed",
+            "n01": "passed",
+            "n02": "passed",
+            "n03": "passed",
+            "n04": "passed",
+            "n05": "passed",
+            "n06": "passed",
+            "n07": "passed",
+            "n08": "passed",
+            "n09": "passed",
+            "n10": "passed",
+            "n11": "passed",
+            "n12": "passed",
+            "n13": "passed",
+            "n14": "passed",
+            "n15": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct/buildlib.toml": "e78d4425575b98f657df0a41c953ff09895eea0bc6763a59a8fce939a046b1f9"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib/buildlib.toml": "df10212e45ef7b34483f3373adb901f7fc92eacef4a9617423a65b3f07993143"
+        }
+      }
+    },
+    "ready-diamond": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib/buildlib.toml": "48cd5ad8d711d525666a0a5525c5054ecc87d2ae7f624d0d73ee3eb637c64ee3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise/mise.toml": "eddfd76e480dcedd385dff8017accad6fc7d3be66522b964cf999359bdedfbb9",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct/buildlib.toml": "f36ef55aa18ee3504e940c8d4b0d041f6be2e1b43f9aa44859605a911c6f410c"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate/buildlib.toml": "48cd5ad8d711d525666a0a5525c5054ecc87d2ae7f624d0d73ee3eb637c64ee3"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "root": "passed",
+            "left": "passed",
+            "right": "passed",
+            "join": "passed"
+          },
+          "fixture": null
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct/buildlib.toml": "f36ef55aa18ee3504e940c8d4b0d041f6be2e1b43f9aa44859605a911c6f410c"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib/buildlib.toml": "48cd5ad8d711d525666a0a5525c5054ecc87d2ae7f624d0d73ee3eb637c64ee3"
+        }
+      }
+    },
+    "ready-installed": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "doctor",
+          "project",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise/mise.toml": "4714e2461fd02b6e2b779003e032885929cd936a0533ef0b87d60ddba0988dae",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "buildlib-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct/buildlib.toml": "e32eae17492a00b0fe2e757653b770714449bf1e87ff6c118d00fded59e753ad",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "candidate-direct": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "check",
+          "dev",
+          "--json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "checks": {
+            "one": "passed"
+          },
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d"
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct/buildlib.toml": "e32eae17492a00b0fe2e757653b770714449bf1e87ff6c118d00fded59e753ad",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib/buildlib.toml": "e4c63284e21a1f0ce7fc2b3c60f16e0c0c8af366da7a3b6add1bfeb2693a1312",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "installed-cache-hit": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              4645033,
+              1796381510657419027
+            ],
+            "rg": [
+              64769,
+              4645035,
+              1796381510657419027
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              4645072,
+              1796381510764418751
+            ],
+            "rg": [
+              64769,
+              4645073,
+              1796381510764418751
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise/mise.toml": "4ad27e8830b20f8826eca245e21c2a1ef80b9f2c996c447d4b233e7c3aba7be5",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-m",
+          "buildlib",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": {
+            ".": [
+              64769,
+              4645094,
+              1796381510936418307
+            ],
+            "rg": [
+              64769,
+              4645096,
+              1796381510936418307
+            ]
+          },
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "local-fixture-install-tiny": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/tiny.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": null,
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": null,
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise/mise.toml": "4ad27e8830b20f8826eca245e21c2a1ef80b9f2c996c447d4b233e7c3aba7be5",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/tiny.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "ba93448c2915b50fc01ac74b1b2d6194369ed9ca2f582fe2e16747ac4693975d",
+          "reuse": null,
+          "files": [
+            "rg"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib/tools.lock.json": "5b9b6b427dac65f31c8b33f118256df1870c85452e29ece9ccdb247f3fd624e3"
+        }
+      }
+    },
+    "local-fixture-install-1mib": {
+      "buildlib": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/1mib.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "35060c24f8b3fea797bbc886d0cd9ffbd3b65313ed069e6edcaee7af2f21da1a",
+          "reuse": null,
+          "files": [
+            "rg",
+            "share/item-0",
+            "share/item-1",
+            "share/item-2",
+            "share/item-3"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib/tools.lock.json": "8986f1110ebb203f34dc8499325f9069559111eeab9da8cae52dda3ce640d8b9"
+        }
+      },
+      "mise": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/shootout-tools/mise-v2026.12.2-linux-x64-musl",
+          "install"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/tmpdir",
+          "MISE_CONFIG_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/mise-config",
+          "MISE_DATA_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/mise-data",
+          "MISE_CACHE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/mise-cache",
+          "MISE_STATE_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/mise-state",
+          "MISE_AUTO_INSTALL": "0",
+          "MISE_EXEC_AUTO_INSTALL": "0",
+          "MISE_NOT_FOUND_AUTO_INSTALL": "0",
+          "MISE_TASK_RUN_AUTO_INSTALL": "0",
+          "MISE_CEILING_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib",
+          "MISE_GLOBAL_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/global.toml",
+          "MISE_SYSTEM_CONFIG_FILE": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/system.toml",
+          "MISE_OFFLINE": "1",
+          "MISE_SELF_UPDATE_AUTO": "0",
+          "MISE_TRUSTED_CONFIG_PATHS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/global.toml:/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/system.toml",
+          "MISE_DOWNLOADS_DIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/downloads",
+          "MISE_YES": "0"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "35060c24f8b3fea797bbc886d0cd9ffbd3b65313ed069e6edcaee7af2f21da1a",
+          "reuse": null,
+          "files": [
+            "rg",
+            "share/item-0",
+            "share/item-1",
+            "share/item-2",
+            "share/item-3"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise/mise.toml": "d3b77143da05af7b48bf500e0bd26b50b6cb676837a81f3b96d58c2a9ca2195a",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/global.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/mise-state/system.toml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "candidate": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/benchmarks/local_transport.py",
+          "https://github.com/laputa-systems/rg/releases/download/release-shootout/rg-x86_64-unknown-linux-musl.tar.xz",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/1mib.tar.xz",
+          "tools",
+          "install",
+          "rg",
+          "--lock",
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate/tools.lock.json"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate-state/tmpdir"
+        },
+        "cache_state": "empty application install",
+        "expected": {
+          "fixture": "35060c24f8b3fea797bbc886d0cd9ffbd3b65313ed069e6edcaee7af2f21da1a",
+          "reuse": null,
+          "files": [
+            "rg",
+            "share/item-0",
+            "share/item-1",
+            "share/item-2",
+            "share/item-3"
+          ]
+        },
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate/tools.lock.json": "8986f1110ebb203f34dc8499325f9069559111eeab9da8cae52dda3ce640d8b9"
+        }
+      },
+      "python-startup": {
+        "argv": [
+          "/home/ubuntu/repos/buildlib/.work/p2-runtime/python/bin/python3.15",
+          "-c",
+          "pass"
+        ],
+        "cwd": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib",
+        "environment": {
+          "PATH": "/usr/bin:/bin",
+          "LC_ALL": "C",
+          "PYTHONPATH": "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src",
+          "SHOOTOUT_FIXTURE_SESSIONS": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/fixture-sessions",
+          "HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/home",
+          "XDG_CONFIG_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_config_home",
+          "XDG_DATA_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_data_home",
+          "XDG_CACHE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_cache_home",
+          "XDG_STATE_HOME": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/xdg_state_home",
+          "TMPDIR": "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib-state/tmpdir"
+        },
+        "cache_state": "warm prepared",
+        "expected": "silent success",
+        "config_sha256": {
+          "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib/tools.lock.json": "8986f1110ebb203f34dc8499325f9069559111eeab9da8cae52dda3ce640d8b9"
+        }
+      }
+    }
+  },
+  "imported_buildlib": {
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/stuck-grandchild/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-one/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-chain-16/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j1/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-independent-16-j4/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-diamond/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/ready-installed/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/failed-root/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/failed-root/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/failed-root/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/failed-root/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unknown-dependency/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unknown-dependency/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unknown-dependency/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unknown-dependency/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/dependency-cycle/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/dependency-cycle/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/dependency-cycle/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/dependency-cycle/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/resource-exclusion/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/resource-exclusion/buildlib-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/resource-exclusion/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/resource-exclusion/candidate-direct": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/corrupt-same-size/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/corrupt-same-size/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/truncated/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/truncated/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/wrong-size/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/wrong-size/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unsafe-member/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/unsafe-member/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/installed-cache-hit/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-tiny/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/buildlib": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-main/src/buildlib/__main__.py"
+    ],
+    "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/.work/shootout-uo8wr7c4/local-fixture-install-1mib/candidate": [
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__init__.py",
+      "/home/ubuntu/repos/buildlib/.work/wt/round3-extract/src/buildlib/__main__.py"
+    ]
+  },
+  "perf_gate": {
+    "before": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "after": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "status": "valid"
+  }
+}
