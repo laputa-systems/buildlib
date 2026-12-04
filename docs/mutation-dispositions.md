@@ -97,20 +97,13 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 
 | Identity | Reason |
 | --- | --- |
-| `buildlib.release.x__stem__mutmut_3` | Diagnostic only: changes the version label in an error. |
-| `buildlib.release.x__stem__mutmut_4` | Diagnostic only: changes the version label in an error. |
-| `buildlib.release.x__ordered_object__mutmut_4` | Diagnostic only: decorates the rejected-key error text. |
 | `buildlib.release.x_write_manifest__mutmut_60` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_write_sha256sums__mutmut_20` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_verify_sha256sums__mutmut_8` | Equivalent: UTF-8 codec-name case aliases. |
 | `buildlib.release.x_verify_sha256sums__mutmut_45` | Equivalent: names decoded from UTF-8 have the same Unicode and UTF-8 byte order. |
 | `buildlib.release.x_verify_sha256sums__mutmut_47` | Equivalent: names decoded from UTF-8 have the same Unicode and UTF-8 byte order. |
-| `buildlib.release.x_create_archive__mutmut_38` | Equivalent: explicit None or omitted tar format selects the PAX default on supported CPython. |
-| `buildlib.release.x_create_archive__mutmut_39` | Equivalent: explicit None or omitted compression preset selects default level six. |
-| `buildlib.release.x_create_archive__mutmut_42` | Equivalent: explicit None or omitted tar format selects the PAX default on supported CPython. |
-| `buildlib.release.x_create_archive__mutmut_43` | Equivalent: explicit None or omitted compression preset selects default level six. |
-| `buildlib.release.x__checksum_assets__mutmut_3` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
-| `buildlib.release.x__checksum_assets__mutmut_5` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
+| `buildlib.release.x_create_archive__mutmut_68` | Equivalent: passing None selects the LZMA default preset, level six. |
+| `buildlib.release.x_create_archive__mutmut_72` | Equivalent: omitting the preset passes None to LZMA, selecting default level six. |
 
 ## project
 

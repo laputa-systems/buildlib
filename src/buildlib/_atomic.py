@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import contextlib
 import os
-import tempfile
 from collections.abc import Generator
 from pathlib import Path
 from typing import BinaryIO
 
 
-@contextlib.contextmanager
-def atomic_file(destination: Path) -> Generator[BinaryIO]:
+def _atomic_file(destination: Path) -> Generator[BinaryIO]:
     """Yield a binary handle whose content replaces `destination` only on success."""
+    import tempfile
+
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".part", dir=destination.parent)
@@ -26,3 +26,7 @@ def atomic_file(destination: Path) -> Generator[BinaryIO]:
         os.replace(scratch, destination)
     finally:
         scratch.unlink(missing_ok=True)
+
+
+_atomic_file.__name__ = _atomic_file.__qualname__ = "atomic_file"
+atomic_file = contextlib.contextmanager(_atomic_file)

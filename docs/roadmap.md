@@ -15,7 +15,11 @@ still miss 1.25x. The 41 expanded rows are guarded three-block VM pilots, not
 performance passes, and preserve their separate baseline/candidate and matched
 mise lanes.
 
-**Next:** use the frozen matrix for focused P3 experiments; track native
+**P3:** the [cached archive-import comparison](../benchmarks/results/README.md#p3-archive-imports-on-cached-tool-paths)
+improved installed readiness and warm cache hits against the frozen R5 runtime.
+All nine original rows still miss 1.25×.
+
+**Next:** profile and reduce readiness startup costs; track native
 qualification separately under P4. All 50 rows are explicitly unavailable for
 native Linux x86-64 musl, Linux arm64 musl, and macOS arm64 in this collection.
 The VM measurements do not substitute for them. The normal CI smoke runs

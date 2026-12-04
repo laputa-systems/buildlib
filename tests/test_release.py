@@ -56,6 +56,11 @@ def test_asset_names_reject_unsafe_parts(product: str, version: str, target: str
         release.archive_name(product, version, target)
 
 
+def test_invalid_asset_version_identifies_the_version_field() -> None:
+    with pytest.raises(release.ReleaseError, match=r"^invalid version for an asset name: '1/2'$"):
+        release.archive_name("node", "1/2", "aarch64-apple-darwin")
+
+
 def test_manifest_has_required_fields_first_then_sorted_extras(tmp_path: Path) -> None:
     built = manifest(extra={"toolchain": {"zeta": 1, "alpha": [{"b": 1, "a": 2}]}, "hardening": True, "archive": {"size": 5}})
     assert list(built) == [
@@ -115,6 +120,11 @@ def test_manifest_name_and_body_use_the_same_product(tmp_path: Path) -> None:
 def test_manifest_validation(changes: dict[str, Any], message: str) -> None:
     with pytest.raises((release.ReleaseError, targets.UnsupportedTargetError), match=message):
         manifest(**changes)
+
+
+def test_manifest_reports_non_string_keys_exactly() -> None:
+    with pytest.raises(release.ReleaseError, match=r"^manifest keys must be strings$"):
+        manifest(extra={1: "x"})
 
 
 def test_write_manifest_rechecks_required_fields(tmp_path: Path) -> None:
@@ -195,6 +205,19 @@ def test_archive_without_prefix_has_no_root_entry(tmp_path: Path) -> None:
         names = tar.getnames()
     assert names[0] == "bin"
     assert "." not in names
+
+
+def test_archive_uses_pax_even_if_tarfile_default_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    name = "x" * 110
+    (tree / name).write_bytes(b"asset")
+    monkeypatch.setattr(tarfile.TarFile, "format", tarfile.USTAR_FORMAT)
+    archive = release.create_archive(tree, tmp_path / "pax.tar.xz", mtime=0)
+    with tarfile.open(archive) as tar:
+        member, = tar.getmembers()
+        assert member.name == name
+        assert member.pax_headers == {"path": name}
 
 
 def test_archive_bytes_depend_only_on_content_and_arguments(tmp_path: Path) -> None:
@@ -395,6 +418,21 @@ def test_checksums_refuse_unsafe_assets_without_replacing_output(tmp_path: Path,
     assert sums.read_bytes() == previous
     with pytest.raises(release.ReleaseError):
         release.verify_sha256sums(directory)
+
+
+def test_checksum_assets_visit_unsafe_names_in_filesystem_byte_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text_first = tmp_path / "a-first-in-text-order"
+    text_first.mkdir()
+    byte_first = tmp_path / "z-first-in-byte-order"
+    byte_first.mkdir()
+    fsencode = os.fsencode
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsencode", lambda path: b"\x80" if path == text_first.name else fsencode(path))
+        with pytest.raises(release.ReleaseError) as raised:
+            release.write_sha256sums(tmp_path)
+    assert str(raised.value) == f"release asset is not a regular file: {byte_first}"
 
 
 def test_checksum_utf8_reading_is_independent_of_text_locale(tmp_path: Path) -> None:
