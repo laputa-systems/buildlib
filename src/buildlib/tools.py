@@ -8,7 +8,6 @@ extraction, extracts defensively, and publishes the directory atomically.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import posixpath
@@ -435,6 +434,8 @@ def _install_entries(lock: ToolsLock, tool: str) -> tuple[ToolEntry, ...]:
 
 def cache_key(lock: ToolsLock | Path | str, tools: list[str], target: str | targets.Target | None = None) -> str:
     """A stable digest of the selected entries' pins for one target, for CI caching."""
+    import hashlib
+
     resolved = _resolve_lock(lock)
     triple = _resolve_target(target)
     selected = []
