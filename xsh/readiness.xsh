@@ -15,7 +15,7 @@ type Active = {name: Str, handle: ProcessHandle, started: Int, deadline: Int}
 error Readiness = Invalid
 
 proc observed_at() -> Result[Str, Error] {
-  time.format(time.now(), "%Y-%m-%dT%H:%M:%S+00:00", utc: true)
+  time.format(time.now() * 1000000, "%Y-%m-%dT%H:%M:%S+00:00", utc: true)
 }
 
 proc target(cwd: Path) -> Result[Target, Error] {

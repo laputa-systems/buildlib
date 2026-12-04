@@ -46,6 +46,10 @@ def apply(root: Path, name: str, action: str) -> None:
     elif action == "peer":
         await_marker(ready)
         peer.touch()
+    elif action == "await-release":
+        await_marker(root / "released")
+    elif action == "release":
+        (root / "released").touch()
     elif action == "same-resource" and not (released.exists() and (root / "counts/verify/a").exists()):
         raise ValueError("shared resource overlapped")
     destination = root / "tree" / name / "value"

@@ -75,6 +75,10 @@ proc apply(name: Str) -> Result[Unit, Error] {
   } else if action == "peer" {
     await_marker(ready)?
     peer.write("")?
+  } else if action == "await-release" {
+    await_marker(fp"{root}/released")?
+  } else if action == "release" {
+    fp"{root}/released".write("")?
   } else if action == "same-resource" and (!released.exists()? or !fp"{root}/counts/verify/a".exists()?) {
     return Err(CoordinationError.Overlap("shared resource overlapped"))
   }

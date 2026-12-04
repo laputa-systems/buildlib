@@ -91,6 +91,36 @@ Raw paired XSH/Python ratios were 0.478× at jobs 1 and 0.508× at jobs 4, with
 three retained blocks per row and no failed controls. This is exploratory
 VM evidence, not native qualification; there is no mise counterpart.
 
+## X4: integrated native macOS Scenario
+
+The [Scenario](x4-scenario-macos/) measures all 15 scoped rows against one
+integrated application tree (`b2a87af`) on native macOS arm64 (Apple M5 Max,
+18 CPUs, macOS 27.2.1, AC power, host-load gate valid before and after). It
+retains 3 warmups and 30 blocks per row and compares raw fresh-process wall
+time with no startup subtraction. Contestants: the unpatched XSH pin built
+for aarch64-apple-darwin, the frozen Python reference `497ea44` on
+python-build CPython 3.15.1, and pinned mise v2026.12.2 (`macos-arm64`).
+Every semantic control passed; the bundle replays exactly. Admission used
+the macOS launch observer, so the recorded exec chain ends at `/bin/sh`.
+
+Against Python, XSH improved ten rows, regressed four (independent-16-j1,
+layered-j1, closure-j1, closure-j4) and was inconclusive on chain-16. It met
+1.25x mise on five of eleven matched rows (the three install rows,
+independent-16-j4, layered-j4), missed four small readiness rows and was
+inconclusive on chain-16 and layered-j1. Absolute times are not comparable
+with the VM bundles: process launch is much slower on this host. Per-row
+values are in the [roadmap disposition](../../docs/roadmap.md#x4-bounded-optimization-and-disposition).
+This workstation run is the first native evidence for aarch64-apple-darwin;
+it qualifies no Linux target.
+
+[Closure profiles](x4-toml-order-profile-macos/) before and after the single
+TOML order-recovery optimization are untimed `xsht profile` attribution on
+the same host, not timings. The
+[pre-optimization Scenario](x4-pre-optimization-macos/) times the ten
+readiness rows against the frozen tree `b027638` in a separate run with the
+same host and contestants. Compare its paired XSH/Python ratios with the final
+bundle's, not raw medians across runs.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and

@@ -23,7 +23,9 @@ def test_all_retained_workloads_replay_offline(monkeypatch: pytest.MonkeyPatch):
     assert catalog == json.loads(json.dumps(selection["describe"](tuple(selection["REGISTRY"]))))
     covered = set()
     xsh_only = set()
-    for bundle in sorted(RESULTS.glob("*-vm")):
+    bundles = sorted(path.parent for path in RESULTS.glob("*/SHA256SUMS"))
+    assert {bundle.name for bundle in bundles} >= {"x4-scenario-macos", "x4-pre-optimization-macos"}
+    for bundle in bundles:
         result = harness["evidence"].replay(bundle, harness["score_pairs"])
         assert result["failed_controls"] == []
         assert result["workloads"]

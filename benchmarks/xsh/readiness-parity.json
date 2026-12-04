@@ -36,5 +36,25 @@
     "xsh": ["benchmarks/xsh_check.py::compare_readiness"],
     "status": "excluded",
     "reason": "X1 admits ordinary command readiness only; both operations reject before launching checks."
+  },
+  {
+    "behavior": "Bare single-program tar.xz install: digest and size checks, safe extraction, staged publication, cache hit",
+    "reference": ["tests/test_tools.py::test_install_bare_archive_publishes_command_name", "tests/test_tools.py::test_install_cache_hit_makes_no_network_request", "tests/test_tools.py::test_install_rejects_digest_and_size_mismatch", "tests/test_tools.py::test_install_rejects_unsafe_archives"],
+    "xsh": ["benchmarks/xsh_check.py::compare_install", "benchmarks/shootout.py::xsh_install_variations", "installed-cache-hit", "local-fixture-install-tiny", "local-fixture-install-1mib"],
+    "status": "partial",
+    "reason": "Only flat bare tar.xz assets are supported; kache pairs, wrapped, flat multi-file and library-carrying layouts reject or are unported."
+  },
+  {
+    "behavior": "Typed probe/apply/verify callbacks: selection before mutation, reconcile=True, conflicts, postconditions, blocked prerequisites, resource exclusion",
+    "reference": ["tests/test_dag.py::test_select_validate_and_block_failures", "tests/test_dag.py::test_reconciliation_and_postcondition", "tests/test_dag.py::test_resource_exclusion_and_parallelism", "tests/test_dag.py::test_failure_blocks_transitive_dependents_with_ordered_details"],
+    "xsh": ["benchmarks/xsh_check.py::compare_reconciliation", "reconcile-library-j1", "reconcile-library-j4"],
+    "status": "covered"
+  },
+  {
+    "behavior": "Rolling callback dispatch: a freed worker slot runs the next ready task while another task is still running",
+    "reference": ["tests/test_dag.py::test_blocked_task_does_not_delay_independent_ready_task"],
+    "xsh": ["benchmarks/xsh_check.py::compare_scheduling"],
+    "status": "divergent",
+    "reason": "check_graph.reconcile dispatches resource-disjoint par-map batches and waits for the whole batch. A task that waits on a ready peer outside its batch reaches its deadline and fails. The pinned runtime has no callback completion primitive (par-map is eager; no futures, channels or wait-any for callbacks), so rolling dispatch is an XSH prerequisite."
   }
 ]

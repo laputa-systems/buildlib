@@ -135,7 +135,7 @@ def test_xsh_admission_rejects_wrong_runtime_and_import(tmp_path: Path, monkeypa
         path.touch()
     product = module["Product"](binary, tmp_path, {}, {
         entry.name: module["sha256"](entry), imported.name: module["sha256"](imported),
-    }, "strace")
+    }, module["Tracer"](Path("strace"), interposer=False))
     trace = tmp_path / "launch.strace"
     trace.write_text(f'1 execve("{binary}", [], []) = 0\n'
                      f'1 open("{entry}", O_RDONLY) = 3\n'
@@ -143,6 +143,34 @@ def test_xsh_admission_rejects_wrong_runtime_and_import(tmp_path: Path, monkeypa
                      f'2 execve("/bin/sh", [], []) = 0\n2 execve("{probe}", [], []) = 0\n')
     with pytest.raises(ValueError, match="different source closure"):
         product.verify_trace(trace, tmp_path, probe)
+
+
+def test_macos_launch_observer_checks_closure_and_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    module = runpy.run_path(str(BENCHMARKS / "xsh_product.py"))
+    binary = Path(sys.executable).resolve()
+    entry = tmp_path / "buildlib.xsh"
+    entry.touch()
+    product = module["Product"](binary, tmp_path, {}, {entry.name: module["sha256"](entry)},
+                                module["Tracer"](tmp_path / "launch_trace.dylib", interposer=True))
+    trace = tmp_path / "launch.trace"
+    lines = [f"image {binary}", f"open {entry}", f"open {entry}", "open /etc/hosts",
+             "exec /usr/local/bin/sh", "exec-failed /usr/local/bin/sh", "exec /bin/sh"]
+    trace.write_text("\n".join(lines) + "\n")
+    result = product.verify_trace(trace, tmp_path, tmp_path / "probe")
+    assert result["exec"] == [str(binary), "/bin/sh"]
+    assert "SIP" in result["unobserved"]
+
+    trace.write_text("\n".join([*lines, f"image {binary}"]) + "\n")
+    with pytest.raises(ValueError, match="different process chain"):
+        product.verify_trace(trace, tmp_path, tmp_path / "probe")
+    trace.write_text("\n".join([*lines, f"spawn {binary}", f"image {binary}"]) + "\n")
+    with pytest.raises(ValueError, match="different process chain"):
+        product.verify_trace(trace, tmp_path, tmp_path / "probe")
+    trace.write_text("\n".join([*lines, f"open {tmp_path / 'other.xsh'}"]).replace(f"open {entry}", "open /etc/hosts") + "\n")
+    (tmp_path / "other.xsh").touch()
+    with pytest.raises(ValueError, match="different source closure"):
+        product.verify_trace(trace, tmp_path, tmp_path / "probe")
 
 
 def test_shootout_scores_median_of_paired_ratios(monkeypatch: pytest.MonkeyPatch):

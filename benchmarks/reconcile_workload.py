@@ -35,6 +35,14 @@ class Journey:
             self.initial["bad"] = "wrong"
             self.outcomes = [("failed", "conflicting contents"), ("failed", "missing"), ("applied", "matches"),
                              ("blocked", "failed prerequisites: bad"), ("blocked", "failed prerequisites: skip, blocked")]
+        elif variant == "rolling":
+            tasks = [spec("first"), spec("a-waiting", action="await-release"), spec("z-release", action="release"),
+                     spec("middle", ("first",)), spec("last", ("middle",))]
+            targets = [task["name"] for task in tasks]
+            self.order = targets
+            self.initial["first"] = "wrong"
+            self.outcomes = [("failed", "conflicting contents"), ("applied", "matches"), ("applied", "matches"),
+                             ("blocked", "failed prerequisites: first"), ("blocked", "failed prerequisites: middle")]
         elif variant == "coordination":
             tasks = [spec("a", resources=("exclusive",), action="hold"), spec("b", action="peer"),
                      spec("c", resources=("exclusive",), action="same-resource")]
@@ -99,6 +107,8 @@ class Journey:
         files.update({f"tree/{name}/value": content for name, content in value.items()})
         if self.variant == "coordination":
             files.update(dict.fromkeys(("a-ready", "b-ready", "a-released"), ""))
+        if self.variant == "rolling":
+            files["released"] = ""
         return receipts, files
 
     def validate(self, stdout: str, status: int, *, repeat: bool) -> list[dict[str, object]]:

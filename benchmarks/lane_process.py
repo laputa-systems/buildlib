@@ -59,9 +59,22 @@ def signal_group(group: int, signum: signal.Signals = signal.SIGKILL) -> bool:
     return True
 
 
+def group_has_live_member(group: int) -> bool:
+    # sandbox-exec, the macOS network guard, refuses to run the setuid /bin/ps. Darwin's
+    # killpg reports EPERM for a group whose remaining members are all zombies.
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError, PermissionError:
+        return False
+    return True
+
+
 def live_owned_groups(groups: set[int], timeout: float) -> bool:
     if not groups:
         return False
+    if sys.platform == "darwin":
+        reap_groups(groups)
+        return any(group_has_live_member(group) for group in groups)
     rows = subprocess.check_output(["/bin/ps", "-axo", "pgid=,stat="], timeout=timeout, text=True)
     return any(int(group) in groups and not state.startswith("Z") for group, state in map(str.split, rows.splitlines()))
 
