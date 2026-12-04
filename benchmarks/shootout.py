@@ -22,10 +22,13 @@ from typing import Literal, NotRequired, TypedDict
 import binary_fixtures
 import guard
 import host_gate
+import input_fixtures
+import install_layouts
 import lane_process
 import native_evidence
 import readiness_matrix
 import release_workloads
+from input_driver import FETCH_ROWS, LOCK_ROWS
 from lane_process import Observation
 from prepare_fixtures import create_fixtures
 from prepare_repeat import ROWS, SWITCH, Preparation
@@ -577,6 +580,82 @@ def binary_runs(shootout: Shootout, *, reduced: bool) -> list[Run]:
     return runs
 
 
+def input_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: bool) -> dict[str, list[Run]]:
+    matrix: dict[str, list[Run]] = {}
+    lock_rows = {name: count for name, count in LOCK_ROWS.items() if name in selected}
+    fetch_rows = {name: state for name, state in FETCH_ROWS.items() if name in selected}
+    if lock_rows:
+        root = shootout.workspace / "catalogs"
+        root.mkdir()
+        bad_locks = {}
+        for variant, reason in input_fixtures.CATALOG_FAILURES.items():
+            path = root / f"{variant}.json"
+            input_fixtures.create_catalog(path, max(lock_rows.values()), variant)
+            bad_locks[variant] = (path, reason)
+        for name, count in lock_rows.items():
+            path = root / f"{name}.json"
+            expected = input_fixtures.create_catalog(path, count)
+            command = input_fixtures.command("lock", path, "--target", input_fixtures.TARGET)
+            oracle = partial(input_fixtures.validate_catalog, expected, path)
+            matrix[name] = []
+            for lane in ("buildlib", "candidate"):
+                project = shootout.project(name, lane)
+                if shootout.control(name, Run((*command, "--audit"), project), partial(oracle, audit=True)):
+                    matrix[name].append(Run(command, project, oracle=oracle, initial_state="read-only"))
+                if count == max(lock_rows.values()):
+                    for variant, (invalid, reason) in bad_locks.items():
+                        reject = input_fixtures.command("lock", invalid, "--target", input_fixtures.TARGET)
+                        shootout.control(f"{name}-{variant}", Run(reject, project),
+                                         partial(input_fixtures.rejection, "LockError", reason), stream="stderr")
+    if fetch_rows:
+        objects, alternate = input_fixtures.create_objects(shootout.workspace / "fetch-objects", reduced=reduced)
+        for name, state in fetch_rows.items():
+            matrix[name] = []
+            for lane in ("buildlib", "candidate"):
+                project = shootout.project(name, lane)
+                fixture = input_fixtures.FetchState(project.root, objects, alternate, state)
+                command = input_fixtures.command("fetch", project.root)
+                if shootout.control(name, Run((*command, "--audit"), project, setup=fixture.reset),
+                                    partial(fixture.validate, audit=True)):
+                    matrix[name].append(Run(command, project, oracle=fixture.validate, setup=fixture.reset, initial_state=state))
+        for lane in ("buildlib", "candidate"):
+            for variant in input_fixtures.FETCH_FAILURES:
+                name = f"fetch-state-{variant}"
+                project = shootout.project(name, lane)
+                path, expected_link, before = input_fixtures.failed_fetch(project.root, objects[0], variant)
+                command = input_fixtures.command("fetch", project.root, *(("--interrupt",) if variant == "interrupt" else ()))
+                shootout.control(name, Run(command, project),
+                                 partial(input_fixtures.validate_failed_fetch, path, expected_link, before, variant), stream="stderr")
+    return matrix
+
+
+def layout_runs(shootout: Shootout, selected: tuple[str, ...], *, reduced: bool) -> dict[str, list[Run]]:
+    rows = {name: state for name, state in install_layouts.INSTALL_ROWS.items() if name in selected}
+    if not rows:
+        return {}
+    fixtures = install_layouts.create_layouts(shootout.workspace / "install-fixtures", shootout.probe, reduced=reduced)
+    matrix: dict[str, list[Run]] = {name: [] for name in rows}
+    for name, state in (*rows.items(), *((f"install-layouts-{key}", key) for key in install_layouts.FAILURES)):
+        for lane in ("buildlib", "candidate"):
+            project = shootout.project(name, lane)
+            fixture = install_layouts.InstallState(project, fixtures, state)
+            if fixture.initial_count:
+                fixture.configure(setup=True)
+                if not shootout.control(name, Run(fixture.command(setup=True), project), fixture.validate_setup):
+                    continue
+                fixture.configure()
+            if state in install_layouts.FAILURES:
+                fixture.reset()
+                before = fixture.poison_cache() if fixture.initial_count else {}
+                shootout.control(name, Run(fixture.command(cached=bool(fixture.initial_count)), project),
+                                 partial(fixture.rejected, before), stream="stderr")
+            else:
+                run = Run(fixture.command(), project, oracle=fixture.validate, setup=fixture.reset, initial_state=state)
+                if shootout.control(name, run, fixture.validate):
+                    matrix[name].append(run)
+    return matrix
+
+
 class Unscored(TypedDict):
     target: str
     failure: NotRequired[str]
@@ -773,7 +852,8 @@ def run(
         kind = "A/A"
     elif args.allow_aa:
         raise ValueError("--allow-aa requires identical runtime sources")
-    uses_probe = matched or prep or closure or any(name in native_evidence.ROWS for name in selected)
+    layouts = any(name in install_layouts.INSTALL_ROWS for name in selected)
+    uses_probe = matched or prep or closure or layouts or any(name in native_evidence.ROWS for name in selected)
     cc = shutil.which(args.cc) if uses_probe else None
     if uses_probe and cc is None:
         raise ValueError(f"native probe compiler not found: {args.cc}")
@@ -782,6 +862,7 @@ def run(
     required_bytes = ((32 if "local-fixture-install-1mib" in selected else 8) +
                       (256 if prep else 0) + (512 if any(name in TREE_ROWS or name == ASSEMBLY_ROW for name in selected) else 0)
                       + (32 if binary_fixtures.ROW in selected else 0)
+                      + (128 if layouts else 0) + (96 if any(name in FETCH_ROWS for name in selected) else 0)
                       ) * 1024 * 1024
     if disk.free < required_bytes:
         raise ValueError(f"insufficient free space in {work}: need {required_bytes} bytes, have {disk.free}")
@@ -815,6 +896,8 @@ def run(
     matrix.update(release_runs(shootout, selected, reduced=args.tier == "edit"))
     if binary_fixtures.ROW in selected:
         matrix[binary_fixtures.ROW] = binary_runs(shootout, reduced=args.tier == "edit")
+    matrix.update(input_runs(shootout, selected, reduced=args.tier == "edit"))
+    matrix.update(layout_runs(shootout, selected, reduced=args.tier == "edit"))
     if pin is not None:
         pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")

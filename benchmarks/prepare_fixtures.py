@@ -65,21 +65,22 @@ def create_tool_asset(root: Path, probe: bytes, name: str, target: str, generati
     directory.mkdir()
     archive = directory / archive_name
     label = f"{name}/{target}/{generation}"
+    programs = (spec.product,) if spec.layout == "bare-static" else spec.programs
     paths = [f"{group}/part {index % 8}/piñata-{index:03d}.txt"
-             for index in range(count - len(spec.programs))
+             for index in range(count - len(programs))
              for group in ("share" if index % 2 else "libexec",)]
-    available = size - len(probe) * len(spec.programs)
+    available = size - len(probe) * len(programs)
     per_file, remainder = divmod(available, len(paths))
     if per_file < 1:
         raise ValueError("probe is too large for the selected fixture payload")
     payload = {path: (fixture_bytes(f"{label}/{path}", per_file + int(index == 0) * remainder), 0o644)
                for index, path in enumerate(paths)}
-    payload.update({(Path(spec.bin_dir) / program).as_posix(): (probe, 0o755) for program in spec.programs})
+    payload.update({(Path(spec.bin_dir) / program).as_posix(): (probe, 0o755) for program in programs})
     links = {f"{Path(path).parent}/alias-{index}": Path(path).name for index, path in enumerate(paths[:link_count])}
     prefix = "fixture root/" if spec.prefix == "top" else ""
     with tarfile.open(archive, "w:xz", format=tarfile.PAX_FORMAT, preset=0) as stream:
         for path, (data, mode) in sorted(payload.items()):
-            member_name = archive_name.removesuffix(".tar.xz") if spec.layout == "bare" and path == name else path
+            member_name = archive_name.removesuffix(".tar.xz") if spec.layout in {"bare", "bare-static"} and path == name else path
             entry = tarfile.TarInfo(prefix + member_name)
             entry.size, entry.mode = len(data), mode
             stream.addfile(entry, io.BytesIO(data))
