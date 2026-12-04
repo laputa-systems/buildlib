@@ -6,6 +6,7 @@ import native_evidence
 import readiness_matrix
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
+from release_contract import ASSEMBLY_ROW, ASSEMBLY_SIZE, PAIRS, TREE_MIB, TREE_ROWS
 from workloads import READINESS
 
 
@@ -42,7 +43,20 @@ REGISTRY = {
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
 MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
-BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys()
+BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {ASSEMBLY_ROW}
+REGISTRY.update({
+    name: Workload("release-tree", "baseline/candidate", f"{files} files, {layout}, {TREE_MIB} MiB", "fresh output",
+                   tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+                   {"files": files, "directories": 128, "links": 64, "payload_mib": TREE_MIB}, 8000,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, (layout, files) in TREE_ROWS.items()
+})
+REGISTRY[ASSEMBLY_ROW] = Workload(
+    ASSEMBLY_ROW, "baseline/candidate", "ten archive/manifest pairs", "fresh staging",
+    tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+    {"assets": len(PAIRS) * 2, "payload_bytes_per_archive": ASSEMBLY_SIZE}, 2000,
+    f"make shootout SHOOTOUT_ARGS='--workloads {ASSEMBLY_ROW} …'",
+)
 REGISTRY.update({
     name: Workload(
         "ready-closure" if closure else "ready-layered", "baseline/candidate" if closure else "matched",
