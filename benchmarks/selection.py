@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 
 import native_evidence
 import readiness_matrix
+from binary_fixtures import ROW as BINARY_ROW
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
 from release_contract import ASSEMBLY_ROW, ASSEMBLY_SIZE, PAIRS, TREE_MIB, TREE_ROWS
@@ -43,17 +44,25 @@ REGISTRY = {
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
 MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
-BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {ASSEMBLY_ROW}
+BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {
+    ASSEMBLY_ROW, BINARY_ROW,
+}
+REGISTRY[BINARY_ROW] = Workload(
+    BINARY_ROW, "baseline/candidate", "15 MiB binary distribution tree", "read-only",
+    ("Python 3.15+", "OS network guard"),
+    {"elf": 128, "macho": 128, "nonbinary_files": 768, "links": 32, "payload_mib": 15}, 2000,
+    f"make shootout SHOOTOUT_ARGS='--workloads {BINARY_ROW} …'",
+)
 REGISTRY.update({
     name: Workload("release-tree", "baseline/candidate", f"{files} files, {layout}, {TREE_MIB} MiB", "fresh output",
-                   tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+                   ("Python 3.15+", "OS network guard"),
                    {"files": files, "directories": 128, "links": 64, "payload_mib": TREE_MIB}, 8000,
                    f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
     for name, (layout, files) in TREE_ROWS.items()
 })
 REGISTRY[ASSEMBLY_ROW] = Workload(
     ASSEMBLY_ROW, "baseline/candidate", "ten archive/manifest pairs", "fresh staging",
-    tuple(item for item in REQUIREMENTS if item != "pinned mise"),
+    ("Python 3.15+", "OS network guard"),
     {"assets": len(PAIRS) * 2, "payload_bytes_per_archive": ASSEMBLY_SIZE}, 2000,
     f"make shootout SHOOTOUT_ARGS='--workloads {ASSEMBLY_ROW} …'",
 )

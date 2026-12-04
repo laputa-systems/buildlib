@@ -19,6 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
+import binary_fixtures
 import guard
 import host_gate
 import lane_process
@@ -525,6 +526,57 @@ def assembly_runs(shootout: Shootout) -> list[Run]:
     return runs
 
 
+def binary_tree_oracle(
+    root: Path, expected: binary_fixtures.Receipt, files: dict[str, str], links: dict[str, str], stdout: str, status: int,
+) -> dict[str, int]:
+    if status or json.loads(stdout) != expected:
+        raise ValueError("wrong binary discoveries, fields, ranges or normalized digests")
+    directories = {str(parent) for name in files for parent in Path(name).parents if parent != Path(".")}
+    if binary_fixtures.snapshot(root) != (files, links, directories):
+        raise ValueError("binary source tree was modified")
+    return {kind: len(rows) for kind, rows in expected.items()}
+
+
+def binary_rejection(error_class: str, reason: str, stderr: str, status: int) -> str:
+    if status != 1 or not stderr.startswith(f"{error_class}: ") or reason not in stderr:
+        raise ValueError(f"wrong binary rejection: {status}, {stderr}")
+    return reason
+
+
+def codesign_oracle(stdout: str, status: int) -> dict[str, str]:
+    expected = ({"status": "verified"} if sys.platform == "darwin" and shutil.which("codesign", path="/usr/bin:/bin")
+                else {"status": "unavailable", "reason": "native macOS codesign required"})
+    if status or json.loads(stdout) != expected:
+        raise ValueError(f"wrong native signing result: {status}, {stdout}")
+    return expected
+
+
+def binary_runs(shootout: Shootout, *, reduced: bool) -> list[Run]:
+    root = shootout.workspace / "binary-fixture"
+    expected, files, links = binary_fixtures.create_tree(root, reduced=reduced)
+    negatives = binary_fixtures.create_rejections(shootout.workspace / "binary-rejections")
+    run = (sys.executable, str(HERE / "binary_driver.py"))
+    command = (*run, "scan", str(root))
+    audited = partial(binary_tree_oracle, root, expected, files, links)
+    oracle = partial(binary_tree_oracle, root, binary_fixtures.without_ranges(expected), files, links)
+    runs = []
+    for lane in ("buildlib", "candidate"):
+        name = binary_fixtures.ROW
+        project = shootout.project(name, lane)
+        if shootout.control(name, Run((*command, "--audit"), project), audited):
+            runs.append(Run(command, project, oracle=oracle, expected={kind: len(rows) for kind, rows in expected.items()},
+                            initial_state="read-only"))
+        for variant, (path, reason) in negatives.items():
+            operation, cls = ("macho", "MachOError") if variant == "load-command" else ("elf", "ELFError")
+            rejection = Run((*run, operation, str(path)), project)
+            shootout.control(f"{name}-{variant}", rejection, partial(binary_rejection, cls, reason), stream="stderr")
+        probe = project.root / "signing-probe"
+        if sys.platform == "darwin":
+            shutil.copyfile(sys.executable, probe)
+        shootout.control(f"{name}-codesign", Run((*run, "codesign", str(probe)), project), codesign_oracle)
+    return runs
+
+
 class Unscored(TypedDict):
     target: str
     failure: NotRequired[str]
@@ -721,29 +773,35 @@ def run(
         kind = "A/A"
     elif args.allow_aa:
         raise ValueError("--allow-aa requires identical runtime sources")
-    cc = shutil.which(args.cc)
-    if not cc:
+    uses_probe = matched or prep or closure or any(name in native_evidence.ROWS for name in selected)
+    cc = shutil.which(args.cc) if uses_probe else None
+    if uses_probe and cc is None:
         raise ValueError(f"native probe compiler not found: {args.cc}")
     work = ROOT / ".work"
     disk = shutil.disk_usage(work if work.exists() else ROOT)
     required_bytes = ((32 if "local-fixture-install-1mib" in selected else 8) +
                       (256 if prep else 0) + (512 if any(name in TREE_ROWS or name == ASSEMBLY_ROW for name in selected) else 0)
+                      + (32 if binary_fixtures.ROW in selected else 0)
                       ) * 1024 * 1024
     if disk.free < required_bytes:
         raise ValueError(f"insufficient free space in {work}: need {required_bytes} bytes, have {disk.free}")
     workspace = prepare_workspace(ROOT)
     emit(f"Results: {workspace}")
     probe = workspace / "probe"
-    compile_argv = [cc, "-std=c11", "-O2", "-o", str(probe), str(HERE / "probe.c")]
-    compiler_env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace.parent / "tmp")}
-    subprocess.run(compile_argv, env=compiler_env, check=True)
+    probe_info = None
+    if cc is not None:
+        compile_argv = [cc, "-std=c11", "-O2", "-o", str(probe), str(HERE / "probe.c")]
+        compiler_env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace.parent / "tmp")}
+        subprocess.run(compile_argv, env=compiler_env, check=True)
+        probe_info = {"argv": compile_argv, "compiler": output(cc, "--version").splitlines()[0], "sha256": sha256(probe)}
     installs = any(name in INSTALLS for name in selected)
     tiny = archive(workspace / "tiny.tar.xz", probe) if installs or closure or "ready-installed" in selected else None
     large = archive(workspace / "1mib.tar.xz", probe, large=True) if "local-fixture-install-1mib" in selected else None
     invalid = archive(workspace / "invalid.tar.xz", probe, invalid=True) if installs else None
     shootout = Shootout(workspace, mise, source, probe, candidate)
     shootout.verify_imports = True
-    shootout.containment_control()
+    if uses_probe:
+        shootout.containment_control()
     matrix = shootout.readiness_runs(tiny, selected) if any(name in READINESS for name in selected) else {}
     if installs:
         assert tiny is not None
@@ -755,6 +813,8 @@ def run(
     if any(name in native_evidence.ROWS for name in selected):
         matrix.update(native_runs(shootout, selected))
     matrix.update(release_runs(shootout, selected, reduced=args.tier == "edit"))
+    if binary_fixtures.ROW in selected:
+        matrix[binary_fixtures.ROW] = binary_runs(shootout, reduced=args.tier == "edit")
     if pin is not None:
         pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
@@ -771,7 +831,7 @@ def run(
                  "logical_cpus": os.cpu_count(), "details": args.host_details},
         "network_guard": isolation, "seed": MATRIX_SEED, "samples": args.samples, "warmups": args.warmups,
         "controls_only": args.controls_only,
-        "probe": {"argv": compile_argv, "compiler": output(cc, "--version").splitlines()[0], "sha256": sha256(probe)},
+        "probe": probe_info,
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid) if f is not None],
         "readiness": {name: asdict(READINESS[name]) for name in selected if name in READINESS},
         "scoring": {"ready-layered": "raw buildlib divided by raw mise; Python startup is diagnostic",
