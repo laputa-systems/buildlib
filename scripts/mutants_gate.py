@@ -172,10 +172,13 @@ def run_command(args, directory, deadline):
 
 
 def write_config(directory, multiplier):
+    also_copy = ['bootstrap']
+    if (directory / 'benchmarks').is_dir():
+        also_copy.append('benchmarks')
     (directory / 'pyproject.toml').write_text(
         '[tool.mutmut]\nsource_paths = ["src"]\n'
         'pytest_add_cli_args_test_selection = ["tests"]\n'
-        'also_copy = ["bootstrap"]\n'
+        f'also_copy = {json.dumps(also_copy)}\n'
         f'timeout_constant = {5 * multiplier}.0\n'
         f'timeout_multiplier = {15 * multiplier}.0\n'
         '[tool.pytest.ini_options]\npythonpath = ["tests"]\n'
@@ -251,7 +254,12 @@ def run_module(source, config, deadline):
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='mutants-gate-', dir=scratch) as temp:
         directory = Path(temp)
-        for tree in ('src', 'tests', 'bootstrap'):
+        trees = ('src', 'tests', 'bootstrap')
+        if (ROOT / 'benchmarks').exists():
+            trees += ('benchmarks',)
+        for tree in trees:
+            if (ROOT / tree).is_symlink():
+                raise GateError(f'symlink in {tree}: {ROOT / tree}')
             for item in (ROOT / tree).rglob('*'):
                 if item.is_symlink():
                     raise GateError(f'symlink in {tree}: {item}')
