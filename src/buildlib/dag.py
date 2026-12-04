@@ -128,6 +128,9 @@ class Graph:
             order = self.order()
             if jobs == 1 or all(left.name in right.needs for left, right in pairwise(order)):
                 return self._run_serial(order, execute)
+            from ._readiness import run_parallel
+
+            return run_parallel(self, jobs, order, execute)
 
         from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
