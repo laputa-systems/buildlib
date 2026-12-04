@@ -79,22 +79,15 @@ survivors = [
 ]
 
 [qualified.release]
-source_sha256 = "42e5178a81af50c56fbb13e7000b88ec6443954b7a5c7ab706ff9ee3cb56e439"
+source_sha256 = "6610cdcd33af9c2f3139d6b3639d3f3040e821aa56612891ef41299d1319a630"
 survivors = [
-  "buildlib.release.x__stem__mutmut_3=c491b77e78e6193f6539cdbd422350d02d25be173ccec9f3a40db33707fe9d63",
-  "buildlib.release.x__stem__mutmut_4=644264d33a2f482900efbefb2011fb8e78bb7afdf76549eabab7c2240ce014ce",
-  "buildlib.release.x__ordered_object__mutmut_4=b868e4f1b6f8737c58730de6b2b6bdbe49250cbd8700000cd74a1f397008c399",
   "buildlib.release.x_write_manifest__mutmut_60=c8755c5770433defda59b04a0e4922b362dc43ce103f389b21429aced31bbc12",
   "buildlib.release.x_write_sha256sums__mutmut_20=44ea91681b25125da86b129d5d705d978f815ebdc989d877ec8cfd47723fde36",
   "buildlib.release.x_verify_sha256sums__mutmut_8=fbb50b67d517c55675a54cac7699b4d9dd721ae1b8045565e6dcdfd1e2399f92",
   "buildlib.release.x_verify_sha256sums__mutmut_45=30b3c4cbe541c444de24fe4edb9a7095644fbeb5c914e429cef9a4d5983984d7",
   "buildlib.release.x_verify_sha256sums__mutmut_47=70235c82d51a4433073ee83541b3a834c2e8638da26e76ae5c2788ec2d9f00a6",
-  "buildlib.release.x_create_archive__mutmut_38=872151d9bec9fb9632fd81edd85f8aca659ec22ae7392cbe8918f7c7ed4e174b",
-  "buildlib.release.x_create_archive__mutmut_39=235c342a3b48136e2122d493dc46d7cb12c257d648c60a755c3d0acb0f38662f",
-  "buildlib.release.x_create_archive__mutmut_42=c1839c73ae66d4bfd2b84ec1eb6314d1eb6c89f7dd40e1379856c9b0b155ef43",
-  "buildlib.release.x_create_archive__mutmut_43=2ced813af9d249de2f38161e91ff46d1fa4193da5bd9c6dd72dae46a0ef2d3eb",
-  "buildlib.release.x__checksum_assets__mutmut_3=bafbaef129f168f77fb2ef25eb148b7e125766ff3fbf5c8e40f95c6c0847651e",
-  "buildlib.release.x__checksum_assets__mutmut_5=4cce82156fa9ef2c27e76e899bc22b8f642f7cc7a75cb7cf8d7ea40305ef861e",
+  "buildlib.release.x_create_archive__mutmut_68=7f73932bb78b3fa9ac7844836c542b096c7645cd6cfc5c5a131bf9e3c49a2842",
+  "buildlib.release.x_create_archive__mutmut_72=72363008f242cb92aa2dbf68e380a1ecb2a1d0d67eb701da28d55899be5465c2",
 ]
 
 [qualified.project]
