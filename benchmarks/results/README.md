@@ -108,3 +108,18 @@ still use the standard URL parser. The run qualifies only these two rows.
 
 The paired raw candidate/baseline 95% intervals are 0.941–0.975 and
 0.910–0.935. Neither row reaches 1.25×.
+
+## P3 stack against frozen R5
+
+The [nine-row scenario](p3-stacked-common-vm/) interleaves the frozen R5
+runtime with the stack through deferred URL imports. Three rows improved;
+the other six paired candidate/baseline comparisons were inconclusive.
+
+| Workload | R5 net | Stack net | Stack/mise net | Stack/mise raw |
+| --- | ---: | ---: | ---: | ---: |
+| `ready-one` | 54.561 ms | 44.212 ms | 3.246× | 4.280× |
+| `ready-installed` | 77.132 ms | 51.106 ms | 3.184× | 3.970× |
+| `installed-cache-hit` | 58.116 ms | 38.833 ms | 1.810× | 2.406× |
+
+All nine still missed 1.25× net of startup. This VM run does not qualify
+native platforms.

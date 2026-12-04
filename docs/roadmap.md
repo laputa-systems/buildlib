@@ -23,7 +23,9 @@ then reduced net `ready-one` from 52.919 to 42.905 ms.
 reduced net installed readiness from 67.288 to 55.775 ms and the cache hit
 from 54.445 to 45.220 ms. The [URL-import follow-up](../benchmarks/results/README.md#p3-url-imports-on-cached-tool-paths)
 reduced the two selected rows to 50.857 and 38.462 ms net, respectively.
-Neither reaches 1.25×; the other seven were not remeasured in that follow-up.
+The [full stack comparison against frozen R5](../benchmarks/results/README.md#p3-stack-against-frozen-r5)
+showed improvements on single readiness, installed readiness, and the warm
+cache hit; all nine original rows still missed 1.25×.
 
 **Next:** profile remaining CLI and tool startup costs; track native
 qualification separately under P4. All 50 rows are explicitly unavailable for
