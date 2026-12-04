@@ -22,13 +22,20 @@ def test_all_retained_workloads_replay_offline(monkeypatch: pytest.MonkeyPatch):
     catalog = json.loads((RESULTS / "registry.json").read_bytes())["workloads"]
     assert catalog == json.loads(json.dumps(selection["describe"](tuple(selection["REGISTRY"]))))
     covered = set()
+    xsh_only = set()
     for bundle in sorted(RESULTS.glob("*-vm")):
         result = harness["evidence"].replay(bundle, harness["score_pairs"])
         assert result["failed_controls"] == []
         assert result["workloads"]
         if bundle.name != "p2-vm":
-            covered.update(result["workloads"])
+            rows = result["workloads"].keys()
+            covered.update(rows & catalog.keys())
+            if result.get("comparison_kind") == "xsh-raw":
+                xsh_only.update(rows - catalog.keys())
+            else:
+                assert rows <= catalog.keys()
     assert covered == catalog.keys()
+    assert xsh_only == selection["XSH_REGISTRY"].keys() - catalog.keys()
 
 
 def test_checksum_checked_before_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
