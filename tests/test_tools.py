@@ -551,6 +551,7 @@ def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp
         assert result.returncode == 0, result.stdout + result.stderr
         imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
         assert not imported.intersection({"urllib.request", "http.client", "ssl"})
+        assert not imported.intersection({"tarfile", "tempfile"})
         outputs.append(result.stdout)
     report, install = outputs
     assert json.loads(report)["results"][0]["state"] == "passed"

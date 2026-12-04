@@ -14,9 +14,6 @@ import os
 import posixpath
 import re
 import shlex
-import shutil
-import tarfile
-import tempfile
 import urllib.parse
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -476,6 +473,9 @@ def _check_link(member_dir: str, linkname: str) -> None:
 
 def _extract(archive: Path, destination: Path) -> None:
     """Extract `archive` into `destination`, rejecting escapes and non-file members."""
+    import shutil
+    import tarfile
+
     try:
         with tarfile.open(archive) as tar:
             members = tar.getmembers()
@@ -601,9 +601,14 @@ def install(
     cached = spec.program_dir(final)
     if final.is_symlink() or (final.exists() and not final.is_dir()):
         raise ToolError(f"{tool}: cache path {final} is not a directory")
-    if final.is_dir():
-        if cached.is_dir():
-            return cached
+    final_is_dir = final.is_dir()
+    if final_is_dir and cached.is_dir():
+        return cached
+
+    import shutil
+    import tempfile
+
+    if final_is_dir:
         shutil.rmtree(final)
     cache.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(dir=cache))
