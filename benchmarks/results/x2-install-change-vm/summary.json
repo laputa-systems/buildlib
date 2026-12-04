@@ -1,0 +1,142 @@
+{
+  "workloads": {
+    "installed-cache-hit": {
+      "target": "exploratory",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 33.361767,
+          "p95_ms": 33.522749,
+          "mad_ms": 0.160982
+        },
+        "xsh": {
+          "median_ms": 14.850822,
+          "p95_ms": 15.180576,
+          "mad_ms": 0.163759
+        },
+        "mise": {
+          "median_ms": 17.785812,
+          "p95_ms": 17.960579,
+          "mad_ms": 0.010204
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.4524147971114198,
+        "ci95": [
+          0.4381222733254961,
+          0.4550291355970444
+        ],
+        "added_ms": -18.181191,
+        "outcome": "inconclusive"
+      },
+      "xsh_over_mise": {
+        "median": 0.8354607054791037,
+        "ci95": [
+          0.8257741057872421,
+          0.8452164042150312
+        ],
+        "added_ms": -2.924786,
+        "outcome": "inconclusive"
+      }
+    },
+    "local-fixture-install-tiny": {
+      "target": "exploratory",
+      "lanes": {
+        "buildlib": {
+          "median_ms": 64.115598,
+          "p95_ms": 71.185341,
+          "mad_ms": 1.480162
+        },
+        "mise": {
+          "median_ms": 30.395108,
+          "p95_ms": 32.340084,
+          "mad_ms": 0.451091
+        },
+        "xsh": {
+          "median_ms": 16.808132,
+          "p95_ms": 17.665418,
+          "mad_ms": 0.002215
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.26211900885647205,
+        "ci95": [
+          0.24816089593502122,
+          0.2683486070089781
+        ],
+        "added_ms": -47.309681,
+        "outcome": "inconclusive"
+      },
+      "xsh_over_mise": {
+        "median": 0.5529151928001046,
+        "ci95": [
+          0.5462390883091089,
+          0.5613185432001324
+        ],
+        "added_ms": -13.589191,
+        "outcome": "inconclusive"
+      }
+    },
+    "local-fixture-install-1mib": {
+      "target": "exploratory",
+      "lanes": {
+        "xsh": {
+          "median_ms": 27.054823,
+          "p95_ms": 54.353091,
+          "mad_ms": 1.16411
+        },
+        "buildlib": {
+          "median_ms": 71.206307,
+          "p95_ms": 71.547802,
+          "mad_ms": 0.341495
+        },
+        "mise": {
+          "median_ms": 42.389334,
+          "p95_ms": 45.236699,
+          "mad_ms": 0.123832
+        }
+      },
+      "xsh_over_buildlib": {
+        "median": 0.381800059843723,
+        "ci95": [
+          0.36186594523197235,
+          0.7633184936834317
+        ],
+        "added_ms": -43.80641,
+        "outcome": "inconclusive"
+      },
+      "xsh_over_mise": {
+        "median": 0.638246003110122,
+        "ci95": [
+          0.6125731808414342,
+          1.201526464165743
+        ],
+        "added_ms": -15.334511,
+        "outcome": "inconclusive"
+      }
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "xsh-raw",
+  "perf_gate": {
+    "before": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.52392578125,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "after": {
+      "method": "one-minute load / allocated CPUs",
+      "max_load_per_cpu": 0.7,
+      "load_1m": 0.5625,
+      "visible_cpus": 4,
+      "quota_cpus": null,
+      "allocated_cpus": 4,
+      "status": "valid"
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

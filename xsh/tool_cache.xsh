@@ -9,6 +9,9 @@ type Identity = {tool: Str, name: Str, size: Int, sha256: Str}
 ## A missing or unusable tool has a distinct public readiness hint.
 export error CacheError = Invalid | Unavailable
 
+## Validated inputs to the single-program bare-archive installer.
+export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str}
+
 const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const TOOLS: Map[Spec] = {
   gluon: Spec(repository: "laputa-systems/gluon", layout: "bare", bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
@@ -96,6 +99,36 @@ proc pin(item: Entry, triple: Str) -> Result[Pin, Error] {
     return Err(CacheError.Unavailable(f"{item.product} {item.tag}: no asset for target '{triple}'"))
   }
   Ok(item.assets.get(triple)?)
+}
+
+proc url_tag(tag: Str) -> Result[Str, Error] {
+  let data = bytes.from_text(tag)
+  let hex = "0123456789ABCDEF".split("")
+  var offset = 0
+  var quoted = ""
+  while offset < data.len() {
+    let byte = bytes.unpack_be(data.slice(offset, 1), 1)?
+    if (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122) or
+       (byte >= 48 and byte <= 57) or byte in [45, 46, 47, 95, 126] {
+      quoted += data.slice(offset, 1).utf8()?
+    } else {
+      quoted += "%" + hex[byte / 16] + hex[byte % 16]
+    }
+    offset += 1
+  }
+  Ok(quoted)
+}
+
+## Resolve the release asset for a supported bare tool from its lock.
+export proc installation_asset(lock_path: Path, tool: Str, triple: Str) -> Result[InstallAsset, Error] {
+  let lock = load(lock_path)?
+  let item = entry(lock, lock_path, tool)?
+  let spec = TOOLS.get(tool)?
+  if spec.layout != "bare" or spec.bin != "" or spec.programs != [tool] {
+    return Err(CacheError.Invalid(f"{tool}: layout is outside the XSH installation subset"))
+  }
+  let selected = pin(item, triple)?
+  Ok(InstallAsset(url: f"https://github.com/{item.repository}/releases/download/{url_tag(item.tag)?}/{selected.name}", ...selected))
 }
 
 proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {

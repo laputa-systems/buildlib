@@ -74,6 +74,16 @@ order recovery and 6.5 ms in graph preparation, versus 55 ms running
 checks. The single profiled/unprofiled wall-time comparison is diagnostic
 only and does not establish profiling overhead.
 
+## X2: bare-tool installation
+
+The [three-block Change](x2-install-change-vm/) compares the warm cache
+hit and cold tiny and 1 MiB fixtures. The raw paired XSH/Python ratios
+are 0.452×, 0.262×, and 0.382×; XSH/mise ratios are 0.835×, 0.553×,
+and 0.638×, respectively. The unchanged Python baseline, XSH adapter
+source closure, runner identities, paired timings, and validation controls
+are in the bundle. These are exploratory KVM observations, not native
+qualification or equivalence for partial installs.
+
 ## P3: archive imports on cached tool paths
 
 [Original rows](p3-archive-common-vm/) (30 retained blocks) and

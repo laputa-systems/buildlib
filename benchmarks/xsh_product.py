@@ -11,6 +11,8 @@ from workloads import HERE, sha256
 
 ROOT = HERE.parent
 ENTRY = Path("xsh/buildlib.xsh")
+INSTALL_ADAPTER = Path("benchmarks/xsh/local_install.xsh")
+INSTALL_CLOSURE = (INSTALL_ADAPTER, Path("xsh/tool_install.xsh"), Path("xsh/tool_cache.xsh"))
 SOURCES = (ENTRY, *(Path(f"xsh/{name}.xsh") for name in (
     "check_config", "check_graph", "lifecycle", "readiness", "toml_order", "tool_cache",
 )))
@@ -55,15 +57,20 @@ class Product:
         binary = binary.resolve(strict=True)
         source = source.resolve(strict=True)
         runtime = runtime_identity(binary, provenance)
+        sources = cls.source_digests(source, SOURCES)
+        if not (tracer := shutil.which("strace")):
+            raise ValueError("XSH source/launch admission requires Linux strace")
+        return cls(binary, source, runtime, sources, tracer)
+
+    @staticmethod
+    def source_digests(source: Path, closure: tuple[Path, ...]) -> dict[str, str]:
         sources = {}
-        for relative in SOURCES:
+        for relative in closure:
             path = source / relative
             if path.resolve(strict=True) != path or not path.is_file():
                 raise ValueError(f"XSH source must be a regular checkout file: {path}")
             sources[relative.as_posix()] = sha256(path)
-        if not (tracer := shutil.which("strace")):
-            raise ValueError("XSH source/launch admission requires Linux strace")
-        return cls(binary, source, runtime, sources, tracer)
+        return sources
 
     def argv(self, argv: tuple[str, ...]) -> tuple[str, ...]:
         return str(self.binary), str(self.source / ENTRY), "--", *argv
@@ -72,7 +79,9 @@ class Product:
         return (self.tracer, "-f", "-qq", "-yy", "-s", "4096", "-o", str(trace),
                 "-e", "trace=execve,execveat,open,openat,openat2", *argv)
 
-    def verify_trace(self, trace: Path, cwd: Path, probe: Path) -> dict[str, object]:
+    def verify_trace(
+        self, trace: Path, cwd: Path, probe: Path | None, *, sources: dict[str, str] | None = None,
+    ) -> dict[str, object]:
         opened = set()
         launched = []
         for line in trace.read_text().splitlines():
@@ -86,9 +95,10 @@ class Product:
                 name = Path(json.loads(match[2]))
                 if name.suffix == ".xsh":
                     opened.add((Path(match[1]) if match[1] else cwd).joinpath(name).resolve(strict=True))
-        expected = {self.source / relative: digest for relative, digest in self.sources.items()}
+        sources = self.sources if sources is None else sources
+        expected = {self.source / relative: digest for relative, digest in sources.items()}
         if opened != expected.keys() or any(sha256(path) != digest for path, digest in expected.items()):
             raise ValueError(f"XSH opened a different source closure: {sorted(map(str, opened))}")
-        if launched != [str(self.binary), "/bin/sh", str(probe)]:
+        if launched != [str(self.binary), *(("/bin/sh", str(probe)) if probe is not None else ())]:
             raise ValueError(f"XSH launched a different process chain: {launched}")
-        return {"sources": self.sources, "exec": launched}
+        return {"sources": sources, "exec": launched}

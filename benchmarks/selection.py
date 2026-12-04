@@ -48,7 +48,7 @@ REGISTRY = {
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
 MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
-XSH_SUPPORTED = READINESS.keys() | readiness_matrix.LAYERED.keys() | readiness_matrix.CLOSURE.keys()
+XSH_SUPPORTED = READINESS.keys() | INSTALLS.keys() | readiness_matrix.LAYERED.keys() | readiness_matrix.CLOSURE.keys()
 XSH_SCOPED = MATCHED | readiness_matrix.CLOSURE.keys()
 BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {
     ASSEMBLY_ROW, BINARY_ROW,
