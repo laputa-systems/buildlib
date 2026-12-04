@@ -1,0 +1,38 @@
+import runpy
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
+
+
+def test_shootout_guard_rejects_reachable_host_canary():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = str(listener.getsockname()[1])
+        result = subprocess.run(
+            [sys.executable, str(BENCHMARKS / "guard.py"), "", port],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+    assert result.returncode != 0
+    assert "network guard allowed connection to the host canary" in result.stderr
+
+
+def test_shootout_scores_median_of_paired_ratios(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    compare = runpy.run_path(str(BENCHMARKS / "shootout.py"))["comparison"]
+    pairs = [
+        {"buildlib": 110, "mise": 100},
+        {"buildlib": 200, "mise": 200},
+        {"buildlib": 390, "mise": 300},
+    ]
+    result = compare(pairs)
+    assert result["median_paired_buildlib_over_mise"] == 1.10
+    assert result["ratio_ci95"] == (1.0, 1.30)
+    assert result["target"] == "inconclusive"
+    assert compare([{"buildlib": 125, "mise": 100}])["target"] == "demonstrated"
+    assert compare([{"buildlib": 126, "mise": 100}])["target"] == "missed"
