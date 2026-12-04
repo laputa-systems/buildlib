@@ -1,0 +1,220 @@
+{
+  "workloads": {
+    "ready-installed": {
+      "median_paired_buildlib_over_mise": 3.193384737111348,
+      "ratio_ci95": [
+        3.1057327520615905,
+        3.2804640954837687
+      ],
+      "median_paired_added_ms": 36.8791485,
+      "lanes": {
+        "buildlib-direct": {
+          "median_ms": 67.0815705,
+          "p95_ms": 128.741613,
+          "mad_ms": 2.001442
+        },
+        "buildlib": {
+          "median_ms": 68.1377005,
+          "p95_ms": 107.683618,
+          "mad_ms": 2.862746
+        },
+        "python-startup": {
+          "median_ms": 13.576628,
+          "p95_ms": 22.180377,
+          "mad_ms": 0.5056615
+        },
+        "candidate": {
+          "median_ms": 68.3362275,
+          "p95_ms": 116.521649,
+          "mad_ms": 2.455279
+        },
+        "mise": {
+          "median_ms": 17.0745015,
+          "p95_ms": 36.068289,
+          "mad_ms": 0.747267
+        },
+        "candidate-direct": {
+          "median_ms": 68.394621,
+          "p95_ms": 118.393107,
+          "mad_ms": 3.710608
+        }
+      },
+      "target": "missed",
+      "raw_median_paired_buildlib_over_mise": 3.9897373600359094,
+      "raw_ratio_ci95": [
+        3.8632235671403525,
+        4.139883537570716
+      ],
+      "normalized_buildlib_ms": {
+        "median_ms": 54.121036,
+        "p95_ms": 89.27236,
+        "mad_ms": 2.4308215
+      },
+      "candidate_vs_mise": {
+        "median_paired_buildlib_over_mise": 3.218055726261095,
+        "ratio_ci95": [
+          3.1201388263727137,
+          3.296056156567452
+        ],
+        "median_paired_added_ms": 37.454224,
+        "lanes": {
+          "buildlib-direct": {
+            "median_ms": 67.0815705,
+            "p95_ms": 128.741613,
+            "mad_ms": 2.001442
+          },
+          "buildlib": {
+            "median_ms": 68.1377005,
+            "p95_ms": 107.683618,
+            "mad_ms": 2.862746
+          },
+          "python-startup": {
+            "median_ms": 13.576628,
+            "p95_ms": 22.180377,
+            "mad_ms": 0.5056615
+          },
+          "candidate": {
+            "median_ms": 68.3362275,
+            "p95_ms": 116.521649,
+            "mad_ms": 2.455279
+          },
+          "mise": {
+            "median_ms": 17.0745015,
+            "p95_ms": 36.068289,
+            "mad_ms": 0.747267
+          },
+          "candidate-direct": {
+            "median_ms": 68.394621,
+            "p95_ms": 118.393107,
+            "mad_ms": 3.710608
+          }
+        },
+        "target": "missed",
+        "raw_median_paired_buildlib_over_mise": 4.02434524065159,
+        "raw_ratio_ci95": [
+          3.9418529709842884,
+          4.1467507971487
+        ],
+        "normalized_buildlib_ms": {
+          "median_ms": 54.5134125,
+          "p95_ms": 98.110391,
+          "mad_ms": 2.1323225
+        }
+      },
+      "median_paired_candidate_over_baseline": 1.0066499907960638,
+      "candidate_over_baseline_ci95": [
+        0.994136047584093,
+        1.0305151890030686
+      ],
+      "median_paired_candidate_minus_baseline_ms": 0.5440425,
+      "candidate_vs_baseline_outcome": "inconclusive"
+    },
+    "installed-cache-hit": {
+      "median_paired_buildlib_over_mise": 1.7308692968510213,
+      "ratio_ci95": [
+        1.6958294175905086,
+        1.783107770345615
+      ],
+      "median_paired_added_ms": 17.1923655,
+      "lanes": {
+        "candidate": {
+          "median_ms": 53.2626365,
+          "p95_ms": 65.581624,
+          "mad_ms": 1.7164115
+        },
+        "buildlib": {
+          "median_ms": 55.144177,
+          "p95_ms": 80.145869,
+          "mad_ms": 2.8614115
+        },
+        "python-startup": {
+          "median_ms": 13.5689255,
+          "p95_ms": 17.966288,
+          "mad_ms": 0.6782875
+        },
+        "mise": {
+          "median_ms": 24.0923105,
+          "p95_ms": 36.2218,
+          "mad_ms": 1.6057385
+        }
+      },
+      "target": "missed",
+      "raw_median_paired_buildlib_over_mise": 2.322795164413974,
+      "raw_ratio_ci95": [
+        2.284480705234446,
+        2.373207244901942
+      ],
+      "normalized_buildlib_ms": {
+        "median_ms": 41.0744355,
+        "p95_ms": 63.916921,
+        "mad_ms": 2.051327
+      },
+      "candidate_vs_mise": {
+        "median_paired_buildlib_over_mise": 1.6217900059359822,
+        "ratio_ci95": [
+          1.5485198605505834,
+          1.7031017043114796
+        ],
+        "median_paired_added_ms": 14.834489,
+        "lanes": {
+          "candidate": {
+            "median_ms": 53.2626365,
+            "p95_ms": 65.581624,
+            "mad_ms": 1.7164115
+          },
+          "buildlib": {
+            "median_ms": 55.144177,
+            "p95_ms": 80.145869,
+            "mad_ms": 2.8614115
+          },
+          "python-startup": {
+            "median_ms": 13.5689255,
+            "p95_ms": 17.966288,
+            "mad_ms": 0.6782875
+          },
+          "mise": {
+            "median_ms": 24.0923105,
+            "p95_ms": 36.2218,
+            "mad_ms": 1.6057385
+          }
+        },
+        "target": "missed",
+        "raw_median_paired_buildlib_over_mise": 2.2477670405795336,
+        "raw_ratio_ci95": [
+          2.135823344548044,
+          2.2910190815152705
+        ],
+        "normalized_buildlib_ms": {
+          "median_ms": 38.9436525,
+          "p95_ms": 52.434294,
+          "mad_ms": 1.331824
+        }
+      },
+      "median_paired_candidate_over_baseline": 0.9623535676275843,
+      "candidate_over_baseline_ci95": [
+        0.918052427881288,
+        0.9802661988597788
+      ],
+      "median_paired_candidate_minus_baseline_ms": -1.975754,
+      "candidate_vs_baseline_outcome": "improvement"
+    }
+  },
+  "failed_controls": [],
+  "comparison_kind": "paired",
+  "perf_gate": {
+    "before": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "after": {
+      "method": "optional adapter",
+      "path": "/home/ubuntu/repos/usr/dotfiles/base/.local/bin/perf-gate-ready",
+      "status": "valid",
+      "exit": 0
+    },
+    "status": "valid"
+  },
+  "skipped": {}
+}

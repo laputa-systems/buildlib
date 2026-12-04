@@ -123,3 +123,18 @@ the other six paired candidate/baseline comparisons were inconclusive.
 
 All nine still missed 1.25× net of startup. This VM run does not qualify
 native platforms.
+
+## P3: atomic-write and diagnostic imports on bare cache hits
+
+The [two selected rows](p3-cache-miss-common-vm/) compare the bare tool
+cache paths with the URL-import slice. Atomic publication, standard-layout
+asset naming, and error hints still load their existing helpers when needed.
+
+| Workload | Before net | After net | Candidate/mise net | Candidate/mise raw | Paired raw delta |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ready-installed` | 54.121 ms | 54.513 ms | 3.218× | 4.024× | +0.544 ms |
+| `installed-cache-hit` | 41.074 ms | 38.944 ms | 1.622× | 2.248× | −1.976 ms |
+
+The installed-cache-hit paired raw candidate/baseline 95% interval was
+0.918–0.980; installed readiness was inconclusive (0.994–1.031). Neither
+row reaches 1.25×.
