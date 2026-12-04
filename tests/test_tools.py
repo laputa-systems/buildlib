@@ -592,6 +592,28 @@ def test_install_zig_keeps_its_library_beside_the_executable(
     assert spec.match_asset(name, triple) == "0.17.1"
 
 
+def test_install_bun_keeps_its_license_beside_the_executable(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    spec = tools.spec_for("bun")
+    version = "1.4.6-dev.eb788fcf"
+    name = spec.asset_name(version, triple)
+    assert name == f"bun-{version}-{triple}.tar.xz"
+    archive = tar_bytes(
+        [
+            ("bun/", None),
+            ("bun/bin/", None),
+            ("bun/bin/bun", b"#!/bin/sh\necho bun\n"),
+            ("bun/LICENSE.md", b"license\n"),
+        ]
+    )
+    github.add_release(spec.repository, "t1", "SHA256SUMS", {name: archive})
+    entry = lock_for("bun", "t1", triple, archive, version=version)
+    bindir = tools.install(write_lock(tmp_path, entry), "bun", tmp_path / "cache", target=triple)
+    assert (bindir / "bun").is_file()
+    assert (bindir.parent / "LICENSE.md").read_bytes() == b"license\n"
+    assert spec.match_asset(name, triple) == version
+
+
 def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-unknown-linux-musl"
     cmake_archive = top_archive("cmake-4.4.5-x", triple, "cmake")
@@ -1145,7 +1167,7 @@ def test_cli_reports_errors_on_stderr_exact(
     assert captured.out == ""
     assert captured.err == (
         "buildlib: unknown tool 'bogus' (known: "
-        "['ast-grep', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
+        "['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
         "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
         "'oxish', 'rg', 'ssh', 'zig'])\n"
     )
