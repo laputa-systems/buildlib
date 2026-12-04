@@ -176,7 +176,7 @@ class Project:
                     f'depends = {json.dumps(needs)}\ntimeout = "10s"\n'
                 )
             else:
-                argv = ["/bin/sh", "-c", shell_code] if self.lane == "buildlib" else argv
+                argv = argv if self.lane.endswith("-direct") else ["/bin/sh", "-c", shell_code]
                 text += f'[checks.{name}]\ncommand = {json.dumps(argv)}\nneeds = {json.dumps(needs)}\ntimeout = 10\n'
                 if graph.resource:
                     text += 'resources = ["shared"]\n'
