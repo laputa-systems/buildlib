@@ -1,7 +1,7 @@
-# X1 prerequisite: owned process completion and cancellation
+# Buildlib process lifecycle compatibility
 
-On the pinned runtime, both `process.run(plan)` in the pilot and the separate
-owned `spawn`/`wait` path leave a same-group descendant alive after a
+On both the original X0 runtime and the updated pin `66a1e397e4f66e255`,
+unwrapped `process.run(plan)` and owned `spawn`/`wait` leave a same-group descendant alive after a
 successful leader exits. The Python reference's `run_process` kills the
 check's process group after waiting for the leader. For a running command
 with a child, the reference re-raises SIGINT/SIGTERM after cleanup:
@@ -30,7 +30,19 @@ status (e.g. Python's `Popen.returncode`, not just the shell's `$?`). Use
 an explicit subprocess launch, not an asynchronous shell list: some shells
 set SIGINT to ignored for jobs launched in the background.
 
-Retry X1 when an upstream product can pass both controls, or when an ordinary
-XSH solution can clean up and retain the true signal status, including a
-second signal. This probe is intentionally diagnostic, not a required passing
-XSH test or a timed program.
+The probe above exercises unwrapped XSH, not the buildlib CLI. The CLI
+installs explicit INT/TERM capture and delegates to the ordinary imported
+[`lifecycle.xsh`](../../xsh/lifecycle.xsh) shim. The shim starts checks in
+their own sessions, waits on owned handles, and kills the check's remaining
+process group after successful exit, on timeout, or on interruption. On
+interruption it waits for the leader before restoring the signal's default
+disposition and sending that signal to itself. A supervisor sees `-2` or
+`-15`, not a numeric exit of 130, 143, or 3. Descendants that explicitly
+leave the group are outside the Python and XSH pilot contracts.
+
+`make test-xsh XSH_AREA=pilot` compares descendant cleanup, timeout, INT,
+and TERM with Python. Captured signals are drained again after interruption
+cleanup, but XSH's capture API coalesces repeats and does not expose arrival
+order within one drain. Second-signal behavior and ownership across
+concurrent checks are separate X1 acceptance controls. No XSH contract or
+runtime source is changed.

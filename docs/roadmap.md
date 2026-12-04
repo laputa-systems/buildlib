@@ -4,14 +4,13 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: X0 completed; X1 parked on process lifecycle parity.** X0
-implementation `c5767c1` admits the pinned XSH tip
-`14151381cf51f5c079c1214fe483edfc914cd052` and retains the
-[single-check VM pilot](../benchmarks/results/x0-ready-one-vm/). The
-[lifecycle reproducer](../benchmarks/xsh/) isolates the outstanding blocker.
-Resume at X1 only after descendant cleanup and true signal status can both
-be preserved with the ordinary XSH runtime. X2 and X3 depend on that
-checkpoint; do not run their comparison or an optimization pass yet.
+**XSH spike: X0 completed; resume at X1 readiness parity.** The current
+XSH pin is `66a1e397e4f66e2553d34e164376c492bc83e58e`. The
+[original single-check VM pilot](../benchmarks/results/x0-ready-one-vm/)
+remains frozen. The [buildlib lifecycle shim](../benchmarks/xsh/) handles
+same-group termination and true INT/TERM exit status for the pilot without
+changing XSH contracts. Finish the second-signal and readiness graph,
+installed lookup, and scaling controls before starting X2 or X3.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -121,7 +120,7 @@ a reference inside an experiment.
 | --- | --- |
 | Python behavior/reference checkout | `497ea4481d365510de1bd2afb0a09fa47d203877`, prepared Python 3.15+ with recorded distribution, build, executable and digest. This checkout needs a new same-host measurement. |
 | Historical optimized Python evidence | `ce510d256e69c5914a9967dcb080e93397cf2dc4`, Round 5 VM evidence in the closed campaign below. It is a retained observation, not the new host's baseline. |
-| XSH runtime | `14151381cf51f5c079c1214fe483edfc914cd052` (upstream tip at setup, pinned in `xsh/runtime.lock`). Locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. Exact build and both binary digests are in the [pilot provenance](../benchmarks/results/x0-ready-one-vm/provenance.json). |
+| XSH runtime | `66a1e397e4f66e2553d34e164376c492bc83e58e` (current `xsh/runtime.lock`), locally built locked `release` products, x86-64 GNU/glibc, no runtime patch. The frozen [original pilot](../benchmarks/results/x0-ready-one-vm/provenance.json) used `14151381cf51f5c079c1214fe483edfc914cd052`. |
 | Mise | v2026.12.2, source `0fcd81954543cce79e4777fda01ad3d32872efcf`; use the verified official host-matched release artifact and keep it pinned within the experiment. |
 | Harness, application and fixtures | Record separate harness revision, XSH application source closure/digest, Python reference revision, fixture/config digests, selector, jobs, seeds and generated-state manifests. |
 
@@ -369,14 +368,15 @@ Extend it with the explicit XSH mode and commands, not another harness.
 
 ### X4: bounded optimization and disposition
 
-**Disposition at the pinned runtime:** no optimization was attempted.
+**Current disposition:** no optimization was attempted.
 
 1. **Behavior:** `ready-one` passed; the rest of scoped parity is incomplete.
-   X1's same-group descendant cleanup and signal behavior did not match the
-   Python reference, even when trying owned spawn/wait with hooks. Graph,
-   installed lookup, and scaling admission were not reached. X2 install and
-   X3 reconciliation were not started because their X1 checkpoint was not met.
-2. **Performance:** the VM pilot's XSH median was 9.381 ms, versus Python
+   The unmodified runtime still leaves same-group descendants after leader
+   exit and returns status 3 on interruption in the reproducer. The buildlib
+   shim passes the pilot's differential lifecycle controls for normal exit,
+   timeout, SIGINT and SIGTERM. A second-signal control, graph, installed
+   lookup, and scaling admission remain at X1; X2 and X3 have not started.
+2. **Performance:** the original VM pilot's XSH median was 9.381 ms, versus Python
    39.981 ms and mise 11.981 ms (raw, fresh processes). The paired ratios were
    0.231× and 0.769× respectively. Against both references the qualification
    is inconclusive: three retained blocks on a VM are not a Scenario pass.
@@ -386,8 +386,8 @@ Extend it with the explicit XSH mode and commands, not another harness.
    `ready-closure-j4`, `installed-cache-hit`, `local-fixture-install-tiny`,
    `local-fixture-install-1mib`, `reconcile-library-j1`, and
    `reconcile-library-j4`.
-3. **Migration:** keep the pilot and wait for the process lifecycle
-   prerequisite before widening the port. The two-module prototype validates
+3. **Migration:** keep the compatibility policy in buildlib and validate it
+   across concurrent checks before widening the port. The prototype validates
    ordinary imports and data-driven command execution, not an install/reconcile
    API or a migration of operational tooling. No native target is qualified.
 
