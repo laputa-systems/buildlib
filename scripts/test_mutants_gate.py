@@ -11,6 +11,7 @@ from unittest.mock import patch
 from mutants_gate import (
     CRITICAL,
     GateError,
+    classify,
     confirm_timeouts,
     parse_changes,
     qualified_survivors,
@@ -30,6 +31,15 @@ class SelectionTests(unittest.TestCase):
         for path in ('kache-restore/action.yml', 'kache-save/action.yml', 'tests/fixtures/kache_smoke.py'):
             with self.subTest(path=path):
                 self.assertEqual(select({path: 'M'}), CRITICAL)
+
+    def test_benchmark_harness_and_evidence_are_tests_or_fixtures(self):
+        paths = ('benchmarks/shootout.py', 'benchmarks/probe.c', 'benchmarks/input_driver.py',
+                 'benchmarks/results/reference/samples.jsonl.gz')
+        changes = dict.fromkeys(paths, 'A')
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(classify(path, 'A'), 'tests or fixtures')
+        self.assertEqual(select(changes), CRITICAL)
 
     def test_renamed_production_and_docs(self):
         self.assertEqual(parse_changes(b'R100\0src/buildlib/a.py\0src/buildlib/b.py\0'),
