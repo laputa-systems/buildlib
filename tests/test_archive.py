@@ -214,3 +214,23 @@ def test_a_symlink_replaces_an_earlier_escaping_symlink(tmp_path: Path) -> None:
     destination = fresh(tmp_path)
     archive.extract(source, destination)
     assert os.readlink(destination / "a") == "x"
+
+
+def test_no_member_is_written_below_an_earlier_symlink(tmp_path: Path) -> None:
+    cases = {
+        "traverse": ([directory("real/"), tar_link("link", "real"), ("link/file", b"x", 0o644)], "link/file"),
+        "directory": ([directory("real/"), tar_link("link", "real"), directory("link/")], "link"),
+        "nested": ([directory("a/real/"), tar_link("a/link", "real"), ("a/link/file", b"x", 0o644)], "a/link/file"),
+    }
+    for case, (entries, name) in cases.items():
+        destination = fresh(tmp_path / case)
+        with pytest.raises(ArchiveError) as raised:
+            archive.extract(write_tar(tmp_path / f"{case}.tar.gz", entries), destination)
+        assert str(raised.value) == f"{case}.tar.gz: member is written through a symlink: {name!r}"
+        assert not any(path.is_file() for path in destination.rglob("*"))
+    source = write_tar(
+        tmp_path / "hard.tar.gz",
+        [("real/file", b"x", 0o644), tar_link("link", "real"), tar_link("copy", "link/file", tarfile.LNKTYPE)],
+    )
+    with pytest.raises(ArchiveError, match="hardlink 'copy' names no earlier file: 'link/file'"):
+        archive.extract(source, fresh(tmp_path / "hard"))

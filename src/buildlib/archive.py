@@ -1,8 +1,8 @@
 """Extraction of tar and zip archives that cannot write outside the destination.
 
 Members apply in archive order and a later member replaces an earlier one, as
-tar does. Paths must be relative without `..`; links must stay inside the
-destination; no member is written through a link that leaves it. Regular
+tar does. Paths must be relative without `..`, links must stay inside the
+destination, and no member is written below an earlier symlink member. Regular
 files, directories, symlinks, and hardlinks to earlier files are supported.
 """
 
@@ -67,8 +67,9 @@ def extract(
     reader = _zip_entries if is_zip else _tar_entries
     destination = Path(destination)
     root = destination.resolve()
+    links: set[str] = set()
     for member, read in reader(archive, accept):
-        _write(archive, destination, root, member, read)
+        _write(archive, destination, root, links, member, read)
 
 
 type _Reader = Callable[[], IO[bytes]]
@@ -164,13 +165,20 @@ def _inside(root: Path, candidate: Path) -> bool:
     return True
 
 
-def _write(archive: Path, destination: Path, root: Path, member: Member, read: _Reader) -> None:
+def _below_link(name: str, links: set[str]) -> bool:
+    parts = name.split("/")
+    return any("/".join(parts[:depth]) in links for depth in range(1, len(parts)))
+
+
+def _write(archive: Path, destination: Path, root: Path, links: set[str], member: Member, read: _Reader) -> None:
     import shutil
 
     target = destination / member.name
     replaces_link = member.kind != "symlink" and target.is_symlink()
     if not _inside(root, target.parent.resolve()) or (replaces_link and not _inside(root, target.resolve())):
         raise ArchiveError(f"{archive.name}: member path escapes the root: {member.name!r}")
+    if _below_link(member.name, links) or (member.kind == "directory" and member.name in links):
+        raise ArchiveError(f"{archive.name}: member is written through a symlink: {member.name!r}")
     if member.kind == "directory":
         target.mkdir(parents=True, exist_ok=True)
         return
@@ -179,10 +187,11 @@ def _write(archive: Path, destination: Path, root: Path, member: Member, read: _
         if target.is_symlink() or target.exists():
             target.unlink()
         os.symlink(member.link, target)
+        links.add(member.name)
         return
     if member.kind == "hardlink":
         source = destination / member.link
-        if source.is_symlink() or not source.is_file() or not _inside(root, source.resolve()):
+        if _below_link(member.link, links) or source.is_symlink() or not source.is_file():
             raise ArchiveError(f"{archive.name}: hardlink {member.name!r} names no earlier file: {member.link!r}")
         if source.resolve() != target.resolve():
             shutil.copyfile(source, target)

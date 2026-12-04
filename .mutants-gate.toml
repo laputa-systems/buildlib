@@ -138,3 +138,9 @@ survivors = [
   "buildlib.project.x_load__mutmut_218=321e4429dd638454d1a28f0897bc1f7c41e8b28b4ed30ab83ba3bf3664a032f5",
   "buildlib.project.x_strings__mutmut_14=e939fcabb7f3a2f1c39e793d6de20d5b53d3f556d7252ca1627e0b3318ee87d8",
 ]
+
+[qualified.archive]
+source_sha256 = "410def5cd7eda81bcaf572ee750e6eec2b94289b4c3ce01438bb0f7268bba2b8"
+survivors = [
+  "buildlib.archive.x__below_link__mutmut_10=53a9320458f6a81c611e4e61bc8cc82de3fa08d61a14f79ec59f0cb576ea7dfc",
+]
