@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass
 import native_evidence
 import readiness_matrix
 from binary_fixtures import ROW as BINARY_ROW
+from input_driver import FETCH_ROWS, LOCK_ROWS
+from install_layouts import INSTALL_ROWS
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
 from release_contract import ASSEMBLY_ROW, ASSEMBLY_SIZE, PAIRS, TREE_MIB, TREE_ROWS
@@ -46,7 +48,26 @@ DEFAULT_WORKLOADS = tuple(REGISTRY)
 MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
 BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {
     ASSEMBLY_ROW, BINARY_ROW,
-}
+} | LOCK_ROWS.keys() | FETCH_ROWS.keys() | INSTALL_ROWS.keys()
+REGISTRY.update({
+    name: Workload("lock-scale", "baseline/candidate", f"{count} entries", "read-only",
+                   ("Python 3.15+", "OS network guard"), {"entries": count, "lookups": 64}, 1000,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, count in LOCK_ROWS.items()
+})
+REGISTRY.update({
+    name: Workload("fetch-state", "baseline/candidate", "24 objects, 5.5 MiB", state,
+                   ("Python 3.15+", "OS network guard"), {"objects": 24, "payload_bytes": 5767168}, 1000,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, state in FETCH_ROWS.items()
+})
+REGISTRY.update({
+    name: Workload("install-layouts", "baseline/candidate", "two assets" if state == "kache" else "five tools", state,
+                   ("Python 3.15+", "native C compiler", "OS network guard"),
+                   {"assets": 2 if state == "kache" else len(TOOL_NAMES), "files_per_asset": 128,
+                    "bytes_per_asset": 512 * 1024}, 1500, f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, state in INSTALL_ROWS.items()
+})
 REGISTRY[BINARY_ROW] = Workload(
     BINARY_ROW, "baseline/candidate", "15 MiB binary distribution tree", "read-only",
     ("Python 3.15+", "OS network guard"),

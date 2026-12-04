@@ -151,6 +151,24 @@ Edit uses 64 regular files; Change and Scenario use the full 1,024. Nothing
 from the generated images is executed. Native macOS signing is recorded as
 a separate control; other hosts record it as unavailable.
 
+### Source and install states
+
+`--workloads lock-scale,fetch-state,install-layouts` selects 15 buildlib-only
+rows. Lock-scale loads the full catalog and checks the selected closure and
+64 lookup results. Fetch-state resets 24 pinned destinations for every sample
+and uses local files or local failures for the two declared HTTPS mirrors.
+Separate controls report the exact request order, transferred and verified
+bytes, and rejection without partial publication.
+
+Install-layouts reuses the preparation assets for cold, warm, partial, changed
+pin, and installed-tool readiness cases; a separate row verifies the two-asset
+kache cache identity. These aren't mise comparisons: its native install-hit
+contract does not validate the same required executable state as buildlib's
+cached readiness path, and the kache merge has no equivalent. The post-sample
+oracle, not the timed install fast path, verifies complete payloads and retained
+publication identities. Use `--baseline-source` and `--source`; Edit runs
+controls with smaller fetch and tool payloads, and Change uses full payloads.
+
 ### Matched readiness diagnostics
 
 `--workloads ready-layered,ready-closure,native-evidence` selects the expanded
