@@ -83,7 +83,8 @@ and `libgcc` statically, and ffmpeg-runtime ships `libva.so.2` and
 `libva-drm.so.2` in `lib/`. Older ffmpeg-runtime releases fail on glibc runners
 with a missing `libva.so.2`; relock them.
 python-build's macOS cpython targets macOS 27 (`minos 27.0`), so run it on the
-fleet's `xcode-27` runners; on older macOS images it crashes at startup.
+fleet's `xcode-27` runners. `bootstrap/buildlib-run` refuses to run on older macOS
+with an error naming that requirement instead of letting the interpreter crash.
 
 ## Docker and scripts
 
