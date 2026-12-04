@@ -101,6 +101,47 @@ percentile bootstrap interval (10,000 resamples). The target is demonstrated
 only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
 inconclusive. A small run, missing workload or failed control cannot qualify.
 
+## XSH spike
+
+The experimental X0 mode runs only the single-command `ready-one` pilot.
+`xsh/runtime.lock` pins XSH source; prepare a matching optimized `xsh` and
+`xsht` before running, and use Linux `strace` for untimed admission. The
+runtime manifest is a JSON object with `source` (the pinned commit),
+`build`, `target`, `linkage`, `patch` (null when unpatched), and a
+`sha256` object with `xsh` and `xsht` binary digests. See the [retained
+provenance](results/x0-ready-one-vm/provenance.json) for the exact local
+build, command and product identities. Build and tool acquisition are outside
+the measured interval.
+
+```sh
+mkdir -p .work/tmp
+export TMPDIR="$PWD/.work/tmp"
+git worktree add --detach .work/python-reference 497ea4481d365510de1bd2afb0a09fa47d203877
+make test-xsh PYTHON=/path/to/python3.15 XSH=/path/to/xsh XSHT=/path/to/xsht \
+  XSH_PROVENANCE=/path/to/runtime.json XSH_AREA=pilot
+args="--source $PWD/.work/python-reference --xsh /path/to/xsh --xsh-source $PWD --xsh-provenance /path/to/runtime.json --mise /path/to/mise --python-provenance distribution-build --host-details actual-host --workloads ready-one"
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --dry-run"
+make shootout-check PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args"
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --tier change"
+make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS='--summarize benchmarks/results/x0-ready-one-vm'
+```
+
+The three `--xsh*` options are all-or-none; in this mode `--source` names
+the unchanged Python reference, not an additional Python contender. The
+registry with these options and `--list` shows support and exclusions;
+running unsupported selections fails before creating fixtures. XSH emits an
+ordinary buildlib report from the generated TOML and runs the same shell/exec
+argv as Python and mise. Admission observes the actual imported source
+closure and exec chain, checks the expected probe marker, and rejects a
+forged exit-zero report. The version-3 summary compares raw elapsed wall
+time with no startup subtraction. Older modes and bundles retain their
+original policies. `readiness`, `install`, `reconcile` and `all` are
+reserved test areas that fail until their required tests exist.
+
+The [pilot result](results/x0-ready-one-vm/) is exploratory KVM evidence,
+not a native qualification. See the [X1 lifecycle reproducer](xsh/) before
+resuming the scaled readiness port.
+
 ## Retain and replay results
 
 The [frozen registry and evidence index](results/README.md) identifies the
