@@ -15,9 +15,9 @@ from types import MappingProxyType
 from typing import Any
 
 from . import hashing, targets
+from ._lock_support import USER_AGENT as USER_AGENT
 
 SCHEMA_VERSION = 1
-USER_AGENT = "laputa-buildlib/0.1"
 
 _INPUT_KEYS = frozenset({"name", "version", "sha256", "url", "urls", "size", "role", "target", "license", "purpose"})
 _CHUNK = 1 << 20
