@@ -14,6 +14,7 @@ fetch_input(source, ".work/downloads/Python.tar.xz")
 | Module | Provides |
 | --- | --- |
 | [buildlib.locks](src/buildlib/locks.py) | Source-input validation and verified downloads; budget and bootstrap readers. `LockError` includes the path and reason. |
+| [buildlib.archive](src/buildlib/archive.py) | `extract` unpacks a tar or zip archive without writing outside the destination. Regular files, directories, symlinks that stay inside, and hardlinks to earlier files are supported. An `accept` callback sees every validated `Member` before anything is written, for consumer rules such as layouts or size limits. Raises `ArchiveError`. |
 | [buildlib.release](src/buildlib/release.py) | Per-target manifests, reproducible `.tar.xz` archives, and a sorted `SHA256SUMS` writer and verifier. |
 | [buildlib.macho](src/buildlib/macho.py) | Thin Mach-O metadata and UUID/signature normalization. `signature_status` requires macOS `codesign`. |
 | [buildlib.elf](src/buildlib/elf.py) | 64-bit little-endian ELF metadata, hardening checks, and build-id normalization. |

@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+import io
+import os
+import stat
+import tarfile
+import zipfile
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from buildlib import archive
+from buildlib.archive import ArchiveError, Member
+
+
+def write_tar(path: Path, entries: Sequence[tarfile.TarInfo | tuple[str, bytes, int]]) -> Path:
+    with tarfile.open(path, "w:gz") as tar:
+        for entry in entries:
+            if isinstance(entry, tarfile.TarInfo):
+                tar.addfile(entry)
+                continue
+            name, data, mode = entry
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), mode
+            tar.addfile(info, io.BytesIO(data))
+    return path
+
+
+def tar_link(name: str, linkname: str, kind: bytes = tarfile.SYMTYPE) -> tarfile.TarInfo:
+    info = tarfile.TarInfo(name)
+    info.type, info.linkname = kind, linkname
+    return info
+
+
+def directory(name: str) -> tarfile.TarInfo:
+    info = tarfile.TarInfo(name)
+    info.type, info.mode = tarfile.DIRTYPE, 0o700
+    return info
+
+
+def pax_symlink(name: str, linkname: str) -> tarfile.TarInfo:
+    info = tar_link("placeholder", "placeholder")
+    info.pax_headers = {"path": name, "linkpath": linkname}
+    return info
+
+
+def write_zip(path: Path, entries: list[tuple[str, bytes, int]]) -> Path:
+    with zipfile.ZipFile(path, "w") as bundle:
+        for name, data, unix in entries:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = unix << 16 if unix else 0x20  # DOS archive bit: no Unix mode
+            bundle.writestr(info, data)
+    return path
+
+
+def fresh(tmp_path: Path) -> Path:
+    destination = tmp_path / "out"
+    destination.mkdir(parents=True)
+    return destination
+
+
+def test_extracts_tar_files_links_and_hardlink_copies(tmp_path: Path) -> None:
+    source = write_tar(
+        tmp_path / "a.tar.gz",
+        [
+            directory("pkg/bin/"),
+            ("./pkg//bin/tool", b"#!/bin/sh\n", 0o4755),
+            ("pkg/data", b"payload", 0),
+            tar_link("pkg/lib", "bin/tool"),
+            tar_link("pkg/copy", "pkg/bin/tool", tarfile.LNKTYPE),
+        ],
+    )
+    destination = fresh(tmp_path)
+    seen: list[Member] = []
+    archive.extract(source, destination, accept=seen.extend)
+    assert seen == [
+        Member("pkg/bin", "directory", 0, 0),
+        Member("pkg/bin/tool", "file", 10, 0o4755 & 0o777),
+        Member("pkg/data", "file", 7, 0o644),
+        Member("pkg/lib", "symlink", 0, 0, "bin/tool"),
+        Member("pkg/copy", "hardlink", 0, 0, "pkg/bin/tool"),
+    ]
+    tool = destination / "pkg/bin/tool"
+    assert stat.S_IMODE(tool.stat().st_mode) == 0o755
+    assert stat.S_IMODE((destination / "pkg/data").stat().st_mode) == 0o644
+    assert os.readlink(destination / "pkg/lib") == "bin/tool"
+    copy = destination / "pkg/copy"
+    assert copy.read_bytes() == b"#!/bin/sh\n"
+    assert not copy.is_symlink()
+    assert copy.stat().st_ino != tool.stat().st_ino
+    assert stat.S_IMODE(copy.stat().st_mode) == 0o755
+
+
+def test_extracts_zip_files_directories_and_symlinks(tmp_path: Path) -> None:
+    source = write_zip(
+        tmp_path / "a.zip",
+        [
+            ("pkg/", b"", stat.S_IFDIR | 0o755),
+            ("pkg/bin/tool", b"binary", stat.S_IFREG | 0o750),
+            ("pkg/plain", b"x", 0),
+            ("pkg/current", b"bin/tool", stat.S_IFLNK | 0o777),
+        ],
+    )
+    destination = fresh(tmp_path)
+    seen: list[Member] = []
+    archive.extract(source, destination, accept=seen.extend)
+    assert seen == [
+        Member("pkg", "directory", 0, 0),
+        Member("pkg/bin/tool", "file", 6, 0o750),
+        Member("pkg/plain", "file", 1, 0o644),
+        Member("pkg/current", "symlink", 0, 0, "bin/tool"),
+    ]
+    assert stat.S_IMODE((destination / "pkg/bin/tool").stat().st_mode) == 0o750
+    assert os.readlink(destination / "pkg/current") == "bin/tool"
+    assert (destination / "pkg/current").read_bytes() == b"binary"
+
+
+def test_accept_sees_every_member_before_any_write(tmp_path: Path) -> None:
+    class RefusedError(Exception):
+        pass
+
+    def refuse(members: Sequence[Member]) -> None:
+        assert [member.name for member in members] == ["a", "b"]
+        assert not any(destination.iterdir())
+        raise RefusedError
+
+    for source in (
+        write_tar(tmp_path / "a.tar.gz", [("a", b"1", 0o644), ("b", b"2", 0o644)]),
+        write_zip(tmp_path / "a.zip", [("a", b"1", 0), ("b", b"2", 0)]),
+    ):
+        destination = fresh(tmp_path / f"{source.name}.d")
+        with pytest.raises(RefusedError):
+            archive.extract(source, destination, accept=refuse)
+
+
+def test_rejects_unsafe_zip_paths_and_links(tmp_path: Path) -> None:
+    cases = {
+        "../evil": ("unsafe archive member path: '../evil'", b"x", 0),
+        "/abs": ("unsafe archive member path: '/abs'", b"x", 0),
+        "up": ("archive link escapes the root: '../x'", b"../x", stat.S_IFLNK | 0o777),
+        "root": ("unsafe archive link target: '/etc'", b"/etc", stat.S_IFLNK | 0o777),
+        "fifo": ("a.zip: unsupported member type '0o10000' in 'fifo'", b"", stat.S_IFIFO | 0o644),
+    }
+    for name, (message, data, unix) in cases.items():
+        source = write_zip(tmp_path / "a.zip", [(name, data, unix)])
+        with pytest.raises(ArchiveError) as raised:
+            archive.extract(source, fresh(tmp_path / name.strip("./")))
+        assert str(raised.value) == message
+
+
+def test_rejects_hardlinks_without_an_earlier_regular_file(tmp_path: Path) -> None:
+    cases = {
+        "later": [tar_link("copy", "later", tarfile.LNKTYPE), ("later", b"x", 0o644)],
+        "link": [tar_link("link", "elsewhere"), tar_link("copy", "link", tarfile.LNKTYPE)],
+        "dir": [("dir/file", b"x", 0o644), tar_link("copy", "dir", tarfile.LNKTYPE)],
+    }
+    for case, entries in cases.items():
+        source = write_tar(tmp_path / f"{case}.tar.gz", entries)
+        with pytest.raises(ArchiveError, match="hardlink 'copy' names no earlier file"):
+            archive.extract(source, fresh(tmp_path / case))
+    source = write_tar(tmp_path / "escape.tar.gz", [tar_link("copy", "../outside", tarfile.LNKTYPE)])
+    with pytest.raises(ArchiveError, match=r"unsafe archive member path: '\.\./outside'"):
+        archive.extract(source, fresh(tmp_path / "escape"))
+
+
+def test_hardlink_through_an_escaping_directory_link_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "secret").write_bytes(b"secret")
+    source = write_tar(
+        tmp_path / "a.tar.gz", [tar_link("s", "."), tar_link("up", "s/.."), tar_link("copy", "up/secret", tarfile.LNKTYPE)]
+    )
+    destination = fresh(tmp_path)
+    with pytest.raises(ArchiveError):
+        archive.extract(source, destination)
+    assert not (destination / "copy").exists()
+
+
+def test_rejects_unreadable_archives(tmp_path: Path) -> None:
+    junk = tmp_path / "junk.tar"
+    junk.write_bytes(b"not an archive")
+    with pytest.raises(ArchiveError, match=r"^junk.tar: not a readable tar archive: "):
+        archive.extract(junk, fresh(tmp_path))
+    broken = tmp_path / "broken.zip"
+    broken.write_bytes(b"PK\x03\x04 truncated")
+    with pytest.raises(ArchiveError, match=r"^broken.zip: not a readable zip archive: "):
+        archive.extract(broken, fresh(tmp_path / "zip"))
+
+
+def test_rejects_nul_bytes_that_pax_headers_can_carry(tmp_path: Path) -> None:
+    cases = {
+        "name": (pax_symlink("a\0b", "c"), "unsafe archive member path: 'a\\x00b'"),
+        "link": (pax_symlink("a", "c\0d"), "unsafe archive link target: 'c\\x00d'"),
+    }
+    for case, (entry, message) in cases.items():
+        source = tmp_path / f"{case}.tar"
+        with tarfile.open(source, "w", format=tarfile.PAX_FORMAT) as tar:
+            tar.addfile(entry)
+        with pytest.raises(ArchiveError) as raised:
+            archive.extract(source, fresh(tmp_path / case))
+        assert str(raised.value) == message
+
+
+def test_listing_errors_name_the_archive(tmp_path: Path) -> None:
+    device = tarfile.TarInfo("null")
+    device.type = tarfile.CHRTYPE
+    source = write_tar(tmp_path / "dev.tar.gz", [device])
+    with pytest.raises(ArchiveError) as raised:
+        archive.extract(source, fresh(tmp_path), accept=lambda members: None)
+    assert str(raised.value) == "dev.tar.gz: unsupported member type b'3' in 'null'"
+
+
+def test_a_symlink_replaces_an_earlier_escaping_symlink(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("s", "."), tar_link("a", "s/.."), tar_link("a", "x")])
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert os.readlink(destination / "a") == "x"
