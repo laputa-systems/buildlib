@@ -353,6 +353,29 @@ def test_lane_bounds_combined_output(tmp_path: Path):
     assert len(row["stdout"]) + len(row["stderr"]) <= 64
 
 
+def test_lane_usage_counts_reaped_descendants(tmp_path: Path):
+    process = runpy.run_path(str(BENCHMARKS / "lane_process.py"))
+    burn = f"{sys.executable} -c 'import time; end = time.process_time() + 0.2\nwhile time.process_time() < end: pass'"
+    row = process["execute"](("/bin/sh", "-c", f"{burn}; {burn}"), tmp_path, {}, tmp_path / "sessions")
+    assert row["status"] == 0
+    assert row["usage"]["user_ns"] + row["usage"]["system_ns"] >= 400_000_000
+
+
+def test_lane_usage_reports_own_peak_rss(tmp_path: Path):
+    process = runpy.run_path(str(BENCHMARKS / "lane_process.py"))
+    row = process["execute"]((sys.executable, "-c", "block = bytearray(96 * 2**20)"), tmp_path, {}, tmp_path / "sessions")
+    assert row["status"] == 0
+    assert row["usage"]["maxrss_bytes"] >= 96 * 2**20
+
+
+def test_lane_without_exit_has_no_usage(tmp_path: Path):
+    process = runpy.run_path(str(BENCHMARKS / "lane_process.py"))
+    row = process["execute"]((sys.executable, "-c", "import time; time.sleep(5)"), tmp_path, {}, tmp_path / "sessions",
+                             timeout=0.2)
+    assert row["process_failure"] == "timeout (0.2 s)"
+    assert "usage" not in row
+
+
 @pytest.mark.parametrize("names", ["", "ready-one,", "made-up", ","])
 def test_selection_refuses_invalid_names(names: str):
     root = BENCHMARKS.parent

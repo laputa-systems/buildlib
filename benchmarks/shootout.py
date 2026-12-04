@@ -13,7 +13,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -30,6 +30,7 @@ import native_evidence
 import readiness_matrix
 import reconcile_workload
 import release_workloads
+import resources
 import xsh_install
 import xsh_product
 from input_driver import FETCH_ROWS, LOCK_ROWS
@@ -37,6 +38,8 @@ from lane_process import Observation
 from prepare_fixtures import create_fixtures
 from prepare_repeat import ROWS, SWITCH, Preparation
 from release_contract import ASSEMBLY_ROW, TREE_ROWS
+from resources import Resources
+from resources import ci95 as ratio_ci95
 from selection import BUILD_LIB_ONLY, INSTALLS, MATCHED, XSH_REGISTRY, XSH_SUPPORTED, describe, selection, xsh_lanes
 from workloads import (
     GRAPH_CONTROLS,
@@ -67,6 +70,9 @@ MISE_DIGESTS = {
 LANES = ("buildlib", "mise", "buildlib-direct")
 CANDIDATE_LANES = ("candidate", "candidate-direct")
 STARTUP_LANE = "python-startup"
+REGRESSION_EXIT = 3
+RESOURCE_USAGE = ("wait4 rusage of each lane process, including descendants it reaped; "
+                  "maxrss_bytes is the lane's own peak on macOS and includes reaped descendants on Linux")
 TIERS = {"edit": (0, 0), "change": (3, 3), "scenario": (30, 3), "full": (30, 3)}
 IMPORT_CHECK = "import buildlib, importlib.util, json; print(json.dumps([buildlib.__file__, importlib.util.find_spec('buildlib.__main__').origin]))"
 
@@ -883,6 +889,7 @@ class Comparison(Unscored, total=False):
     candidate_vs_baseline_outcome: str
     xsh_over_buildlib: RawRatio
     xsh_over_mise: RawRatio
+    resources: Resources
 
 
 class RawRatio(TypedDict):
@@ -890,12 +897,6 @@ class RawRatio(TypedDict):
     ci95: tuple[float, float]
     added_ms: float
     outcome: str
-
-
-def ratio_ci95(ratios: list[float]) -> tuple[float, float]:
-    rng = random.Random(MATRIX_SEED)
-    boot = sorted(statistics.median(rng.choices(ratios, k=len(ratios))) for _ in range(10_000))
-    return boot[249], boot[9749]
 
 
 def lane_stats(data: list[int]) -> dict[str, float]:
@@ -1019,6 +1020,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
             summary[workload] = {"target": "incomplete", "failure": f"expected lanes {expected}, got {actual}"}
             continue
         pairs = []
+        usage_pairs: list[dict[str, lane_process.Usage]] = []
         valid = True
         paired_runs = [(run.project.lane, run) for run in runs]
         if not buildlib_only and not shootout.xsh:
@@ -1027,6 +1029,7 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
         for block in range(-warmups, samples):
             order = rng.sample(paired_runs, k=len(paired_runs))
             pair = {}
+            usage = {}
             for position, (lane, run) in enumerate(order):
                 result = run.execute()
                 validation: dict[str, object]
@@ -1044,14 +1047,18 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
                     shootout.unsafe = True
                     break
                 pair[lane] = result["elapsed_ns"]
+                if "usage" in result:
+                    usage[lane] = result["usage"]
             if shootout.unsafe:
                 break
             if block >= 0:
                 pairs.append(pair)
+                usage_pairs.append(usage)
         if valid:
-            summary[workload] = score_pairs(
-                workload, pairs, exploratory=samples < 30 or warmups < 3, xsh=shootout.xsh is not None,
-            )
+            exploratory = samples < 30 or warmups < 3
+            summary[workload] = score_pairs(workload, pairs, exploratory=exploratory, xsh=shootout.xsh is not None)
+            if all(usage.keys() == pair.keys() for usage, pair in zip(usage_pairs, pairs, strict=True)):
+                summary[workload]["resources"] = resources.summarize(usage_pairs, decided=not exploratory)
         else:
             shootout.incomplete.add(workload)
             summary[workload] = {"target": "incomplete"}
@@ -1101,6 +1108,8 @@ def diagnostic_summary(summary: dict[str, Comparison], status: str) -> None:
         for name in ("xsh_over_buildlib", "xsh_over_mise"):
             if name in row:
                 row[name]["outcome"] = "inconclusive"
+        if "cpu_candidate_over_baseline" in row.get("resources", {}):
+            row["resources"]["cpu_candidate_over_baseline"]["outcome"] = "inconclusive"
 
 
 def run(
@@ -1200,6 +1209,7 @@ def run(
         "buildlib": baseline_revision, "harness": revision(ROOT, "benchmarks/*.py"),
         "fixture_generator": {"probe_c_sha256": sha256(HERE / "probe.c"), "seed": MATRIX_SEED},
         "summary_version": 4 if xsh else 2,
+        "resource_usage": RESOURCE_USAGE,
         **({"candidate": candidate_revision} if candidate_revision is not None else {}),
         **({"xsh": {"runtime": xsh.runtime, "executable": str(xsh.binary),
                     "application": {"commit": output("git", "rev-parse", "HEAD", cwd=xsh.source),
@@ -1289,9 +1299,25 @@ def run(
                  f"paired ratio {row['median_paired_candidate_over_baseline']:.3f} "
                  f"(CI {row['candidate_over_baseline_ci95']}); "
                  f"paired delta {row['median_paired_candidate_minus_baseline_ms']:+.3f} ms")
+        if "resources" in row:
+            usage = row["resources"]
+            lanes = ", ".join(f"{lane} cpu {stats['cpu_median_ms']:.3f} ms, peak RSS {stats['maxrss_median_bytes'] / 2**20:.1f} MiB"
+                              for lane, stats in usage["lanes"].items())
+            emit(f"{name} resources: {lanes}")
+            if "cpu_candidate_over_baseline" in usage:
+                cpu = usage["cpu_candidate_over_baseline"]
+                emit(f"{name} candidate vs baseline cpu: {cpu['outcome']}; paired ratio {cpu['median']:.3f} (CI {cpu['ci95']})")
     if shootout.incomplete:
         emit(f"Incomplete: {', '.join(sorted(shootout.incomplete))}; see controls.jsonl and samples.jsonl")
-    return int(bool(shootout.incomplete))
+        return 1
+    return gate(summary, args.fail_on_regression)
+
+
+def gate(workloads: Mapping[str, Mapping[str, object]], enabled: bool) -> int:
+    found = resources.regressions(workloads)
+    if found:
+        emit(f"Regression beyond spread and {resources.REGRESSION_MARGIN:.2f}x: {'; '.join(found)}")
+    return REGRESSION_EXIT if enabled and found else 0
 
 
 def main() -> int:
@@ -1318,6 +1344,8 @@ def main() -> int:
     parser.add_argument("--controls-only", action="store_true", help="run semantic controls without collecting timings")
     parser.add_argument("--list", action="store_true", help="print workload registry without running anything")
     parser.add_argument("--summarize", type=Path, metavar="BUNDLE", help="verify and replay a retained result bundle")
+    parser.add_argument("--fail-on-regression", action="store_true",
+                        help=f"exit {REGRESSION_EXIT} when a decided candidate/baseline elapsed or CPU ratio regresses")
     parser.add_argument("--dry-run", action="store_true", help="print the selected plan without generating fixtures")
     parser.add_argument("--workloads", help="comma-separated workload names or areas")
     parser.add_argument("--skip", action="append", default=[], metavar="NAME=REASON", help="exclude a selected row with a reason")
@@ -1328,7 +1356,9 @@ def main() -> int:
         try:
             payload = evidence.replay(args.summarize, score_pairs)
             emit(json.dumps(payload, indent=2))
-            return int(bool(payload["failed_controls"]))
+            if payload["failed_controls"]:
+                return 1
+            return gate(payload["workloads"], args.fail_on_regression)
         except (OSError, ValueError, KeyError, TypeError) as error:
             sys.stderr.write(f"shootout replay: {error}\n")
             return 1

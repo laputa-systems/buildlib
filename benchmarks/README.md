@@ -173,6 +173,25 @@ XSH dispatches resource-disjoint batches, so the waiting task reaches its
 deadline and fails. The step asserts that exact difference and fails if XSH
 starts matching Python, so the recorded limitation cannot go stale silently.
 
+## Resources and the regression gate
+
+Each sample also records the lane process's `wait4` resource usage: user and
+system CPU, peak RSS, and block input/output operations. CPU includes every
+descendant the lane reaped. Peak RSS is the lane process's own on macOS and
+includes reaped descendants on Linux, so a shell-wrapped lane's macOS peak is
+the shell's. A sample that timed out or was killed has no usage record. The
+summary adds `resources` to each row: per-lane median and p95 CPU, median and
+maximum peak RSS, and median block I/O. With `--baseline-source`, it also adds
+`cpu_candidate_over_baseline`, a paired CPU ratio with the same bootstrap
+interval and outcome rules as elapsed time. CPU is the compute-cost measure;
+elapsed time stays the headline. A busy or unavailable host, an A/A run, or the
+Change tier marks the CPU outcome inconclusive, as it does for elapsed time.
+
+`--fail-on-regression` exits 3 when a decided row regresses beyond its paired
+interval by more than 10% in median elapsed time or CPU. It applies to a
+finished run and to `--summarize` on a retained bundle; incomplete runs still
+exit 1. Bundles recorded before resource capture replay without `resources`.
+
 ## Retain and replay results
 
 The [frozen registry and evidence index](results/README.md) identifies the
@@ -295,6 +314,35 @@ from the headline timing, under an independently verified OS network guard:
   `strace -f -c -e trace=%process,%file --` to count process and file calls.
   Compare counts, not strace timings. An `execve` count includes the original
   CLI and any shell `exec`, not just newly created processes.
+
+On macOS, which has no strace, run the recorded command with the recorded
+environment from its `cwd` (`env -i KEY=VALUE ... ARGV`). Release, binary-scan
+and fetch rows are buildlib-only and can be attributed this way:
+
+- `/usr/bin/time -l ARGV` reports peak RSS, block I/O, and instructions
+  retired. Instruction counts are less sensitive to host load than time.
+- Allocation: run the driver through `tracemalloc` and print the traced peak
+  and top allocation sites to stderr:
+
+  ```sh
+  python3.15 -c 'import runpy, sys, tracemalloc
+  tracemalloc.start(25)
+  sys.argv = sys.argv[1:]
+  try:
+      runpy.run_path(sys.argv[0], run_name="__main__")
+  finally:
+      print("traced peak", tracemalloc.get_traced_memory()[1], file=sys.stderr)
+      for stat in tracemalloc.take_snapshot().statistics("lineno")[:10]:
+          print(stat, file=sys.stderr)' DRIVER ARGS...
+  ```
+
+- Low-overhead CPU sampling uses the standard-library profiler:
+  `python3.15 -m profiling.sampling run --mode cpu --collapsed -o stacks.txt DRIVER ARGS...`.
+  On macOS it needs `sudo -E` to read the child's memory; without root, use
+  the deterministic `cProfile` recipe above and treat its timings as relative.
+- Commands that mutate their output (release and fetch rows) need a fresh
+  output or the row's reset state before each attribution run; the read-only
+  `binary-tree` scan does not.
 
 These diagnostics explain costs but do not change the headline medians.
 

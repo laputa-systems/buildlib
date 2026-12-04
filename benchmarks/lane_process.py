@@ -2,6 +2,8 @@
 
 import ctypes
 import os
+import resource
+import select
 import selectors
 import signal
 import subprocess
@@ -16,11 +18,20 @@ TEARDOWN_TIMEOUT = 5.0
 PR_SET_CHILD_SUBREAPER = 36
 
 
+class Usage(TypedDict):
+    user_ns: int
+    system_ns: int
+    maxrss_bytes: int
+    inblock: int
+    oublock: int
+
+
 class Observation(TypedDict):
     elapsed_ns: int
     status: int
     stdout: str
     stderr: str
+    usage: NotRequired[Usage]
     process_failure: NotRequired[str]
     cleanup_failure: NotRequired[str]
 
@@ -111,7 +122,45 @@ def teardown(process: subprocess.Popen[bytes], registry: Path) -> bool:
     raise ValueError("owned fixture processes remained alive after teardown")
 
 
-def capture(process: subprocess.Popen[bytes], deadline: float, output: tuple[bytearray, bytearray], limit: int) -> int:
+def usage(rusage: resource.struct_rusage) -> Usage:
+    return {"user_ns": round(rusage.ru_utime * 1e9), "system_ns": round(rusage.ru_stime * 1e9),
+            "maxrss_bytes": rusage.ru_maxrss if sys.platform == "darwin" else rusage.ru_maxrss * 1024,
+            "inblock": rusage.ru_inblock, "oublock": rusage.ru_oublock}
+
+
+def exit_event(pid: int, timeout: float) -> bool:
+    if sys.platform == "darwin":
+        queue = select.kqueue()
+        try:
+            event = select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD | select.KQ_EV_ONESHOT, select.KQ_NOTE_EXIT)
+            try:
+                return bool(queue.control([event], 1, timeout))
+            except ProcessLookupError:
+                return True
+        finally:
+            queue.close()
+    descriptor = os.pidfd_open(pid)
+    try:
+        return bool(select.select([descriptor], [], [], timeout)[0])
+    finally:
+        os.close(descriptor)
+
+
+def reap(process: subprocess.Popen[bytes], deadline: float) -> tuple[int, Usage]:
+    """Reap the lane with wait4: its rusage includes every descendant it reaped, unlike Popen.wait."""
+    while True:
+        pid, status, rusage = os.wait4(process.pid, os.WNOHANG)
+        if pid:
+            process.returncode = os.waitstatus_to_exitcode(status)
+            return process.returncode, usage(rusage)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not exit_event(process.pid, remaining):
+            raise TimeoutError("sample deadline expired")
+
+
+def capture(
+    process: subprocess.Popen[bytes], deadline: float, output: tuple[bytearray, bytearray], limit: int,
+) -> tuple[int, Usage]:
     with selectors.DefaultSelector() as selector:
         assert process.stdout is not None
         assert process.stderr is not None
@@ -130,7 +179,7 @@ def capture(process: subprocess.Popen[bytes], deadline: float, output: tuple[byt
                     raise ValueError("lane exceeded captured output limit")
                 key.data.extend(chunk)
                 limit -= len(chunk)
-    return process.wait(timeout=max(0, deadline - time.monotonic()))
+    return reap(process, deadline)
 
 
 def execute(
@@ -143,6 +192,7 @@ def execute(
         return {"elapsed_ns": 0, "status": -1, "stdout": "", "stderr": "", "cleanup_failure": str(error)}
     output = (bytearray(), bytearray())
     status = -1
+    consumed: Usage | None = None
     process_failure = None
     cleanup_failure = None
     start = time.perf_counter_ns()
@@ -155,7 +205,7 @@ def execute(
         process_failure = str(error)
     else:
         try:
-            status = capture(process, deadline, output, limit)
+            status, consumed = capture(process, deadline, output, limit)
         except (TimeoutError, subprocess.TimeoutExpired):
             process_failure = f"timeout ({timeout:g} s)"
         except (OSError, ValueError) as error:
@@ -172,6 +222,8 @@ def execute(
                     stream.close()
     result: Observation = {"elapsed_ns": elapsed, "status": status, "stdout": output[0].decode(errors="replace"),
                            "stderr": output[1].decode(errors="replace")}
+    if consumed is not None:
+        result["usage"] = consumed
     if process_failure is not None:
         result["process_failure"] = process_failure
     if cleanup_failure is not None:

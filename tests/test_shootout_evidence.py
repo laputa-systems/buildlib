@@ -72,3 +72,45 @@ def test_xsh_raw_scoring_requires_exact_lanes_and_never_subtracts_startup(monkey
     for malformed in ({"buildlib": 80, "xsh": 18}, pair | {"python-startup": 12}):
         with pytest.raises(ValueError, match="wrong raw XSH lane set"):
             score("ready-one", [malformed], exploratory=False, xsh=True)
+
+
+def usage(cpu_ms: int, rss_mib: int = 32) -> dict[str, int]:
+    return {"user_ns": cpu_ms * 1_000_000, "system_ns": 0, "maxrss_bytes": rss_mib * 2**20, "inblock": 0, "oublock": 4}
+
+
+def test_resources_pair_candidate_cpu_and_gate_beyond_margin(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    module = runpy.run_path(str(BENCHMARKS / "resources.py"))
+    pairs = [{"buildlib": usage(100), "candidate": usage(130 + index % 3, 40)} for index in range(30)]
+
+    decided = module["summarize"](pairs, decided=True)
+    assert decided["lanes"]["candidate"]["cpu_median_ms"] == 131
+    assert decided["lanes"]["candidate"]["maxrss_max_bytes"] == 40 * 2**20
+    assert decided["cpu_candidate_over_baseline"]["outcome"] == "regression"
+    assert module["summarize"](pairs, decided=False)["cpu_candidate_over_baseline"]["outcome"] == "inconclusive"
+
+    slow = {"candidate_vs_baseline_outcome": "regression", "median_paired_candidate_over_baseline": 1.2, "resources": decided}
+    within_margin = {"candidate_vs_baseline_outcome": "regression", "median_paired_candidate_over_baseline": 1.05}
+    assert module["regressions"]({"slow": slow, "close": within_margin}) == ["slow: elapsed", "slow: cpu"]
+
+
+@pytest.mark.parametrize("value", [
+    {"user_ns": 1, "system_ns": 1, "maxrss_bytes": 1, "inblock": 0},
+    {"user_ns": True, "system_ns": 1, "maxrss_bytes": 1, "inblock": 0, "oublock": 0},
+    {"user_ns": -1, "system_ns": 1, "maxrss_bytes": 1, "inblock": 0, "oublock": 0},
+])
+def test_resources_reject_malformed_usage(monkeypatch: pytest.MonkeyPatch, value: dict[str, object]):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    decode = runpy.run_path(str(BENCHMARKS / "resources.py"))["decode"]
+    with pytest.raises(ValueError, match="invalid lane resource usage"):
+        decode(value)
+
+
+def test_regression_gate_exit_requires_flag(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    gate = runpy.run_path(str(BENCHMARKS / "shootout.py"))["gate"]
+    rows = {"slow": {"candidate_vs_baseline_outcome": "regression", "median_paired_candidate_over_baseline": 1.5}}
+    assert gate(rows, True) == 3
+    assert gate(rows, False) == 0
+    assert gate({"even": {"candidate_vs_baseline_outcome": "inconclusive"}}, True) == 0
+

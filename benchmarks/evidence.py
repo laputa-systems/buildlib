@@ -11,6 +11,8 @@ from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path, PurePosixPath
 
 import reconcile_workload
+import resources
+from lane_process import Usage
 from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
 from xsh_product import DARWIN_UNOBSERVED, INSTALL_ADAPTER, INSTALL_CLOSURE
 
@@ -201,6 +203,8 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     if xsh and admitted != required_admission - failed:
         raise ValueError("missing raw XSH admission control")
     groups: dict[str, dict[int, dict[str, int]]] = {name: {} for name in commands}
+    usages: dict[str, dict[int, dict[str, Usage]]] = {name: {} for name in commands}
+    measured_usage = "resource_usage" in provenance
     broken = set()
     unsafe_after = set()
     for row in records(root / "samples.jsonl.gz"):
@@ -213,6 +217,8 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         if lane in seen or row["position"] != len(seen):
             raise ValueError(f"duplicate or out-of-order lane: {name}, {block}, {lane}")
         seen[lane] = elapsed
+        if measured_usage and "usage" in row:
+            usages[name].setdefault(block, {})[lane] = resources.decode(row["usage"])
         validation = row.get("validation")
         if (row["status"] != 0 or elapsed <= 0 or "process_failure" in row or "cleanup_failure" in row
                 or (not historical and (not isinstance(validation, dict) or "outcome" not in validation
@@ -245,6 +251,11 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         samples = [blocks[index] for index in range(provenance["samples"])]
         exploratory = provenance["samples"] < 30 or provenance["warmups"] < 3
         stats = dict(score(name, samples, exploratory=exploratory, legacy=version == 1, **({"xsh": True} if xsh else {})))
+        if measured_usage:
+            consumed = [usages[name].get(index, {}) for index in range(provenance["samples"])]
+            if any(lanes.keys() != expected.keys() for lanes in consumed):
+                raise ValueError(f"missing lane resource usage: {name}")
+            stats["resources"] = resources.summarize(consumed, decided=not exploratory)
         override = ("inconclusive" if host_status == "busy" else "exploratory"
                     if host_status == "unavailable" or provenance.get("comparison_kind") == "A/A"
                     or provenance.get("tier") == "change" else None)
@@ -257,6 +268,8 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             for comparison in ("xsh_over_buildlib", "xsh_over_mise"):
                 if isinstance(raw := stats.get(comparison), dict):
                     raw["outcome"] = "inconclusive"
+            if isinstance(consumed := stats.get("resources"), dict) and "cpu_candidate_over_baseline" in consumed:
+                consumed["cpu_candidate_over_baseline"]["outcome"] = "inconclusive"
         workloads[name] = stats
     result: dict[str, object] = {"workloads": workloads, "failed_controls": sorted(failed)}
     if not historical:
