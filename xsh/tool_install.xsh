@@ -5,6 +5,25 @@ use tool_cache
 ## Obtain only the response body for a validated release request.
 export type Fetch = proc(url: Str, size: Int) -> Result[Bytes, Error]
 
+# On macOS, XSH cannot remove a temporary root that holds a directory without
+# search permission (XSH-215); untrusted archives can create one. Remove this
+# once the pinned runtime closes such roots itself.
+proc searchable(staging: Path) -> Result[Unit, Error] {
+  var pending = [staging]
+  var cursor = 0
+  while cursor < pending.len() {
+    let directory = pending[cursor]
+    cursor += 1
+    directory.chmod(448, follow_symlinks: false)?
+    for entry in fs.children(directory)? {
+      if entry.kind == "dir" {
+        pending += [entry.path]
+      }
+    }
+  }
+  Ok()
+}
+
 ## Return the valid-directory fast path or publish a verified installation.
 export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
   let asset = tool_cache.installation_asset(lock, tool, triple)?
@@ -20,7 +39,9 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   let temporary = fs.tempdir_in(parent)?
   let staging = temporary.host_path()?
   defer {
-    temporary.close()?
+    if temporary.close() is Err(_) {
+      searchable(staging)?
+    }
     staging.remove()?
   }
   let source = fp"{staging}/{asset.name}"
