@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 import guard
 from workloads import (
@@ -47,6 +47,7 @@ MISE_DIGESTS = {
 }
 LANES = ("buildlib", "mise", "buildlib-direct")
 CANDIDATE_LANES = ("candidate", "candidate-direct")
+STARTUP_LANE = "python-startup"
 
 
 def emit(text: str) -> None:
@@ -271,6 +272,7 @@ class Shootout:
 
 class Unscored(TypedDict):
     target: str
+    failure: NotRequired[str]
 
 
 class Comparison(Unscored, total=False):
@@ -278,27 +280,53 @@ class Comparison(Unscored, total=False):
     ratio_ci95: tuple[float, float]
     median_paired_added_ms: float
     lanes: dict[str, dict[str, float]]
+    raw_median_paired_buildlib_over_mise: float
+    raw_ratio_ci95: tuple[float, float]
+    normalized_buildlib_ms: dict[str, float]
     candidate_vs_mise: Comparison
 
 
-def comparison(pairs: list[dict[str, int]], buildlib_lane: str = "buildlib") -> Comparison:
-    ratios = [p[buildlib_lane] / p["mise"] for p in pairs]
+def ratio_ci95(ratios: list[float]) -> tuple[float, float]:
     rng = random.Random(MATRIX_SEED)
     boot = sorted(statistics.median(rng.choices(ratios, k=len(ratios))) for _ in range(10_000))
-    lo, hi = boot[249], boot[9749]
-    lanes = {}
-    for name in pairs[0]:
-        data = sorted(p[name] for p in pairs)
-        median = statistics.median(data)
-        lanes[name] = {"median_ms": median / 1e6, "p95_ms": data[math.ceil(0.95 * len(data)) - 1] / 1e6,
-                       "mad_ms": statistics.median(abs(value - median) for value in data) / 1e6}
-    return {
+    return boot[249], boot[9749]
+
+
+def lane_stats(data: list[int]) -> dict[str, float]:
+    ordered = sorted(data)
+    median = statistics.median(ordered)
+    return {"median_ms": median / 1e6, "p95_ms": ordered[math.ceil(0.95 * len(ordered)) - 1] / 1e6,
+            "mad_ms": statistics.median(abs(value - median) for value in ordered) / 1e6}
+
+
+def comparison(pairs: list[dict[str, int]], buildlib_lane: str = "buildlib") -> Comparison:
+    net = [p[buildlib_lane] - p.get(STARTUP_LANE, 0) for p in pairs]
+    ratios = [elapsed / p["mise"] for elapsed, p in zip(net, pairs, strict=True)]
+    lo, hi = ratio_ci95(ratios)
+    result: Comparison = {
         "median_paired_buildlib_over_mise": statistics.median(ratios),
         "ratio_ci95": (lo, hi),
-        "median_paired_added_ms": statistics.median(p[buildlib_lane] - p["mise"] for p in pairs) / 1e6,
-        "lanes": lanes,
+        "median_paired_added_ms": statistics.median(elapsed - p["mise"] for elapsed, p in zip(net, pairs, strict=True)) / 1e6,
+        "lanes": {name: lane_stats([p[name] for p in pairs]) for name in pairs[0]},
         "target": "demonstrated" if hi <= 1.25 else "missed" if lo > 1.25 else "inconclusive",
     }
+    if STARTUP_LANE in pairs[0]:
+        raw = [p[buildlib_lane] / p["mise"] for p in pairs]
+        result.update(raw_median_paired_buildlib_over_mise=statistics.median(raw),
+                      raw_ratio_ci95=ratio_ci95(raw), normalized_buildlib_ms=lane_stats(net))
+    return result
+
+
+def startup_run(buildlib: Run) -> Run:
+    return replace(buildlib, command=(buildlib.command[0], "-c", "pass"), reset=False)
+
+
+def command_specs(runs: list[Run]) -> dict[str, dict[str, object]]:
+    specs = {run.project.lane: run.spec() for run in runs}
+    baseline = next((run for run in runs if run.project.lane == "buildlib"), None)
+    if baseline is not None:
+        specs[STARTUP_LANE] = startup_run(baseline).spec()
+    return specs
 
 
 def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warmups: int) -> dict[str, Comparison]:
@@ -306,17 +334,25 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
     summary: dict[str, Comparison] = {}
     failed_shared_controls = shootout.incomplete - matrix.keys()
     for workload, runs in matrix.items():
-        if not runs or workload in shootout.incomplete or failed_shared_controls:
+        if workload in shootout.incomplete or failed_shared_controls:
             summary[workload] = {"target": "incomplete"}
+            continue
+        expected = shootout.readiness_lanes if workload in READINESS else shootout.matched_lanes
+        actual = [run.project.lane for run in runs]
+        if sorted(actual) != sorted(expected):
+            shootout.incomplete.add(workload)
+            summary[workload] = {"target": "incomplete", "failure": f"expected lanes {expected}, got {actual}"}
             continue
         pairs = []
         valid = True
+        baseline = next(run for run in runs if run.project.lane == "buildlib")
+        paired_runs = [(run.project.lane, run) for run in runs]
+        paired_runs.append((STARTUP_LANE, startup_run(baseline)))
         for block in range(-warmups, samples):
-            order = rng.sample(runs, k=len(runs))
+            order = rng.sample(paired_runs, k=len(paired_runs))
             pair = {}
-            for position, run in enumerate(order):
+            for position, (lane, run) in enumerate(order):
                 result = run.execute()
-                lane = run.project.lane
                 append_json(shootout.workspace / "samples.jsonl", {"workload": workload, "block": block,
                             "warmup": block < 0, "position": position, "lane": lane, **result})
                 valid &= result["status"] == 0
@@ -369,6 +405,7 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     matrix = shootout.readiness_runs(tiny) | shootout.installation_runs(tiny, large, invalid)
     pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
+    gate = None if args.controls_only else shutil.which(args.perf_gate)
     write_json(workspace / "provenance.json", {
         "buildlib": revision(source, "src/buildlib/*.py"), "harness": revision(ROOT, "benchmarks/*"),
         **({"candidate": revision(candidate, "src/buildlib/*.py")} if candidate is not None else {}),
@@ -377,13 +414,15 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
                                 "provenance": args.python_provenance},
         "host": {"platform": platform.platform(), "machine": platform.machine(), "libc": platform.libc_ver(),
                  "cpu": cpu.read_text().split("\n\n")[0] if cpu.exists() else output("sysctl", "-n", "machdep.cpu.brand_string"),
-                 "details": args.host_details},
+                 "logical_cpus": os.cpu_count(), "details": args.host_details},
         "network_guard": isolation, "seed": MATRIX_SEED, "samples": args.samples, "warmups": args.warmups,
         "controls_only": args.controls_only,
+        "perf_gate": {"path": gate, "sha256": sha256(Path(gate))} if gate else None,
         "probe": {"argv": compile_argv, "compiler": output(cc, "--version").splitlines()[0], "sha256": sha256(probe)},
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid)],
         "readiness": {name: asdict(graph) for name, graph in READINESS.items()},
-        "commands": {name: {r.project.lane: r.spec() for r in runs} for name, runs in matrix.items()},
+        "scoring": "paired buildlib minus bare Python startup, divided by unadjusted mise",
+        "commands": {name: command_specs(runs) for name, runs in matrix.items()},
     })
     failed_shared_controls = shootout.incomplete - matrix.keys()
     summary: dict[str, Comparison]
@@ -391,7 +430,6 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
         summary = {name: {"target": "incomplete" if failed_shared_controls or name in shootout.incomplete else "not measured"}
                    for name in matrix}
     else:
-        gate = shutil.which(args.perf_gate)
         if not gate:
             raise ValueError("perf-gate-ready unavailable; controls retained")
         if (status := subprocess.call([gate])) != 0:
@@ -406,12 +444,16 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
         result = row["target"]
         if "lanes" in row:
             b, m = (row["lanes"][lane]["median_ms"] for lane in LANES[:2])
-            result += f": median buildlib {b:.3f} ms, mise {m:.3f} ms; paired ratio CI {row['ratio_ci95']}"
+            net = row["normalized_buildlib_ms"]["median_ms"]
+            result += (f": median buildlib {b:.3f} ms raw / {net:.3f} ms net, mise {m:.3f} ms; "
+                       f"raw ratio {row['raw_median_paired_buildlib_over_mise']:.3f}, normalized CI {row['ratio_ci95']}")
         emit(f"{name}: {result}")
         if "candidate_vs_mise" in row:
             stats = row["candidate_vs_mise"]
             candidate_ms = stats["lanes"]["candidate"]["median_ms"]
-            emit(f"{name} candidate: {stats['target']}: median {candidate_ms:.3f} ms; paired ratio CI {stats['ratio_ci95']}")
+            net = stats["normalized_buildlib_ms"]["median_ms"]
+            emit(f"{name} candidate: {stats['target']}: median {candidate_ms:.3f} ms raw / {net:.3f} ms net; "
+                 f"raw ratio {stats['raw_median_paired_buildlib_over_mise']:.3f}, normalized CI {stats['ratio_ci95']}")
     if shootout.incomplete:
         emit(f"Incomplete: {', '.join(sorted(shootout.incomplete))}; see controls.jsonl and samples.jsonl")
     return int(bool(shootout.incomplete))
