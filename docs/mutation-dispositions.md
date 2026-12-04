@@ -118,3 +118,25 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.release.x_create_archive__mutmut_43` | Equivalent: explicit None or omitted compression preset selects default level six. |
 | `buildlib.release.x__checksum_assets__mutmut_3` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
 | `buildlib.release.x__checksum_assets__mutmut_5` | Diagnostic only for unsupported undecodable names; otherwise ordering is equivalent. |
+
+## project
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.project.x_check__mutmut_67` | Failed native evidence sets the code to an empty string instead of None. Both compare unequal to zero, yielding the same failed probe and stored evidence. |
+| `buildlib.project.x_check__mutmut_77` | Sets the probe detail to None; the report's detail comes from the already populated evidence map, not the graph result's detail. |
+| `buildlib.project.x_check__mutmut_79` | Uses detail as the current flag. On failure the conflict flag still wins; on success the detail is nonempty (`passed` or `<level> passed`), so the graph still returns current. Public report detail still comes from the evidence map. |
+| `buildlib.project.x_check__mutmut_80` | Uses the probe's default empty detail; state still uses the exit code and displayed details still come from the evidence map. |
+| `buildlib.project.x_check__mutmut_90` | Replaces the no-op apply callback with None. Without reconciliation the probe either conflicts or is already current, so apply is never called. |
+| `buildlib.project.x_check__mutmut_91` | Replaces the success verification callback with None. Conflicts and current probes both return before the verification call. |
+| `buildlib.project.x_check__mutmut_101` | Makes the apply callback return zero rather than None. No apply stage is reached: conflict and current cover all probe results. |
+| `buildlib.project.x_check__mutmut_102` | Makes the verification callback return None instead of a successful probe. Execution ends on conflict or current before verification. |
+| `buildlib.project.x_check__mutmut_103` | Changes the verification probe's current field to None. It cannot affect readiness because the initial probe always exits before verification. |
+| `buildlib.project.x_check__mutmut_104` | Makes the verification probe non-current. Verification is unreachable with reconciliation off and the initial probe always current or conflicting. |
+| `buildlib.project.x_load__mutmut_56` | Passes None instead of False for the profile list's `empty` flag; both are falsy and reject an empty profile list. |
+| `buildlib.project.x_load__mutmut_179` | Passes None instead of False for the command list's `empty` flag; both reject an empty command list. |
+| `buildlib.project.x_load__mutmut_215` | Passes None to a redundant project type guard's error. The first project guard already rejects every non-dict project before this point. |
+| `buildlib.project.x_load__mutmut_216` | Replaces the redundant project guard's message with a decorated string. The earlier project type check makes the changed raise unreachable. |
+| `buildlib.project.x_load__mutmut_217` | Uppercases the redundant project guard's message. Non-dict project values have already failed the first check, so the message is never emitted. |
+| `buildlib.project.x_load__mutmut_218` | Replaces the type argument to `typing.cast` with None; the runtime return value is still the original project dict. |
+| `buildlib.project.x_strings__mutmut_14` | Replaces the type argument to `typing.cast` with None; the same validated list is passed to `tuple`. |

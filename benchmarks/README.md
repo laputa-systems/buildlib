@@ -34,6 +34,10 @@ make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="\
 Add `--controls-only` to validate the setup without timing or
 `--samples 3 --warmups 3` for an exploratory run. `--source /path/to/checkout`
 selects a buildlib source tree; the harness and interpreter stay fixed.
+`--source /path/to/baseline --candidate /path/to/candidate` runs the controls
+for both revisions and interleaves both with the same mise lane in each block.
+Both revisions use separate project and install state. The summary retains
+the baseline comparison and adds `candidate_vs_mise` for each timed workload.
 `--cc /path/to/clang` selects the compiler. Neither the Make target nor the
 driver acquires dependencies. The driver verifies the network guard against
 a known-reachable parent canary before launching any workload.

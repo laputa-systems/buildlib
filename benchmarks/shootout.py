@@ -46,6 +46,7 @@ MISE_DIGESTS = {
     "macos-arm64": "9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1",
 }
 LANES = ("buildlib", "mise", "buildlib-direct")
+CANDIDATE_LANES = ("candidate", "candidate-direct")
 
 
 def emit(text: str) -> None:
@@ -129,15 +130,20 @@ class Run:
 
 
 class Shootout:
-    def __init__(self, workspace: Path, mise: Path, source: Path, probe: Path):
+    def __init__(self, workspace: Path, mise: Path, source: Path, probe: Path, candidate: Path | None = None):
         self.workspace = workspace
         self.mise = mise
         self.source = source
         self.probe = probe
+        self.candidate = candidate
+        self.readiness_lanes = LANES if candidate is None else (*LANES, *CANDIDATE_LANES)
+        self.matched_lanes = LANES[:2] if candidate is None else (*LANES[:2], CANDIDATE_LANES[0])
         self.incomplete: set[str] = set()
 
     def project(self, name: str, lane: str) -> Project:
-        return Project(self.workspace / name / lane, lane, self.mise, self.source, self.probe)
+        source = self.candidate if lane in CANDIDATE_LANES else self.source
+        assert source is not None
+        return Project(self.workspace / name / lane, lane, self.mise, source, self.probe)
 
     def control(
         self, name: str, run: Run, validate: Callable[[str, int], object], *, stream: Literal["stdout", "stderr"] = "stdout",
@@ -188,7 +194,7 @@ class Shootout:
         for name, graph in READINESS.items():
             installed = name == "ready-installed"
             runs = matrix[name] = []
-            for lane in LANES:
+            for lane in self.readiness_lanes:
                 project = self.project(name, lane)
                 selected_fixture = fixture if installed else None
                 mise_config = ""
@@ -204,12 +210,14 @@ class Shootout:
                     project.config.write_text(project.config.read_text() + mise_config)
                 runs.append(Run(command, project))
         for name, graph in GRAPH_CONTROLS.items():
-            for lane in (("buildlib",) if graph.resource else LANES[:2]):
+            for lane in self.matched_lanes:
+                if graph.resource and lane == "mise":
+                    continue
                 self.readiness_control(name, self.project(name, lane), graph, None)
         return matrix
 
     def rejected_install(self, name: str, fixture: Fixture, incoming: Path, diagnostics: tuple[str, str]) -> None:
-        for lane in LANES[:2]:
+        for lane in self.matched_lanes:
             project = self.project(name, lane)
             run = Run(project.install(fixture, incoming, cached=False), project)
             diagnostic = diagnostics[int(project.is_mise)]
@@ -241,7 +249,7 @@ class Shootout:
             ("local-fixture-install-1mib", large, False),
         ):
             runs = matrix[name] = []
-            for lane in LANES[:2]:
+            for lane in self.matched_lanes:
                 project = self.project(name, lane)
                 command = project.install(fixture, fixture.path, cached=False)
                 if not self.successful_install(name, Run(command, project), fixture):
@@ -270,10 +278,11 @@ class Comparison(Unscored, total=False):
     ratio_ci95: tuple[float, float]
     median_paired_added_ms: float
     lanes: dict[str, dict[str, float]]
+    candidate_vs_mise: Comparison
 
 
-def comparison(pairs: list[dict[str, int]]) -> Comparison:
-    ratios = [p["buildlib"] / p["mise"] for p in pairs]
+def comparison(pairs: list[dict[str, int]], buildlib_lane: str = "buildlib") -> Comparison:
+    ratios = [p[buildlib_lane] / p["mise"] for p in pairs]
     rng = random.Random(MATRIX_SEED)
     boot = sorted(statistics.median(rng.choices(ratios, k=len(ratios))) for _ in range(10_000))
     lo, hi = boot[249], boot[9749]
@@ -286,7 +295,7 @@ def comparison(pairs: list[dict[str, int]]) -> Comparison:
     return {
         "median_paired_buildlib_over_mise": statistics.median(ratios),
         "ratio_ci95": (lo, hi),
-        "median_paired_added_ms": statistics.median(p["buildlib"] - p["mise"] for p in pairs) / 1e6,
+        "median_paired_added_ms": statistics.median(p[buildlib_lane] - p["mise"] for p in pairs) / 1e6,
         "lanes": lanes,
         "target": "demonstrated" if hi <= 1.25 else "missed" if lo > 1.25 else "inconclusive",
     }
@@ -316,8 +325,12 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
                 pairs.append(pair)
         if valid:
             stats = comparison(pairs)
+            if shootout.candidate is not None:
+                stats["candidate_vs_mise"] = comparison(pairs, CANDIDATE_LANES[0])
             if samples < 30 or warmups < 3:
                 stats["target"] = "exploratory"
+                if "candidate_vs_mise" in stats:
+                    stats["candidate_vs_mise"]["target"] = "exploratory"
             summary[workload] = stats
         else:
             shootout.incomplete.add(workload)
@@ -335,8 +348,10 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     mise = args.mise.resolve(strict=True)
     pin = mise_pin(mise)
     source = args.source.resolve(strict=True)
-    if not (source / "src/buildlib/__main__.py").is_file():
-        raise ValueError(f"{source} is not a buildlib checkout")
+    candidate = args.candidate.resolve(strict=True) if args.candidate is not None else None
+    for checkout in (source, candidate):
+        if checkout is not None and not (checkout / "src/buildlib/__main__.py").is_file():
+            raise ValueError(f"{checkout} is not a buildlib checkout")
     workspace = prepare_workspace(ROOT)
     sys.stdout.write(f"Results: {workspace}\n")
     sys.stdout.flush()
@@ -350,12 +365,13 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     tiny = archive(workspace / "tiny.tar.xz", probe)
     large = archive(workspace / "1mib.tar.xz", probe, large=True)
     invalid = archive(workspace / "invalid.tar.xz", probe, invalid=True)
-    shootout = Shootout(workspace, mise, source, probe)
+    shootout = Shootout(workspace, mise, source, probe, candidate)
     matrix = shootout.readiness_runs(tiny) | shootout.installation_runs(tiny, large, invalid)
     pin["banner"] = output(str(mise), "--version")
     cpu = Path("/proc/cpuinfo")
     write_json(workspace / "provenance.json", {
         "buildlib": revision(source, "src/buildlib/*.py"), "harness": revision(ROOT, "benchmarks/*"),
+        **({"candidate": revision(candidate, "src/buildlib/*.py")} if candidate is not None else {}),
         "mise": pin, "python": {"version": sys.version, "build": platform.python_build(),
                                 "executable": sys.executable, "sha256": sha256(Path(sys.executable)),
                                 "provenance": args.python_provenance},
@@ -392,6 +408,10 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
             b, m = (row["lanes"][lane]["median_ms"] for lane in LANES[:2])
             result += f": median buildlib {b:.3f} ms, mise {m:.3f} ms; paired ratio CI {row['ratio_ci95']}"
         emit(f"{name}: {result}")
+        if "candidate_vs_mise" in row:
+            stats = row["candidate_vs_mise"]
+            candidate_ms = stats["lanes"]["candidate"]["median_ms"]
+            emit(f"{name} candidate: {stats['target']}: median {candidate_ms:.3f} ms; paired ratio CI {stats['ratio_ci95']}")
     if shootout.incomplete:
         emit(f"Incomplete: {', '.join(sorted(shootout.incomplete))}; see controls.jsonl and samples.jsonl")
     return int(bool(shootout.incomplete))
@@ -403,6 +423,7 @@ def main() -> int:
     )
     parser.add_argument("--mise", type=Path, required=True, help=f"official standalone mise {MISE_TAG} binary")
     parser.add_argument("--source", type=Path, default=ROOT, help="buildlib checkout; defaults to this checkout")
+    parser.add_argument("--candidate", type=Path, help="interleave a second buildlib checkout against the same mise lane")
     parser.add_argument("--cc", default="cc", help="native C compiler for the quiet child")
     parser.add_argument("--python-provenance", required=True, help="interpreter distribution and build/release")
     parser.add_argument("--host-details", required=True, help="host virtualization, emulation and loader details")
