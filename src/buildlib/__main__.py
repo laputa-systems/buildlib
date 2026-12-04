@@ -9,9 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import signal
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
 from . import targets
@@ -131,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         if args.command in ("check", "exec"):
+            import signal
+
             from . import project
 
             root = Path.cwd().resolve()
@@ -164,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
             _run_tools(args)
     except _command_errors() as error:
         if args.command == "check":
+            from datetime import UTC, datetime
+
             from . import tools
 
             if isinstance(error, tools.ToolError):
