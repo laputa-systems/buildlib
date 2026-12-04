@@ -94,3 +94,17 @@ still miss 1.25×.
 The [expanded pilot](p3-hash-expanded-vm/) covers 34 selected buildlib-only
 rows against the frozen R5 runtime. Its three-block comparisons are
 exploratory, not speedup or regression verdicts.
+
+## P3: URL imports on cached tool paths
+
+The [two selected rows](p3-url-common-vm/) compare deferred URL imports with
+the hashing-import slice. Source lock validation and release URL construction
+still use the standard URL parser. The run qualifies only these two rows.
+
+| Workload | Before net | After net | Candidate/mise net | Candidate/mise raw | Paired raw delta |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ready-installed` | 54.057 ms | 50.857 ms | 3.277× | 4.068× | −2.353 ms |
+| `installed-cache-hit` | 42.996 ms | 38.462 ms | 1.799× | 2.414× | −4.235 ms |
+
+The paired raw candidate/baseline 95% intervals are 0.941–0.975 and
+0.910–0.935. Neither row reaches 1.25×.

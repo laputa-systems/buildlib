@@ -21,7 +21,9 @@ The [single-check path](../benchmarks/results/README.md#p3-single-check-readines
 then reduced net `ready-one` from 52.919 to 42.905 ms.
 [Deferring hashing imports](../benchmarks/results/README.md#p3-hashing-imports-on-cached-tool-paths)
 reduced net installed readiness from 67.288 to 55.775 ms and the cache hit
-from 54.445 to 45.220 ms. All nine original rows still miss 1.25×.
+from 54.445 to 45.220 ms. The [URL-import follow-up](../benchmarks/results/README.md#p3-url-imports-on-cached-tool-paths)
+reduced the two selected rows to 50.857 and 38.462 ms net, respectively.
+Neither reaches 1.25×; the other seven were not remeasured in that follow-up.
 
 **Next:** profile remaining CLI and tool startup costs; track native
 qualification separately under P4. All 50 rows are explicitly unavailable for
