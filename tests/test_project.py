@@ -36,6 +36,7 @@ def test_cli_defers_unused_imports(tmp_path: Path, args: list[str], extra: tuple
     assert not imported.intersection(skipped)
     if args[0] == "check":
         assert json.loads(result.stdout)["ready"]
+        assert "concurrent.futures" not in imported
 
 
 def test_exec_requires_success_in_same_directory_and_environment(tmp_path: Path) -> None:
