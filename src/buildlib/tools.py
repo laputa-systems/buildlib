@@ -118,6 +118,7 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False, programs=('fd',)),
             ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False, programs=('jaq',)),
             ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False, programs=('ast-grep',)),
+            ToolSpec("bun", "laputa-systems/bun-build", "bun", "std", versioned=True, prefix="top", bin_dir="bin", programs=("bun",)),
             ToolSpec("kache", "joshuarli/kache", "kache", "bare-static", versioned=False, programs=('kache', 'kache-engine')),
             ToolSpec("kache-engine", "joshuarli/kache", "kache-engine", "bare-static", versioned=False, programs=('kache-engine',)),
             ToolSpec("git", "laputa-systems/git-build", "git", "std", versioned=True, bin_dir="bin", flat_fallback=True, programs=('git',)),
