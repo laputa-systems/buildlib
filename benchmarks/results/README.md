@@ -153,3 +153,28 @@ the full parser, and argparse still parses every invocation.
 
 The other seven rows were inconclusive. All nine still missed 1.25× on the
 Ubuntu x86-64 VM; this is not native qualification.
+
+## P3 round 2: deferred source-lock imports and serial readiness
+
+The [nine-row comparison](p3-round2-common-vm/) interleaves clean main
+(`50cc94b`) with the clean three-optimization stack (`42e8b0e`). Cached
+tool paths no longer import the source-lock module; validation failures and
+cache misses still use the existing lock code. Readiness runs a chain or a
+one-job graph inline; parallel graphs and public `Graph.run()` still use
+workers.
+
+| Workload | Main net | Stack net | Stack/mise net | Paired result vs main |
+| --- | ---: | ---: | ---: | --- |
+| `ready-one` | 47.657 ms | 46.824 ms | 3.192× | Inconclusive |
+| `ready-chain-16` | 74.189 ms | 61.181 ms | 2.185× | Improvement |
+| `ready-independent-16-j1` | 74.191 ms | 63.212 ms | 2.186× | Improvement |
+| `ready-independent-16-j4` | 66.234 ms | 67.279 ms | 3.326× | Inconclusive |
+| `ready-diamond` | 64.155 ms | 61.876 ms | 3.600× | Inconclusive |
+| `ready-installed` | 55.125 ms | 51.727 ms | 2.984× | Improvement |
+| `installed-cache-hit` | 38.309 ms | 35.613 ms | 1.571× | Improvement |
+| `local-fixture-install-tiny` | 94.143 ms | 94.798 ms | 2.581× | Inconclusive |
+| `local-fixture-install-1mib` | 118.259 ms | 117.848 ms | 2.158× | Inconclusive |
+
+All nine rows missed 1.25×. The host gate was valid, all 79 controls passed,
+and 1,584 observations were retained. This VM run does not qualify a native
+host.
