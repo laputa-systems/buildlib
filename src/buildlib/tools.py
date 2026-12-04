@@ -18,10 +18,11 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any
 
-from . import hashing, locks, targets
+from . import hashing, targets
+from ._lock_support import USER_AGENT as USER_AGENT
+from ._lock_support import lock_error
 
 LOCK_SCHEMA = 1
-USER_AGENT = locks.USER_AGENT
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
@@ -213,11 +214,11 @@ def _read_json(path: Path | str) -> tuple[Path, dict[str, Any]]:
     try:
         document = json.loads(path.read_bytes())
     except (OSError, UnicodeDecodeError) as error:
-        raise locks.LockError(path, f"cannot read: {error}") from error
+        raise lock_error(path, f"cannot read: {error}") from error
     except json.JSONDecodeError as error:
-        raise locks.LockError(path, f"invalid JSON: {error}") from error
+        raise lock_error(path, f"invalid JSON: {error}") from error
     if not isinstance(document, dict):
-        raise locks.LockError(path, "expected a JSON object")
+        raise lock_error(path, "expected a JSON object")
     return path, document
 
 
@@ -230,59 +231,59 @@ def _require_keys(path: Path, where: str, entry: Mapping[str, Any], allowed: fro
             parts.append(f"missing {missing}")
         if extra:
             parts.append(f"unexpected {extra}")
-        raise locks.LockError(path, f"{where}: {'; '.join(parts)}")
+        raise lock_error(path, f"{where}: {'; '.join(parts)}")
 
 
 def _text(path: Path, where: str, entry: Mapping[str, Any], key: str) -> str:
     value = entry.get(key)
     if not isinstance(value, str) or not value:
-        raise locks.LockError(path, f"{where}: {key} must be a nonempty string")
+        raise lock_error(path, f"{where}: {key} must be a nonempty string")
     return value
 
 
 def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
     spec = TOOLS.get(tool)
     if spec is None:
-        raise locks.LockError(path, f"tools.{tool}: unknown tool (known: {sorted(TOOLS)})")
+        raise lock_error(path, f"tools.{tool}: unknown tool (known: {sorted(TOOLS)})")
     where = f"tools.{tool}"
     if not isinstance(raw, dict):
-        raise locks.LockError(path, f"{where}: expected an object")
+        raise lock_error(path, f"{where}: expected an object")
     _require_keys(path, where, raw, _LOCK_KEYS)
     repository = _text(path, where, raw, "repository")
     if repository != spec.repository:
-        raise locks.LockError(path, f"{where}: repository {repository!r} != {spec.repository!r}")
+        raise lock_error(path, f"{where}: repository {repository!r} != {spec.repository!r}")
     tag = _text(path, where, raw, "tag")
     product = _text(path, where, raw, "product")
     if product != spec.product:
-        raise locks.LockError(path, f"{where}: product {product!r} != {spec.product!r}")
+        raise lock_error(path, f"{where}: product {product!r} != {spec.product!r}")
     version = raw.get("version")
     if not isinstance(version, str):
-        raise locks.LockError(path, f"{where}: version must be a string")
+        raise lock_error(path, f"{where}: version must be a string")
     if spec.versioned and not version:
-        raise locks.LockError(path, f"{where}: version must be nonempty for {tool}")
+        raise lock_error(path, f"{where}: version must be nonempty for {tool}")
     if not spec.versioned and version:
-        raise locks.LockError(path, f"{where}: {tool} is unversioned; version must be empty")
+        raise lock_error(path, f"{where}: {tool} is unversioned; version must be empty")
     raw_assets = raw.get("assets")
     if not isinstance(raw_assets, dict) or not raw_assets:
-        raise locks.LockError(path, f"{where}: assets must be a nonempty object")
+        raise lock_error(path, f"{where}: assets must be a nonempty object")
     assets: dict[str, AssetPin] = {}
     for triple, pin_raw in raw_assets.items():
         asset_where = f"{where}.assets.{triple}"
         if triple not in targets.TARGETS:
-            raise locks.LockError(path, f"{asset_where}: unsupported target {triple!r}")
+            raise lock_error(path, f"{asset_where}: unsupported target {triple!r}")
         if not isinstance(pin_raw, dict):
-            raise locks.LockError(path, f"{asset_where}: expected an object")
+            raise lock_error(path, f"{asset_where}: expected an object")
         _require_keys(path, asset_where, pin_raw, _ASSET_KEYS)
         name = _text(path, asset_where, pin_raw, "name")
         expected = spec.asset_name(version, triple)
         if name != expected:
-            raise locks.LockError(path, f"{asset_where}: name {name!r} != {expected!r}")
+            raise lock_error(path, f"{asset_where}: name {name!r} != {expected!r}")
         size = pin_raw.get("size")
         if type(size) is not int or size < 0:
-            raise locks.LockError(path, f"{asset_where}: size must be a nonnegative integer")
+            raise lock_error(path, f"{asset_where}: size must be a nonnegative integer")
         sha256 = pin_raw.get("sha256")
         if not hashing.is_sha256(sha256):
-            raise locks.LockError(path, f"{asset_where}: sha256 must be 64 lowercase hex digits")
+            raise lock_error(path, f"{asset_where}: sha256 must be 64 lowercase hex digits")
         assets[triple] = AssetPin(name=name, size=size, sha256=sha256)
     return ToolEntry(
         tool=tool,
@@ -300,10 +301,10 @@ def load_lock(path: Path | str) -> ToolsLock:
     _require_keys(path, "lock", document, frozenset({"schema", "tools"}))
     schema = document.get("schema")
     if type(schema) is not int or schema != LOCK_SCHEMA:
-        raise locks.LockError(path, f"schema must be {LOCK_SCHEMA}, found {schema!r}")
+        raise lock_error(path, f"schema must be {LOCK_SCHEMA}, found {schema!r}")
     raw_tools = document.get("tools")
     if not isinstance(raw_tools, dict):
-        raise locks.LockError(path, "tools must be an object")
+        raise lock_error(path, "tools must be an object")
     entries = {tool: _entry(path, tool, raw) for tool, raw in raw_tools.items()}
     return ToolsLock(path, MappingProxyType(entries))
 
@@ -334,13 +335,13 @@ def _parse_sums(text: str, path: Path) -> dict[str, str]:
     for number, line in enumerate(text.splitlines(), 1):
         match = _SUMS_LINE.fullmatch(line)
         if match is None:
-            raise locks.LockError(path, f"line {number}: malformed checksum line {line!r}")
+            raise lock_error(path, f"line {number}: malformed checksum line {line!r}")
         digest, name = match.groups()
         if name in sums:
-            raise locks.LockError(path, f"line {number}: duplicate asset {name!r}")
+            raise lock_error(path, f"line {number}: duplicate asset {name!r}")
         sums[name] = digest
     if not sums:
-        raise locks.LockError(path, "checksum file lists no assets")
+        raise lock_error(path, "checksum file lists no assets")
     return sums
 
 
@@ -618,6 +619,8 @@ def install(
 
     import shutil
     import tempfile
+
+    from . import locks
 
     if final_is_dir:
         shutil.rmtree(final)

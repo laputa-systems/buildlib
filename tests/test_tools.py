@@ -593,6 +593,7 @@ def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp
         assert not imported.intersection({"tarfile", "tempfile"})
         assert "hashlib" not in imported
         assert "urllib.parse" not in imported
+        assert "buildlib.locks" not in imported
         assert not imported.intersection({"buildlib._atomic", "buildlib.release", "shlex"})
         outputs.append(result.stdout)
     report, install = outputs
@@ -1784,7 +1785,7 @@ def test_install_fetch_input_fields(
         Path(destination).write_bytes(archive)
         return Path(destination)
 
-    monkeypatch.setattr(tools.locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
     tools.install(path, "rg", tmp_path / "cache", target=triple)
     spec = tools.spec_for("rg")
     assert len(seen) == 1
@@ -1815,7 +1816,7 @@ def test_install_versioned_entry_uses_version(
         Path(destination).write_bytes(archive)
         return Path(destination)
 
-    monkeypatch.setattr(tools.locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
     tools.install(path, "cmake", tmp_path / "cache", target=triple)
     assert seen[0].version == "4.4.5"
 
