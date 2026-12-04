@@ -36,6 +36,12 @@ startup versus 11.09 ms for mise's single check, leaving 1.55 ms of median
 paired headroom against the unadjusted 1.25x budget. That VM diagnostic is
 not a bound on native performance.
 
+A guarded nine-row VM comparison before R0's sample-admission work missed
+1.25x even after normalization. Median paired candidate ratios ranged from
+2.39x to 5.05x; the 1 MiB local install was 145.40 ms raw, 126.40 ms net, and
+52.20 ms for mise. These are reported observations from the old matrix,
+not R0/R5 evidence or native qualification.
+
 R0–R5 make the benchmark requirements of BLIB-6, BLIB-7, BLIB-8, and BLIB-9
 **immediate campaign work**. Their [backlog records](../TODO.md) remain open until
 their evidence exists; planning is not completion. Other backlog work stays

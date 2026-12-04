@@ -320,6 +320,14 @@ def startup_run(buildlib: Run) -> Run:
     return replace(buildlib, command=(buildlib.command[0], "-c", "pass"), reset=False)
 
 
+def command_specs(runs: list[Run]) -> dict[str, dict[str, object]]:
+    specs = {run.project.lane: run.spec() for run in runs}
+    baseline = next((run for run in runs if run.project.lane == "buildlib"), None)
+    if baseline is not None:
+        specs[STARTUP_LANE] = startup_run(baseline).spec()
+    return specs
+
+
 def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warmups: int) -> dict[str, Comparison]:
     rng = random.Random(MATRIX_SEED)
     summary: dict[str, Comparison] = {}
@@ -436,13 +444,7 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
         "fixtures": [{"path": str(f.path), "size": f.size, "sha256": f.digest} for f in (tiny, large, invalid)],
         "readiness": {name: asdict(graph) for name, graph in READINESS.items()},
         "scoring": "paired buildlib minus bare Python startup, divided by unadjusted mise",
-        "commands": {
-            name: {
-                **{r.project.lane: r.spec() for r in runs},
-                **{STARTUP_LANE: startup_run(r).spec() for r in runs if r.project.lane == "buildlib"},
-            }
-            for name, runs in matrix.items()
-        },
+        "commands": {name: command_specs(runs) for name, runs in matrix.items()},
     })
     failed_shared_controls = shootout.incomplete - matrix.keys()
     summary: dict[str, Comparison]
