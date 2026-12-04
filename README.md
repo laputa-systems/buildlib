@@ -21,6 +21,10 @@ fetch_input(source, ".work/downloads/Python.tar.xz")
 | [buildlib.tools](src/buildlib/tools.py) | Pinned installs of owned released tools: `tools.lock.json` validation, release-to-lock entries, and a verified content-addressed cache. `python -m buildlib tools …` manages the tool cache; see [docs/tools.md](docs/tools.md). |
 | [buildlib.hashing](src/buildlib/hashing.py) | SHA-256 and byte size of files. |
 
+`fetch_input` tries an input's `urls` in order. When every URL of a pinned Alpine APK fails, it then
+fetches `https://mirror.17166969.xyz/current/sha256-<hex>.apk`, the stuff artifact mirror's copy of the
+same bytes, because Alpine's CDN deletes a revision once a newer one is built.
+
 Budget validation checks the schema version, supported target names, and object-shaped limits.
 Bootstrap validation checks the object and schema version. Repository-specific fields need caller validation.
 

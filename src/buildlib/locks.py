@@ -21,6 +21,11 @@ SCHEMA_VERSION = 1
 
 _INPUT_KEYS = frozenset({"name", "version", "sha256", "url", "urls", "size", "role", "target", "license", "purpose"})
 _CHUNK = 1 << 20
+# Alpine's CDN deletes a package revision once a newer one is built. The stuff artifact
+# mirror keeps every APK the fleet pins, named by its SHA-256, so a pin whose CDN copy is
+# gone still resolves to the same bytes.
+APK_MIRROR = "https://mirror.17166969.xyz/current/"
+_ALPINE_CDNS = ("https://dl-cdn.alpinelinux.org/alpine/", "https://cdn.alpinelinux.org/alpine/")
 
 
 class LockError(Exception):
@@ -245,8 +250,18 @@ def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
             raise FetchError(f"{item.name}: {url} served sha256 {digest.hexdigest()}, pinned {item.sha256}")
 
 
+def _digest_fallbacks(item: Input) -> tuple[str, ...]:
+    if not any(url.startswith(_ALPINE_CDNS) and url.endswith(".apk") for url in item.urls):
+        return ()
+    mirrored = f"{APK_MIRROR}sha256-{item.sha256}.apk"
+    return () if mirrored in item.urls else (mirrored,)
+
+
 def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0) -> Path:
     """Download an input to `destination`, trying `item.urls` in order.
+
+    A pinned Alpine APK whose URLs all fail is then fetched from the stuff artifact
+    mirror by its SHA-256.
 
     The file is published atomically and only when its size and SHA-256 match the
     pin; a destination that already verifies is returned untouched. Raises
@@ -264,7 +279,7 @@ def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0)
     from http.client import HTTPException
 
     failures = []
-    for url in item.urls:
+    for url in (*item.urls, *_digest_fallbacks(item)):
         try:
             _download(item, url, destination, timeout)
         except FetchError as error:
