@@ -4,19 +4,16 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: X1 readiness, X2 bare installation, and scoped X3 reconciliation implemented.** The current
-XSH pin is `66a1e397e4f66e2553d34e164376c492bc83e58e`. The
-[original single-check VM pilot](../benchmarks/results/x0-ready-one-vm/)
-remains frozen. The [buildlib lifecycle shim](../benchmarks/xsh/) handles
-same-group termination and true INT/TERM exit status without changing XSH
-contracts. The [X1 parity register](../benchmarks/xsh/readiness-parity.json)
-records the ordinary command subset and coverage limits.
-X2 adds the scoped bare tar.xz installer and the
-[three-row Change](../benchmarks/results/x2-install-change-vm/).
-The X3 imported consumer is implemented independently of X2; its jobs 1 and
-jobs 4 results against the Python reference are in the
-[reconciliation Change](../benchmarks/results/x3-reconcile-change-vm/).
-XSH uses bounded resource-disjoint batches, not Python's rolling dispatch.
+**XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity except
+rolling callback dispatch. Performance: mixed, native macOS arm64 only.
+Migration recommendation: one XSH prerequisite before widening; see the
+[disposition](#x4-bounded-optimization-and-disposition).** The XSH pin is
+`66a1e397e4f66e2553d34e164376c492bc83e58e`, built unpatched for
+aarch64-apple-darwin. `make test-xsh XSH_AREA=all` passes every scoped area.
+The final 15-row [Scenario](../benchmarks/results/x4-scenario-macos/) measures
+one integrated tree (`b2a87af`) with 30 retained blocks and replays exactly.
+Earlier VM bundles stay as exploratory history. Nothing in this campaign
+remains to resume; further XSH work needs a new plan (see [Later](#later)).
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -78,7 +75,7 @@ tests/lint run after X0, after X2/X3 integration, and at X4.
 
 ### Goal and decisions
 
-State: **pilot demonstrated; scoped behavior incomplete and native performance unqualified**.
+State: **closed at X4; see the disposition below**.
 Determine whether ordinary XSH can implement a useful buildlib library with lower
 fresh-process cost, while preserving the tested contracts. The longer-term goal
 is to remove Python from operational tooling. This spike supplies evidence for
@@ -391,34 +388,102 @@ Extend it with the explicit XSH mode and commands, not another harness.
 
 ### X4: bounded optimization and disposition
 
-**Current disposition:** no optimization was attempted.
+**Disposition (2026-12-04).** Final tree `b2a87af`, unpatched pin
+`66a1e397e`, measured natively on macOS arm64 (Apple M5 Max, macOS 27.2.1).
 
-1. **Behavior:** all ten readiness rows and three scoped install rows passed
-   their semantic controls; reconciliation is not implemented yet.
-   The unmodified runtime still leaves same-group descendants after leader
-   exit and returns status 3 on interruption in the reproducer. The buildlib
-   shim passes the pilot's differential lifecycle controls for normal exit,
-   timeout, SIGINT, SIGTERM, and INT/TERM queued together, plus a parallel
-   TERM control with four live checks. A second signal that arrives during
-   the final restoration/re-raise window is not independently controlled.
-2. **Performance:** the original VM pilot's XSH median was 9.381 ms, versus Python
-   39.981 ms and mise 11.981 ms (raw, fresh processes). The paired ratios were
-   0.231× and 0.769× respectively. Against both references the qualification
-   is inconclusive: three retained blocks on a VM are not a Scenario pass.
-   The [refreshed VM pilot](../benchmarks/results/x0-ready-one-xsh66-vm/)
-   with the new pin and shim gave paired ratios of 0.296× Python and
-   0.989× mise, also exploratory.
-   X1 measured all ten readiness rows in the
-   [Change](../benchmarks/results/x1-readiness-change-vm/) and
-   [Scenario](../benchmarks/results/x1-readiness-scenario-vm/) VM bundles.
-   X2 measured three install rows in the exploratory VM
-   [Change](../benchmarks/results/x2-install-change-vm/).
-   X3 measured `reconcile-library-j1` and `reconcile-library-j4` in the
-   exploratory VM [Change](../benchmarks/results/x3-reconcile-change-vm/).
-3. **Migration:** keep the compatibility policy in buildlib. The prototype validates
-   ordinary imports, data-driven command execution, the scoped installer, and
-   the scoped reconciliation API, not a migration of operational tooling.
-   No native target is qualified.
+1. **Behavior: scoped parity passed, with one precisely bounded exception.**
+   `make test-xsh XSH_AREA=all` runs the native tests and every differential
+   step: pilot, lifecycle (normal exit, timeout, INT, TERM, queued INT+TERM),
+   21 readiness cases, 4 cached-tool states, parallel TERM, 6 install cases,
+   4 reconciliation journeys, and the scheduling step. All 15 rows' semantic
+   controls passed in the Scenario. The exception is rolling callback dispatch:
+   `check_graph.reconcile` waits for each resource-disjoint batch, so a task
+   waiting on a ready peer outside its batch reaches its deadline. Python
+   dispatches the freed slot. The `rolling` journey reproduces this difference
+   and pins it; see the [parity register](../benchmarks/xsh/readiness-parity.json).
+   Readiness's subprocess scheduler already dispatches as slots free and is
+   unaffected. Closeout also fixed `observed_at`, which reported
+   1970-01-01 on every platform, and macOS cleanup of a rejected install whose
+   archive holds a non-searchable directory (runtime defect XSH-215; buildlib
+   carries a failure-path workaround). Native evidence, `exec --require`, and
+   install layouts other than flat bare tar.xz stay outside the subset and
+   reject explicitly. A second signal during the final re-raise window is not
+   independently controlled.
+2. **Performance: mixed.** The [Scenario](../benchmarks/results/x4-scenario-macos/)
+   compares raw fresh-process wall time, 3 warmups plus 30 retained blocks,
+   with paired-bootstrap 95% intervals. Process launch on macOS is far more
+   expensive than on the earlier VM, which compresses multi-check ratios; do
+   not compare these values with VM bundles. Verdicts are per row:
+
+   | Row | Python ms | XSH ms | mise ms | XSH/Python (95% CI) | vs Python | XSH/mise (95% CI) | 1.25x mise target |
+   | --- | ---: | ---: | ---: | --- | --- | --- | --- |
+   | `ready-one` | 58.6 | 43.7 | 28.0 | 0.740 (0.725–0.758) | improved | 1.558 (1.531–1.600) | missed |
+   | `ready-chain-16` | 268.4 | 264.0 | 217.6 | 0.988 (0.975–1.015) | inconclusive | 1.226 (1.201–1.263) | inconclusive |
+   | `ready-independent-16-j1` | 276.1 | 289.7 | 215.6 | 1.049 (1.022–1.069) | regressed | 1.347 (1.286–1.407) | missed |
+   | `ready-independent-16-j4` | 121.6 | 108.1 | 90.8 | 0.887 (0.874–0.893) | improved | 1.192 (1.178–1.205) | met |
+   | `ready-diamond` | 91.1 | 76.9 | 52.4 | 0.842 (0.830–0.871) | improved | 1.427 (1.409–1.455) | missed |
+   | `ready-installed` | 66.6 | 48.8 | 33.5 | 0.724 (0.698–0.760) | improved | 1.472 (1.412–1.531) | missed |
+   | `installed-cache-hit` | 43.0 | 20.0 | 28.6 | 0.470 (0.462–0.479) | improved | 0.700 (0.692–0.715) | met |
+   | `local-fixture-install-tiny` | 93.9 | 26.8 | 56.8 | 0.291 (0.279–0.298) | improved | 0.482 (0.458–0.494) | met |
+   | `local-fixture-install-1mib` | 101.3 | 34.0 | 66.5 | 0.339 (0.332–0.344) | improved | 0.507 (0.496–0.519) | met |
+   | `ready-layered-j1` | 734.7 | 793.8 | 625.6 | 1.067 (1.049–1.097) | regressed | 1.289 (1.221–1.329) | inconclusive |
+   | `ready-layered-j4` | 313.3 | 303.5 | 286.1 | 0.956 (0.933–0.979) | improved | 1.051 (1.019–1.087) | met |
+   | `ready-closure-j1` | 750.8 | 832.8 | — | 1.111 (1.078–1.132) | regressed | — | no mise row |
+   | `ready-closure-j4` | 333.3 | 345.9 | — | 1.055 (1.029–1.081) | regressed | — | no mise row |
+   | `reconcile-library-j1` | 94.1 | 54.4 | — | 0.553 (0.534–0.577) | improved | — | no mise row |
+   | `reconcile-library-j4` | 90.7 | 49.0 | — | 0.550 (0.542–0.562) | improved | — | no mise row |
+
+   Medians are raw; paired ratios need not equal the quotient of medians.
+   Five of eleven matched rows meet the target, four miss and two are
+   inconclusive. The misses are the small readiness rows, where XSH's fixed
+   per-invocation cost (about 15 ms above mise for one check) dominates. XSH
+   loses to Python only on the serial many-check rows (independent-16-j1,
+   layered-j1, both closures), where per-check interpreter work accumulates.
+   The single optimization pass replaced per-byte TOML order recovery with
+   native string search; see [optimization](#x4-optimization-toml-order-recovery).
+   Linux x86-64 musl and Linux arm64 musl remain unmeasured, and this one
+   workstation run qualifies only aarch64-apple-darwin.
+3. **Migration: recommend one XSH prerequisite, then a widened port.** The
+   imported library factoring held up: readiness, installation and
+   reconciliation share typed modules, and the example consumer uses the
+   graph API without duplicating policy. Installation and reconciliation are
+   1.8–3.4x faster than Python and beat mise on every install row; readiness is
+   near parity with Python and short of mise on small graphs. Before
+   presenting the callback library as interchangeable with Python's, XSH
+   needs a callback completion primitive (a `par-map` that yields items as
+   they finish, or wait-any over callback workers); the pin has no futures,
+   channels or callback waits. Lower per-call interpreter cost (XSH-191)
+   would help the serial many-check rows. Remaining unported surfaces:
+   release assembly, ELF/Mach-O inspection and normalization, native-evidence
+   readiness, `exec --require`, and the other tool layouts. A widened port or
+   operational migration needs its own plan and the owner's decision.
+
+### X4 optimization: TOML order recovery
+
+XSH maps are key-ordered, so the configuration loader rescans the TOML
+source to recover check declaration order. The X1 profile put 206 of 225 ms
+of configuration loading in that scan. The cause was an interpreted per-byte
+loop: about 2 µs per source byte. String copying was ruled out; a proc call
+with a 35 KB argument allocates about 2.5 KB, the fixed call cost. The pass
+jumps over string bodies and keys with native `Str.find` (byte offsets),
+skips key decoding when the table header already decides the result, and
+decodes only non-bare keys. Validation and ordering rules are unchanged, and
+a new native test of escapes, quote runs, quoted delimiters and non-ASCII
+keys passes on both the frozen (`b027638`) and optimized scanners. No
+runtime change was made.
+
+The untimed `xsht profile` of `ready-closure-j4`, same fixture and runtime
+([profiles](../benchmarks/results/x4-toml-order-profile-macos/)): `table_keys`
+151.0 → 36.9 ms and 107 → 37 MB allocated; configuration load 166.0 → 47.7 ms;
+whole `check` 225.0 → 92.9 ms. The timed
+[pre-optimization Scenario](../benchmarks/results/x4-pre-optimization-macos/)
+runs the ten readiness rows against `b027638` on the same host and contestants,
+as a separate run rather than interleaved. Paired XSH/Python ratios moved from
+1.309 to 1.055 on `ready-closure-j4`, 1.234 to 1.111 on `ready-closure-j1`, and
+1.120 to 1.067 on `ready-layered-j1`; the closure-j4 XSH median fell from 452 to
+346 ms. Rows with small configurations changed within run-to-run noise. The
+optimization regressed no row, so it was accepted. Because the runs are
+separate, compare paired ratios, not medians across bundles.
 
 Once scoped behavior works, capture one untimed profile of the largest actionable
 cost in an ordinary factored program. Freeze the first correct XSH implementation
@@ -591,8 +656,11 @@ authorization to restart the closed campaign.
 
 ## Later
 
-- Complete the XSH library surface and platform qualification only after X4
-  identifies the worthwhile next scope.
+- XSH prerequisite from X4: a callback completion primitive so
+  `check_graph.reconcile` can dispatch as slots free (the `rolling` journey
+  is the acceptance test). Then plan a widened port of the remaining library
+  surfaces and Linux musl qualification. XSH-215 removes buildlib's macOS
+  staging-cleanup workaround once the pin includes the fix.
 - Migrate an operational consumer and then a Python-free bootstrap, with separate
   behavioral/rollback proof and release/pin adoption decisions.
 - Remaining release/fetch/binary performance evidence and attribution: BLIB-6–9;

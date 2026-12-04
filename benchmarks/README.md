@@ -105,7 +105,12 @@ inconclusive. A small run, missing workload or failed control cannot qualify.
 
 The experimental X0 mode runs only the single-command `ready-one` pilot.
 `xsh/runtime.lock` pins XSH source; prepare a matching optimized `xsh` and
-`xsht` before running, and use Linux `strace` for untimed admission. The
+`xsht` before running. Untimed admission uses `strace` on Linux. On macOS
+it builds [`launch_trace.c`](launch_trace.c) with the system `cc` and loads
+it through `DYLD_INSERT_LIBRARIES`; `dtruss` would require disabling System
+Integrity Protection. dyld purges `DYLD_*` when SIP-protected `/bin/sh`
+starts, so the macOS chain ends at `/bin/sh` and the probe marker proves the
+probe ran. Each admission control records that limitation. The
 runtime manifest is a JSON object with `source` (the pinned commit),
 `build`, `target`, `linkage`, `patch` (null when unpatched), and a
 `sha256` object with `xsh` and `xsht` binary digests. The [refreshed
@@ -137,8 +142,8 @@ closure and exec chain, checks the expected probe marker, and rejects a
 forged exit-zero report. The version-4 summary compares raw elapsed wall
 time with no startup subtraction and records a shared XSH launch admission
 separately from workload controls. Older modes and bundles retain their
-original policies. `reconcile` and `all` fail until their required tests
-exist. X1 runs ten readiness rows, with mise excluded from
+original policies. `XSH_AREA=all` runs every area's native tests and
+differential steps once each. X1 runs ten readiness rows, with mise excluded from
 the two closure rows. Their caches are prepared by the Python reference
 outside measurement; the XSH readiness command only reads those caches.
 See the [parity register](xsh/readiness-parity.json) for coverage and exclusions.
@@ -161,6 +166,12 @@ Each timed session runs the same consumer command twice in fresh processes;
 the tree resets before the timer and is checked after both invocations.
 Separate untimed journeys test conflict, failed verification, and callback
 overlap and resource exclusion.
+`make test-xsh XSH_AREA=reconcile` also runs a `rolling` journey at jobs 2
+that mirrors `test_blocked_task_does_not_delay_independent_ready_task`.
+Python fills a freed worker slot with the task that releases a waiting peer.
+XSH dispatches resource-disjoint batches, so the waiting task reaches its
+deadline and fails. The step asserts that exact difference and fails if XSH
+starts matching Python, so the recorded limitation cannot go stale silently.
 
 ## Retain and replay results
 
