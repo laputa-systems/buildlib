@@ -48,8 +48,8 @@ target, for CI cache keys. Bare invocation prints help; usage errors exit 2.
 
 `install` caches under `<cache>/<tool>/<sha256>/`. A cache hit makes no network
 request. A miss downloads the pinned asset, verifies size and SHA-256 before
-extraction, extracts defensively (no absolute paths, `..`, escaping links, or
-device files), and publishes the directory with one rename. To run buildlib
+extraction, extracts it with `buildlib.archive` (no absolute paths, `..`, escaping
+links, or device files), and publishes the directory with one rename. To run buildlib
 itself without an installed Python 3.15, vendor `bootstrap/` as described in
 [bootstrap.md](bootstrap.md); inside this repository `setup/buildlib` wraps
 `bootstrap/buildlib-run` and runs the CLI from `src/`.

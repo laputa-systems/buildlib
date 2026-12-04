@@ -32,6 +32,7 @@ Public API and the tests that guard it:
 - `locks`: lock loading and validation in `test_load_*`; fetching (URL order, digest and size checks, atomic publish, symlink refusal, redirects) in `test_fetch_*` and `test_*redirect*`.
 - `release`: asset names, manifest ordering and validation, deterministic archives, and `SHA256SUMS` in `tests/test_release.py`, which also invokes a system checksum checker when available.
 - `elf` and `macho`: header decoding, hardening, linkage, and normalization over the byte-built images in `tests/binaries.py`.
+- `archive`: member validation, tar and zip extraction, hardlink copies, and the `accept` hook in `tests/test_archive.py`; escape attempts through tool installs in `tests/test_tools.py`.
 - `targets`: the supported triples and host mapping in `tests/test_targets.py`.
 - `tools` and `__main__`: lock validation, release-to-entry generation, verified cached installs, and the CLI in `tests/test_tools.py`, which serves fake GitHub releases from memory.
 
