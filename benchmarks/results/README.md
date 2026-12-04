@@ -56,3 +56,22 @@ The paired raw candidate/baseline 95% intervals exclude 1 for these two rows
 Pre-change fresh-process import profiles attributed roughly 21 ms to
 `buildlib.tools` on installed readiness and 29 ms on a cache hit, including
 archive and scratch-directory modules that neither command uses.
+
+## P3: single-check readiness
+
+The [original rows](p3-single-common-vm/) compare the single-check path with
+the archive-import slice. The [expanded pilots](p3-single-expanded-vm/) compare
+the stacked runtime with the frozen R5 candidate. The original rows still
+miss 1.25×.
+
+| Workload | Before net | After net | Candidate/mise net | Paired raw delta |
+| --- | ---: | ---: | ---: | ---: |
+| `ready-one` | 52.919 ms | 42.905 ms | 3.356× | −10.298 ms |
+| `ready-installed` | 72.922 ms | 63.655 ms | 3.969× | −8.994 ms |
+
+The paired raw candidate/baseline 95% intervals are 0.832–0.856 and
+0.885–0.903. The other original rows are inconclusive. In the pre-change
+single-check import profile, `concurrent.futures` accounted for about 8 ms,
+mostly importing logging; a validated single-check closure does not need the
+worker pool. The measured source (`50b6f4b`) and the restacked source
+(`21cf627`) have identical production and harness files.
