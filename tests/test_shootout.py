@@ -1,3 +1,4 @@
+import argparse
 import json
 import runpy
 import socket
@@ -35,12 +36,20 @@ def test_shootout_cache_removal_reports_failure_and_continues(tmp_path: Path, mo
 
     def execute(run):
         project = run.project
-        install = project.install_root / "rg" / fixture.digest
+        if project.is_mise:
+            backend = project.install_root / "http-rg"
+            install = backend / "1.0.0"
+        else:
+            install = project.install_root / "rg" / fixture.digest
         program = install / "rg"
         if not archive.exists():
             program.unlink()
         else:
             install.mkdir(parents=True)
+            if project.is_mise:
+                (backend / ".mise.backend.toml").touch()
+                for alias in ("1", "1.0", "latest"):
+                    (backend / alias).symlink_to(install.name)
             program.write_bytes(payload)
             program.chmod(0o755)
         return {"elapsed_ns": 1, "status": 0, "stdout": str(install), "stderr": ""}
@@ -161,3 +170,135 @@ def test_shootout_does_not_time_missing_or_duplicate_lanes(
     assert "expected lanes" in summary["ready-one"]["failure"]
     assert shootout.incomplete == {"ready-one"}
     assert not (tmp_path / "samples.jsonl").exists()
+
+
+@pytest.mark.parametrize("bad_report", ["{", "duplicate", "missing"])
+def test_shootout_rejects_exit_zero_wrong_readiness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_report: str,
+):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    shootout = code["Shootout"](tmp_path, tmp_path / "mise", tmp_path, tmp_path / "probe")
+    monkeypatch.setattr(shootout, "readiness_control", lambda *args: True)
+    runs = shootout.readiness_runs(None, ("ready-one",))["ready-one"]
+
+    def execute(run):
+        row = {"name": "one", "state": "passed"}
+        if run.project.is_mise:
+            report = {"checks": [{"name": "one", "status": "pass", "source": str(run.project.config)}], "errors": []}
+        else:
+            report = {"results": [row], "ready": True, "target": {"cwd": str(run.project.root)},
+                      "profile": "dev", "operation": "check"}
+        stdout = "" if run.command == (sys.executable, "-c", "pass") else json.dumps(report)
+        if run.project.lane == "buildlib-direct":
+            stdout = "{" if bad_report == "{" else json.dumps({**report, "results": [row, row] if bad_report == "duplicate" else []})
+        return {"elapsed_ns": 1, "status": 0, "stdout": stdout, "stderr": ""}
+
+    monkeypatch.setattr(code["Run"], "execute", execute)
+    result = code["measure"](shootout, {"ready-one": runs}, 1, 1)
+    rows = [json.loads(line) for line in (tmp_path / "samples.jsonl").read_text().splitlines()]
+    assert result == {"ready-one": {"target": "incomplete"}}
+    assert len(rows) == 8
+    assert {row["warmup"] for row in rows if "failure" in row["validation"]} == {True, False}
+    assert {row["lane"] for row in rows if "failure" in row["validation"]} == {"buildlib-direct"}
+
+
+def test_install_oracle_rejects_damaged_payload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    project = code["Project"](tmp_path / "lane", "buildlib", tmp_path / "mise", tmp_path, tmp_path / "probe")
+    fixture = code["Fixture"](tmp_path / "archive", "a" * 64, 5, {"rg": (b"probe", 0o755)})
+    install = project.install_root / "rg" / fixture.digest
+    install.mkdir(parents=True)
+    program = install / "rg"
+    program.write_bytes(b"probe")
+    program.chmod(0o755)
+    assert code["install_oracle"](project, fixture, None, str(install), 0) == str(program)
+    leftover = install.parent / "staging"
+    leftover.mkdir()
+    with pytest.raises(ValueError, match="left a staged"):
+        code["install_oracle"](project, fixture, None, str(install), 0)
+    leftover.rmdir()
+    program.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="wrong installed bytes"):
+        code["install_oracle"](project, fixture, None, str(install), 0)
+
+
+def test_lane_rejects_forged_success_after_timeout(tmp_path: Path):
+    process = runpy.run_path(str(BENCHMARKS / "lane_process.py"))
+    registry = tmp_path / "sessions"
+    command = (
+        sys.executable, "-c",
+        "import os, signal, sys\n"
+        "if os.fork() == 0:\n"
+        "    os.setsid()\n"
+        "    with open(sys.argv[1], 'w') as stream:\n"
+        "        print(os.getpid(), os.getsid(0), file=stream)\n"
+        "    signal.pause()\n"
+        "print('success', flush=True)\n",
+        str(registry),
+    )
+
+    row = process["execute"](command, tmp_path, {}, registry, timeout=1)
+
+    assert row["stdout"] == "success\n"
+    assert row["process_failure"] == "timeout (1 s)"
+    assert "cleanup_failure" not in row
+    assert registry.is_file()
+    assert not process["live_owned_groups"]({int(registry.read_text().split()[1])}, 1)
+
+
+def test_lane_bounds_combined_output(tmp_path: Path):
+    process = runpy.run_path(str(BENCHMARKS / "lane_process.py"))
+    row = process["execute"](
+        (sys.executable, "-c", "import os; os.write(1, b'a' * 63); os.write(2, b'b' * 63)"),
+        tmp_path, {}, tmp_path / "sessions", limit=64,
+    )
+    assert row["process_failure"] == "lane exceeded captured output limit"
+    assert len(row["stdout"]) + len(row["stderr"]) <= 64
+
+
+@pytest.mark.parametrize("names", ["", "ready-one,", "made-up", ","])
+def test_selection_refuses_invalid_names(names: str):
+    root = BENCHMARKS.parent
+    result = subprocess.run(
+        (sys.executable, str(BENCHMARKS / "shootout.py"), "--dry-run", "--workloads", names),
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 2
+    assert "unknown workload or area" in result.stderr
+    assert not result.stdout
+
+
+def test_source_preflight_refuses_wrong_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    real = BENCHMARKS.parent
+    env = {"PYTHONPATH": str(real / "src")}
+    assert code["source_import"](real, tmp_path, env, tmp_path / "sessions")[0] == str(real / "src/buildlib/__init__.py")
+    with pytest.raises(ValueError, match="wrong buildlib import"):
+        code["source_import"](tmp_path, tmp_path, env, tmp_path / "sessions")
+
+
+def test_a_a_source_requires_label(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    root = BENCHMARKS.parent
+    args = argparse.Namespace(source=root, baseline_source=root, candidate=None, allow_aa=False)
+    with pytest.raises(ValueError, match="same runtime tree"):
+        code["comparison_sources"](args)
+    args.allow_aa = True
+    assert code["comparison_sources"](args) == (root, root, "A/A")
+
+
+@pytest.mark.parametrize(("load", "expected"), [(0.5, "valid"), (2.0, "busy"), (float("nan"), "unavailable")])
+def test_local_gate_uses_allocated_cpus(monkeypatch: pytest.MonkeyPatch, load: float, expected: str):
+    gate = runpy.run_path(str(BENCHMARKS / "host_gate.py"))
+    monkeypatch.setattr(gate["os"], "getloadavg", lambda: (load, 0, 0))
+    monkeypatch.setattr(gate["os"], "process_cpu_count", lambda: 8)
+    monkeypatch.setitem(gate["observe"].__globals__, "linux_quota", lambda: 1)
+
+    evidence = gate["observe"]("linux", None)
+    assert evidence["status"] == expected
+    if expected != "unavailable":
+        assert evidence["allocated_cpus"] == 1

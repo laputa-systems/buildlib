@@ -1,0 +1,65 @@
+"""Selection and preflight metadata for the original matched workloads."""
+
+from dataclasses import asdict, dataclass
+
+from workloads import READINESS
+
+
+@dataclass(frozen=True)
+class Workload:
+    area: str
+    lanes: str
+    scale: str
+    state: str
+    requirements: tuple[str, ...]
+    work: dict[str, int]
+    estimated_block_ms: int
+    command: str
+    output: str = "samples.jsonl"
+
+
+INSTALLS = {
+    "installed-cache-hit": ("tiny", "warm prepared", 1),
+    "local-fixture-install-tiny": ("tiny", "empty application install", 1),
+    "local-fixture-install-1mib": ("1 MiB", "empty application install", 5),
+}
+REQUIREMENTS = ("Python 3.15+", "pinned mise", "native C compiler", "OS network guard")
+REGISTRY = {
+    name: Workload(
+        "readiness", "matched + direct argv", f"{len(graph.nodes)} checks, jobs={graph.jobs}", "warm prepared",
+        REQUIREMENTS, {"checks": len(graph.nodes), "installed_tools": int(name == "ready-installed")}, 500,
+        f"make shootout SHOOTOUT_ARGS='--workloads {name} …'",
+    )
+    for name, graph in READINESS.items()
+} | {
+    name: Workload("install", "matched", scale, state, REQUIREMENTS, {"tools": 1, "payload_files": files}, 500,
+                   f"make shootout SHOOTOUT_ARGS='--workloads {name} …'")
+    for name, (scale, state, files) in INSTALLS.items()
+}
+
+
+def selection(names: str | None, exclusions: list[str]) -> tuple[tuple[str, ...], dict[str, str]]:
+    selected = set(REGISTRY) if names is None else set()
+    areas = {row.area for row in REGISTRY.values()}
+    if names is not None:
+        for name in names.split(","):
+            if name in REGISTRY:
+                selected.add(name)
+            elif name in areas:
+                selected.update(key for key, row in REGISTRY.items() if row.area == name)
+            else:
+                raise ValueError(f"unknown workload or area: {name!r}")
+    skipped = {}
+    for item in exclusions:
+        name, _, reason = item.partition("=")
+        if name not in selected or name in skipped or not reason.strip():
+            raise ValueError(f"expected a selected workload and a reason, got {item!r} (use --skip NAME=REASON)")
+        skipped[name] = reason.strip()
+    result = tuple(name for name in REGISTRY if name in selected and name not in skipped)
+    if not result:
+        raise ValueError("workload selection is empty")
+    return result, skipped
+
+
+def describe(selected: tuple[str, ...]) -> dict[str, object]:
+    return {name: asdict(REGISTRY[name]) for name in selected}

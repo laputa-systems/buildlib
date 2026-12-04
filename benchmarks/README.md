@@ -3,10 +3,14 @@
 Use a native supported host, an already-installed Python 3.15+ (prefer the
 consumer-pinned python-build release), a C compiler for the child probe, and
 Linux `unshare` with user/network namespaces or macOS `sandbox-exec` with
-network denial. Timing requires Joshua's
-[`perf-gate-ready`](https://github.com/joshuarli/usr/blob/main/dotfiles/base/.local/bin/perf-gate-ready)
-on PATH or passed by absolute path. Don't run another benchmark or build at the
-same time. The driver refuses timing if the guard or host-load gate fails.
+network denial. Don't run another benchmark or build at the same time. The
+guard must pass before any workload runs. The local host check records
+one-minute load before and after timing, compared with 0.7 per allocated CPU
+(including cgroup v2 quota on Linux). Busy-host observations are retained as
+inconclusive; missing telemetry permits exploratory observations only. An
+optional `--perf-gate /path/to/perf-gate-ready` replaces the local check (exit 0
+for valid, 75 for busy; the post-check passes `-1`). Lane failure remains
+incomplete regardless of the host result.
 
 Prepare the official standalone [mise v2026.12.2 release](https://github.com/jdx/mise/releases/tag/v2026.12.2)
 for your host before running. For Linux x86-64 glibc, for example:
@@ -31,22 +35,45 @@ make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="\
   --host-details 'Linux x86-64 glibc, native hardware, no emulation'"
 ```
 
-Add `--controls-only` to validate the setup without timing or
-`--samples 3 --warmups 3` for an exploratory run. `--source /path/to/checkout`
-selects a buildlib source tree; the harness and interpreter stay fixed.
-`--source /path/to/baseline --candidate /path/to/candidate` runs the controls
-for both revisions and interleaves both with the same mise lane in each block.
-Both revisions use separate project and install state. The summary retains
-the baseline comparison and adds `candidate_vs_mise` for each timed workload.
+List the registry with `make shootout-list`. The default selection is the
+original nine workloads. Pass comma-separated names or areas (`readiness`
+and `install`), and optionally repeat `--skip NAME=REASON`. Add `--dry-run`
+to print the selected plan without creating fixtures. `make shootout-check`
+or `--controls-only` runs correctness controls without timing.
+`--tier change` takes three warmup and three measured blocks (exploratory);
+the default `--tier scenario` takes three warmup and 30 measured blocks.
+`--tier edit` runs only controls; for the Edit harness suite use
+`python -m pytest -q tests/test_shootout.py`. Full requires explicit selection;
+R0 has only the original standard-scale workloads, not the later Full sweeps.
+
+To exercise baseline and candidate together on Linux x86-64, with Python
+3.15 on PATH and the pinned mise downloaded above:
+
+```sh
+git worktree add --detach .work/reference ae84ddfc6d3fc8fa814b3ac1e94f72b81bcce6e4^
+export TMPDIR="$PWD/.work/tmp"
+args="--mise .work/shootout-tools/mise-v2026.12.2-linux-x64 --python-provenance CPython-3.15 --host-details Linux-x86_64-glibc --baseline-source .work/reference --source . --workloads ready-one,local-fixture-install-tiny"
+make shootout-check SHOOTOUT_ARGS="$args"
+make shootout SHOOTOUT_ARGS="$args --tier change"
+```
+
+Set provenance and host details to match the interpreter and machine used.
+With `--baseline-source`, `--source` is the candidate (defaults to this checkout).
+The harness and interpreter stay fixed, and both revisions use separate project
+and install state. Identical runtime trees require `--allow-aa` and remain
+exploratory. The summary retains the baseline comparison and adds
+`candidate_vs_mise` for each timed workload.
 `--cc /path/to/clang` selects the compiler. Neither the Make target nor the
 driver acquires dependencies. The driver verifies the network guard against
 a known-reachable parent canary before launching any workload.
 
 Each run writes a new `.work/shootout-*` directory with fixture/config files,
 `provenance.json`, `controls.jsonl`, `samples.jsonl` for timed runs, and
-`summary.json` for completed runs. If the post-run load gate fails, only
-`discarded-summary.json` is written; don't use it to claim a result. Ctrl-C
-stops the run; completed observations remain and reruns use fresh workspaces.
+`summary.json` for completed runs. Each warmup and measured observation
+records its untimed oracle result. A failed observation is retained and
+makes the workload incomplete rather than being rerun. Ctrl-C stops
+the active lane and cleans up owned fixture processes; completed observations
+remain and reruns use fresh workspaces.
 
 The matrix and guardrails are in the [roadmap](../docs/roadmap.md). The
 readiness score uses the same `/bin/sh -c` plus native child on both sides;

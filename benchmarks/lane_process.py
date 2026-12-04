@@ -1,0 +1,166 @@
+"""Bound a lane's output and clean up its session and registered fixture children."""
+
+import ctypes
+import os
+import selectors
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import NotRequired, TypedDict
+
+OUTPUT_LIMIT = 8 * 1024 * 1024
+LANE_TIMEOUT = 60.0
+TEARDOWN_TIMEOUT = 5.0
+PR_SET_CHILD_SUBREAPER = 36
+
+
+class Observation(TypedDict):
+    elapsed_ns: int
+    status: int
+    stdout: str
+    stderr: str
+    process_failure: NotRequired[str]
+    cleanup_failure: NotRequired[str]
+
+
+def adopt_orphans() -> None:
+    if sys.platform == "linux":
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error))
+
+
+def registered_sessions(registry: Path) -> set[int]:
+    try:
+        entries = registry.read_text().splitlines()
+    except FileNotFoundError:
+        return set()
+    sessions = set()
+    for entry in entries:
+        pid, session = map(int, entry.split())
+        if pid <= 1 or pid != session or session == os.getsid(0):
+            raise ValueError(f"invalid fixture session registration: {entry!r}")
+        try:
+            if os.getsid(pid) == session:
+                sessions.add(session)
+        except ProcessLookupError:
+            continue
+    return sessions
+
+
+def signal_group(group: int, signum: signal.Signals = signal.SIGKILL) -> bool:
+    try:
+        os.killpg(group, signum)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def live_owned_groups(groups: set[int], timeout: float) -> bool:
+    if not groups:
+        return False
+    rows = subprocess.check_output(["/bin/ps", "-axo", "pgid=,stat="], timeout=timeout, text=True)
+    return any(int(group) in groups and not state.startswith("Z") for group, state in map(str.split, rows.splitlines()))
+
+
+def reap_groups(groups: set[int]) -> None:
+    for group in groups:
+        try:
+            while os.waitpid(-group, os.WNOHANG)[0]:
+                pass
+        except ChildProcessError:
+            pass
+
+
+def teardown(process: subprocess.Popen[bytes], registry: Path) -> bool:
+    deadline = time.monotonic() + TEARDOWN_TIMEOUT
+    affected = set()
+    if process.poll() is None:
+        signal_group(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=TEARDOWN_TIMEOUT / 2)
+        except subprocess.TimeoutExpired:
+            affected.add(process.pid)
+    if signal_group(process.pid):
+        affected.add(process.pid)
+    process.wait(timeout=max(0, deadline - time.monotonic()))
+    for group in registered_sessions(registry):
+        if signal_group(group):
+            affected.add(group)
+    while (remaining := deadline - time.monotonic()) > 0:
+        if not live_owned_groups(affected, remaining):
+            reap_groups(affected)
+            return bool(affected)
+        time.sleep(min(0.01, remaining))
+    raise ValueError("owned fixture processes remained alive after teardown")
+
+
+def capture(process: subprocess.Popen[bytes], deadline: float, output: tuple[bytearray, bytearray], limit: int) -> int:
+    with selectors.DefaultSelector() as selector:
+        assert process.stdout is not None
+        assert process.stderr is not None
+        selector.register(process.stdout, selectors.EVENT_READ, output[0])
+        selector.register(process.stderr, selectors.EVENT_READ, output[1])
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("sample deadline expired")
+            for key, _ in selector.select(remaining):
+                chunk = os.read(key.fd, min(65536, limit + 1))
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    continue
+                if len(chunk) > limit:
+                    raise ValueError("lane exceeded captured output limit")
+                key.data.extend(chunk)
+                limit -= len(chunk)
+    return process.wait(timeout=max(0, deadline - time.monotonic()))
+
+
+def execute(
+    command: tuple[str, ...], cwd: Path, env: dict[str, str], registry: Path, *,
+    timeout: float = LANE_TIMEOUT, limit: int = OUTPUT_LIMIT,
+) -> Observation:
+    try:
+        registry.unlink(missing_ok=True)
+    except OSError as error:
+        return {"elapsed_ns": 0, "status": -1, "stdout": "", "stderr": "", "cleanup_failure": str(error)}
+    output = (bytearray(), bytearray())
+    status = -1
+    process_failure = None
+    cleanup_failure = None
+    start = time.perf_counter_ns()
+    deadline = time.monotonic() + timeout
+    try:
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    except OSError as error:
+        elapsed = time.perf_counter_ns() - start
+        process_failure = str(error)
+    else:
+        try:
+            status = capture(process, deadline, output, limit)
+        except (TimeoutError, subprocess.TimeoutExpired):
+            process_failure = f"timeout ({timeout:g} s)"
+        except (OSError, ValueError) as error:
+            process_failure = str(error)
+        finally:
+            elapsed = time.perf_counter_ns() - start
+            try:
+                if teardown(process, registry):
+                    process_failure = process_failure or "lane left fixture descendants after exit"
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                cleanup_failure = str(error)
+            for stream in (process.stdout, process.stderr):
+                if stream is not None:
+                    stream.close()
+    result: Observation = {"elapsed_ns": elapsed, "status": status, "stdout": output[0].decode(errors="replace"),
+                           "stderr": output[1].decode(errors="replace")}
+    if process_failure is not None:
+        result["process_failure"] = process_failure
+    if cleanup_failure is not None:
+        result["cleanup_failure"] = cleanup_failure
+    return result

@@ -108,6 +108,8 @@ class Project:
         if not self.is_mise:
             self.env["PYTHONPATH"] = str(source / "src")
         self.state = root.parent / f"{root.name}-state"
+        self.registry = self.state / "fixture-sessions"
+        self.env["SHOOTOUT_FIXTURE_SESSIONS"] = str(self.registry)
         for key in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TMPDIR"):
             path = self.state / key.lower()
             path.mkdir(parents=True)
@@ -211,32 +213,60 @@ class Project:
 
     def installed_program(self, fixture: Fixture) -> Path:
         if self.is_mise:
-            candidates = [path for path in self.install_root.rglob(TOOL) if path.is_file()]
-            if len(candidates) != 1:
-                raise ValueError(f"wanted one installed {TOOL}, got {candidates}")
-            program, = candidates
+            backend = self.install_root / f"http-{TOOL}"
+            program = backend / VERSION / TOOL
+            aliases = {VERSION.split(".")[0], VERSION.rsplit(".", 1)[0], "latest"}
+            if {path.name for path in backend.iterdir()} != aliases | {VERSION, ".mise.backend.toml"}:
+                raise ValueError(f"unexpected mise install entries: {backend}")
+            for alias in aliases:
+                link = backend / alias
+                if not link.is_symlink() or link.resolve(strict=True) != program.parent:
+                    raise ValueError(f"wrong mise install alias: {link}")
         else:
             program = self.install_root / TOOL / fixture.digest / TOOL
+            if set(program.parent.parent.iterdir()) != {program.parent}:
+                raise ValueError("buildlib left a staged or unexpected installation")
         directory = program.parent
-        actual = {
-            path.relative_to(directory).as_posix() for path in directory.rglob("*")
-            if path.is_file() and path.name not in {".mise.backend", ".mise.toml"}
-        }
+        if directory.resolve() != directory or not directory.is_relative_to(self.install_root):
+            raise ValueError(f"installed payload is outside its expected directory: {directory}")
+        actual = set()
+        directories = {parent for name in fixture.files for parent in Path(name).parents if parent != Path(".")}
+        for path in directory.rglob("*"):
+            relative = path.relative_to(directory)
+            if path.is_dir() and not path.is_symlink() and relative in directories:
+                continue
+            if self.is_mise and relative.as_posix() in {".mise.backend", ".mise.toml"} and not path.is_symlink() and path.is_file():
+                continue
+            actual.add(relative.as_posix())
         if actual != fixture.files.keys():
             raise ValueError(f"wrong installed payload layout: {sorted(actual)}")
         for name, (data, mode) in fixture.files.items():
             path = directory / name
-            if path.is_symlink() or path.read_bytes() != data or stat.S_IMODE(path.stat().st_mode) != mode:
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != mode or path.read_bytes() != data:
                 raise ValueError(f"wrong installed bytes or mode: {path}")
         return program
 
+    def check_leftovers(self) -> None:
+        paths = [*Path(self.env["TMPDIR"]).iterdir(), *self.root.glob("resource-active")]
+        if self.is_mise:
+            data = Path(self.env["MISE_DATA_DIR"])
+            state = Path(self.env["MISE_STATE_DIR"])
+            for parent in (self.downloads, data / "downloads", data / "http-tarballs", state / "incomplete-installs"):
+                paths.extend(path for path in parent.rglob("*")
+                             if (path.is_symlink() or not path.is_dir()) and path != parent / ".migrated")
+        if paths:
+            raise ValueError(f"unexpected temporary files or incomplete installation markers: {paths}")
 
-def validate_graph(project: Project, graph: Graph, output: str, status: int, expected_program: Path) -> dict[str, str]:
+
+def readiness_report(project: Project, graph: Graph, output: str, status: int) -> dict[str, str]:
     report = json.loads(output)
     if project.is_mise:
         names = {"pass": "passed", "fail": "failed", "blocked": "blocked"}
         actual = {row["name"]: names[row["status"]] for row in report["checks"]}
         diagnostic = report["errors"]
+        if any(Path(row["source"]).resolve() != project.config for row in report["checks"]):
+            raise ValueError("mise reported a different source config")
     else:
         actual = {row["name"]: row["state"] for row in report["results"]}
         diagnostic = report.get("error")
@@ -245,6 +275,18 @@ def validate_graph(project: Project, graph: Graph, output: str, status: int, exp
     if (len(rows) != len(actual) or actual != expected or status != int(graph.invalid or bool(graph.failed))
             or bool(diagnostic) != graph.invalid):
         raise ValueError(f"wrong result for {project.root}: status={status}, report={report}")
+    if not project.is_mise and not graph.invalid and (
+        report["ready"] is not (not graph.failed)
+        or Path(report["target"]["cwd"]).resolve() != project.root
+        or report["profile"] != "dev"
+        or report["operation"] != "check"
+    ):
+        raise ValueError("buildlib reported the wrong readiness, cwd, profile or operation")
+    return expected
+
+
+def validate_graph(project: Project, graph: Graph, output: str, status: int, expected_program: Path) -> dict[str, str]:
+    expected = readiness_report(project, graph, output, status)
     ran = {name for name, state in expected.items() if state != "blocked"}
     markers = {path.name.removeprefix("mark-"): path for path in project.root.glob("mark-*")}
     if markers.keys() != ran:

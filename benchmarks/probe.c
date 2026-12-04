@@ -9,9 +9,48 @@
 #include <mach-o/dyld.h>
 #endif
 
+static int register_session(const char *registry) {
+    pid_t pid = getpid();
+    pid_t session = getsid(0);
+    if (!registry || pid != session)
+        return 0;
+    int fd = open(registry, O_CREAT | O_APPEND | O_WRONLY, 0600);
+    if (fd < 0)
+        return -1;
+    int result = dprintf(fd, "%ld %ld\n", (long)pid, (long)session);
+    return close(fd) || result < 0 ? -1 : 0;
+}
+
+static int stuck_grandchild(const char *registry) {
+    int ready[2];
+    if (pipe(ready) < 0)
+        return 8;
+    pid_t child = fork();
+    if (child < 0)
+        return 8;
+    if (child == 0) {
+        close(ready[0]);
+        if (setsid() < 0 || register_session(registry) || write(ready[1], "1", 1) != 1)
+            _exit(8);
+        close(ready[1]);
+        for (;;)
+            pause();
+    }
+    close(ready[1]);
+    char ok;
+    if (read(ready[0], &ok, 1) != 1 || close(ready[0]))
+        return 8;
+    puts("{\"ready\":true}");
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (register_session(getenv("SHOOTOUT_FIXTURE_SESSIONS")))
+        return 8;
     if (argc == 1)
         return 0;
+    if (argc == 3 && strcmp(argv[1], "--stuck-grandchild") == 0)
+        return stuck_grandchild(argv[2]);
     if (argc < 4)
         return 2;
     char cwd[4096];
