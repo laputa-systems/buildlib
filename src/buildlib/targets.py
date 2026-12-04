@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal
 
-Family = Literal["macos", "linux-musl"]
-ExecutableFormat = Literal["mach-o", "elf"]
+type Family = Literal["macos", "linux-musl"]
+type ExecutableFormat = Literal["mach-o", "elf"]
 
 MACOS: Final = "macos"
 LINUX_MUSL: Final = "linux-musl"
