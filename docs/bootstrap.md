@@ -10,7 +10,7 @@ Pass Python arguments after `--`. The script prepends the pinned wheel to `PYTHO
 
 Set `BUILDLIB_SRC` to a directory containing the `buildlib` package to run that source instead of the wheel; the script then downloads only Python. The setup action uses this so CI runs buildlib from the action checkout without any package registry.
 
-Install `curl`, CA certificates, `tar`, `xz`, and either `sha256sum` or `shasum`. The script runs python-build's CPython on the fleet's supported hosts only: Alpine, or another Linux with musl 1.2.5 or newer at `/lib/ld-musl-<arch>.so.1` (Ubuntu 26.04: `apt-get install musl`), and Apple Silicon on macOS 27 or newer. Linux x86-64 requires the Broadwell CPU baseline, and Linux ARM64 requires ARMv8-A with crypto extensions. A host without a compatible musl loader fails with an install hint; there is no fallback interpreter.
+Install `curl`, CA certificates, `tar`, `xz`, and either `sha256sum` or `shasum`. The script runs python-build's CPython on the fleet's supported hosts only: Alpine, or another Linux with musl 1.2.5 or newer at `/lib/ld-musl-<arch>.so.1` (Ubuntu 26.04: `apt-get install musl`), and Apple Silicon on macOS 27 or newer. On macOS the script reads `sw_vers -productVersion` first and exits with an error naming the macOS 27 requirement on older versions, because python-build's CPython records `minos 27.0` and otherwise crashes with exit 139 and no message. Linux x86-64 requires the Broadwell CPU baseline, and Linux ARM64 requires ARMv8-A with crypto extensions. A host without a compatible musl loader fails with an install hint; there is no fallback interpreter.
 
 If the python-build smoke test reports a relocation error on Linux, the script reports that the system musl may be too old and stops.
 

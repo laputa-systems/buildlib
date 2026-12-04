@@ -14,6 +14,16 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "bootstrap" / "buildlib-run"
 
 
+def set_macos(bindir, version):
+    """Stub sw_vers; each call appends to sw_vers.calls beside the stub."""
+    stub = bindir / "sw_vers"
+    stub.write_text(
+        f'#!/bin/sh\necho called >> "{bindir}/sw_vers.calls"\n'
+        f'[ "$1" = -productVersion ] || exit 2\n{version}\n'
+    )
+    stub.chmod(0o755)
+
+
 @pytest.fixture
 def fixture(tmp_path):
     scripts = tmp_path / "scripts"
@@ -41,6 +51,7 @@ def fixture(tmp_path):
     bindir.mkdir()
     (bindir / "uname").write_text('#!/bin/sh\ncase "$1" in -s) echo Darwin;; -m) echo arm64;; esac\n')
     (bindir / "uname").chmod(0o755)
+    set_macos(bindir, "echo 27.0")
     real_curl = shutil.which("curl")
     wrapper = bindir / "curl"
     wrapper.write_text(
@@ -129,6 +140,49 @@ def test_requires_a_sha256_tool(fixture):
     )
     assert result.returncode != 0
     assert "install sha256sum or shasum" in result.stderr
+
+
+@pytest.mark.parametrize("version", ["26.4", "26.99.9", "15.6.1", "10.16", "9"])
+def test_refuses_macos_older_than_27(fixture, version):
+    _, _, env, _ = fixture
+    set_macos(Path(env["PATH"].split(":")[0]), f"echo {version}")
+    result = run(fixture)
+    assert result.returncode == 1
+    assert result.stderr.startswith("buildlib-run: ")
+    assert f"macOS {version}" in result.stderr
+    assert "requires macOS 27" in result.stderr
+    assert result.stdout == ""
+    assert not Path(env["BUILDLIB_CACHE"]).exists()
+
+
+@pytest.mark.parametrize("version", ["27", "27.0", "27.2.1", "28.0", "100.1"])
+def test_runs_on_macos_27_or_newer(fixture, version):
+    _, _, env, _ = fixture
+    set_macos(Path(env["PATH"].split(":")[0]), f"echo {version}")
+    result = run(fixture)
+    assert result.returncode == 0, result.stderr
+    assert "executed" in result.stdout
+
+
+@pytest.mark.parametrize("stub", ["exit 1", "echo", "echo beta", "echo .5"])
+def test_refuses_an_unreadable_macos_version(fixture, stub):
+    _, _, env, _ = fixture
+    set_macos(Path(env["PATH"].split(":")[0]), stub)
+    result = run(fixture)
+    assert result.returncode == 1
+    assert "macOS version" in result.stderr
+    assert "executed" not in result.stdout
+    assert not Path(env["BUILDLIB_CACHE"]).exists()
+
+
+def test_linux_ignores_the_macos_floor(fixture):
+    _, _, env, _ = fixture
+    bindir = Path(env["PATH"].split(":")[0])
+    (bindir / "uname").write_text('#!/bin/sh\ncase "$1" in -s) echo Linux;; -m) echo x86_64;; esac\n')
+    set_macos(bindir, "echo 1")
+    result = run(fixture)
+    assert "macOS" not in result.stderr
+    assert not (bindir / "sw_vers.calls").exists()
 
 
 def test_unsupported_host(fixture):
