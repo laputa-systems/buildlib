@@ -656,7 +656,7 @@ authorization to restart the closed campaign.
 
 ## Later
 
-- XSH prerequisite from X4: a callback completion primitive so
+- XSH prerequisite from X4: a callback completion primitive (XSH-216) so
   `check_graph.reconcile` can dispatch as slots free (the `rolling` journey
   is the acceptance test). Then plan a widened port of the remaining library
   surfaces and Linux musl qualification. XSH-215 removes buildlib's macOS
