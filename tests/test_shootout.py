@@ -86,19 +86,22 @@ def test_shootout_scores_median_of_paired_ratios(monkeypatch: pytest.MonkeyPatch
     assert compare([{"buildlib": 126, "mise": 100}])["target"] == "missed"
 
 
-@pytest.mark.parametrize("status", [0, 1])
-def test_shootout_interleaves_candidate_with_baseline_and_mise(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int):
+@pytest.mark.parametrize("failed_lane", [None, "candidate", "python-startup"])
+def test_shootout_interleaves_candidate_with_baseline_and_mise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_lane: str | None,
+):
     monkeypatch.syspath_prepend(str(BENCHMARKS))
     code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
     baseline, candidate = tmp_path / "baseline", tmp_path / "candidate"
     shootout = code["Shootout"](tmp_path, tmp_path / "mise", baseline, tmp_path / "probe", candidate)
     workload = "ready-one"
     graph = code["READINESS"][workload]
-    durations = {"buildlib": 200, "candidate": 120, "mise": 100, "buildlib-direct": 190, "candidate-direct": 110}
+    durations = {"buildlib": 200, "candidate": 120, "mise": 100, "buildlib-direct": 190, "candidate-direct": 110,
+                 "python-startup": 14}
 
     def execute(run):
-        lane = run.project.lane
-        return {"elapsed_ns": durations[lane], "status": status if lane == "candidate" else 0, "stdout": "", "stderr": ""}
+        lane = "python-startup" if run.command == (sys.executable, "-c", "pass") else run.project.lane
+        return {"elapsed_ns": durations[lane], "status": int(lane == failed_lane), "stdout": "", "stderr": ""}
 
     monkeypatch.setattr(code["Run"], "execute", execute)
     runs = {}
@@ -116,15 +119,31 @@ def test_shootout_interleaves_candidate_with_baseline_and_mise(tmp_path: Path, m
     rows = [json.loads(line) for line in (tmp_path / "samples.jsonl").read_text().splitlines()]
     for block in (-1, 0, 1):
         block_rows = [row for row in rows if row["block"] == block]
-        assert [row["position"] for row in block_rows] == list(range(5))
+        assert [row["position"] for row in block_rows] == list(range(6))
         assert {row["lane"] for row in block_rows} == durations.keys()
-    if status:
+    if failed_lane:
         assert result == {"target": "incomplete"}
         assert shootout.incomplete == {workload}
     else:
-        assert result["median_paired_buildlib_over_mise"] == 2
-        assert result["candidate_vs_mise"]["median_paired_buildlib_over_mise"] == 1.2
+        assert result["raw_median_paired_buildlib_over_mise"] == 2
+        assert result["median_paired_buildlib_over_mise"] == 1.86
+        assert result["candidate_vs_mise"]["raw_median_paired_buildlib_over_mise"] == 1.2
+        assert result["candidate_vs_mise"]["median_paired_buildlib_over_mise"] == 1.06
         assert result["candidate_vs_mise"]["target"] == "exploratory"
+
+
+def test_shootout_scores_target_after_subtracting_startup_within_each_pair(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    compare = runpy.run_path(str(BENCHMARKS / "shootout.py"))["comparison"]
+    result = compare([
+        {"buildlib": 155_000_000, "mise": 100_000_000, "python-startup": 30_000_000},
+        {"buildlib": 80_000_000, "mise": 50_000_000, "python-startup": 20_000_000},
+    ])
+    assert result["raw_ratio_ci95"] == (1.55, 1.60)
+    assert result["ratio_ci95"] == (1.2, 1.25)
+    assert result["target"] == "demonstrated"
+    assert result["lanes"]["buildlib"]["median_ms"] == 117.5
+    assert result["normalized_buildlib_ms"]["median_ms"] == 92.5
 
 
 @pytest.mark.parametrize("status", [0, 1])

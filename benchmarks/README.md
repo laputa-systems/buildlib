@@ -55,11 +55,15 @@ make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="\
 ```
 
 Use the full default 30 measured blocks and three warmups for a comparison.
+Each block includes one bare `python -c pass` on the same interpreter. The
+1.25× score uses the median paired ratio of buildlib time minus that block's
+startup time to unadjusted mise time. The summary retains raw lane statistics
+and raw paired ratios alongside normalized statistics.
 `--startup` also pairs bare `python -c pass` with mise's whole single readiness
 check in separate randomized blocks under the same guard and host-load checks.
 It writes `startup-commands.json`, `startup-samples.jsonl`, and
 `startup-summary.json`; the diagnostic reports the remaining time against
-`1.25 × mise` without subtracting Python startup from any workload.
+`1.25 × mise`; those separate samples do not enter workload scoring.
 
 Normal CI runs the controls only on Ubuntu arm64. For timing, dispatch the
 **offline performance** workflow with the full baseline SHA (the default is
@@ -95,7 +99,7 @@ The default run keeps 30 fresh-process pairs per workload after three excluded
 warmup pairs. Raw data includes lane order, elapsed nanoseconds, process
 status and output. The summary gives median, nearest-rank p95 and median
 absolute deviation in milliseconds, median paired added milliseconds, and
-the median of paired buildlib/mise elapsed-time ratios with a fixed-seed
+the median of the paired normalized ratios with a fixed-seed
 percentile bootstrap interval (10,000 resamples). The target is demonstrated
 only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
 inconclusive. A small run, missing workload or failed control cannot qualify.
@@ -118,7 +122,7 @@ from the headline timing, under an independently verified OS network guard:
   Compare counts, not strace timings. An `execve` count includes the original
   CLI and any shell `exec`, not just newly created processes.
 
-These diagnostics explain costs but do not change the headline medians.
+These separately collected diagnostics explain costs but do not change measured workload times or scores.
 
 ## P2 baseline: Linux x86-64
 
@@ -138,7 +142,8 @@ including 72 warmups: 30 measured blocks and 3 warmups per workload, with
 the direct argv lane included where present. The full local run is
 `.work/shootout-ykbtjyoh/`, with separate diagnostics in `attribution/`.
 
-Times are median / p95 / MAD in ms. The ratio is the median of paired
+These historical P2 results predate startup normalization. Times are median /
+p95 / MAD in ms. The ratio is the median of paired
 buildlib/mise elapsed-time ratios, with its deterministic 95% paired bootstrap
 interval. Added ms is the median paired difference. Direct argv is not scored.
 

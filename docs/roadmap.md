@@ -51,6 +51,9 @@ next slice, and unavailable proof as work lands.
 - **Prescribed:** retain the 1.25x mise target only for equivalent operations.
   Buildlib-specific workflows compare baseline/candidate; their completion is not
   a mise win. Keep all existing error, integrity, containment, and cleanup behavior.
+- **Owner decision (Joshua, 2026-12-03):** exclude paired bare Python startup
+  from the matched buildlib/mise score, while retaining raw latency and ratios.
+  R0 owns this scoring change. Do not adjust mise's measured time.
 - **Prescribed:** build realistic metadata, file layouts, sharing, and state
   transitions with bounded payloads. Do not add compilers, a generic incremental
   build engine, a dependency registry, production test switches, or sleeps to make
@@ -82,16 +85,17 @@ Make buildlib's common operations at least **80% as fast as mise**, while retain
 Python and its current public behavior. For the same workload:
 
 ```text
-relative speed = mise elapsed time / buildlib elapsed time
-target: relative speed >= 0.80
-equivalently: buildlib elapsed time / mise elapsed time <= 1.25
+buildlib net time = raw buildlib elapsed time - paired bare Python startup
+normalized ratio = buildlib net time / raw mise elapsed time
+target: normalized ratio <= 1.25 (at least 80% relative speed)
 ```
 
-This is a per-workload target, with absolute milliseconds reported alongside it.
+This is a per-workload target, with raw and net milliseconds and raw ratios
+reported alongside it.
 Do not reinterpret it as buildlib taking 80% of mise's time. An aggregate cannot
 hide a missed common-operation target. A result whose uncertainty straddles the
-threshold is inconclusive. A startup-limited miss remains a miss; any alternative
-absolute-latency objective needs a separately recorded owner decision.
+threshold is inconclusive. The adjustment does not change the latency a user
+experiences.
 
 Measure fresh CLI processes, configuration and environment resolution, installed
 tool handling, dependency execution, and verified local artifact installation.
@@ -146,6 +150,9 @@ detailed validators run on separate controls. Close this gap before adding rows:
 3. Add `--baseline-source` alongside existing `--source` (candidate). Interleave
    baseline/candidate/mise within each fixed-seed randomized block; omit mise only
    on explicitly buildlib-only rows. Natural direct-argv remains a separate lane.
+   For matched rows, interleave bare `python -c pass` with the same interpreter
+   and startup flags in every block. Subtract it from each buildlib observation
+   in that block before computing the ratio and interval. Record raw ratios too.
    Record each revision, dirty digest, actual imported `buildlib` path, interpreter,
    command, fixture/state identity, and lane order. Refuse accidental same-tree,
    wrong-import, or missing-lane comparisons; allow an explicitly labelled A/A
@@ -581,10 +588,11 @@ fixture/config hashes, jobs, seeds, samples, warmups, cache state, and network g
 Keep raw machine-readable observations and a concise readable comparison. Record
 any virtualized host, alternate loader, emulation, or interpreter difference.
 
-Measure `python -c pass` separately to expose interpreter startup. Use
-`-X importtime`, targeted profiling, and subprocess/filesystem counts in separate
-diagnostic runs. Do not subtract startup from buildlib's headline time or benchmark
-an instrumented competitor against an uninstrumented one.
+Keep a separate startup diagnostic for attribution. The historical P2 baseline
+was scored on raw wall time; R0 normalizes matched ratios as described above.
+Use `-X importtime`, targeted profiling, and subprocess/filesystem counts in
+separate diagnostic runs. Do not benchmark an instrumented competitor against
+an uninstrumented one.
 
 ### P3: optimize the measured costs
 
