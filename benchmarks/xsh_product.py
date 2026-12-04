@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -72,10 +73,11 @@ class Tracer:
         library = workspace / f"launch_trace-{sha256(source)[:16]}.dylib"
         if not library.is_file():
             workspace.mkdir(parents=True, exist_ok=True)
-            pending = library.with_suffix(".pending")
-            subprocess.run([cc, "-std=c11", "-O2", "-dynamiclib", "-o", str(pending), str(source)],
-                           env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace)}, check=True)
-            pending.replace(library)
+            with tempfile.TemporaryDirectory(dir=workspace) as scratch:
+                pending = Path(scratch) / library.name
+                subprocess.run([cc, "-std=c11", "-O2", "-dynamiclib", "-o", str(pending), str(source)],
+                               env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": scratch}, check=True)
+                pending.replace(library)
         return cls(library, interposer=True)
 
     def argv(self, trace: Path, argv: tuple[str, ...]) -> tuple[str, ...]:

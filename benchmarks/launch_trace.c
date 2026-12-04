@@ -48,7 +48,17 @@ static void record(const char *event, const char *path) {
     memcpy(line + event_length + 1, path, path_length);
     line[event_length + 1 + path_length] = '\n';
     int saved = errno;
-    (void)write(trace_fd, line, event_length + path_length + 2);
+    size_t length = event_length + path_length + 2;
+    for (size_t written = 0; written < length;) {
+        ssize_t result = write(trace_fd, line + written, length - written);
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result <= 0) {
+            break;
+        }
+        written += (size_t)result;
+    }
     errno = saved;
 }
 

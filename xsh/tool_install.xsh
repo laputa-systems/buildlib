@@ -39,10 +39,11 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   let temporary = fs.tempdir_in(parent)?
   let staging = temporary.host_path()?
   defer {
-    if temporary.close() is Err(_) {
-      searchable(staging)?
-    }
+    let closed = temporary.close()
+    let released = if closed is Err(_) { searchable(staging) } else { Ok() }
     staging.remove()?
+    closed?
+    released?
   }
   let source = fp"{staging}/{asset.name}"
   let body = fetch(asset.url, asset.size)?
