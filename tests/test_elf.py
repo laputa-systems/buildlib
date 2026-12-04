@@ -138,6 +138,15 @@ def test_inspect_reports_a_hardened_musl_executable(tmp_path: Path) -> None:
     }
 
 
+def test_soname_reads_the_declared_library_identity(tmp_path: Path) -> None:
+    library = write(tmp_path, "libavutil.so.60.8.100", interp=None, needed=("libc.so",), soname="libavutil.so.60")
+    assert elf.soname(library) == "libavutil.so.60"
+    assert elf.dependencies(library) == ["libc.so"]
+    assert elf.soname(write(tmp_path, "tool", needed=("libc.so",))) is None
+    static = write(tmp_path, "static", interp=None, flags_1=0x08000000)
+    assert elf.soname(static) is None
+
+
 def test_static_image_has_no_interpreter_or_dependencies(tmp_path: Path) -> None:
     path = write(tmp_path, "static", interp=None, flags_1=0x08000000)
     assert elf.interpreter(path) is None
