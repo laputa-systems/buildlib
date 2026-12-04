@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import os
+import subprocess
+import sys
 import tarfile
 import urllib.parse
 import urllib.request
@@ -465,6 +467,38 @@ def test_install_cache_hit_makes_no_network_request(github: FakeGitHub, tmp_path
     second = tools.install(path, "rg", cache, target=triple)
     assert second == first
     assert github.requests == []
+
+
+def test_cached_readiness_and_install_defer_http_imports(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = targets.native_target().triple
+    archive = flat_archive("rg", triple)
+    entry = lock_for("rg", "t1", triple, archive)
+    pin = entry.asset_for(triple)
+    github.add_release(entry.repository, entry.tag, "SHA256SUMS", {pin.name: archive})
+    lock = write_lock(tmp_path, entry)
+    cache_home = tmp_path / "cache"
+    bindir = tools.install(lock, "rg", cache_home / "laputa-tools")
+    (tmp_path / "buildlib.toml").write_text(
+        '[project]\ntools = ["rg"]\n[profiles.test]\nchecks = ["rg"]\n[checks.rg]\ncommand = ["rg"]\n'
+    )
+    env = os.environ | {
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+        "XDG_CACHE_HOME": str(cache_home),
+        "PATH": "/usr/bin:/bin",
+    }
+    outputs = []
+    for args in (("check", "test", "--json"), ("tools", "install", "rg", "--lock", str(lock))):
+        result = subprocess.run(
+            [sys.executable, "-X", "importtime", "-m", "buildlib", *args],
+            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        imported = {line.rsplit("|", 1)[-1].strip() for line in result.stderr.splitlines() if line.startswith("import time:")}
+        assert not imported.intersection({"urllib.request", "http.client", "ssl"})
+        outputs.append(result.stdout)
+    report, install = outputs
+    assert json.loads(report)["results"][0]["state"] == "passed"
+    assert install.strip() == str(bindir)
 
 
 def test_install_rejects_digest_and_size_mismatch(github: FakeGitHub, tmp_path: Path) -> None:
