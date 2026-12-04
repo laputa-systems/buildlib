@@ -213,3 +213,42 @@ independent graph improved from 59.261 to 51.049 ms net, diamond from
 six rows were inconclusive and all nine missed 1.25×. The host gate was
 valid, all 79 controls passed, and 3,024 observations were retained. This
 VM run does not qualify a native host.
+
+## P3 round 5: readiness startup
+
+The [120-block nine-row comparison](p3-round5-common-vm/) interleaves clean
+main through #71 (`ce510d2`) with a local candidate (`9e09bf8`) that constructs
+only the top-level subparser named by the first token, retaining argparse and
+the full parser for root help and unknown commands. Main is the accepted
+runtime; the candidate was not accepted or pushed. All nine paired comparisons
+were inconclusive. On `ready-one` it measured 43.204 → 42.972 ms net (paired
+raw ratio 0.995, 95% CI 0.987–1.002); on `ready-installed`, 47.255 → 47.671 ms
+net (ratio 1.002, 95% CI 0.999–1.014). All nine main rows missed 1.25×. The
+host gate was valid, all 79 controls passed, and 5,904 observations were
+retained. Only loopback was present in the guarded namespace; the host
+canary was unreachable. This is VM evidence, not native qualification.
+
+Separate diagnostic runs used the same CPython release and generated project
+fixtures under a network namespace. These instrumented phase medians (seven
+fresh invocations per row) are not shootout scores. Import times include
+module-level initialization and nested imports; the installed environment
+phase includes the tool import, lock load and cache lookup.
+
+| Phase (ms) | `ready-one` | `ready-installed` |
+| --- | ---: | ---: |
+| CLI module import | 17.330 | 16.953 |
+| Parser construction | 5.246 | 5.160 |
+| Argument parsing | 0.204 | 0.202 |
+| Project import | 11.342 | 11.204 |
+| Project TOML load and validation | 1.045 | 1.039 |
+| Environment and tool resolution | 0.092 | 4.453 |
+| Tool module import | — | 3.952 |
+| Tool lock load | — | 0.098 |
+| Validated cache lookup | — | 0.276 |
+| Child execution and supervision | 1.245 | 1.177 |
+
+The `-X importtime` traces showed roughly 7.7–7.9 ms cumulative for argparse,
+5.3 ms for targets, 4.2 ms for subprocess, and 2.9 ms for DAG import. The
+DAG module's dataclass initialization still resolved the lazily imported
+`Literal` annotation in a separate exploratory variant, so that variant did
+not avoid the typing import and did not advance to a paired run.

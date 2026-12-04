@@ -29,11 +29,52 @@ cache hit; all nine original rows still missed 1.25×.
 The [bare-cache follow-up](../benchmarks/results/README.md#p3-atomic-write-and-diagnostic-imports-on-bare-cache-hits)
 improved only the cache hit, to 1.622× mise net of startup in that selected run.
 
-**Next:** profile remaining CLI and tool startup costs; track native
-qualification separately under P4. All 50 rows are explicitly unavailable for
-native Linux x86-64 musl, Linux arm64 musl, and macOS arm64 in this collection.
-The VM measurements do not substitute for them. The normal CI smoke runs
-offline correctness controls without comparing elapsed time.
+The merged P3 stack through [PR #71](https://github.com/laputa-systems/buildlib/pull/71)
+is on main at `ce510d2`. [Round 2](../benchmarks/results/README.md#p3-round-2-deferred-source-lock-imports-and-serial-readiness)
+reduced parser construction, deferred source-lock imports on cached paths, and
+ran serial graphs inline (#66–#68). [Round 3](../benchmarks/results/README.md#p3-round-3-one-pass-tool-archive-extraction)
+made verified extraction one pass (#69); the 1 MiB install improved from
+108.060 to 103.637 ms net in the full matrix. [Round 4](../benchmarks/results/README.md#p3-round-4-parallel-readiness-and-tools-cli-imports)
+removed executor startup from parallel readiness and deferred readiness-only
+CLI imports on tools commands (#70–#71). Its full comparison improved the
+four-job independent graph (59.261 → 51.049 ms), diamond (57.106 → 49.540 ms),
+and the warm cache hit (34.246 → 33.541 ms); the 120-block repeat did not
+reproduce the earlier single-check regression.
+
+The [120-block Round 5 comparison](../benchmarks/results/p3-round5-common-vm/)
+gives the latest matched VM results for merged main. Ratios are medians of
+paired buildlib times net of Python startup divided by mise wall times.
+
+| Workload | Main net (ms) | Main / mise net |
+| --- | ---: | ---: |
+| `ready-one` | 43.204 | 3.223× |
+| `ready-chain-16` | 58.327 | 2.239× |
+| `ready-independent-16-j1` | 59.286 | 2.162× |
+| `ready-independent-16-j4` | 51.953 | 2.856× |
+| `ready-diamond` | 49.547 | 3.102× |
+| `ready-installed` | 47.255 | 3.009× |
+| `installed-cache-hit` | 33.534 | 1.642× |
+| `local-fixture-install-tiny` | 89.265 | 2.600× |
+| `local-fixture-install-1mib` | 105.622 | 2.157× |
+
+All nine still miss 1.25×. The [Round 5 profile](../benchmarks/results/README.md#p3-round-5-readiness-startup)
+found about 17 ms in CLI module loading, 11 ms importing the project module,
+and 5 ms constructing the parser on both readiness rows. Project parsing
+took about 1 ms, and child supervision about 1.2 ms. Installed readiness
+added about 4 ms importing the tool module; lock loading and the cache check
+together took under 0.4 ms. Child execution and parsing alone cannot explain
+the readiness gap; fresh imports and module initialization are larger costs.
+Cold installs also incur verified download and archive decompression and
+extraction. Restricting CLI subparser construction further improved none of
+the nine rows conclusively, and deferring the DAG typing import did not
+remove it from startup. No Round 5 runtime change qualified; the measured
+startup opportunities tested on this VM are exhausted.
+
+**Next:** track native qualification under P4. All 50 rows are explicitly
+unavailable for native Linux x86-64 musl, Linux arm64 musl, and macOS arm64
+in this collection. The VM measurements do not substitute for them. The
+normal CI smoke runs offline correctness controls without comparing elapsed
+time.
 
 The [P2 baseline and attribution](../benchmarks/README.md#p2-baseline-linux-x86-64)
 records 30 measured blocks plus three warmups on an Ubuntu x86-64 VM
