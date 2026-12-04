@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+OPTIONAL_TEST_TREES = ('benchmarks', 'xsh')
 CRITICAL = frozenset({'src/buildlib/elf.py', 'src/buildlib/macho.py',
                       'src/buildlib/locks.py', 'src/buildlib/release.py'})
 GATE = frozenset({'Makefile', '.github/workflows/ci.yml', '.github/workflows/lint.yml',
@@ -64,7 +65,7 @@ def classify(path, status):
     if (path in GATE or path.startswith(('.github/', 'bootstrap/', 'setup/')) or path == 'src/buildlib/py.typed' or
             ('/' not in path and path.startswith('requirements') and path.endswith(('.in', '.txt')))):
         return 'configuration'
-    if path.startswith(('tests/', 'fixtures/', 'benchmarks/')):
+    if path.startswith(('tests/', 'fixtures/', 'benchmarks/', 'xsh/')):
         return 'tests or fixtures'
     if path.endswith('.md') or path == 'LICENSE':
         return 'irrelevant'
@@ -172,9 +173,7 @@ def run_command(args, directory, deadline):
 
 
 def write_config(directory, multiplier):
-    also_copy = ['bootstrap']
-    if (directory / 'benchmarks').is_dir():
-        also_copy.append('benchmarks')
+    also_copy = ['bootstrap', *(tree for tree in OPTIONAL_TEST_TREES if (directory / tree).is_dir())]
     (directory / 'pyproject.toml').write_text(
         '[tool.mutmut]\nsource_paths = ["src"]\n'
         'pytest_add_cli_args_test_selection = ["tests"]\n'
@@ -254,9 +253,7 @@ def run_module(source, config, deadline):
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='mutants-gate-', dir=scratch) as temp:
         directory = Path(temp)
-        trees = ('src', 'tests', 'bootstrap')
-        if (ROOT / 'benchmarks').exists():
-            trees += ('benchmarks',)
+        trees = ('src', 'tests', 'bootstrap', *(tree for tree in OPTIONAL_TEST_TREES if (ROOT / tree).exists()))
         for tree in trees:
             if (ROOT / tree).is_symlink():
                 raise GateError(f'symlink in {tree}: {ROOT / tree}')

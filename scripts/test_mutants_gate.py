@@ -41,6 +41,12 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(classify(path, 'A'), 'tests or fixtures')
         self.assertEqual(select(changes), CRITICAL)
 
+    def test_xsh_pilot_keeps_critical_shards_selected(self):
+        for path in ('xsh/buildlib.xsh', 'xsh/readiness_test.xsh', 'xsh/runtime.lock', 'xsh/xsht-config.ini'):
+            with self.subTest(path=path):
+                self.assertEqual(classify(path, 'A'), 'tests or fixtures')
+                self.assertEqual(select({path: 'A'}), CRITICAL)
+
     def test_renamed_production_and_docs(self):
         self.assertEqual(parse_changes(b'R100\0src/buildlib/a.py\0src/buildlib/b.py\0'),
                          {'src/buildlib/a.py': 'D', 'src/buildlib/b.py': 'A'})
