@@ -855,6 +855,32 @@ def test_install_rejects_members_written_through_escaping_links(github: FakeGitH
     assert not list(tmp_path.rglob("evil"))
 
 
+def test_install_rolls_back_when_later_archive_member_is_unsafe(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), ("../outside", b"wrong")])
+    entry = lock_for("rg", "t1", triple, archive)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+
+    with pytest.raises(tools.ToolError, match="unsafe archive member path"):
+        tools.install(lock, "rg", cache, target=triple)
+
+    assert not tuple((cache / "rg").iterdir())
+    assert not tuple(tmp_path.rglob("outside"))
+
+
+def test_install_rejects_file_over_escaping_leaf_link(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("s", "link:."), ("a", "link:s/../outside"), ("a", b"wrong")])
+    entry = lock_for("rg", "t1", triple, archive)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    with pytest.raises(tools.ToolError, match="member path escapes the root: 'a'"):
+        tools.install(lock, "rg", tmp_path / "cache", target=triple)
+    assert not tuple(tmp_path.rglob("outside"))
+
+
 def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = tar_bytes(
@@ -868,6 +894,8 @@ def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> 
             ("sub/", None),
             ("sub/up", "link:../ok"),
             ("ok", b"target\n"),
+            ("alias", "link:ok"),
+            ("alias", b"updated\n"),
         ]
     )
     serve(github, "rg", "t1", triple, archive)
@@ -881,6 +909,8 @@ def test_install_accepts_inside_symlinks(github: FakeGitHub, tmp_path: Path) -> 
     assert os.readlink(bindir / "dup") == "second"
     assert os.readlink(bindir / "sub" / "up") == "../ok"
     assert (bindir / "ok").is_file()
+    assert (bindir / "alias").is_symlink()
+    assert (bindir / "ok").read_bytes() == b"updated\n"
 
 
 def test_install_nested_and_out_of_order_members(github: FakeGitHub, tmp_path: Path) -> None:
