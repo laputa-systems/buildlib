@@ -44,7 +44,9 @@ def test_inspect_respects_cpu_limit_and_empty_graph(monkeypatch: pytest.MonkeyPa
     assert worker_limits == [1, 2]
 
 
-def test_inline_run_is_limited_to_one_task_and_public_run_uses_worker() -> None:
+def test_inline_run_avoids_workers_for_serial_work_and_public_run_uses_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     caller = threading.get_ident()
     threads: list[int] = []
 
@@ -54,7 +56,12 @@ def test_inline_run_is_limited_to_one_task_and_public_run_uses_worker() -> None:
 
     task = Task("first", (), record, lambda: None, lambda: Probe(True))
     graph = Graph([task])
-    assert graph._run(1, inline_single=True) == [Result("first", "current")]
+    with monkeypatch.context() as single:
+        def unexpected_priority(_graph: Graph) -> dict[str, int]:
+            raise AssertionError("a one-task graph has no scheduling priority")
+
+        single.setattr(Graph, "_priority", unexpected_priority)
+        assert graph._run(1, inline_single=True) == [Result("first", "current")]
     assert threads.pop() == caller
     assert graph.run(1) == [Result("first", "current")]
     assert threads.pop() != caller
@@ -62,7 +69,48 @@ def test_inline_run_is_limited_to_one_task_and_public_run_uses_worker() -> None:
         Result("first", "current"),
         Result("second", "current"),
     ]
-    assert threads.pop() != caller
+    assert threads.pop() == caller
+    assert Graph([task, idle_task("second", ("first",))])._run(4, inline_single=True) == [
+        Result("first", "current"),
+        Result("second", "current"),
+    ]
+    assert threads.pop() == caller
+
+
+def test_inline_run_keeps_parallel_branches_on_workers() -> None:
+    caller = threading.get_ident()
+    barrier = threading.Barrier(2, timeout=3)
+
+    def overlap() -> Probe:
+        assert threading.get_ident() != caller
+        barrier.wait()
+        return Probe(True)
+
+    tasks = [
+        idle_task("first"),
+        Task("left", ("first",), overlap, lambda: None, lambda: Probe(True)),
+        Task("right", ("first",), overlap, lambda: None, lambda: Probe(True)),
+    ]
+    assert Graph(tasks)._run(4, inline_single=True) == [
+        Result("first", "current"), Result("left", "current"), Result("right", "current"),
+    ]
+
+
+def test_inline_run_propagates_prerequisite_failures() -> None:
+    first = Task("first", (), lambda: Probe(False, "conflict", True), lambda: None, lambda: Probe(True))
+    second = idle_task("second", ("first",))
+    assert Graph([second, first])._run(4, inline_single=True) == [
+        Result("first", "failed", "conflict"),
+        Result("second", "blocked", "failed prerequisites: first"),
+    ]
+    graph = Graph([
+        first, second, idle_task("third", ("second", "first")),
+    ])
+    assert graph._run(4, inline_single=True) == [
+        Result("first", "failed", "conflict"),
+        Result("second", "blocked", "failed prerequisites: first"),
+        Result("third", "blocked", "failed prerequisites: second, first"),
+    ]
 
 
 def test_run_keeps_task_outcomes_and_details() -> None:
@@ -102,14 +150,16 @@ def test_failure_blocks_transitive_dependents_with_ordered_details() -> None:
     ]
 
 
-def test_run_with_one_worker_does_not_queue_less_urgent_work() -> None:
+@pytest.mark.parametrize("inline", [False, True])
+def test_run_with_one_worker_does_not_queue_less_urgent_work(inline: bool) -> None:
     started: list[str] = []
 
     def task(name: str, needs: tuple[str, ...] = ()) -> Task:
         return Task(name, needs, lambda: Probe(False), lambda: started.append(name), lambda: Probe(True))
 
     graph = Graph([task("az"), task("z"), task("y", ("z",)), task("x", ("y",))])
-    assert all(result.state == "applied" for result in graph.run(jobs=1))
+    results = graph._run(1, inline_single=True) if inline else graph.run(jobs=1)
+    assert all(result.state == "applied" for result in results)
     assert started == ["z", "y", "az", "x"]
 
 
@@ -175,7 +225,8 @@ def test_reconciliation_and_postcondition() -> None:
     assert called == ['reconcile']
 
 
-def test_resource_exclusion_and_parallelism() -> None:
+@pytest.mark.parametrize("inline", [False, True])
+def test_resource_exclusion_and_parallelism(inline: bool) -> None:
     barrier = threading.Barrier(2, timeout=3)
     active: set[str] = set()
     lock = threading.Lock()
@@ -192,6 +243,7 @@ def test_resource_exclusion_and_parallelism() -> None:
                 active.remove(resource)
         return Task(name, (), lambda: Probe(False), apply, lambda: Probe(True), frozenset({resource}))
 
-    results = Graph([task('a', 'shared'), task('b', 'other'), task('c', 'shared')]).run(jobs=3)
+    graph = Graph([task('a', 'shared'), task('b', 'other'), task('c', 'shared')])
+    results = graph._run(3, inline_single=True) if inline else graph.run(jobs=3)
     assert all(result.state == 'applied' for result in results)
     assert not any(overlap)
