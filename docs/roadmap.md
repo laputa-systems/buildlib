@@ -26,6 +26,8 @@ reduced the two selected rows to 50.857 and 38.462 ms net, respectively.
 The [full stack comparison against frozen R5](../benchmarks/results/README.md#p3-stack-against-frozen-r5)
 showed improvements on single readiness, installed readiness, and the warm
 cache hit; all nine original rows still missed 1.25×.
+The [bare-cache follow-up](../benchmarks/results/README.md#p3-atomic-write-and-diagnostic-imports-on-bare-cache-hits)
+improved only the cache hit, to 1.622× mise net of startup in that selected run.
 
 **Next:** profile remaining CLI and tool startup costs; track native
 qualification separately under P4. All 50 rows are explicitly unavailable for

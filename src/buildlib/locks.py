@@ -14,7 +14,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from . import _atomic, hashing, targets
+from . import hashing, targets
 
 SCHEMA_VERSION = 1
 USER_AGENT = "laputa-buildlib/0.1"
@@ -222,6 +222,8 @@ def verify_file(path: Path | str, item: Input) -> None:
 def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
     import hashlib
     import urllib.request
+
+    from . import _atomic
 
     try:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
