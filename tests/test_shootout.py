@@ -9,6 +9,19 @@ import pytest
 BENCHMARKS = Path(__file__).resolve().parents[1] / "benchmarks"
 
 
+def test_shootout_workspace_uses_physical_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    work = tmp_path / "scratch"
+    work.mkdir()
+    (tmp_path / ".work").symlink_to(work, target_is_directory=True)
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    prepare_workspace = runpy.run_path(str(BENCHMARKS / "shootout.py"))["prepare_workspace"]
+
+    workspace = prepare_workspace(tmp_path)
+
+    assert workspace.parent == work.resolve()
+    assert (workspace.parent / "tmp").is_dir()
+
+
 def test_shootout_guard_rejects_reachable_host_canary():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))

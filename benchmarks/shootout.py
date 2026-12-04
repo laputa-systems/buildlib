@@ -323,16 +323,19 @@ def measure(shootout: Shootout, matrix: dict[str, list[Run]], samples: int, warm
     return summary
 
 
+def prepare_workspace(root: Path) -> Path:
+    work = (root / ".work").resolve()
+    (work / "tmp").mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix="shootout-", dir=work))
+
+
 def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
     mise = args.mise.resolve(strict=True)
     pin = mise_pin(mise)
     source = args.source.resolve(strict=True)
     if not (source / "src/buildlib/__main__.py").is_file():
         raise ValueError(f"{source} is not a buildlib checkout")
-    work = ROOT / ".work"
-    tmp = work / "tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
-    workspace = Path(tempfile.mkdtemp(prefix="shootout-", dir=work))
+    workspace = prepare_workspace(ROOT)
     sys.stdout.write(f"Results: {workspace}\n")
     sys.stdout.flush()
     cc = shutil.which(args.cc)
@@ -340,7 +343,7 @@ def run(args: argparse.Namespace, isolation: dict[str, object]) -> int:
         raise ValueError(f"native probe compiler not found: {args.cc}")
     probe = workspace / "probe"
     compile_argv = [cc, "-std=c11", "-O2", "-o", str(probe), str(HERE / "probe.c")]
-    compiler_env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(tmp)}
+    compiler_env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "TMPDIR": str(workspace.parent / "tmp")}
     subprocess.run(compile_argv, env=compiler_env, check=True)
     tiny = archive(workspace / "tiny.tar.xz", probe)
     large = archive(workspace / "1mib.tar.xz", probe, large=True)
