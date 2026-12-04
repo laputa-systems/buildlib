@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 import reconcile_workload
 from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
-from xsh_product import INSTALL_ADAPTER, INSTALL_CLOSURE
+from xsh_product import DARWIN_UNOBSERVED, INSTALL_ADAPTER, INSTALL_CLOSURE
 
 REQUIRED = ("provenance.json", "controls.jsonl.gz", "samples.jsonl.gz", "summary.json")
 MANIFEST = "SHA256SUMS"
@@ -186,8 +186,11 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             if control == "xsh-reconcile-admission":
                 expected_exec = [identity["executable"]]
                 expected_sources = application["reconcile_closure"]
+            expected_launch: dict[str, object] = {"sources": expected_sources, "exec": expected_exec}
+            if str(identity["runtime"].get("target", "")).endswith("-apple-darwin"):
+                expected_launch.update(exec=expected_exec[:2], observer="dyld-interpose", unobserved=DARWIN_UNOBSERVED)
             if (not isinstance(outcome, dict) or (control != "xsh-install-admission" and outcome.get("forged_success") != "rejected")
-                    or outcome.get("launch") != {"sources": expected_sources, "exec": expected_exec}):
+                    or outcome.get("launch") != expected_launch):
                 raise ValueError("raw XSH admission disagrees with the recorded source or executable")
             admitted.add(control)
     required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version == 4 else commands.keys()
