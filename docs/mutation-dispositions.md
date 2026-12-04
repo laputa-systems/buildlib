@@ -105,6 +105,24 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.release.x_create_archive__mutmut_68` | Equivalent: passing None selects the LZMA default preset, level six. |
 | `buildlib.release.x_create_archive__mutmut_72` | Equivalent: omitting the preset passes None to LZMA, selecting default level six. |
 
+## dag
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_7` | Leaf-to-root priority is transformed from depth to twice that depth plus one, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_13` | Adds two to every priority, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁ_priority__mutmut_14` | Subtracts one from every priority, preserving order and ties. |
+| `buildlib.dag.xǁGraphǁrun__mutmut_2` | None and False both skip the inline execution branch. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_77` | None is falsy like the original False progress sentinel. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_78` | The initial sentinel is never used: the iteration either starts or waits on work, or processes at least one blocked task and sets progress to True. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_104` | Text sorting after blocking cannot change the dispatch snapshot; if workers remain, completion re-sorts, and otherwise all remaining tasks only propagate failures. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_106` | Reversing the priority after blocking cannot change the dispatch snapshot. A running task causes a fresh priority sort, while no running tasks leaves only blocked descendants. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_121` | The changed sentinel is not read after submitting work because the running branch is taken. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_122` | False after submitting work has no effect: the running branch is taken instead of reading progress. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_139` | The stalled-scheduler raise cannot occur for a valid DAG: without running tasks a ready task either starts or is marked blocked. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_140` | The decorated stalled-scheduler diagnostic is unreachable because ready tasks cannot be resource-blocked without a running task. |
+| `buildlib.dag.xǁGraphǁ_run__mutmut_141` | The uppercase diagnostic is unreachable because processing a blocked task makes progress, and submitting any task takes the running branch. |
+
 ## project
 
 | Identity | Reason |

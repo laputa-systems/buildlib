@@ -228,7 +228,7 @@ def check(root: Path, profile: str, operation: str) -> tuple[dict[str, object], 
     tasks = [dag.Task(item.name, item.needs, lambda item=item: execute(item), lambda: None,
                       lambda: dag.Probe(True), item.resources) for item in checks.values()]
     graph = dag.Graph(tasks).select(selected)
-    results = graph.run(jobs)
+    results = graph._run(jobs, inline_single=True)
     rows = []
     roots: dict[str, set[str]] = {}
     for result in results:

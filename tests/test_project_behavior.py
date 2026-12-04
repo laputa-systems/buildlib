@@ -301,22 +301,23 @@ def test_check_passes_default_parallelism_and_resource_exclusions_to_graph(
 ) -> None:
     write_config(tmp_path, checks='command = ["cc"]\nresources = ["compiler"]')
     actual_environment = project.environment
-    actual_graph_run = dag.Graph.run
+    actual_graph_run = dag.Graph._run
     clock = iter((1.0, 1.12567))
 
     def environment(root: Path, settings: dict[str, object]) -> dict[str, str]:
         assert root == tmp_path
         return actual_environment(root, settings)
 
-    def run(graph: dag.Graph, jobs: int | None) -> list[dag.Result]:
+    def run(graph: dag.Graph, jobs: int | None, *, inline_single: bool) -> list[dag.Result]:
         assert jobs == 4
         assert graph.tasks["compile"].resources == frozenset({"compiler"})
-        return actual_graph_run(graph, jobs)
+        assert inline_single is True
+        return actual_graph_run(graph, jobs, inline_single=inline_single)
 
     monkeypatch.setattr(project, "environment", environment)
     monkeypatch.setattr(project, "run_process", lambda *_args: (0, b"", "passed"))
     monkeypatch.setattr(project, "time", SimpleNamespace(monotonic=lambda: next(clock)))
-    monkeypatch.setattr(dag.Graph, "run", run)
+    monkeypatch.setattr(dag.Graph, "_run", run)
     report, _ = project.check(tmp_path, "dev", "check")
     assert report["results"] == [{
         "name": "compile", "state": "passed", "root": [], "prerequisites": [],

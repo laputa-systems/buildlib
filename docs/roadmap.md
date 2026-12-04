@@ -17,9 +17,11 @@ mise lanes.
 
 **P3:** the [cached archive-import comparison](../benchmarks/results/README.md#p3-archive-imports-on-cached-tool-paths)
 improved installed readiness and warm cache hits against the frozen R5 runtime.
-All nine original rows still miss 1.25×.
+The [single-check path](../benchmarks/results/README.md#p3-single-check-readiness)
+then reduced net `ready-one` from 52.919 to 42.905 ms. All nine original rows
+still miss 1.25×.
 
-**Next:** profile and reduce readiness startup costs; track native
+**Next:** reduce cached-tool startup where no payload is hashed; track native
 qualification separately under P4. All 50 rows are explicitly unavailable for
 native Linux x86-64 musl, Linux arm64 musl, and macOS arm64 in this collection.
 The VM measurements do not substitute for them. The normal CI smoke runs
