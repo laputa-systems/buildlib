@@ -164,7 +164,9 @@ class Shootout:
             marker.unlink()
         return ok
 
-    def successful_install(self, name: str, run: Run, fixture: Fixture) -> bool:
+    def successful_install(
+        self, name: str, run: Run, fixture: Fixture, *, reused: os.stat_result | None = None,
+    ) -> bool:
         project = run.project
 
         def validate(stdout: str, status: int) -> str:
@@ -173,6 +175,10 @@ class Shootout:
             program = project.installed_program(fixture)
             if not project.is_mise and Path(stdout.strip()).resolve() != program.parent.resolve():
                 raise ValueError(f"buildlib selected a different directory: {stdout!r}")
+            if reused is not None:
+                after = program.stat()
+                if (reused.st_ino, reused.st_mtime_ns) != (after.st_ino, after.st_mtime_ns):
+                    raise ValueError("cache hit replaced the executable")
             return str(program)
 
         return self.control(name, run, validate)
@@ -247,12 +253,8 @@ class Shootout:
                     fixture.path.rename(unavailable)
                     try:
                         command = project.install(fixture, fixture.path, cached=True)
-                        self.successful_install(name, Run(command, project), fixture)
-                        after = program.stat()
-                        if (before.st_ino, before.st_mtime_ns) != (after.st_ino, after.st_mtime_ns):
-                            self.incomplete.add(name)
-                            append_json(self.workspace / "controls.jsonl",
-                                        {"control": name, "lane": lane, "failure": "cache hit replaced the executable"})
+                        if not self.successful_install(name, Run(command, project), fixture, reused=before):
+                            continue
                     finally:
                         unavailable.rename(fixture.path)
                 runs.append(Run(command, project, reset=not cached))

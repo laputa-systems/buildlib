@@ -1,3 +1,4 @@
+import json
 import runpy
 import socket
 import subprocess
@@ -20,6 +21,39 @@ def test_shootout_workspace_uses_physical_path(tmp_path: Path, monkeypatch: pyte
 
     assert workspace.parent == work.resolve()
     assert (workspace.parent / "tmp").is_dir()
+
+
+def test_shootout_cache_removal_reports_failure_and_continues(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(BENCHMARKS))
+    code = runpy.run_path(str(BENCHMARKS / "shootout.py"))
+    archive = tmp_path / "fixture.tar.xz"
+    archive.write_bytes(b"fixture")
+    payload = b"probe"
+    fixture = code["Fixture"](archive, "a" * 64, archive.stat().st_size, {"rg": (payload, 0o755)})
+    shootout = code["Shootout"](tmp_path, tmp_path / "mise", tmp_path, tmp_path / "probe")
+    monkeypatch.setattr(shootout, "rejected_install", lambda *args: None)
+
+    def execute(run):
+        project = run.project
+        install = project.install_root / "rg" / fixture.digest
+        program = install / "rg"
+        if not archive.exists():
+            program.unlink()
+        else:
+            install.mkdir(parents=True)
+            program.write_bytes(payload)
+            program.chmod(0o755)
+        return {"elapsed_ns": 1, "status": 0, "stdout": str(install), "stderr": ""}
+
+    monkeypatch.setattr(code["Run"], "execute", execute)
+
+    matrix = shootout.installation_runs(fixture, fixture, fixture)
+
+    assert archive.read_bytes() == b"fixture"
+    assert shootout.incomplete == {"installed-cache-hit"}
+    assert len(matrix["local-fixture-install-1mib"]) == 2
+    rows = [json.loads(line) for line in (tmp_path / "controls.jsonl").read_text().splitlines()]
+    assert {row["lane"] for row in rows if "failure" in row} == {"buildlib", "mise"}
 
 
 def test_shootout_guard_rejects_reachable_host_canary():
