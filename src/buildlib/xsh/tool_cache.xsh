@@ -44,7 +44,7 @@ proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
   match spec.layout {
     "bare" | "bare-static" => f"{tool}-{triple}{suffix}.tar.xz"
-    "mold" => f"{tool}-{version}-{architecture}-linux-musl.tar.gz"
+    "mold" => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
     else => f"{tool}-{version}-{triple}.tar.xz"
   }
 }
@@ -72,7 +72,9 @@ proc load(source: Path) -> Result[Lock, Error] {
     let assets = entry.get("assets")?.require(Map[Map[Any]])?
     for asset in item.assets {
       if asset.key not in TARGETS or assets.get(asset.key)?.keys() != ["name", "sha256", "size"] or
-         asset.value.name != asset_name(pair.key, spec, item.version, asset.key) or
+         (asset.value.name != asset_name(pair.key, spec, item.version, asset.key) and
+          (spec.layout != "mold" or
+           asset.value.name != asset_name(pair.key, spec, item.version, asset.key).replace(".tar.xz", with: ".tar.gz"))) or
          asset.value.size < 0 or !valid_digest.matches(asset.value.sha256) {
         return Err(CacheError.Invalid("invalid asset pin"))
       }

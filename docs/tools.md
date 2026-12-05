@@ -30,8 +30,9 @@ tag, a product, a version, and one asset per target triple:
 ship several products per release; the tool name selects the product (for
 example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `ssh` versus `oxish`). mold is the odd layout — `checksums` instead of
-`SHA256SUMS`, `.tar.gz`, and `<arch>-linux-musl` asset names — and the tool table
-absorbs that so consumers never see it.
+`SHA256SUMS`, `<arch>-linux-musl` asset names, and `.tar.gz` on releases made before
+mold switched to `.tar.xz` — and the tool table absorbs that so consumers never
+see it.
 
 ## CLI
 

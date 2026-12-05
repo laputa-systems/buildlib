@@ -304,6 +304,25 @@ def test_lock_entry_mold_special_case(github: FakeGitHub) -> None:
     )
 
 
+def test_lock_entry_mold_tar_xz_release(github: FakeGitHub) -> None:
+    spec = tools.spec_for("mold")
+    tag = "mold-musl-3.1.0-abcdef0"
+    digests = {
+        "aarch64": "2d904b170d804008ada80157f8f18d9920d3ccc1e49e27d80123d01e386668f3",
+        "x86_64": "d6e47d61b74961a60868ad308acad4dfdc199e7ec97d61d65728e6ef1d6c2565",
+    }
+    github.files[f"/{spec.repository}/releases/download/{tag}/checksums"] = "".join(
+        f"{digest}  mold-3.1.0-{machine}-linux-musl.tar.xz\n" for machine, digest in digests.items()
+    ).encode()
+    github.files[f"/repos/{spec.repository}/releases/tags/{tag}"] = json.dumps(
+        {"assets": [{"name": f"mold-3.1.0-{machine}-linux-musl.tar.xz", "size": 10} for machine in digests]}
+    ).encode()
+    entry = tools.lock_entry("mold", tag)
+    assert entry.version == "3.1.0"
+    assert entry.asset_for("aarch64-unknown-linux-musl").name == "mold-3.1.0-aarch64-linux-musl.tar.xz"
+    assert entry.asset_for("x86_64-unknown-linux-musl").name == spec.asset_name("3.1.0", "x86_64-unknown-linux-musl")
+
+
 def test_lock_entry_rejects_bad_releases(github: FakeGitHub) -> None:
     spec = tools.spec_for("rg")
     github.files[f"/{spec.repository}/releases/download/t1/SHA256SUMS"] = b"not-a-sum\n"
@@ -934,7 +953,7 @@ def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) ->
             ("mold-3.0.0-aarch64-linux-musl/bin/", None),
             ("mold-3.0.0-aarch64-linux-musl/bin/mold", b"#!/bin/sh\n"),
         ],
-        mode="w:gz",
+        mode="w:xz",
     )
     mspec = tools.spec_for("mold")
     mname = mspec.asset_name("3.0.0", triple)
@@ -1238,6 +1257,27 @@ def test_install_follows_link_chains_when_checking_containment(github: FakeGitHu
     assert str(raised.value) == "rg: link sub/out leaves the payload"
     installed = install(1, [("lib/", None), ("sub/root", "link:.."), ("sub/lib", "link:root/lib")])
     assert (installed / "sub/lib").resolve() == (installed / "lib").resolve()
+
+
+def test_walk_link_containment_edge_cases(tmp_path: Path) -> None:
+    (tmp_path / "d/x").mkdir(parents=True)
+    (tmp_path / "d/x/y").write_bytes(b"y\n")
+    (tmp_path / "b").symlink_to("d")
+    for target in ("/etc", "./..", "a//../..", "./x/../.."):
+        assert tools._walk_link(tmp_path, [], target, 0) is None
+    assert tools._walk_link(tmp_path, [], "d//x/./y", 0) == ["d", "x", "y"]
+    assert tools._walk_link(tmp_path, [], "b/x/y", 0) == ["d", "x", "y"]
+
+    def chain(length: int) -> Path:
+        directory = tmp_path / f"chain{length}"
+        directory.mkdir()
+        for index in range(length - 1):
+            (directory / f"c{index}").symlink_to(f"c{index + 1}")
+        (directory / f"c{length - 1}").symlink_to("end")
+        return directory
+
+    assert tools._walk_link(chain(41), [], "c1", 0) == ["end"]
+    assert tools._walk_link(chain(42), [], "c1", 0) is None
 
 
 def test_install_follows_at_most_41_links_when_checking_containment(github: FakeGitHub, tmp_path: Path) -> None:
