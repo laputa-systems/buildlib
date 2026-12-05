@@ -146,3 +146,23 @@ ENV PATH="/opt/laputa-bin:${PATH}"
 entry across lock updates (rebuild the image to pick them up). The runner needs `curl`, CA certificates, `tar`, `xz`, and `sha256sum`
 or `shasum` (see [bootstrap.md](bootstrap.md)). Scripts and Makefiles call
 `python -m buildlib tools install …` with any Python 3.15.
+
+## Local development
+
+The lock a workflow passes to `setup` also serves local work on macOS and Linux. `install`
+uses the same verified cache layout outside Actions, under `${XDG_CACHE_HOME:-~/.cache}/laputa-tools`
+unless `--cache` names another directory. Put the printed directories first on `PATH`, then
+check the selection with `receipt`, as the setup action does:
+
+```sh
+dirs=$(python -m buildlib tools install cpython git --lock .github/tools.lock.json)
+PATH="$(printf '%s\n' "$dirs" | paste -sd: -):$PATH"
+python -m buildlib tools receipt cpython git --lock .github/tools.lock.json --receipt .work/selected.json
+make test
+```
+
+`make test` then runs on the releases CI selects. Name only tools that have an asset for the
+host. Without `--target`, `install` picks the host's triple and fails for a tool that has none.
+Stuff's [`scripts/dev-tools`](https://github.com/laputa-systems/stuff/blob/main/scripts/dev-tools)
+runs this for every tool in its lock that has a host asset, and its
+[`scripts/setup-dev`](https://github.com/laputa-systems/stuff/blob/main/scripts/setup-dev) calls it.
