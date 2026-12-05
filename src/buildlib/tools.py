@@ -41,7 +41,8 @@ class ToolSpec:
     `layout` is "std" (`<product>-<version>-<triple>.tar.xz`), "bare"
     (`<product>-<triple>.tar.xz`, unversioned), "bare-static" (bare with a
     `-static` suffix on Linux), or "mold"
-    (`<product>-<version>-<arch>-linux-musl.tar.gz`). `prefix` is "flat" when the
+    (`<product>-<version>-<arch>-linux-musl.tar.xz`; releases made before mold
+    switched to tar.xz carry `.tar.gz` and still match). `prefix` is "flat" when the
     archive root is the payload or "top" when a single top-level directory wraps
     it. `bin_dir` is the payload-relative directory holding the programs; empty
     means the payload root itself. `flat_fallback` accepts a payload without
@@ -79,7 +80,7 @@ class ToolSpec:
         if self.layout in {"bare", "bare-static"}:
             return self._bare_asset_name(target)
         if self.layout == "mold":
-            return f"{self.product}-{version}-{target.machine}-linux-musl.tar.gz"
+            return f"{self.product}-{version}-{target.machine}-linux-musl.tar.xz"
         from . import release
 
         return release.archive_name(self.product, version, target.triple)
@@ -92,7 +93,7 @@ class ToolSpec:
         product = re.escape(self.product)
         if self.layout == "mold":
             pattern = (
-                rf"^{product}-(?P<version>{_VERSION})-{re.escape(target.machine)}-linux-musl\.tar\.gz$"
+                rf"^{product}-(?P<version>{_VERSION})-{re.escape(target.machine)}-linux-musl\.tar\.(?:xz|gz)$"
             )
         else:
             pattern = rf"^{product}-(?P<version>{_VERSION})-{re.escape(target.triple)}\.tar\.xz$"

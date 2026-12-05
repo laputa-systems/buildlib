@@ -304,6 +304,25 @@ def test_lock_entry_mold_special_case(github: FakeGitHub) -> None:
     )
 
 
+def test_lock_entry_mold_tar_xz_release(github: FakeGitHub) -> None:
+    spec = tools.spec_for("mold")
+    tag = "mold-musl-3.1.0-abcdef0"
+    digests = {
+        "aarch64": "2d904b170d804008ada80157f8f18d9920d3ccc1e49e27d80123d01e386668f3",
+        "x86_64": "d6e47d61b74961a60868ad308acad4dfdc199e7ec97d61d65728e6ef1d6c2565",
+    }
+    github.files[f"/{spec.repository}/releases/download/{tag}/checksums"] = "".join(
+        f"{digest}  mold-3.1.0-{machine}-linux-musl.tar.xz\n" for machine, digest in digests.items()
+    ).encode()
+    github.files[f"/repos/{spec.repository}/releases/tags/{tag}"] = json.dumps(
+        {"assets": [{"name": f"mold-3.1.0-{machine}-linux-musl.tar.xz", "size": 10} for machine in digests]}
+    ).encode()
+    entry = tools.lock_entry("mold", tag)
+    assert entry.version == "3.1.0"
+    assert entry.asset_for("aarch64-unknown-linux-musl").name == "mold-3.1.0-aarch64-linux-musl.tar.xz"
+    assert entry.asset_for("x86_64-unknown-linux-musl").name == spec.asset_name("3.1.0", "x86_64-unknown-linux-musl")
+
+
 def test_lock_entry_rejects_bad_releases(github: FakeGitHub) -> None:
     spec = tools.spec_for("rg")
     github.files[f"/{spec.repository}/releases/download/t1/SHA256SUMS"] = b"not-a-sum\n"
@@ -776,7 +795,7 @@ def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) ->
             ("mold-3.0.0-aarch64-linux-musl/bin/", None),
             ("mold-3.0.0-aarch64-linux-musl/bin/mold", b"#!/bin/sh\n"),
         ],
-        mode="w:gz",
+        mode="w:xz",
     )
     mspec = tools.spec_for("mold")
     mname = mspec.asset_name("3.0.0", triple)
