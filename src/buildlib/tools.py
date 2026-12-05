@@ -4,6 +4,8 @@ A lock entry names the producer repository, release tag, product, version, and o
 asset per target triple with its size and SHA-256. `install` downloads only on a
 cache miss into `<cache>/<tool>/<sha256>/`, verifies size and digest before
 extraction, extracts defensively, and publishes the directory atomically.
+`record_selection` checks that PATH selects the installed programs and records
+them in a JSON receipt.
 """
 
 from __future__ import annotations
@@ -572,6 +574,83 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     return program_dir
 
 
+RECEIPT_SCHEMA = 1
+
+
+def _receipt_record(record: object) -> bool:
+    if not isinstance(record, dict) or set(record) != {"tag", "version", "programs"}:
+        return False
+    programs = record["programs"]
+    return (
+        isinstance(record["tag"], str)
+        and isinstance(record["version"], str)
+        and isinstance(programs, dict)
+        and all(isinstance(location, str) for location in programs.values())
+    )
+
+
+def _read_receipt(path: Path) -> dict[str, Any]:
+    """The tools an earlier selection recorded in `path`, or none when it does not exist."""
+    if not path.exists():
+        return {}
+    path, document = _read_json(path)
+    records = document.get("tools")
+    if (
+        set(document) != {"schema", "tools"}
+        or type(document["schema"]) is not int
+        or document["schema"] != RECEIPT_SCHEMA
+        or not isinstance(records, dict)
+        or not all(_receipt_record(record) for record in records.values())
+    ):
+        raise lock_error(path, f"not a schema {RECEIPT_SCHEMA} selection receipt")
+    return records
+
+
+def record_selection(
+    lock: ToolsLock | Path | str,
+    tools: list[str],
+    cache_dir: Path | str,
+    receipt: Path | str,
+    target: str | targets.Target | None = None,
+    search_path: str | None = None,
+) -> dict[str, Any]:
+    """Check that `search_path` selects each installed tool's programs and record them in `receipt`.
+
+    The receipt maps each tool to its locked tag and version and to the absolute
+    path of every program. Tools that an existing receipt records stay in it and
+    are checked again, so a later installation that shadows them fails.
+    `search_path` defaults to the PATH environment variable. Raises ToolError,
+    leaving the receipt unchanged, when a program is missing from `search_path`
+    or another copy comes first.
+    """
+    import shutil
+
+    resolved = _resolve_lock(lock)
+    receipt = Path(receipt)
+    selected = _read_receipt(receipt)
+    for tool in tools:
+        entry = resolved.entry(tool)
+        program_dir = cached(resolved, tool, cache_dir, target=target)
+        selected[tool] = {
+            "tag": entry.tag,
+            "version": entry.version,
+            "programs": {name: os.path.abspath(program_dir / name) for name in spec_for(tool).programs},
+        }
+    for tool, record in selected.items():
+        for name, expected in record["programs"].items():
+            found = shutil.which(name, path=search_path)
+            if found is None:
+                raise ToolError(f"{tool}: {name} is not on PATH; the locked program is {expected}")
+            if os.path.abspath(found) != expected:
+                raise ToolError(f"{tool}: PATH selects {found}, not the locked {expected}")
+    from . import _atomic
+
+    text = json.dumps({"schema": RECEIPT_SCHEMA, "tools": selected}, indent=2, sort_keys=True) + "\n"
+    with _atomic.atomic_file(receipt) as handle:
+        handle.write(text.encode())
+    return selected
+
+
 def install(
     lock: ToolsLock | Path | str,
     tool: str,
@@ -651,6 +730,7 @@ def install(
 
 __all__ = [
     "LOCK_SCHEMA",
+    "RECEIPT_SCHEMA",
     "TOOLS",
     "AssetPin",
     "ToolEntry",
@@ -662,6 +742,7 @@ __all__ = [
     "install",
     "load_lock",
     "lock_entry",
+    "record_selection",
     "spec_for",
     "write_lock",
 ]
