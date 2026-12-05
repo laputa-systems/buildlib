@@ -156,18 +156,19 @@ proc execute(name: Str, task: Task) -> Result[Outcome, Error] {
   Ok(Outcome(name: name, state: "applied", detail: after.detail))
 }
 
-## Run independent typed callbacks in resource-disjoint batches.
-export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[Outcome], Error] {
-  if jobs < 1 {
-    return Err(InvalidGraph.Invalid("jobs must be positive"))
-  }
-  var pending = graph.order.to_set()
-  var finished: Map[Outcome] = {}
-  var done: Set[Str] = set.empty()
-  var failed: Set[Str] = set.empty()
-  while pending.len() > 0 {
-    var busy: Set[Str] = set.empty()
-    var batch: List[Str] = []
+## Scheduler state between completions.
+export type Admission = {pending: Set[Str], done: Set[Str], failed: Set[Str], busy: Set[Str], finished: Map[Outcome], start: List[Str]}
+
+proc admit(graph: Graph, tasks: Map[Task], state: Admission, running: Int, jobs: Int) -> Result[Admission, Error] {
+  var pending = state.pending
+  var done = state.done
+  var failed = state.failed
+  var busy = state.busy
+  var finished = state.finished
+  var start: List[Str] = []
+  var blocked = true
+  while blocked {
+    blocked = false
     for name in ready(graph, pending, done)? {
       let task = tasks.get(name)?
       let bad = [parent for parent in graph.needs.get(name)? if parent in failed]
@@ -177,27 +178,47 @@ export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[
         pending = pending.remove(name)
         failed = failed.add(name)
         done = done.add(name)
-      } else if batch.len() < jobs and available(task.resources, busy) {
-        batch += [name]
+        blocked = true
+      } else if running + start.len() < jobs and available(task.resources, busy) {
+        start += [name]
+        pending = pending.remove(name)
         for resource in task.resources {
           busy = busy.add(resource)
         }
       }
     }
-    let outcomes = batch |> par-map(jobs: jobs) { |name|
-      match execute(name, tasks.get(name)?) {
-        Ok(outcome) => outcome
-        Err(failure) => Outcome(name: name, state: "failed", detail: failure.message)
-      }
-    } |> collect()
-    for item in outcomes {
-      pending = pending.remove(item.name)
-      finished = finished.set(item.name, item)
-      done = done.add(item.name)
-      if item.state == "failed" {
-        failed = failed.add(item.name)
-      }
+  }
+  Ok(Admission(pending: pending, done: done, failed: failed, busy: busy, finished: finished, start: start))
+}
+
+## Run typed callbacks on a work list, starting each ready task as soon as a slot and its resources are free.
+export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[Outcome], Error] {
+  if jobs < 1 {
+    return Err(InvalidGraph.Invalid("jobs must be positive"))
+  }
+  let finished: Map[Outcome] = {}
+  let initial = Admission(pending: graph.order.to_set(), done: set.empty(), failed: set.empty(), busy: set.empty(), finished: finished, start: [])
+  var state = admit(graph, tasks, initial, 0, jobs)?
+  var running = state.start.len()
+  let work = state.start.to_queue()
+  for item in work |> par-map(jobs: jobs) { |name|
+    match execute(name, tasks.get(name)?) {
+      Ok(outcome) => outcome
+      Err(failure) => Outcome(name: name, state: "failed", detail: failure.message)
+    }
+  } {
+    running -= 1
+    var busy = state.busy
+    for resource in tasks.get(item.name)?.resources {
+      busy = busy.remove(resource)
+    }
+    let failed = if item.state == "failed" { state.failed.add(item.name) } else { state.failed }
+    state = admit(graph, tasks, Admission(pending: state.pending, done: state.done.add(item.name), failed: failed,
+                                          busy: busy, finished: state.finished.set(item.name, item), start: []), running, jobs)?
+    running += state.start.len()
+    for name in state.start {
+      work.push(name)
     }
   }
-  Ok([finished.get(name)? for name in graph.order])
+  Ok([state.finished.get(name)? for name in graph.order])
 }

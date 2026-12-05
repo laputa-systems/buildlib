@@ -4,14 +4,15 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-**XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity except
-rolling callback dispatch. Performance: mixed, native macOS arm64 only.
-Migration recommendation: one XSH prerequisite before widening; see the
-[disposition](#x4-bounded-optimization-and-disposition).** The XSH pin is
-`ca83060451d49e676bc93e50ae19b97696e1f4fc`, built unpatched for
-aarch64-apple-darwin, which adds `toml.declared_keys` (XSH-217); the
-configuration loader reads check order from it instead of rescanning the
-source. `make test-xsh XSH_AREA=all` passes every scoped area. The frozen
+**XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity, including
+rolling callback dispatch since the XSH-216 adoption. Performance: mixed,
+native macOS arm64 only. Migration: the X4 prerequisite is met; a widened
+port needs its own plan (see [Later](#later)).** The XSH pin is
+`cd30aa848`, built unpatched for aarch64-apple-darwin. It adds work lists (XSH-216),
+which `check_graph.reconcile` uses ([adoption](#xsh-216-work-list-reconcile)),
+the macOS temporary-root fix (XSH-215), and the `set.empty()` record-argument
+fix (XSH-220). `toml.declared_keys` (XSH-217)
+still supplies check order. `make test-xsh XSH_AREA=all` passes every scoped area. The frozen
 15-row [X4 Scenario](../benchmarks/results/x4-scenario-macos/) measures
 `b2a87af` on the previous pin; the
 [adoption Scenario](../benchmarks/results/xsh217-scenario-macos/) measures
@@ -685,12 +686,25 @@ the implemented workload definitions, tests and benchmark procedure remain
 authoritative for reused fixtures. Historical future-tense instructions are not
 authorization to restart the closed campaign.
 
+### XSH-216: work-list reconcile
+
+XSH `cd30aa848` lets a `for` loop over `queue |> par-map(jobs:)` receive each
+callback result as it finishes and push newly ready items. `check_graph.reconcile`
+now mirrors the Python scheduler: after each completion it releases the task's
+resources, blocks ready tasks with failed prerequisites, and starts ready tasks
+in height-then-name order while slots and resources allow. The `rolling`
+journey now requires XSH's receipt to equal Python's, and the parity register
+marks rolling dispatch covered. The pin also contains XSH-215, so
+`tool_install.xsh` drops its staging-cleanup workaround and closes the
+temporary root directly. `make test-xsh XSH_AREA=all` passes at the pin.
+The pin also fixes XSH-220, which rejected `set.empty()` as a record
+argument, so the initial admission state takes `set.empty()` directly. The
+`reconcile-library-j1` and `-j4` rows were not re-measured at this pin; their
+retained X4 numbers measure the batch scheduler.
+
 ## Later
 
-- XSH prerequisite from X4: a callback completion primitive (XSH-216) so
-  `check_graph.reconcile` can dispatch as slots free (the `rolling` journey
-  is the acceptance test). Then plan a widened port of the remaining library
-  surfaces and Linux musl qualification. XSH-215 removes buildlib's macOS
-  staging-cleanup workaround once the pin includes the fix.
+- Plan a widened port of the remaining library surfaces and Linux musl
+  qualification.
 - Migrate an operational consumer and then a Python-free bootstrap, with separate
   behavioral/rollback proof and release/pin adoption decisions.

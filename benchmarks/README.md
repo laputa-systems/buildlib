@@ -168,10 +168,10 @@ Separate untimed journeys test conflict, failed verification, and callback
 overlap and resource exclusion.
 `make test-xsh XSH_AREA=reconcile` also runs a `rolling` journey at jobs 2
 that mirrors `test_blocked_task_does_not_delay_independent_ready_task`.
-Python fills a freed worker slot with the task that releases a waiting peer.
-XSH dispatches resource-disjoint batches, so the waiting task reaches its
-deadline and fails. The step asserts that exact difference and fails if XSH
-starts matching Python, so the recorded limitation cannot go stale silently.
+Both runtimes must fill a freed worker slot with the task that releases a
+waiting peer, so all three tasks apply with the same receipt. XSH's
+`check_graph.reconcile` runs as a work list (`queue |> par-map` consumed by
+`for`) and starts each ready task as soon as a slot and its resources free.
 
 ## Resources and the regression gate
 

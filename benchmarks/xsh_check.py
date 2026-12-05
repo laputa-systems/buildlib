@@ -328,14 +328,11 @@ def compare_reconciliation(xsh: Path, directory: Path) -> int:
     return len(cases)
 
 
-SCHEDULING_DIVERGENCE = {"name": "a-waiting", "state": "failed", "detail": "independent apply did not overlap"}
-
-
 def compare_scheduling(xsh: Path, directory: Path) -> str:
-    """Pin the known difference between Python's rolling dispatch and XSH's batch barrier.
+    """Require XSH to fill a freed worker slot as Python's rolling dispatch does.
 
-    Two slots: ``first`` fails at once and ``a-waiting`` waits for ``z-release``. Python fills the
-    freed slot with ``z-release``; XSH waits for the whole batch, so ``a-waiting`` reaches its deadline.
+    Two slots: ``first`` fails at once and ``a-waiting`` waits for ``z-release``. Both runtimes must
+    start ``z-release`` in the slot ``first`` frees, so all three tasks apply with the same receipt.
     """
     root = xsh_product.ROOT
     receipts = {}
@@ -346,26 +343,13 @@ def compare_scheduling(xsh: Path, directory: Path) -> str:
         result = subprocess.run(journey.command(xsh if lane == "xsh" else None, root, 2, repeat=False),
                                 cwd=project.root, env=project.env, capture_output=True, text=True,
                                 check=False, timeout=15)
-        if lane == "buildlib":
-            receipts[lane] = journey.validate(result.stdout, result.returncode, repeat=False)[0]
-            continue
         try:
-            journey.validate(result.stdout, result.returncode, repeat=False)
-        except ValueError:
-            pass
-        else:
-            raise ValueError("XSH callback scheduling now matches Python rolling dispatch; retire the limitation")
-        if result.returncode:
-            raise ValueError(f"XSH rolling journey failed: {result.stderr.strip()}")
-        receipts[lane] = json.loads(result.stdout)
-        if (journey.root / "tree/a-waiting").exists():
-            raise ValueError("XSH published a task that reported a failed apply")
-    expected = receipts["buildlib"]
-    expected["outcomes"] = [SCHEDULING_DIVERGENCE if row["name"] == "a-waiting" else row
-                            for row in expected["outcomes"]]
-    if receipts["xsh"] != expected:
-        raise ValueError(f"unexpected XSH rolling journey: {receipts['xsh']!r}")
-    return "XSH callback scheduling divergence reproduced (batch barrier; Python dispatches the freed slot)"
+            receipts[lane] = journey.validate(result.stdout, result.returncode, repeat=False)[0]
+        except ValueError as error:
+            raise ValueError(f"rolling journey with {lane}: {error}: {result.stderr.strip()}") from error
+    if receipts["xsh"] != receipts["buildlib"]:
+        raise ValueError(f"XSH rolling journey {receipts['xsh']!r} differs from Python {receipts['buildlib']!r}")
+    return "XSH rolling dispatch matches Python (freed slot runs the next ready task)"
 
 
 AREAS = ("pilot", "readiness", "install", "reconcile")

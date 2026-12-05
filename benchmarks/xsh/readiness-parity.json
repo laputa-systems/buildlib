@@ -54,7 +54,6 @@
     "behavior": "Rolling callback dispatch: a freed worker slot runs the next ready task while another task is still running",
     "reference": ["tests/test_dag.py::test_blocked_task_does_not_delay_independent_ready_task"],
     "xsh": ["benchmarks/xsh_check.py::compare_scheduling"],
-    "status": "divergent",
-    "reason": "check_graph.reconcile dispatches resource-disjoint par-map batches and waits for the whole batch. A task that waits on a ready peer outside its batch reaches its deadline and fails. The pinned runtime has no callback completion primitive (par-map is eager; no futures, channels or wait-any for callbacks), so rolling dispatch is an XSH prerequisite."
+    "status": "covered"
   }
 ]
