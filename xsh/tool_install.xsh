@@ -2,8 +2,8 @@
 
 use tool_cache
 
-## Obtain only the response body for a validated release request.
-export type Fetch = proc(url: Str, size: Int) -> Result[Bytes, Error]
+## Write a validated release request's response body to `dest`, a new file, reading at most `size + 1` bytes.
+export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
 
 proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
   let candidate = if asset.bin == "" { payload } else { fp"{payload}/{asset.bin}" }
@@ -122,15 +122,15 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
     }
   }
   let source = fp"{staging}/{asset.name}"
-  let body = fetch(asset.url, asset.size)?
-  if body.len() != asset.size {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {body.len()} bytes, pinned {asset.size}"))
+  fetch(asset.url, asset.size, source)?
+  let served = fs.stat(source)?
+  if served.kind != "file" or served.size != asset.size {
+    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {served.size} bytes, pinned {asset.size}"))
   }
-  let digest = body.sha256().hex()
+  let digest = hash.sha256(source)?.hex()
   if digest != asset.sha256 {
     return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served sha256 {digest}, pinned {asset.sha256}"))
   }
-  source.write_atomic(body)?
   let tree = fp"{staging}/tree"
   tree.mkdir()?
   if asset.name.ends_with(".tar.gz") {

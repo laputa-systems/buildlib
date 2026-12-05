@@ -1,10 +1,9 @@
 use tool_cache
 use tool_install
 
-proc fetch_release(url: Str, size: Int) -> Result[Bytes, Error] {
-  let response: NetResponse = net.request({url: url, method: "GET", max_body_bytes: size + 1, fail_status: true})?
-  let {body} = response
-  Ok(body)
+proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  let _ = net.download({url: url, dest: dest, max_body_bytes: size + 1, fail_status: true})?
+  Ok()
 }
 
 proc dispatch(arguments: List[Str]) -> Result[Path, Error] {
