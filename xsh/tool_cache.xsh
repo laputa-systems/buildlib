@@ -134,6 +134,13 @@ export proc installation_asset(lock_path: Path, tool: Str, triple: Str) -> Resul
                   programs: spec.programs, ...selected))
 }
 
+proc followed(location: Path, kind: Str) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == kind
+    Err(_) => false
+  }
+}
+
 proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {
   let item = entry(lock, lock_path, tool)?
   let selected = pin(item, triple)?
@@ -151,7 +158,7 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   let root = fp"{cache}/{tool}/{digest}"
   let candidate = if spec.bin == "" { root } else { fp"{root}/{spec.bin}" }
   let directory = if spec.flat_fallback and !(candidate.is_dir() ?? false) { root } else { candidate }
-  if (root.is_symlink() ?? false) or !(root.is_dir() ?? false) or !(directory.is_dir() ?? false) {
+  if (root.is_symlink() ?? false) or !followed(root, "dir") or !followed(directory, "dir") {
     return Err(CacheError.Unavailable(f"{tool}: locked tool is not installed; run buildlib tools install"))
   }
   let resolved = root.resolve()?
@@ -161,7 +168,7 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   }
   for name in spec.programs {
     let program = fp"{directory}/{name}"
-    if !(program.is_file() ?? false) or !(fs.access(program, execute: true) ?? false) or !(program.resolve()?).starts_with(resolved) {
+    if !followed(program, "file") or !(fs.access(program, execute: true) ?? false) or !(program.resolve()?).starts_with(resolved) {
       return Err(CacheError.Unavailable(f"{tool}: locked executable {program} is missing or not executable; {recover}"))
     }
   }

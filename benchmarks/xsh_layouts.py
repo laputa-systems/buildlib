@@ -64,6 +64,10 @@ def cases(triple: str) -> tuple[Case, ...]:
             Member("zig-0.17.1", "dir", mode=0o755), Member("zig-0.17.1/bin", "dir", mode=0o755),
             program("zig-0.17.1/bin/zig"), Member("zig-0.17.1/lib", "dir", mode=0o755),
         )),
+        Case("symlinked program", "cpython", "3.15.1", (
+            Member("cpython-3.15.1", "dir", mode=0o755), Member("cpython-3.15.1/bin", "dir", mode=0o755),
+            program("cpython-3.15.1/bin/python3.15"), Member("cpython-3.15.1/bin/python3", "symlink", link="python3.15"),
+        )),
         Case("damaged cache", "bun", "1.2.7", (
             Member("bun-1.2.7", "dir", mode=0o755), Member("bun-1.2.7/bin", "dir", mode=0o755),
             program("bun-1.2.7/bin/bun"),
@@ -126,6 +130,22 @@ def lane_root(directory: Path, label: str, lane: str) -> tuple[Path, Path]:
     return root / "tools.lock.json", root / "cache"
 
 
+def located(xsh: Path, lane: str, lock: Path, tool: str, cache: Path, triple: str) -> str | None:
+    """The cached program directory each lane reports without installing, relative to the cache."""
+    if lane == "python":
+        try:
+            return str(tools.cached(tools.load_lock(lock), tool, cache, target=triple).relative_to(cache))
+        except tools.ToolError:
+            return None
+    result = subprocess.run(
+        [str(xsh), str(xsh_product.ROOT / "xsh/install.xsh"), "--", "tools", "cached", tool, "--lock", str(lock),
+         "--cache", str(cache), "--target", triple],
+        env={**os.environ, "XSH_MODULE_PATH": str(xsh_product.ROOT / "xsh")},
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    return str(Path(result.stdout.strip()).relative_to(cache)) if result.returncode == 0 else None
+
+
 def compare_layouts(xsh: Path, directory: Path) -> int:
     triple = targets.native_target().triple
     count = 0
@@ -140,7 +160,7 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
         entry = {"repository": spec.repository, "tag": tag, "product": case.tool, "version": case.version,
                  "assets": {triple: {"name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}}}
         url = f"https://github.com/{spec.repository}/releases/download/{tag}/{name}"
-        outcomes: list[tuple[str | None, dict[str, tuple[str, int, str]]]] = []
+        outcomes: list[tuple[str | None, str | None, dict[str, tuple[str, int, str]]]] = []
         for lane in ("python", "xsh"):
             lock, cache = lane_root(directory, case.label, lane)
             lock.write_text(json.dumps({"schema": 1, "tools": {case.tool: entry}}))
@@ -166,12 +186,12 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
                     raise ValueError(f"{case.label}: XSH installer exited {result.returncode}: {result.stderr}")
                 selected = Path(result.stdout.strip()) if result.returncode == 0 else None
             relative = str(selected.relative_to(cache)) if selected is not None else None
-            outcomes.append((relative, snapshot(cache)))
+            outcomes.append((relative, located(xsh, lane, lock, case.tool, cache, triple), snapshot(cache)))
         if outcomes[0] != outcomes[1]:
             raise ValueError(f"{case.label}: Python and XSH installs differ: {outcomes[0]!r} != {outcomes[1]!r}")
-        if (outcomes[0][0] is not None) != case.succeeds:
+        if (outcomes[0][0] is not None) != case.succeeds or outcomes[0][0] != outcomes[0][1]:
             raise ValueError(f"{case.label}: expected success={case.succeeds}, got {outcomes[0][0]!r}")
-        if not case.succeeds and any(path.count("/") > 0 for path in outcomes[0][1]):
-            raise ValueError(f"{case.label}: a refused install left entries: {outcomes[0][1]!r}")
+        if not case.succeeds and any(path.count("/") > 0 for path in outcomes[0][2]):
+            raise ValueError(f"{case.label}: a refused install left entries: {outcomes[0][2]!r}")
         count += 1
     return count
