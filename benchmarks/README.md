@@ -108,7 +108,7 @@ inconclusive. A small run, missing workload or failed control cannot qualify.
 ## XSH spike
 
 The experimental X0 mode runs only the single-command `ready-one` pilot.
-`xsh/runtime.lock` pins XSH source; prepare a matching optimized `xsh` and
+`src/buildlib/xsh/runtime.lock` pins XSH source; prepare a matching optimized `xsh` and
 `xsht` before running. Untimed admission uses `strace` on Linux. On macOS
 it builds [`launch_trace.c`](launch_trace.c) with the system `cc` and loads
 it through `DYLD_INSERT_LIBRARIES`; `dtruss` would require disabling System

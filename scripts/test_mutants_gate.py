@@ -42,7 +42,8 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(select(changes), CRITICAL)
 
     def test_xsh_pilot_keeps_critical_shards_selected(self):
-        for path in ('xsh/buildlib.xsh', 'xsh/readiness_test.xsh', 'xsh/runtime.lock', 'xsh/xsht-config.ini'):
+        for path in ('src/buildlib/xsh/buildlib.xsh', 'src/buildlib/xsh/readiness_test.xsh', 'src/buildlib/xsh/runtime.lock',
+                     'src/buildlib/xsh/xsht-config.ini'):
             with self.subTest(path=path):
                 self.assertEqual(classify(path, 'A'), 'tests or fixtures')
                 self.assertEqual(select({path: 'A'}), CRITICAL)

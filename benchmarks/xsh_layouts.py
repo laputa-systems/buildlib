@@ -170,9 +170,9 @@ def located(xsh: Path, lane: str, lock: Path, tool: str, cache: Path, triple: st
         except tools.ToolError:
             return None
     result = subprocess.run(
-        [str(xsh), str(xsh_product.ROOT / "xsh/install.xsh"), "--", "tools", "cached", tool, "--lock", str(lock),
+        [str(xsh), str(xsh_product.ROOT / xsh_product.XSH / "install.xsh"), "--", "tools", "cached", tool, "--lock", str(lock),
          "--cache", str(cache), "--target", triple],
-        env={**os.environ, "XSH_MODULE_PATH": str(xsh_product.ROOT / "xsh")},
+        env={**os.environ, "XSH_MODULE_PATH": str(xsh_product.ROOT / xsh_product.XSH)},
         capture_output=True, text=True, timeout=30, check=False,
     )
     return str(Path(result.stdout.strip()).relative_to(cache)) if result.returncode == 0 else None
@@ -210,7 +210,7 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
                 result = subprocess.run(
                     [str(xsh), str(xsh_product.ROOT / "benchmarks/xsh/local_install.xsh"), "--", url, str(archive_path),
                      "tools", "install", case.tool, "--lock", str(lock), "--cache", str(cache), "--target", triple],
-                    env={**os.environ, "XSH_MODULE_PATH": str(xsh_product.ROOT / "xsh")},
+                    env={**os.environ, "XSH_MODULE_PATH": str(xsh_product.ROOT / xsh_product.XSH)},
                     capture_output=True, text=True, timeout=30, check=False,
                 )
                 reported = result.stdout if result.returncode == 0 else result.stderr

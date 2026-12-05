@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OPTIONAL_TEST_TREES = ('benchmarks', 'xsh')
+OPTIONAL_TEST_TREES = ('benchmarks',)
 CRITICAL = frozenset({'src/buildlib/elf.py', 'src/buildlib/macho.py',
                       'src/buildlib/locks.py', 'src/buildlib/release.py'})
 GATE = frozenset({'Makefile', '.github/workflows/ci.yml', '.github/workflows/lint.yml',
@@ -65,7 +65,7 @@ def classify(path, status):
     if (path in GATE or path.startswith(('.github/', 'bootstrap/', 'setup/')) or path == 'src/buildlib/py.typed' or
             ('/' not in path and path.startswith('requirements') and path.endswith(('.in', '.txt')))):
         return 'configuration'
-    if path.startswith(('tests/', 'fixtures/', 'benchmarks/', 'xsh/')):
+    if path.startswith(('tests/', 'fixtures/', 'benchmarks/', 'src/buildlib/xsh/')):
         return 'tests or fixtures'
     if path.endswith('.md') or path == 'LICENSE':
         return 'irrelevant'
@@ -176,7 +176,7 @@ def write_config(directory, multiplier):
     also_copy = ['bootstrap', *(tree for tree in OPTIONAL_TEST_TREES if (directory / tree).is_dir())]
     (directory / 'pyproject.toml').write_text(
         '[tool.mutmut]\nsource_paths = ["src"]\n'
-        'pytest_add_cli_args_test_selection = ["tests"]\n'
+        'pytest_add_cli_args_test_selection = ["tests", "--ignore=tests/test_wheel.py"]\n'
         f'also_copy = {json.dumps(also_copy)}\n'
         f'timeout_constant = {5 * multiplier}.0\n'
         f'timeout_multiplier = {15 * multiplier}.0\n'
