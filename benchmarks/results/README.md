@@ -50,11 +50,12 @@ per-sample `wait4` CPU, peak RSS and block I/O, and it replays with
 
 An XSH lane was compiling in another worktree during the run. `perf-gate-ready`
 reported busy before and after, and the harness host check marked the run busy,
-so every outcome is inconclusive. Contention slows both lanes of an
-interleaved pair, so the paired ratios still decide the release-to-main
-regression question: no row regresses beyond its spread and 10%. The widest
-upper bound is 1.049 on elapsed time and 1.026 on CPU. Absolute times are
-diagnostic only.
+so every outcome is inconclusive. Interleaving reduces some drift but does
+not show that contention affected both lanes equally. Exit 0 from
+`--fail-on-regression` means no decided regression was reported. It does not
+qualify the candidate as regression-free. The times and paired ratios below
+are diagnostic only. Performance qualification requires a quiet Scenario
+with valid [strict host checks](../README.md) before and after timing.
 
 | Row | Baseline ms | Candidate ms | Elapsed ratio (95% CI) | CPU ratio (95% CI) | Candidate CPU ms | Candidate peak RSS MiB |
 | --- | ---: | ---: | --- | --- | ---: | ---: |
@@ -88,6 +89,26 @@ TMPDIR="$PWD/.work/tmp" make shootout SHOOTOUT_ARGS="--baseline-source .work/wt/
   --workloads fetch-state,binary-tree,release-tree,release-assembly --tier scenario --fail-on-regression \
   --python-provenance '<python build>' --host-details '<host>'"
 ```
+
+## XSH work-list reconciliation on macOS arm64
+
+The [two-row Scenario](xsh-worklist-macos/) measures buildlib `7187d269`
+and XSH `cd30aa848` against the same Python checkout as X4 (`497ea448`).
+Each block runs the initial and repeat reconciliation in fresh processes and
+validates the receipt and resulting tree. Both rows passed all controls.
+The macOS built-in gate and the separate strict pre/post checks passed. The
+strict adapter cannot read the process list inside this macOS sandbox, so
+its external exits are retained under `attribution/`.
+
+| Jobs | Python median (MAD), ms | XSH median (MAD), ms | Paired XSH/Python (95% CI) |
+| --- | ---: | ---: | ---: |
+| 1 | 95.78 (3.33) | 57.86 (3.94) | 0.612 (0.580–0.628) |
+| 4 | 96.00 (4.69) | 57.07 (2.79) | 0.585 (0.569–0.605) |
+
+There were three warmup and 30 measured blocks per row. The XSH journey
+uses less lane CPU, but this is an end-to-end comparison against Python,
+not an isolated attribution to the scheduler or a before/after comparison
+against the batch scheduler. It does not qualify Linux musl performance.
 
 ## XSH X0: single readiness check
 

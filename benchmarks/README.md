@@ -9,8 +9,12 @@ one-minute load before and after timing, compared with 0.7 per allocated CPU
 (including cgroup v2 quota on Linux). Busy-host observations are retained as
 inconclusive; missing telemetry permits exploratory observations only. An
 optional `--perf-gate /path/to/perf-gate-ready` replaces the local check (exit 0
-for valid, 75 for busy; the post-check passes `-1`). Lane failure remains
-incomplete regardless of the host result.
+for valid, 75 for busy; the post-check passes `-1`). The adapter runs inside
+network isolation. If macOS `sandbox-exec` blocks `perf-gate-ready` from
+reading the process list, keep the built-in check and run `perf-gate-ready`
+before the command and `perf-gate-ready -1` after it, outside the sandbox.
+Retain both strict exits alongside the run. If either fails, do not qualify
+the run. Lane failure remains incomplete regardless of the host result.
 
 Prepare the official standalone [mise v2026.12.2 release](https://github.com/jdx/mise/releases/tag/v2026.12.2)
 for your host before running. For Linux x86-64 glibc, for example:
@@ -190,7 +194,10 @@ Change tier marks the CPU outcome inconclusive, as it does for elapsed time.
 `--fail-on-regression` exits 3 when a decided row regresses beyond its paired
 interval by more than 10% in median elapsed time or CPU. It applies to a
 finished run and to `--summarize` on a retained bundle; incomplete runs still
-exit 1. Bundles recorded before resource capture replay without `resources`.
+exit 1. Exit 0 means no decided regression, not that every row qualified.
+Check the host verdict and row outcomes before drawing a no-regression
+conclusion. For qualification, use the strict host check described above.
+Bundles recorded before resource capture replay without `resources`.
 
 ## Retain and replay results
 
@@ -206,7 +213,7 @@ make shootout SHOOTOUT_ARGS='--summarize benchmarks/results/original-r5-vm'
 The replay checks the bundle's SHA-256 inventory and recomputes the saved
 summary from the ordered logs. An incomplete result or a replay mismatch exits
 nonzero; a valid timing target miss does not. To retain a new run, use
-`python3.15 benchmarks/evidence.py .work/shootout-RUN benchmarks/results/RUN`
+`PYTHONPATH=src python3.15 benchmarks/evidence.py .work/shootout-RUN benchmarks/results/RUN`
 and replay it before publication. The normal CI smoke selects a small lock
 and warm fetch under the same guard, without downloading mise or timing rows.
 

@@ -6,8 +6,9 @@ This is the single plan for this repository: all current and future work, and th
 
 **XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity, including
 rolling callback dispatch since the XSH-216 adoption. Performance: mixed,
-native macOS arm64 only. Migration: the X4 prerequisite is met; a widened
-port needs its own plan (see [Later](#later)).** The XSH pin is
+native macOS arm64 only. Migration: the X4 prerequisite is met. See the
+[operational consumer](#operational-consumer-usr-named-locked-tools) and
+[bootstrap plan](#python-free-bootstrap-acquisition-and-rollout-plan).** The XSH pin is
 `cd30aa848`, built unpatched for aarch64-apple-darwin. It adds work lists (XSH-216),
 which `check_graph.reconcile` uses ([adoption](#xsh-216-work-list-reconcile)),
 the macOS temporary-root fix (XSH-215), and the `set.empty()` record-argument
@@ -18,8 +19,9 @@ still supplies check order. `make test-xsh XSH_AREA=all` passes every scoped are
 [adoption Scenario](../benchmarks/results/xsh217-scenario-macos/) measures
 `7b25e53` on the new one (see
 [TOML declaration order](#xsh-217-toml-declaration-order)). Both replay
-exactly. Earlier VM bundles stay as exploratory history. Nothing in this
-campaign remains to resume.
+exactly. The separate [work-list adoption](../benchmarks/results/xsh-worklist-macos/)
+measures current reconciliation. Earlier VM bundles stay as exploratory
+history. Nothing in this campaign remains to resume.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -674,7 +676,9 @@ Closeout does not convert missing evidence into completion:
 - Release, fetch and binary rows now have per-sample CPU, peak RSS and block
   I/O, a regression gate, and a native macOS arm64 Scenario with real signing
   ([evidence](../benchmarks/results/README.md#release-fetch-and-binary-resources-on-macos-arm64)),
-  which closed BLIB-6–9. That does not imply whole-library performance parity.
+  completing the BLIB-6–9 telemetry and correctness evidence. The busy-host
+  results do not qualify performance. If a regression verdict is needed,
+  rerun those rows on a quiet host with the [strict host checks](../benchmarks/README.md).
 - Keep offline correctness smoke, validators, fixtures, retained raw bundles and
   replay available. Do not rewrite historical scores under XSH's new raw rule.
 
@@ -699,12 +703,86 @@ marks rolling dispatch covered. The pin also contains XSH-215, so
 temporary root directly. `make test-xsh XSH_AREA=all` passes at the pin.
 The pin also fixes XSH-220, which rejected `set.empty()` as a record
 argument, so the initial admission state takes `set.empty()` directly. The
-`reconcile-library-j1` and `-j4` rows were not re-measured at this pin; their
-retained X4 numbers measure the batch scheduler.
+[work-list adoption Scenario](../benchmarks/results/README.md#xsh-work-list-reconciliation-on-macos-arm64)
+now measures `reconcile-library-j1` and `-j4` at this pin. X4 still measures
+its historical batch scheduler. This adoption check does not reopen X4.
+
+## Operational consumer: `~/usr` named locked tools
+
+`sh sync tools fd` uses a real release pin on both macOS and Linux musl. It
+needs the `fd` entry in `tools/sync/tools.lock.json`, the single-program bare
+`.tar.xz` layout, size and digest verification, atomic cache publication,
+and read-only executable validation. It does not need general release
+assembly, binary inspection, or another archive layout.
+
+The opt-in now runs `sync tools` for the explicitly named `ast-grep`, `fd`,
+`jaq`, and `rg` tools without Python. A POSIX shell launcher verifies the
+pinned runtime before executing XSH. XSH installs and activates the tools,
+records ownership, and emits the task report. Other workflows stay on the
+legacy path and fail explicitly if selected with the opt-in enabled.
+The executor and its remaining ports are tracked in usr's
+[XSH sync executor campaign](https://github.com/joshuarli/usr/blob/main/docs/roadmap.md#campaign-xsh-sync-executor).
+buildlib supplies `install.xsh` (install and `tools cached`) and the graph
+library that campaign reuses.
+
+The live journey passed on native macOS arm64 and native Alpine x86-64 musl
+with no Python runner or bootstrap cache on the XSH path; the receipts are in
+the commit that recorded this section. It checked Python-compatible ownership
+fingerprints, partial-cache refusal, unchanged repeat, and rollback. Linux
+arm64 remains untested. No runtime release or default pin changed. Live
+runtime acquisition used a verified preseed.
+
+## Python-free bootstrap acquisition and rollout plan
+
+The first cutover must start `sync` on a fresh supported host without using
+Python, `uv`, a wheel, an existing XSH, or the `fd` installer. Keeping Python
+as a development oracle or as an explicitly selected user tool does not
+violate that requirement. A Python-driven leaf comparison is an input to
+this cutover, not proof of it.
+
+1. **Ship independently runnable XSH products.** Require an immutable XSH
+   release at or beyond `cd30aa848` with the features the chosen closure uses.
+   Verify macOS arm64 and static Linux musl binaries and their runtime floors
+   before pinning them. The pin used in the pilot was built from source and
+   does not have a published release at `release-cd30aa84845cf5562ef36530bc6523e80d978429`.
+   Qualify Linux x86-64 and arm64 separately. Prefer a
+   raw executable asset so stage zero does not need a general archive
+   extractor. Vendoring binaries would enable a network-free first launch
+   but would put platform binaries and updates in `~/usr` history. Building
+   XSH on the target would add a compiler and dependency bootstrap. Neither
+   is the default. If cold offline install is required, support pre-seeding
+   the exact verified asset instead.
+2. **Keep stage zero in POSIX `sh`.** Add a reviewable lock with target,
+   immutable HTTPS URL, byte count, SHA-256 and XSH source revision. Select
+   by `uname`, restrict redirect protocols, verify the full bytes, smoke-test
+   the selected binary, and publish atomically to a separate digest-keyed
+   cache. Use bounded lock waits and remove owned staging on failure or
+   interruption. Verify the executable on a warm hit. Pair the runtime pin
+   with the exact local XSH entry point and module revision. Do not hand
+   stage zero to `buildlib-run`, `sync tools`, or a PATH-provided XSH.
+3. **Port complete entry-point closures before changing the default.** The
+   named bare-tool opt-in already covers the launcher through reporting.
+   Stage zero now verifies a supplied lock and a preseeded runtime. Inventory `sync` with no arguments, `links`, `plan`, `doctor`, and the
+   Alpine `install.sh` and `verify.sh` separately. They reach different
+   Python modules and host operations. Include them, or explicitly keep them
+   on a legacy path until ported. Never silently dispatch an unsupported
+   XSH operation to Python. Do not remove `bootstrap/python.lock` or
+   `buildlib-run` while supported operational callers still need them.
+4. **Prove the complete launch and rollback on disposable homes.** Start
+   with no Python commands or cached Python on PATH or disk within the
+   test environment. Observe the exec chain from `sh` and exercise cold
+   acquisition, warm offline start, corrupted cache, incorrect size and
+   digest, concurrent starts, interruption, and unsupported hosts. Use the
+   same lock, command status, report, and filesystem checks as the Python
+   oracle. Require repeat convergence and a Python rollback against the
+   XSH-produced state. Retain separate native macOS and musl receipts.
+5. **Make adoption a separate decision.** Publish and pin only after the
+   product and behavior gates pass. Keep an explicit legacy launcher while
+   both paths exist. Never retry a failed mutating XSH run in Python
+   automatically. Remove the Python bootstrap only after the agreed
+   operational closure and rollback window have both cleared.
 
 ## Later
 
-- Plan a widened port of the remaining library surfaces and Linux musl
-  qualification.
-- Migrate an operational consumer and then a Python-free bootstrap, with separate
-  behavioral/rollback proof and release/pin adoption decisions.
+Port further buildlib surfaces only when an operational consumer needs them.
+Behavioral qualification on Linux musl does not qualify its performance.
