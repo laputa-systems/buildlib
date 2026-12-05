@@ -14,11 +14,12 @@ runs:
   using: composite
   steps:
     - name: Stop kache and verify the store has compiler output
+      id: store
       shell: bash
       env:
         KACHE_CONTAINER: ${{ inputs.container }}
-        KACHE_STORE: ${{ runner.temp }}/kache-store
       run: |
+        KACHE_STORE="$RUNNER_TEMP/kache-store"
         case "$KACHE_CONTAINER" in
           true) sudo chown -R "$(id -u):$(id -g)" "$KACHE_STORE" ;;
           false) KACHE_CACHE_DIR="$KACHE_STORE" kache daemon stop ;;
@@ -26,9 +27,10 @@ runs:
         esac
         file="$(find "$KACHE_STORE/store" -type f -size +0c -print -quit)"
         [[ -n "$file" ]] || { echo "::error::kache stored no compiler output"; exit 1; }
+        echo "path=$KACHE_STORE" >> "$GITHUB_OUTPUT"
     - name: Save kache store
       if: inputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/kache-store
+        path: ${{ steps.store.outputs.path }}
         key: ${{ inputs.key }}

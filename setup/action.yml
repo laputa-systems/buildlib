@@ -8,8 +8,8 @@ inputs:
     description: Path to tools.lock.json
     default: tools.lock.json
   cache-dir:
-    description: Directory holding the content-addressed tool cache
-    default: ${{ runner.temp }}/laputa-tools
+    description: Directory holding the content-addressed tool cache; empty selects $RUNNER_TEMP/laputa-tools
+    default: ''
 outputs:
   cache-hit:
     description: Whether the tool cache was restored for exactly this lock
@@ -24,8 +24,10 @@ runs:
         loader="/lib/ld-musl-$(uname -m).so.1"
         [ -e "$loader" ] && exit 0
         command -v apt-get >/dev/null || { echo "::error::$loader is missing and apt-get is unavailable"; exit 1; }
-        sudo apt-get install -y --no-install-recommends musl >/dev/null ||
-          { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends musl >/dev/null; }
+        as_root=sudo
+        [ "$(id -u)" -ne 0 ] || as_root=
+        $as_root apt-get install -y --no-install-recommends musl >/dev/null ||
+          { $as_root apt-get update -qq && $as_root apt-get install -y --no-install-recommends musl >/dev/null; }
         [ -e "$loader" ] || { echo "::error::installing musl did not provide $loader"; exit 1; }
     - name: Compute tool cache key
       id: key
@@ -33,16 +35,21 @@ runs:
       env:
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
+        BUILDLIB_CACHE_DIR: ${{ inputs.cache-dir }}
       run: |
-        key="$("${{ github.action_path }}/buildlib" tools cache-key --lock "$BUILDLIB_LOCK" $BUILDLIB_TOOLS)"
-        echo "key=$key" >> "$GITHUB_OUTPUT"
+        key="$("$GITHUB_ACTION_PATH/buildlib" tools cache-key --lock "$BUILDLIB_LOCK" $BUILDLIB_TOOLS)"
+        {
+          echo "key=$key"
+          echo "cache-dir=${BUILDLIB_CACHE_DIR:-$RUNNER_TEMP/laputa-tools}"
+          echo "receipt=$RUNNER_TEMP/laputa-tools/selected.json"
+        } >> "$GITHUB_OUTPUT"
     - name: Restore tool cache
       id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ inputs.cache-dir }}/*
-          !${{ runner.temp }}/laputa-tools/selected.json
+          ${{ steps.key.outputs.cache-dir }}/*
+          !${{ steps.key.outputs.receipt }}
         key: laputa-tools-${{ hashFiles(inputs.lock) }}-${{ steps.key.outputs.key }}
         restore-keys: laputa-tools-${{ hashFiles(inputs.lock) }}-
     - name: Install tools
@@ -50,10 +57,10 @@ runs:
       env:
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
-        BUILDLIB_CACHE_DIR: ${{ inputs.cache-dir }}
+        BUILDLIB_CACHE_DIR: ${{ steps.key.outputs.cache-dir }}
       run: |
         set -o pipefail
-        "${{ github.action_path }}/buildlib" tools install $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" |
+        "$GITHUB_ACTION_PATH/buildlib" tools install $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" |
           while IFS= read -r dir; do
             printf '%s\n' "$dir" >> "$GITHUB_PATH"
           done
@@ -62,6 +69,7 @@ runs:
       env:
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
-        BUILDLIB_CACHE_DIR: ${{ inputs.cache-dir }}
+        BUILDLIB_CACHE_DIR: ${{ steps.key.outputs.cache-dir }}
+        BUILDLIB_RECEIPT: ${{ steps.key.outputs.receipt }}
       run: |
-        "${{ github.action_path }}/buildlib" tools receipt $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" --receipt "$RUNNER_TEMP/laputa-tools/selected.json"
+        "$GITHUB_ACTION_PATH/buildlib" tools receipt $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" --receipt "$BUILDLIB_RECEIPT"
