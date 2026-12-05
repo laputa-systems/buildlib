@@ -1210,6 +1210,8 @@ def test_install_rejects_links_that_leave_the_unwrapped_payload(github: FakeGitH
     cases = (
         ("../..", "cmake: link bin/up leaves the payload"),
         ("../../cmake-4.4.5/bin/cmake", "cmake: link bin/up leaves the payload"),
+        ("x/./../../..", "cmake: link bin/up leaves the payload"),
+        ("x//../../..", "cmake: link bin/up leaves the payload"),
     )
     for index, (target, message) in enumerate(cases):
         archive = tar_bytes([("cmake-4.4.5/", None), ("cmake-4.4.5/bin/", None),
@@ -1236,6 +1238,41 @@ def test_install_follows_link_chains_when_checking_containment(github: FakeGitHu
     assert str(raised.value) == "rg: link sub/out leaves the payload"
     installed = install(1, [("lib/", None), ("sub/root", "link:.."), ("sub/lib", "link:root/lib")])
     assert (installed / "sub/lib").resolve() == (installed / "lib").resolve()
+
+
+def test_install_follows_at_most_41_links_when_checking_containment(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    spec = tools.spec_for("cmake")
+    name = spec.asset_name("4.4.5", triple)
+
+    def install(length: int) -> Path:
+        chain = [(f"cmake-4.4.5/bin/l{index}", f"link:l{index + 1}") for index in range(length - 1)]
+        archive = tar_bytes([("cmake-4.4.5/", None), ("cmake-4.4.5/bin/", None), ("cmake-4.4.5/bin/cmake", b"#!/bin/sh\n"),
+                             ("cmake-4.4.5/lib/", None), ("cmake-4.4.5/lib/real", b"real\n"), *chain,
+                             (f"cmake-4.4.5/bin/l{length - 1}", "link:../lib/real")])
+        tag = f"chain-{length}"
+        github.add_release(spec.repository, tag, "SHA256SUMS", {name: archive})
+        path = write_lock(tmp_path / tag, lock_for("cmake", tag, triple, archive, version="4.4.5"))
+        return tools.install(path, "cmake", tmp_path / "cache", target=triple)
+
+    bindir = install(41)
+    assert os.readlink(bindir / "l0") == "l1"
+    assert os.readlink(bindir / "l40") == "../lib/real"
+    with pytest.raises(tools.ToolError) as raised:
+        install(42)
+    assert str(raised.value) == "cmake: link bin/l0 leaves the payload"
+
+
+def test_contain_links_refuses_an_absolute_target(tmp_path: Path) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "inside").write_text("inside\n")
+    (payload / "absolute").symlink_to(payload / "inside")
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools._contain_links(payload, "rg")
+
+    assert str(raised.value) == "rg: link absolute leaves the payload"
 
 
 def test_install_copies_hardlinked_members_apart(github: FakeGitHub, tmp_path: Path) -> None:
