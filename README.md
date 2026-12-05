@@ -21,6 +21,7 @@ fetch_input(source, ".work/downloads/Python.tar.xz")
 | [buildlib.targets](src/buildlib/targets.py) | Supported release triples and their platform, architecture, and loader mappings. |
 | [buildlib.tools](src/buildlib/tools.py) | Pinned installs of owned released tools: `tools.lock.json` validation, release-to-lock entries, and a verified content-addressed cache. `python -m buildlib tools …` manages the tool cache; see [docs/tools.md](docs/tools.md). |
 | [buildlib.hashing](src/buildlib/hashing.py) | SHA-256 and byte size of files. |
+| [buildlib/xsh](src/buildlib/xsh) | XSH ports of the check graph and the locked-tool cache and installer (`check_graph`, `tool_cache`, `tool_install`) and the readiness pilot. They are XSH modules, not Python; the wheel ships them under `buildlib/xsh/` so an XSH consumer can pin one wheel and extract them without a source checkout. |
 
 `fetch_input` tries an input's `urls` in order. When every URL of a pinned Alpine APK fails, it then
 fetches `https://mirror.17166969.xyz/current/sha256-<hex>.apk`, the stuff artifact mirror's copy of the
@@ -40,7 +41,7 @@ in the consuming repository's `pyproject.toml`:
 
 ```toml
 [project]
-dependencies = ["laputa-buildlib==0.10.0"]
+dependencies = ["laputa-buildlib==0.12.0"]
 
 [[tool.uv.index]]
 url = "https://pypi.17166969.xyz/current/simple/"

@@ -13,10 +13,11 @@ from pathlib import Path
 from workloads import HERE, sha256
 
 ROOT = HERE.parent
-ENTRY = Path("xsh/buildlib.xsh")
+XSH = Path("src/buildlib/xsh")
+ENTRY = XSH / "buildlib.xsh"
 INSTALL_ADAPTER = Path("benchmarks/xsh/local_install.xsh")
-INSTALL_CLOSURE = (INSTALL_ADAPTER, Path("xsh/tool_install.xsh"), Path("xsh/tool_cache.xsh"))
-SOURCES = (ENTRY, *(Path(f"xsh/{name}.xsh") for name in (
+INSTALL_CLOSURE = (INSTALL_ADAPTER, XSH / "tool_install.xsh", XSH / "tool_cache.xsh")
+SOURCES = (ENTRY, *(XSH / f"{name}.xsh" for name in (
     "check_config", "check_graph", "lifecycle", "readiness", "tool_cache",
 )))
 PYTHON_REFERENCE = "497ea4481d365510de1bd2afb0a09fa47d203877"
@@ -26,7 +27,7 @@ OPEN = re.compile(rf'\bopen(?:at2?)?\((?:(?:AT_FDCWD|-?\d+)(?:<([^>]+)>)?, )?({Q
 
 
 def pinned_source() -> str:
-    return (ROOT / "xsh/runtime.lock").read_text().strip()
+    return (ROOT / XSH / "runtime.lock").read_text().strip()
 
 
 def runtime_identity(binary: Path, provenance: Path, *, tool: str = "xsh") -> dict[str, object]:

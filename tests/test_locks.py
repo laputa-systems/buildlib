@@ -183,7 +183,7 @@ def test_load_budgets_keeps_per_target_limits(tmp_path: Path) -> None:
     [
         ({"schema_version": 1}, "targets must be an object"),
         ({"schema_version": 1, "targets": []}, "targets must be an object"),
-        ({"schema_version": 1, "targets": {"x86_64-unknown-linux-gnu": {}}}, "unsupported target"),
+        ({"schema_version": 1, "targets": {"x86_64-linux-musl": {}}}, "unsupported target"),
         ({"schema_version": 1, "targets": {"aarch64-apple-darwin": 5}}, "targets.aarch64-apple-darwin: expected an object"),
         ({"schema_version": 2, "targets": {}}, "schema_version must be 1"),
     ],
