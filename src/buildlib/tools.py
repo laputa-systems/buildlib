@@ -480,6 +480,41 @@ def _payload(root: Path, spec: ToolSpec) -> Path:
     return entries[0]
 
 
+def _walk_link(payload: Path, parts: list[str], target: str, depth: int) -> list[str] | None:
+    """The payload-relative components `target` reaches from `parts`, or None when it leaves the payload."""
+    if depth > 40 or target.startswith("/"):
+        return None
+    current = list(parts)
+    for component in target.split("/"):
+        if component in ("", "."):
+            continue
+        if component == "..":
+            if not current:
+                return None
+            current.pop()
+            continue
+        candidate = payload.joinpath(*current, component)
+        if candidate.is_symlink():
+            reached = _walk_link(payload, current, os.readlink(candidate), depth + 1)
+            if reached is None:
+                return None
+            current = reached
+        else:
+            current.append(component)
+    return current
+
+
+def _contain_links(payload: Path, tool: str) -> None:
+    """Refuse a payload with a symlink that leaves it once the payload is published on its own."""
+    for directory, names, files in os.walk(payload):
+        for name in (*names, *files):
+            path = Path(directory, name)
+            if path.is_symlink():
+                parts = list(path.parent.relative_to(payload).parts)
+                if _walk_link(payload, parts, os.readlink(path), 0) is None:
+                    raise ToolError(f"{tool}: link {path.relative_to(payload)} leaves the payload")
+
+
 def _bin_dir(payload: Path, spec: ToolSpec) -> Path:
     """The payload-relative directory holding the programs."""
     candidate = spec.program_dir(payload)
@@ -600,6 +635,7 @@ def install(
                 _extract(archive, asset_tree)
                 _publish_binaries(asset_tree, asset_spec, pin)
                 (asset_tree / entry.tool).rename(tree / entry.tool)
+        _contain_links(payload, tool)
         if final.exists() or final.is_symlink():
             if final.is_dir() and spec.program_dir(final).is_dir():
                 shutil.rmtree(staging)

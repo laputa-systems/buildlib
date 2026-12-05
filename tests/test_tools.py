@@ -86,7 +86,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
 def tar_bytes(
     entries: list[tuple[str, bytes | str | None]], mode: Literal["w:xz", "w:gz"] = "w:xz"
 ) -> bytes:
-    """Build an archive; entries are (name, content) files, (name, None) dirs, (name, "link:...") symlinks."""
+    """Build an archive; entries are (name, content) files, (name, None) dirs, (name, "link:...") symlinks,
+    and (name, "hardlink:...") hardlinks to an earlier member."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode=mode) as tar:
         for name, content in entries:
@@ -100,6 +101,12 @@ def tar_bytes(
                 info.type = tarfile.SYMTYPE
                 info.linkname = content[5:]
                 info.mode = 0o777
+                tar.addfile(info)
+            elif isinstance(content, str) and content.startswith("hardlink:"):
+                info = tarfile.TarInfo(name)
+                info.type = tarfile.LNKTYPE
+                info.linkname = content[9:]
+                info.mode = 0o755
                 tar.addfile(info)
             else:
                 data = content if isinstance(content, bytes) else str(content).encode()
@@ -1036,6 +1043,51 @@ def test_install_rejects_single_symlink_top(github: FakeGitHub, tmp_path: Path) 
     with pytest.raises(tools.ToolError) as raised:
         tools.install(path, "cmake", tmp_path / "cache", target=triple)
     assert str(raised.value) == "cmake: archive lacks a single top-level directory"
+
+
+def test_install_rejects_links_that_leave_the_unwrapped_payload(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    spec = tools.spec_for("cmake")
+    name = spec.asset_name("4.4.5", triple)
+    cases = (
+        ("../..", "cmake: link bin/up leaves the payload"),
+        ("../../cmake-4.4.5/bin/cmake", "cmake: link bin/up leaves the payload"),
+    )
+    for index, (target, message) in enumerate(cases):
+        archive = tar_bytes([("cmake-4.4.5/", None), ("cmake-4.4.5/bin/", None),
+                             ("cmake-4.4.5/bin/cmake", b"#!/bin/sh\n"), ("cmake-4.4.5/bin/up", f"link:{target}")])
+        github.add_release(spec.repository, f"t{index}", "SHA256SUMS", {name: archive})
+        path = write_lock(tmp_path / str(index), lock_for("cmake", f"t{index}", triple, archive, version="4.4.5"))
+        with pytest.raises(tools.ToolError) as raised:
+            tools.install(path, "cmake", tmp_path / "cache", target=triple)
+        assert str(raised.value) == message
+        assert not (tmp_path / "cache/cmake").exists() or not any((tmp_path / "cache/cmake").iterdir())
+
+
+def test_install_follows_link_chains_when_checking_containment(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+
+    def install(index: int, entries: list[tuple[str, bytes | str | None]]) -> Path:
+        archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), ("sub/", None), *entries])
+        serve(github, "rg", f"t{index}", triple, archive)
+        path = write_lock(tmp_path / str(index), lock_for("rg", f"t{index}", triple, archive))
+        return tools.install(path, "rg", tmp_path / "cache", target=triple)
+
+    with pytest.raises(tools.ToolError) as raised:
+        install(0, [("sub/root", "link:.."), ("sub/out", "link:root/../outside")])
+    assert str(raised.value) == "rg: link sub/out leaves the payload"
+    installed = install(1, [("lib/", None), ("sub/root", "link:.."), ("sub/lib", "link:root/lib")])
+    assert (installed / "sub/lib").resolve() == (installed / "lib").resolve()
+
+
+def test_install_copies_hardlinked_members_apart(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), ("alias", f"hardlink:rg-{triple}")])
+    serve(github, "rg", "t1", triple, archive)
+    installed = tools.install(write_lock(tmp_path, lock_for("rg", "t1", triple, archive)), "rg", tmp_path / "cache",
+                              target=triple)
+    assert (installed / "alias").read_bytes() == (installed / "rg").read_bytes()
+    assert (installed / "alias").stat().st_ino != (installed / "rg").stat().st_ino
 
 
 def test_cache_key_is_stable_and_target_scoped(tmp_path: Path) -> None:

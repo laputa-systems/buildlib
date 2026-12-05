@@ -36,6 +36,61 @@ proc publish_binaries(directory: Path, tool: Str, asset: tool_cache.InstallAsset
   program.chmod(493)
 }
 
+proc walk_link(payload: Path, parts: List[Str], target: Str, depth: Int) -> Result[List[Str]?, Error] {
+  return Ok(null) when depth > 40 or target.starts_with("/")
+  var current = parts
+  for component in target.split("/") {
+    if component == "" or component == "." { continue }
+    if component == ".." {
+      return Ok(null) when current.len() == 0
+      current = current[0..current.len() - 1]
+      continue
+    }
+    let candidate = Path(([payload.display()] + current + [component]).join(separator: "/"))
+    if candidate.is_symlink() ?? false {
+      let reached = walk_link(payload, current, candidate.readlink()?.display(), depth + 1)?
+      if let found = reached { current = found } else { return Ok(null) }
+    } else {
+      current = current + [component]
+    }
+  }
+  Ok(current)
+}
+
+proc contain_links(payload: Path, directory: Path, parts: List[Str], tool: Str) -> Result[Unit, Error] {
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    let name = entry.path.name()
+    if entry.kind == "symlink" {
+      if walk_link(payload, parts, entry.path.readlink()?.display(), 0)? == null {
+        let shown = (parts + [name]).join(separator: "/")
+        return Err(tool_cache.CacheError.Invalid(f"{tool}: link {shown} leaves the payload"))
+      }
+    } else if entry.kind == "dir" {
+      contain_links(payload, entry.path, parts + [name], tool)?
+    }
+  }
+  Ok()
+}
+
+proc separate_hardlinks(directory: Path) -> Result[Unit, Error] {
+  let entries = fs.children(directory)? |> collect()
+  for entry in entries {
+    if entry.kind == "dir" {
+      separate_hardlinks(entry.path)?
+    } else if entry.kind == "file" {
+      let stat = fs.stat(entry.path)?
+      if stat.nlink > 1 {
+        let copy = Path(entry.path.display() + ".separate")
+        let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: stat.mode.bit_and(511))?
+        copy.chmod(stat.mode.bit_and(511))?
+        copy.rename(to: entry.path, overwrite: true)?
+      }
+    }
+  }
+  Ok()
+}
+
 ## Return the valid-directory fast path or publish a verified installation; returns the program directory.
 export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
   let asset = tool_cache.installation_asset(lock, tool, triple)?
@@ -83,12 +138,14 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   } else {
     archive.extract(source, tree, .Tar, compression: .Xz, collision: .Replace, links: .Contained, special: .Refuse)?
   }
+  separate_hardlinks(tree)?
   let payload = payload_root(tree, tool, asset)?
   let programs = program_dir(payload, asset)
   if !published(programs) {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: archive has no {asset.bin} directory"))
   }
   publish_binaries(programs, tool, asset)?
+  contain_links(payload, payload, [], tool)?
   match fs.rename_noreplace(payload, final) {
     Ok(_) => Ok(program_dir(final, asset))
     Err(failure) => {

@@ -82,6 +82,29 @@ def cases(triple: str) -> tuple[Case, ...]:
         Case("missing bin", "bun", "1.2.6", (
             Member("bun-1.2.6", "dir", mode=0o755), program("bun-1.2.6/bun"),
         ), succeeds=False),
+        Case("link escaping after unwrap", "bun", "1.2.8", (
+            Member("bun-1.2.8", "dir", mode=0o755), Member("bun-1.2.8/bin", "dir", mode=0o755),
+            program("bun-1.2.8/bin/bun"), Member("bun-1.2.8/bin/up", "symlink", link="../.."),
+        ), succeeds=False),
+        Case("link through the unwrapped name", "bun", "1.2.9", (
+            Member("bun-1.2.9", "dir", mode=0o755), Member("bun-1.2.9/bin", "dir", mode=0o755),
+            program("bun-1.2.9/bin/bun"), Member("bun-1.2.9/bin/self", "symlink", link="../../bun-1.2.9/bin/bun"),
+        ), succeeds=False),
+        Case("link chain leaving the payload", "git", "2.54.0", (
+            Member("bin", "dir", mode=0o755), program("bin/git"), Member("bin/root", "symlink", link=".."),
+            Member("bin/out", "symlink", link="root/../outside"),
+        ), succeeds=False),
+        Case("contained link chain", "git", "2.55.0", (
+            Member("bin", "dir", mode=0o755), program("bin/git"), Member("libexec", "dir", mode=0o755),
+            Member("bin/root", "symlink", link=".."), Member("bin/core", "symlink", link="root/libexec"),
+        )),
+        Case("duplicate member", "git", "2.52.0", (
+            Member("bin", "dir", mode=0o755), program("bin/git"),
+            Member("bin/git", data=b"#!/bin/sh\nexit 1\n", mode=0o755),
+        )),
+        Case("hardlink alias", "git", "2.53.0", (
+            Member("bin", "dir", mode=0o755), program("bin/git"), Member("bin/git-alias", "hardlink", link="bin/git"),
+        )),
     )
 
 
@@ -109,7 +132,9 @@ def build(path: Path, members: tuple[Member, ...]) -> None:
 
 
 def snapshot(root: Path) -> dict[str, tuple[str, int, str]]:
+    """Each cache entry's kind, mode and content, with regular files that share an inode named by their first path."""
     found: dict[str, tuple[str, int, str]] = {}
+    inodes: dict[tuple[int, int], str] = {}
     for path in sorted(root.rglob("*")):
         entry = path.lstat()
         relative = str(path.relative_to(root))
@@ -118,7 +143,9 @@ def snapshot(root: Path) -> dict[str, tuple[str, int, str]]:
         elif path.is_dir():
             found[relative] = ("dir", entry.st_mode & 0o777, "")
         elif path.is_file():
-            found[relative] = ("file", entry.st_mode & 0o777, hashlib.sha256(path.read_bytes()).hexdigest())
+            first = inodes.setdefault((entry.st_dev, entry.st_ino), relative)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            found[relative] = ("file", entry.st_mode & 0o777, digest if first == relative else f"{digest} linked to {first}")
         else:
             raise ValueError(f"unexpected special file in the tool cache: {path}")
     return found

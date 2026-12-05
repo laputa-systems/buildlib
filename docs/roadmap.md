@@ -468,7 +468,7 @@ Extend it with the explicit XSH mode and commands, not another harness.
    channels or callback waits. Lower per-call interpreter cost (XSH-191)
    would help the serial many-check rows. Remaining unported surfaces:
    release assembly, ELF/Mach-O inspection and normalization, native-evidence
-   readiness, `exec --require`, and the other tool layouts. A widened port or
+   readiness, `exec --require`, and paired kache assets. A widened port or
    operational migration needs its own plan and the owner's decision.
 
 ### X4 optimization: TOML order recovery
