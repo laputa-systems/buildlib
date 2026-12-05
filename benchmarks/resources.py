@@ -3,8 +3,8 @@
 import math
 import random
 import statistics
-from collections.abc import Mapping
-from typing import TypedDict
+from collections.abc import Mapping, Sequence
+from typing import NotRequired, TypedDict
 
 from lane_process import Usage
 from workloads import MATRIX_SEED
@@ -27,9 +27,9 @@ class PairedCpu(TypedDict):
     outcome: str
 
 
-class Resources(TypedDict, total=False):
+class Resources(TypedDict):
     lanes: dict[str, LaneResources]
-    cpu_candidate_over_baseline: PairedCpu
+    cpu_candidate_over_baseline: NotRequired[PairedCpu]
 
 
 def decode(value: object) -> Usage:
@@ -52,7 +52,7 @@ def ci95(ratios: list[float]) -> tuple[float, float]:
     return boot[249], boot[9749]
 
 
-def lane(samples: list[Usage]) -> LaneResources:
+def lane(samples: Sequence[Usage]) -> LaneResources:
     cpu = sorted(cpu_ns(sample) for sample in samples)
     rss = [sample["maxrss_bytes"] for sample in samples]
     return {
@@ -65,7 +65,7 @@ def lane(samples: list[Usage]) -> LaneResources:
     }
 
 
-def summarize(pairs: list[Mapping[str, Usage]], *, decided: bool) -> Resources:
+def summarize(pairs: Sequence[Mapping[str, Usage]], *, decided: bool) -> Resources:
     """Per-lane CPU, peak RSS and block I/O; paired candidate/buildlib CPU when both lanes ran.
 
     An undecided run (exploratory tier, busy or unavailable host, A/A) keeps the ratio but reports
