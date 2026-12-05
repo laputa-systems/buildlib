@@ -257,15 +257,21 @@ waits for X4.
 
 ### X2: verified local installation and cache semantics
 
-The XSH installer supports flat, single-program bare tar.xz assets for
-`rg`, `fd`, `jaq`, and `ast-grep`. Other layouts, including paired kache
-assets, remain unsupported. The archive path accepts regular files and
-directories and refuses links and special members. It uses XSH's ordinary
-permission-bit handling; exact Python behavior for unusual directory modes
-and zero-mode members outside the fixtures is not established. The Python
-bare fast path returns a pre-existing directory even if its executable is
-missing; XSH preserves that behavior, and readiness separately rejects an
-unusable cache. The local adapter is not a live HTTPS qualification.
+The XSH installer supports every single-asset layout in the tool table:
+bare and bare-static tar.xz, std tar.xz with a flat or single top-level
+payload, git's flat fallback, and mold's tar.gz. Paired kache assets remain
+unsupported and reject explicitly. The archive path accepts regular files,
+directories, contained symlinks and hardlinks to earlier members, and refuses
+escaping links and special members. `make test-xsh XSH_AREA=install`
+compares the published cache tree and selected program directory with
+Python's `tools.install` for each layout and for three refused archives. It
+uses XSH's ordinary permission-bit handling; exact Python behavior for
+unusual directory modes and zero-mode members outside the fixtures is not
+established. The fast path returns a pre-existing directory whose program
+directory exists even if an executable is missing, as Python does, and
+readiness separately rejects an unusable cache. A cached directory without its
+program directory is removed and reinstalled, as in Python. The local adapter
+is not a live HTTPS qualification.
 
 Implement the supported bare-tool tar.xz path used by the existing `rg` fixture
 as a reusable lock-driven operation. Tool names, targets, pins, digests, source
@@ -414,8 +420,7 @@ Extend it with the explicit XSH mode and commands, not another harness.
    1970-01-01 on every platform, and macOS cleanup of a rejected install whose
    archive holds a non-searchable directory (runtime defect XSH-215; buildlib
    carries a failure-path workaround). Native evidence, `exec --require`, and
-   install layouts other than flat bare tar.xz stay outside the subset and
-   reject explicitly. A second signal during the final re-raise window is not
+   paired kache installs stay outside the subset and reject explicitly. A second signal during the final re-raise window is not
    independently controlled.
 2. **Performance: mixed.** The [Scenario](../benchmarks/results/x4-scenario-macos/)
    compares raw fresh-process wall time, 3 warmups plus 30 retained blocks,
@@ -710,10 +715,11 @@ its historical batch scheduler. This adoption check does not reopen X4.
 ## Operational consumer: `~/usr` named locked tools
 
 `sh sync tools fd` uses a real release pin on both macOS and Linux musl. It
-needs the `fd` entry in `tools/sync/tools.lock.json`, the single-program bare
-`.tar.xz` layout, size and digest verification, atomic cache publication,
-and read-only executable validation. It does not need general release
-assembly, binary inspection, or another archive layout.
+needs the `fd` entry in `tools/sync/tools.lock.json`, size and digest
+verification, atomic cache publication, and read-only executable validation.
+Its remaining locked tools (bun, cpython, git, gluon, mold, zig) need the
+std, top-level, flat-fallback and tar.gz layouts the XSH installer now
+supports. It does not need general release assembly or binary inspection.
 
 The opt-in now runs `sync tools` for the explicitly named `ast-grep`, `fd`,
 `jaq`, and `rg` tools without Python. A POSIX shell launcher verifies the

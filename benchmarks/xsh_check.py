@@ -19,6 +19,7 @@ import xsh_install
 import xsh_product
 from shootout import install_oracle, publication_identity
 from workloads import Project, archive
+from xsh_layouts import compare_layouts
 
 from buildlib import targets
 
@@ -368,7 +369,7 @@ GRAPH_TESTS = (
     "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
     "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
 )
-STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "reconcile", "scheduling")
+STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling")
 
 
 @dataclass(frozen=True)
@@ -398,7 +399,7 @@ def area_plan(area: str) -> Plan:
     if graph:
         steps += ["readiness", "cached", "parallel-interrupt"]
     if area == "install":
-        steps += ["install", "cached"]
+        steps += ["install", "layouts", "cached"]
     if area == "reconcile":
         steps += ["reconcile", "scheduling"]
     return Plan(
@@ -425,6 +426,8 @@ def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
         return "XSH parallel interruption check passed (4 running checks)"
     if step == "install":
         return f"XSH install differential checks passed ({compare_install(xsh, directory)} cases)"
+    if step == "layouts":
+        return f"XSH layout differential checks passed ({compare_layouts(xsh, directory)} cases)"
     if step == "reconcile":
         return f"XSH reconciliation differential checks passed ({compare_reconciliation(xsh, directory)} journeys)"
     if step == "scheduling":
