@@ -98,7 +98,7 @@ def test_target_refuses_linux_details_on_macos() -> None:
         dataclasses.replace(_MAC, linux=_X86.linux)
 
 
-@pytest.mark.parametrize("triple", ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-apple-darwin", ""])
+@pytest.mark.parametrize("triple", ["x86_64-linux-musl", "aarch64-unknown-linux", "arm64-apple-darwin", "aarch64-apple-darwin ", ""])
 def test_unsupported_triples_are_rejected(triple: str) -> None:
     with pytest.raises(targets.UnsupportedTargetError, match="not supported"):
         targets.target_for_triple(triple)
