@@ -99,7 +99,7 @@ def test_rejects_archive_digest_and_size(fixture):
     assert "executed" not in result.stdout
 
 
-def without_sha256sum(env, shasum):
+def without_sha256sum(env):
     bindir = Path(env["PATH"].split(":")[0])
     isolated = bindir.parent / "isolated-bin"
     isolated.mkdir()
@@ -110,36 +110,22 @@ def without_sha256sum(env, shasum):
             target = isolated / tool.name
             if tool.name != "sha256sum" and not target.exists() and os.access(tool, os.X_OK):
                 target.symlink_to(tool)
-    (isolated / "shasum").unlink(missing_ok=True)
-    if shasum and (native := shutil.which("shasum")):
-        (isolated / "shasum").symlink_to(native)
-    elif shasum:
-        real = shutil.which("sha256sum")
-        (isolated / "shasum").write_text(
-            f'#!/bin/sh\n[ "$1" = -a ] && [ "$2" = 256 ] || exit 2\nshift 2\nexec "{real}" "$@"\n'
-        )
-        (isolated / "shasum").chmod(0o755)
+    shasum = isolated / "shasum"
+    if not shasum.exists():
+        shasum.write_text("#!/bin/sh\nexit 0\n")
+        shasum.chmod(0o755)
     return dict(env, PATH=str(isolated))
 
 
-def test_uses_shasum_without_sha256sum(fixture):
+def test_requires_sha256sum_even_with_shasum(fixture):
     scripts, _, env, _ = fixture
     result = subprocess.run(
         ["/bin/sh", str(scripts / "buildlib-run"), "--", "-c", "pass"],
-        env=without_sha256sum(env, shasum=True), capture_output=True, text=True,
+        env=without_sha256sum(env), capture_output=True, text=True,
     )
-    assert result.returncode == 0, result.stderr
-    assert "executed" in result.stdout
-
-
-def test_requires_a_sha256_tool(fixture):
-    scripts, _, env, _ = fixture
-    result = subprocess.run(
-        ["/bin/sh", str(scripts / "buildlib-run"), "--", "-c", "pass"],
-        env=without_sha256sum(env, shasum=False), capture_output=True, text=True,
-    )
-    assert result.returncode != 0
-    assert "install sha256sum or shasum" in result.stderr
+    assert result.returncode == 1
+    assert result.stderr == "buildlib-run: install sha256sum\n"
+    assert "executed" not in result.stdout
 
 
 @pytest.mark.parametrize("version", ["26.4", "26.99.9", "15.6.1", "10.16", "9"])

@@ -934,6 +934,39 @@ def test_install_bun_keeps_its_license_beside_the_executable(github: FakeGitHub,
     assert spec.match_asset(name, triple) == version
 
 
+@pytest.mark.parametrize(("triple", "suffix"), [("aarch64-apple-darwin", ""), ("x86_64-unknown-linux-musl", "-static")])
+def test_install_shuck_runs_as_shellcheck(github: FakeGitHub, tmp_path: Path, triple: str, suffix: str) -> None:
+    payload = f"shuck-{triple}{suffix}"
+    archive = tar_bytes([(payload, b'#!/bin/sh\necho "$(basename "$0")"\n')])
+    serve(github, "shuck", "t1", triple, archive)
+    entry = tools.lock_entry("shuck", "t1")
+    assert entry.asset_for(triple).name == f"{payload}.tar.xz"
+    cache = tmp_path / "cache"
+    lock = write_lock(tmp_path, entry)
+    bindir = tools.install(lock, "shuck", cache, target=triple)
+
+    assert {item.name for item in bindir.iterdir()} == {"shuck", "shellcheck"}
+    assert os.readlink(bindir / "shellcheck") == "shuck"
+    assert tools.cached(tools.load_lock(lock), "shuck", cache, target=triple) == bindir
+    receipt = tools.record_selection(lock, ["shuck"], cache, tmp_path / "selected.json", target=triple, search_path=str(bindir))
+    assert receipt["shuck"]["programs"] == {"shuck": str(bindir / "shuck"), "shellcheck": str(bindir / "shellcheck")}
+    if triple == targets.native_target().triple:
+        ran = subprocess.run([str(bindir / "shellcheck")], capture_output=True, text=True, check=True)
+        assert ran.stdout == "shellcheck\n"
+
+
+def test_install_shuck_refuses_an_archive_that_ships_its_alias(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([(f"shuck-{triple}", b"#!/bin/sh\n"), ("shellcheck", b"#!/bin/sh\n")])
+    serve(github, "shuck", "t1", triple, archive)
+    lock = write_lock(tmp_path, tools.lock_entry("shuck", "t1"))
+    cache = tmp_path / "cache"
+
+    with pytest.raises(tools.ToolError, match=f"shuck-{triple}.tar.xz: archive already has shellcheck"):
+        tools.install(lock, "shuck", cache, target=triple)
+    assert list((cache / "shuck").iterdir()) == []
+
+
 def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-unknown-linux-musl"
     cmake_archive = top_archive("cmake-4.4.5-x", triple, "cmake")
@@ -1673,7 +1706,7 @@ def test_cli_reports_errors_on_stderr_exact(
         "buildlib: unknown tool 'bogus' (known: "
         "['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
         "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
-        "'oxish', 'rg', 'ssh', 'zig'])\n"
+        "'oxish', 'rg', 'shuck', 'ssh', 'zig'])\n"
     )
 
 

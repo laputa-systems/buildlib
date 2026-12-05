@@ -32,7 +32,8 @@ example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `ssh` versus `oxish`). mold is the odd layout — `checksums` instead of
 `SHA256SUMS`, `<arch>-linux-musl` asset names, and `.tar.gz` on releases made before
 mold switched to `.tar.xz` — and the tool table absorbs that so consumers never
-see it.
+see it. `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
+the name under which shuck runs its ShellCheck compatibility mode.
 
 ## CLI
 
@@ -83,7 +84,7 @@ itself without an installed Python 3.15, vendor `bootstrap/` as described in
 `laputa-systems/buildlib/setup@<sha>` is a composite action. It needs no
 registry: `setup/buildlib` bootstraps a pinned Python 3.15 through
 `bootstrap/buildlib-run` (which needs `curl`, CA certificates, `tar`, `xz`, and
-`sha256sum` or `shasum`) and then runs buildlib from the action checkout's
+`sha256sum`) and then runs buildlib from the action checkout's
 `src/`, dropping the pinned wheel from `sys.path`.
 
 ```yaml
@@ -144,7 +145,7 @@ ENV PATH="/opt/laputa-bin:${PATH}"
 
 `install` prints one bin directory per tool; the symlink gives `PATH` a stable
 entry across lock updates (rebuild the image to pick them up). The runner needs `curl`, CA certificates, `tar`, `xz`, and `sha256sum`
-or `shasum` (see [bootstrap.md](bootstrap.md)). Scripts and Makefiles call
+(see [bootstrap.md](bootstrap.md)). Scripts and Makefiles call
 `python -m buildlib tools install …` with any Python 3.15.
 
 ## Local development
