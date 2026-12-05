@@ -1099,6 +1099,36 @@ def test_install_follows_link_chains_when_checking_containment(github: FakeGitHu
     assert (installed / "sub/lib").resolve() == (installed / "lib").resolve()
 
 
+def test_install_accepts_the_longest_link_chain(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    links: list[tuple[str, bytes | str | None]] = [(f"c{i}", f"link:c{i + 1}") for i in range(40)]
+    archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), *links, ("c40", f"link:rg-{triple}")])
+    serve(github, "rg", "t1", triple, archive)
+    path = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    assert (tools.install(path, "rg", tmp_path / "cache", target=triple) / "c0").is_symlink()
+
+
+def test_walk_link_containment_edge_cases(tmp_path: Path) -> None:
+    (tmp_path / "d/x").mkdir(parents=True)
+    (tmp_path / "d/x/y").write_bytes(b"y\n")
+    (tmp_path / "b").symlink_to("d")
+    for target in ("/etc", "./..", "a//../..", "./x/../.."):
+        assert tools._walk_link(tmp_path, [], target, 0) is None
+    assert tools._walk_link(tmp_path, [], "d//x/./y", 0) == ["d", "x", "y"]
+    assert tools._walk_link(tmp_path, [], "b/x/y", 0) == ["d", "x", "y"]
+
+    def chain(length: int) -> Path:
+        directory = tmp_path / f"chain{length}"
+        directory.mkdir()
+        for index in range(length - 1):
+            (directory / f"c{index}").symlink_to(f"c{index + 1}")
+        (directory / f"c{length - 1}").symlink_to("end")
+        return directory
+
+    assert tools._walk_link(chain(41), [], "c1", 0) == ["end"]
+    assert tools._walk_link(chain(42), [], "c1", 0) is None
+
+
 def test_install_copies_hardlinked_members_apart(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = tar_bytes([(f"rg-{triple}", b"#!/bin/sh\n"), ("alias", f"hardlink:rg-{triple}")])
