@@ -288,6 +288,16 @@ def compare_install(xsh: Path, directory: Path) -> int:
             result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
                                     text=True, check=True, timeout=15)
             install_oracle(project, fixture, identity, result.stdout, result.returncode)
+            if lane == "xsh":
+                cached = (*command[:4], "cached", *command[5:])
+                result = subprocess.run(cached, cwd=project.root, env=project.env, capture_output=True,
+                                        text=True, check=True, timeout=15)
+                install_oracle(project, fixture, identity, result.stdout, result.returncode)
+                program.chmod(0o644)
+                result = subprocess.run(cached, cwd=project.root, env=project.env, capture_output=True,
+                                        text=True, check=False, timeout=15)
+                if result.returncode != 1 or result.stdout or "not executable" not in result.stderr:
+                    raise ValueError(f"XSH cached accepted a non-executable program: {result!r}")
 
     fixture = fixtures[0]
     project = Project(directory / "escaped-tag", "xsh", None, root, TRUE)
@@ -307,7 +317,7 @@ def compare_install(xsh: Path, directory: Path) -> int:
                             text=True, timeout=15, check=False)
     if result.returncode != 1 or "bytes, pinned" not in result.stderr or any(project.install_root.glob("rg/*")):
         raise ValueError(f"XSH accepted a wrong-size asset or did not clean up: {result!r}")
-    return 6
+    return 10
 
 
 def compare_reconciliation(xsh: Path, directory: Path) -> int:

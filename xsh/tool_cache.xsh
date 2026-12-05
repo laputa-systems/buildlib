@@ -165,6 +165,11 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   Ok(directory)
 }
 
+## Locate a locked executable directory without installing or repairing it.
+export proc cached_directory(lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {
+  cached(load(lock_path)?, lock_path, tool, cache, triple)
+}
+
 ## Resolve the ordered PATH prefix using the selected lock and cache roots.
 export proc search_path(names: List[Str], lock_path: Path, triple: Str) -> Result[Str, Error] {
   let lock = load(lock_path)?
