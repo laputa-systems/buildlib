@@ -105,6 +105,11 @@ def cases(triple: str) -> tuple[Case, ...]:
         Case("hardlink alias", "git", "2.53.0", (
             Member("bin", "dir", mode=0o755), program("bin/git"), Member("bin/git-alias", "hardlink", link="bin/git"),
         )),
+        Case("member named like a copy", "git", "2.56.0", (
+            Member("bin", "dir", mode=0o755), program("bin/git"), Member("bin/git-alias", "hardlink", link="bin/git"),
+            Member("bin/git.separate", data=b"#!/bin/sh\nexit 2\n", mode=0o755),
+            Member("bin/git-alias.separate", data=b"#!/bin/sh\nexit 3\n", mode=0o755),
+        )),
     )
 
 

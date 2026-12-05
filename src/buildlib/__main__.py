@@ -84,11 +84,22 @@ def _parser(argv: list[str]) -> tuple[argparse.ArgumentParser, argparse.Argument
         key.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
         key.add_argument("--lock", required=True, help="tools.lock.json path")
         key.add_argument("--target", help="target triple (default: this host)")
+
+        receipt = actions.add_parser("receipt", help="check that PATH selects installed tools and record them", epilog="Example: buildlib tools receipt gluon --lock tools.lock.json --receipt selected.json")
+        receipt.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        receipt.add_argument("--lock", required=True, help="tools.lock.json path")
+        receipt.add_argument("--receipt", required=True, help="selection receipt path, updated in place")
+        receipt.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
+        receipt.add_argument("--target", help="target triple (default: this host)")
     return parser, tool_parser
 
 
 def _target_arg(value: str | None) -> str | targets.Target | None:
     return None if value is None else targets.target_for_triple(value)
+
+
+def _cache_arg(value: str | None) -> Path:
+    return Path(value) if value else _default_cache()
 
 
 def _run_tools(args: argparse.Namespace) -> None:
@@ -100,13 +111,20 @@ def _run_tools(args: argparse.Namespace) -> None:
         print(f"locked {entry.tool} {entry.tag} -> {args.lock}")
     elif args.action == "install":
         lock = tools.load_lock(args.lock)
-        cache = Path(args.cache) if args.cache else _default_cache()
+        cache = _cache_arg(args.cache)
         target = _target_arg(args.target)
         for tool in args.tools:
             print(tools.install(lock, tool, cache, target=target))
     elif args.action == "cache-key":
         target = _target_arg(args.target)
         print(tools.cache_key(args.lock, args.tools, target=target))
+    elif args.action == "receipt":
+        selected = tools.record_selection(
+            args.lock, args.tools, _cache_arg(args.cache), args.receipt, target=_target_arg(args.target)
+        )
+        for tool, record in sorted(selected.items()):
+            for name, location in sorted(record["programs"].items()):
+                print(f"{tool} {name} {location}")
 
 
 def _command_errors() -> tuple[type[Exception], ...]:

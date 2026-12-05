@@ -73,15 +73,15 @@ proc contain_links(payload: Path, directory: Path, parts: List[Str], tool: Str) 
   Ok()
 }
 
-proc separate_hardlinks(directory: Path) -> Result[Unit, Error] {
+proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
   let entries = fs.children(directory)? |> collect()
   for entry in entries {
     if entry.kind == "dir" {
-      separate_hardlinks(entry.path)?
+      separate_hardlinks(entry.path, scratch)?
     } else if entry.kind == "file" {
       let stat = fs.stat(entry.path)?
       if stat.nlink > 1 {
-        let copy = Path(entry.path.display() + ".separate")
+        let copy = fp"{scratch}/copy"
         let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: stat.mode.bit_and(511))?
         copy.chmod(stat.mode.bit_and(511))?
         copy.rename(to: entry.path, overwrite: true)?
@@ -138,7 +138,11 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   } else {
     archive.extract(source, tree, .Tar, compression: .Xz, collision: .Replace, links: .Contained, special: .Refuse)?
   }
-  separate_hardlinks(tree)?
+  let separated = fs.tempdir_in(staging)?
+  defer {
+    separated.close()?
+  }
+  separate_hardlinks(tree, separated.host_path()?)?
   let payload = payload_root(tree, tool, asset)?
   let programs = program_dir(payload, asset)
   if !published(programs) {
