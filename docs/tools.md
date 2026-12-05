@@ -91,7 +91,7 @@ registry: `setup/buildlib` bootstraps a pinned Python 3.15 through
   with:
     tools: gluon ffmpeg-runtime
     lock: tools.lock.json        # default; relative to the workspace
-    cache-dir: ${{ runner.temp }}/laputa-tools  # default
+    cache-dir: ''                # default: $RUNNER_TEMP/laputa-tools
 ```
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
@@ -112,6 +112,17 @@ is all they need in releases published since 2026-11-25: node links `libstdc++`
 and `libgcc` statically, and ffmpeg-runtime ships `libva.so.2` and
 `libva-drm.so.2` in `lib/`. Older ffmpeg-runtime releases fail on glibc runners
 with a missing `libva.so.2`; relock them.
+The action also runs in a container job. Its steps call
+`$GITHUB_ACTION_PATH` and `$RUNNER_TEMP`, which the runner translates to the
+container's paths, never the `github.action_path` or `runner.temp` contexts,
+which name host paths. The container needs `bash` for the steps, the
+bootstrap requirements above, and GNU `tar` for `actions/cache`; on Alpine,
+`apk add bash curl tar xz` before checkout. GitHub runs JavaScript actions in
+Alpine containers only on x64 runners. In a glibc container without the musl
+loader, the action runs `apt-get` directly when the job runs as root and
+through `sudo` otherwise. `kache-restore` and `kache-save` take the store
+path from `$RUNNER_TEMP` the same way.
+
 python-build's macOS cpython targets macOS 27 (`minos 27.0`), so run it on the
 fleet's `xcode-27` runners. `bootstrap/buildlib-run` refuses to run on older macOS
 with an error naming that requirement instead of letting the interpreter crash.

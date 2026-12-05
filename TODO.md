@@ -1,11 +1,10 @@
 Prefix: BLIB
 Next: 12
-### BLIB-11 · P2 · Run the setup action in container jobs
+### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
-- **Where:** setup/action.yml; .github/workflows/setup.yml
-- **Problem:** In a job with a container, the setup steps run "${{ github.action_path }}/buildlib", which expands to the runner host path (/home/runner/work/_actions/laputa-systems/buildlib/<sha>/setup) instead of the container path (/__w/_actions/...). The Compute tool cache key step exits 127 with "No such file or directory". The cache-dir default ${{ runner.temp }} is a host path too. Reproduction: v0.9.0 in an alpine:3.24.2 container job on ubuntu-26.04, laputa-systems/laputa-ui-dashboard#25 run 47539975515. Impact: bleep, github-actions-report and laputa-ui-dashboard run their pnpm jobs on Alpine so pnpm installs the -musl bindings the stuff npm mirror serves (stuff#249); they check out buildlib and run setup/buildlib tools install instead of the action, without the tool cache.
-- **Recommendation:** Run "$GITHUB_ACTION_PATH/buildlib", which the runner translates for container steps, and derive the cache directory from $RUNNER_TEMP at run time. Add install and cached legs in an alpine:3.24.2 container to .github/workflows/setup.yml. Done when setup.yml passes install and cached legs in an alpine:3.24.2 container job on ubuntu-26.04 and the three consumers above use the released action again.
+- **Where:** joshuarli/bleep .github/workflows/test.yml and lint.yml; laputa-systems/laputa-ui-dashboard .github/workflows/ci.yml; joshuarli/github-actions-report#5
+- **Problem:** The setup action now runs in container jobs: its steps call "$GITHUB_ACTION_PATH/buildlib" and take the cache directory and receipt from $RUNNER_TEMP, and setup.yml runs the install and cached legs in an alpine:3.24.2 container on ubuntu-26.04. No release carries the change yet. bleep, laputa-ui-dashboard and github-actions-report#5 run their pnpm jobs on Alpine and still check out buildlib v0.9.0 and run setup/buildlib tools install instead of the action, without the tool cache or the selection receipt.
+- **Recommendation:** After a buildlib release that contains the container fix, replace each consumer's "Check out buildlib" and "Install owned tools" steps with laputa-systems/buildlib/setup at the release SHA (tools: git node, lock: .github/tools.lock.json), keeping the apk step for bash curl tar xz before the first checkout.
 - **Fix with:** do
 - **Effort:** S
-

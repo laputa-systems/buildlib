@@ -17,8 +17,9 @@ defaults:
 
 jobs:
   install:
-    name: install (${{ matrix.os }})
+    name: install (${{ matrix.container && 'alpine' || matrix.os }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -35,7 +36,15 @@ jobs:
           - os: xcode-27
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
+          - os: ubuntu-26.04
+            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
     steps:
+      - name: Install the container's job tools
+        if: matrix.container
+        shell: sh
+        run: apk add --no-cache bash curl tar xz
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -46,19 +55,17 @@ jobs:
       - run: ${{ matrix.check }}
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
         env:
-          BUILDLIB_SRC: ${{ github.workspace }}/src
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
-        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
+        run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
       - name: Leave a receipt entry that the tool cache must not carry to the cached job
-        env:
-          BUILDLIB_SRC: ${{ github.workspace }}/src
-        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py plant-stale
+        run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py plant-stale
 
   cached:
-    name: cached (${{ matrix.os }})
+    name: cached (${{ matrix.container && 'alpine' || matrix.os }})
     needs: install
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -75,7 +82,15 @@ jobs:
           - os: xcode-27
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
+          - os: ubuntu-26.04
+            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
     steps:
+      - name: Install the container's job tools
+        if: matrix.container
+        shell: sh
+        run: apk add --no-cache bash curl tar xz
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -84,14 +99,15 @@ jobs:
         with:
           tools: ${{ matrix.tools }}
           lock: .github/setup-smoke.lock.json
-      - run: test "${{ steps.setup.outputs.cache-hit }}" = true
+      - env:
+          CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
+        run: test "$CACHE_HIT" = true
       - run: ninja --version
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
         env:
-          BUILDLIB_SRC: ${{ github.workspace }}/src
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
-        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
+        run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
 
   kache:
     name: kache store

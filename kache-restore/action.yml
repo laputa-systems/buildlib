@@ -24,13 +24,14 @@ runs:
         [[ "$KACHE_TARGET" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "::error::invalid kache target"; exit 1; }
         prefix="kache-${GITHUB_JOB}-${RUNNER_OS}-${RUNNER_ARCH}-${KACHE_TARGET}-"
         scope="${prefix}${KACHE_LOCK_HASH}-"
-        printf 'key=%s\nscope=%s\nprefix=%s\n' "${scope}${GITHUB_SHA}" "$scope" "$prefix" >> "$GITHUB_OUTPUT"
-        printf 'RUSTC_WRAPPER=kache\nKACHE_CACHE_DIR=%s\n' "$RUNNER_TEMP/kache-store" >> "$GITHUB_ENV"
+        store="$RUNNER_TEMP/kache-store"
+        printf 'key=%s\nscope=%s\nprefix=%s\nstore=%s\n' "${scope}${GITHUB_SHA}" "$scope" "$prefix" "$store" >> "$GITHUB_OUTPUT"
+        printf 'RUSTC_WRAPPER=kache\nKACHE_CACHE_DIR=%s\n' "$store" >> "$GITHUB_ENV"
     - name: Restore kache store
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/kache-store
+        path: ${{ steps.keys.outputs.store }}
         key: ${{ steps.keys.outputs.key }}
         restore-keys: |
           ${{ steps.keys.outputs.scope }}
