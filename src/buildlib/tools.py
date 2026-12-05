@@ -51,6 +51,8 @@ class ToolSpec:
     `bin_dir` and uses its root instead: git-build releases before the
     relocatable bin/libexec/share layout shipped a flat bundle, and consumer
     locks still pin them; drop it once no approved lock pins a flat release.
+    `aliases` names links to a bare product that make it run under another name;
+    shuck runs its ShellCheck compatibility mode when invoked as `shellcheck`.
     `programs` lists the required executable names in the installed directory.
     """
 
@@ -63,6 +65,7 @@ class ToolSpec:
     prefix: str = "flat"
     bin_dir: str = ""
     flat_fallback: bool = False
+    aliases: tuple[str, ...] = ()
     programs: tuple[str, ...] = ()
 
     def program_dir(self, payload: Path) -> Path:
@@ -116,6 +119,15 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False, programs=('fd',)),
             ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False, programs=('jaq',)),
             ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False, programs=('ast-grep',)),
+            ToolSpec(
+                "shuck",
+                "joshuarli/shck",
+                "shuck",
+                "bare-static",
+                versioned=False,
+                aliases=("shellcheck",),
+                programs=("shuck", "shellcheck"),
+            ),
             ToolSpec("bun", "laputa-systems/bun-build", "bun", "std", versioned=True, prefix="top", bin_dir="bin", programs=("bun",)),
             ToolSpec("kache", "joshuarli/kache", "kache", "bare-static", versioned=False, programs=('kache', 'kache-engine')),
             ToolSpec("kache-engine", "joshuarli/kache", "kache-engine", "bare-static", versioned=False, programs=('kache-engine',)),
@@ -542,6 +554,11 @@ def _publish_binaries(directory: Path, spec: ToolSpec, pin: AssetPin) -> None:
     target = directory / spec.product
     source.replace(target)
     target.chmod(0o755)
+    for alias in spec.aliases:
+        try:
+            (directory / alias).symlink_to(spec.product)
+        except FileExistsError:
+            raise ToolError(f"{pin.name}: archive already has {alias}") from None
 
 
 def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targets.Target | None = None) -> Path:
