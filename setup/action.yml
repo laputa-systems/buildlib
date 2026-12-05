@@ -1,5 +1,5 @@
 name: buildlib setup
-description: Install pinned laputa-owned tools with buildlib from this checkout
+description: Install pinned laputa-owned tools with buildlib from this checkout and record which ones PATH selects
 inputs:
   tools:
     description: Space-separated tool names from the buildlib tool table
@@ -40,7 +40,9 @@ runs:
       id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ inputs.cache-dir }}
+        path: |
+          ${{ inputs.cache-dir }}/*
+          !${{ runner.temp }}/laputa-tools/selected.json
         key: laputa-tools-${{ hashFiles(inputs.lock) }}-${{ steps.key.outputs.key }}
         restore-keys: laputa-tools-${{ hashFiles(inputs.lock) }}-
     - name: Install tools
@@ -55,3 +57,11 @@ runs:
           while IFS= read -r dir; do
             printf '%s\n' "$dir" >> "$GITHUB_PATH"
           done
+    - name: Record the selected tools
+      shell: bash
+      env:
+        BUILDLIB_LOCK: ${{ inputs.lock }}
+        BUILDLIB_TOOLS: ${{ inputs.tools }}
+        BUILDLIB_CACHE_DIR: ${{ inputs.cache-dir }}
+      run: |
+        "${{ github.action_path }}/buildlib" tools receipt $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" --receipt "$RUNNER_TEMP/laputa-tools/selected.json"

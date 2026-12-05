@@ -39,12 +39,35 @@ absorbs that so consumers never see it.
 python -m buildlib tools lock gluon --tag release-<sha> [--lock tools.lock.json]
 python -m buildlib tools install gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
 python -m buildlib tools cache-key gluon ffmpeg-runtime --lock tools.lock.json [--target TRIPLE]
+python -m buildlib tools receipt gluon ffmpeg-runtime --lock tools.lock.json --receipt selected.json [--cache DIR] [--target TRIPLE]
 ```
 
 `lock` fetches the release's checksum file and the GitHub release API (for asset
 sizes) and adds or replaces the entry. `install` prints one bin directory per
 tool. `cache-key` prints a stable SHA-256 over the selected entries' pins for the
-target, for CI cache keys. Bare invocation prints help; usage errors exit 2.
+target, for CI cache keys. `receipt` checks that `PATH` selects every program of the
+installed tools: the first match for each program name must be the copy in the
+tool's cache directory. It then records the tools in a JSON receipt and prints one
+`TOOL PROGRAM PATH` line per program. Tools that the receipt already records stay
+and are checked again, so a later install that shadows one of them fails. A missing
+program or another copy ahead of the locked one exits 1 and leaves the receipt
+unchanged. Bare invocation prints help; usage errors exit 2.
+
+The receipt maps each tool to its locked tag and version and to the absolute path
+of each program:
+
+```json
+{
+  "schema": 1,
+  "tools": {
+    "cpython": {
+      "programs": {"python3": "/home/runner/work/_temp/laputa-tools/cpython/<sha256>/bin/python3"},
+      "tag": "release-6f7c0d46e2eda7f66c705022f1950034045f74d0",
+      "version": "3.15.1"
+    }
+  }
+}
+```
 
 `install` caches under `<cache>/<tool>/<sha256>/`. A cache hit makes no network
 request. A miss downloads the pinned asset, verifies size and SHA-256 before
@@ -74,6 +97,12 @@ The action computes `cache-key` for the locked pins, restores `cache-dir` throug
 `actions/cache`, runs `install`, and appends each printed bin directory to
 `GITHUB_PATH`. A restored cache containing the selected pins avoids downloading
 their assets again.
+
+A following step runs `receipt`, once `PATH` includes those directories, and writes
+`$RUNNER_TEMP/laputa-tools/selected.json`. The step fails when a copy the runner
+already had, or another selected tool, comes ahead of a locked program on `PATH`.
+Later steps can read the receipt to prove which executable they ran. It covers one
+job: every setup step in the job adds its tools, and the tool cache never stores it.
 
 The Linux builds of cpython, node and the ffmpeg products are musl-dynamic. On a
 glibc runner without `/lib/ld-musl-<arch>.so.1`, the action installs the

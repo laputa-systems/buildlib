@@ -44,6 +44,16 @@ jobs:
           tools: ${{ matrix.tools }}
           lock: .github/setup-smoke.lock.json
       - run: ${{ matrix.check }}
+      - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        env:
+          BUILDLIB_SRC: ${{ github.workspace }}/src
+          SMOKE_LOCK: .github/setup-smoke.lock.json
+          SMOKE_TOOLS: ${{ matrix.tools }}
+        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
+      - name: Leave a receipt entry that the tool cache must not carry to the cached job
+        env:
+          BUILDLIB_SRC: ${{ github.workspace }}/src
+        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py plant-stale
 
   cached:
     name: cached (${{ matrix.os }})
@@ -76,6 +86,12 @@ jobs:
           lock: .github/setup-smoke.lock.json
       - run: test "${{ steps.setup.outputs.cache-hit }}" = true
       - run: ninja --version
+      - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        env:
+          BUILDLIB_SRC: ${{ github.workspace }}/src
+          SMOKE_LOCK: .github/setup-smoke.lock.json
+          SMOKE_TOOLS: ${{ matrix.tools }}
+        run: bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
 
   kache:
     name: kache store

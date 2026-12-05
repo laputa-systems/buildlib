@@ -479,6 +479,164 @@ def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Pa
         )
 
 
+def installed(lock: tools.ToolsLock, tool: str, cache: Path, triple: str) -> Path:
+    root = cache / tool / lock.entry(tool).asset_for(triple).sha256
+    program_dir = tools.spec_for(tool).program_dir(root)
+    program_dir.mkdir(parents=True)
+    for name in tools.spec_for(tool).programs:
+        program = program_dir / name
+        program.write_text("#!/bin/sh\nexit 0\n")
+        program.chmod(0o755)
+    return program_dir
+
+
+def selection_lock(tmp_path: Path, triple: str) -> tools.ToolsLock:
+    entries = [
+        lock_for("rg", "release-rg", triple, b"rg archive"),
+        lock_for("cpython", "release-cpython", triple, b"cpython archive", version="3.15.1"),
+        lock_for("gluon", "release-gluon", triple, b"gluon archive"),
+    ]
+    return tools.load_lock(write_lock(tmp_path, *entries))
+
+
+def foreign_triple() -> str:
+    return next(triple for triple in targets.TARGETS if triple != targets.native_target().triple)
+
+
+def test_record_selection_writes_the_receipt_and_keeps_earlier_tools(tmp_path: Path) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    cache = tmp_path / "cache"
+    rg, cpython, gluon = (installed(lock, tool, cache, triple) for tool in ("rg", "cpython", "gluon"))
+    receipt = tmp_path / "runner temp" / "laputa-tools" / "selected.json"
+
+    first = tools.record_selection(
+        lock, ["rg", "cpython"], cache, receipt, target=triple, search_path=os.pathsep.join([str(rg), str(cpython)])
+    )
+
+    assert first == {
+        "rg": {"tag": "release-rg", "version": "", "programs": {"rg": str(rg / "rg")}},
+        "cpython": {"tag": "release-cpython", "version": "3.15.1", "programs": {"python3": str(cpython / "python3")}},
+    }
+    assert receipt.read_text() == (
+        '{\n  "schema": 1,\n  "tools": {\n'
+        f'    "cpython": {{\n      "programs": {{\n        "python3": "{cpython / "python3"}"\n      }},\n'
+        '      "tag": "release-cpython",\n      "version": "3.15.1"\n    },\n'
+        f'    "rg": {{\n      "programs": {{\n        "rg": "{rg / "rg"}"\n      }},\n'
+        '      "tag": "release-rg",\n      "version": ""\n    }\n  }\n}\n'
+    )
+
+    search_path = os.pathsep.join([str(gluon), str(rg), str(cpython)])
+    second = tools.record_selection(str(lock.path), ["gluon"], str(cache), str(receipt), target=triple, search_path=search_path)
+
+    assert list(second) == ["cpython", "rg", "gluon"]
+    assert second["gluon"] == {
+        "tag": "release-gluon",
+        "version": "",
+        "programs": {name: str(gluon / name) for name in ("gluon-build", "meson", "ninja")},
+    }
+    assert json.loads(receipt.read_text())["tools"] == second
+
+
+def test_record_selection_records_relative_installs_by_absolute_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    monkeypatch.chdir(tmp_path)
+    rg = installed(lock, "rg", Path("cache"), triple)
+    receipt = tmp_path / "selected.json"
+
+    selected = tools.record_selection(lock, ["rg"], "cache", receipt, target=triple, search_path=str(rg))
+
+    assert selected["rg"]["programs"] == {"rg": str(tmp_path / rg / "rg")}
+
+
+@pytest.mark.parametrize("case", ["shadowed", "missing", "earlier tool shadowed"])
+def test_record_selection_refuses_a_program_path_does_not_select(tmp_path: Path, case: str) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    cache = tmp_path / "cache"
+    rg, cpython = installed(lock, "rg", cache, triple), installed(lock, "cpython", cache, triple)
+    shadow = tmp_path / "runner"
+    shadow.mkdir()
+    (shadow / "rg").write_text("#!/bin/sh\nexit 0\n")
+    (shadow / "rg").chmod(0o755)
+    receipt = tmp_path / "selected.json"
+    selected = ["rg"]
+    search_path = os.pathsep.join([str(shadow), str(rg)])
+    if case == "missing":
+        search_path = str(cpython)
+    elif case == "earlier tool shadowed":
+        tools.record_selection(lock, ["rg"], cache, receipt, target=triple, search_path=str(rg))
+        selected = ["cpython"]
+        search_path = os.pathsep.join([str(shadow), str(rg), str(cpython)])
+    before = receipt.read_bytes() if receipt.exists() else None
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.record_selection(lock, selected, cache, receipt, target=triple, search_path=search_path)
+
+    if case == "missing":
+        assert str(raised.value) == f"rg: rg is not on PATH; the locked program is {rg / 'rg'}"
+    else:
+        assert str(raised.value) == f"rg: PATH selects {shadow / 'rg'}, not the locked {rg / 'rg'}"
+    assert (receipt.read_bytes() if receipt.exists() else None) == before
+
+
+def test_record_selection_requires_an_installed_tool(tmp_path: Path) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    receipt = tmp_path / "selected.json"
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.record_selection(lock, ["rg"], tmp_path / "cache", receipt, target=triple, search_path="")
+
+    assert str(raised.value) == "rg: locked tool is not installed; run buildlib tools install"
+    assert not receipt.exists()
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"schema": 1, "tools": {}, "extra": True},
+        {"schema": 1},
+        {"schema": True, "tools": {}},
+        {"schema": 2, "tools": {}},
+        {"schema": 1, "tools": []},
+        {"schema": 1, "tools": {"rg": []}},
+        {"schema": 1, "tools": {"rg": {"tag": "t", "version": ""}}},
+        {"schema": 1, "tools": {"rg": {"tag": 1, "version": "", "programs": {}}}},
+        {"schema": 1, "tools": {"rg": {"tag": "t", "version": None, "programs": {}}}},
+        {"schema": 1, "tools": {"rg": {"tag": "t", "version": "", "programs": []}}},
+        {"schema": 1, "tools": {"rg": {"tag": "t", "version": "", "programs": {"rg": 1}}}},
+    ],
+)
+def test_record_selection_rejects_a_malformed_receipt(tmp_path: Path, document: dict[str, Any]) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    rg = installed(lock, "rg", tmp_path / "cache", triple)
+    receipt = tmp_path / "selected.json"
+    receipt.write_text(json.dumps(document))
+
+    with pytest.raises(locks.LockError) as raised:
+        tools.record_selection(lock, ["rg"], tmp_path / "cache", receipt, target=triple, search_path=str(rg))
+
+    assert str(raised.value) == f"{receipt}: not a schema 1 selection receipt"
+    assert json.loads(receipt.read_text()) == document
+
+
+def test_record_selection_merges_into_an_empty_receipt(tmp_path: Path) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    rg = installed(lock, "rg", tmp_path / "cache", triple)
+    receipt = tmp_path / "selected.json"
+    receipt.write_text('{"schema": 1, "tools": {}}')
+
+    selected = tools.record_selection(lock, ["rg"], tmp_path / "cache", receipt, target=triple, search_path=str(rg))
+
+    assert selected == {"rg": {"tag": "release-rg", "version": "", "programs": {"rg": str(rg / "rg")}}}
+
+
 def test_install_kache_rejects_an_archive_without_its_binary(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     tag = "release-kache"
@@ -1115,15 +1273,18 @@ def test_cache_key_is_stable_and_target_scoped(tmp_path: Path) -> None:
 
 # --- CLI -------------------------------------------------------------------------
 
-TOP_HELP = "usage: buildlib [-h] COMMAND ...\n\nShared helpers for the laputa-systems build repositories. Ctrl-C stops checks\nand exits by signal (130 in a shell); a second signal forces exit.\n\npositional arguments:\n  COMMAND\n    tools     install owned tools from pinned releases\n    check     check project readiness\n    exec      execute after readiness checks\n\noptions:\n  -h, --help  show this help message and exit\n\nCommands:\nusage: buildlib tools [-h] ACTION ...\nusage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n  tool: tool name from the buildlib tool table\n  --tag: release tag to lock, e.g. release-<sha>\n  --lock: lock file path (default: tools.lock.json)\n  Example: buildlib tools lock gluon --tag release-example\nusage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools install gluon --lock tools.lock.json\nusage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --target: target triple (default: this host)\n  Example: buildlib tools cache-key gluon --lock tools.lock.json\nusage: buildlib check [-h] --json profile\n  profile: readiness profile\n  --json: emit a JSON report\n  Example: buildlib check dev --json\nusage: buildlib exec [-h] --require PROFILE ...\n  --require: required readiness profile\n  argv: command after --\n  Example: buildlib exec --require dev -- make test\n\nMaintained by Joshua Li: https://github.com/laputa-systems/buildlib\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n"
+TOP_HELP = "usage: buildlib [-h] COMMAND ...\n\nShared helpers for the laputa-systems build repositories. Ctrl-C stops checks\nand exits by signal (130 in a shell); a second signal forces exit.\n\npositional arguments:\n  COMMAND\n    tools     install owned tools from pinned releases\n    check     check project readiness\n    exec      execute after readiness checks\n\noptions:\n  -h, --help  show this help message and exit\n\nCommands:\nusage: buildlib tools [-h] ACTION ...\nusage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n  tool: tool name from the buildlib tool table\n  --tag: release tag to lock, e.g. release-<sha>\n  --lock: lock file path (default: tools.lock.json)\n  Example: buildlib tools lock gluon --tag release-example\nusage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools install gluon --lock tools.lock.json\nusage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --target: target triple (default: this host)\n  Example: buildlib tools cache-key gluon --lock tools.lock.json\nusage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n                              [--cache CACHE] [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --receipt: selection receipt path, updated in place\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools receipt gluon --lock tools.lock.json --receipt selected.json\nusage: buildlib check [-h] --json profile\n  profile: readiness profile\n  --json: emit a JSON report\n  Example: buildlib check dev --json\nusage: buildlib exec [-h] --require PROFILE ...\n  --require: required readiness profile\n  argv: command after --\n  Example: buildlib exec --require dev -- make test\n\nMaintained by Joshua Li: https://github.com/laputa-systems/buildlib\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n"
 
-TOOLS_HELP = 'usage: buildlib tools [-h] ACTION ...\n\npositional arguments:\n  ACTION\n    lock       add or update a tools.lock.json entry from a release\n    install    install tools and print one bin directory per tool\n    cache-key  print a stable digest of the selected lock entries\n\noptions:\n  -h, --help   show this help message and exit\n'
+TOOLS_HELP = 'usage: buildlib tools [-h] ACTION ...\n\npositional arguments:\n  ACTION\n    lock       add or update a tools.lock.json entry from a release\n    install    install tools and print one bin directory per tool\n    cache-key  print a stable digest of the selected lock entries\n    receipt    check that PATH selects installed tools and record them\n\noptions:\n  -h, --help   show this help message and exit\n'
 
 LOCK_HELP = 'usage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n\npositional arguments:\n  tool         tool name from the buildlib tool table\n\noptions:\n  -h, --help   show this help message and exit\n  --tag TAG    release tag to lock, e.g. release-<sha>\n  --lock LOCK  lock file path (default: tools.lock.json)\n\nExample: buildlib tools lock gluon --tag release-example\n'
 
 INSTALL_HELP = 'usage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --cache CACHE    cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools install gluon --lock tools.lock.json\n'
 
 CACHE_KEY_HELP = 'usage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools cache-key gluon --lock tools.lock.json\n'
+
+
+RECEIPT_HELP = 'usage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n                              [--cache CACHE] [--target TARGET]\n                              TOOL [TOOL ...]\n\npositional arguments:\n  TOOL               tool names from the lock\n\noptions:\n  -h, --help         show this help message and exit\n  --lock LOCK        tools.lock.json path\n  --receipt RECEIPT  selection receipt path, updated in place\n  --cache CACHE      cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET    target triple (default: this host)\n\nExample: buildlib tools receipt gluon --lock tools.lock.json --receipt\nselected.json\n'
 
 
 def run_cli(argv: list[str]) -> int:
@@ -1171,6 +1332,7 @@ def test_cli_help_exact(
     assert_help(monkeypatch, capsys, ["tools", "lock", "--help"], LOCK_HELP)
     assert_help(monkeypatch, capsys, ["tools", "install", "--help"], INSTALL_HELP)
     assert_help(monkeypatch, capsys, ["tools", "cache-key", "--help"], CACHE_KEY_HELP)
+    assert_help(monkeypatch, capsys, ["tools", "receipt", "--help"], RECEIPT_HELP)
 
 
 def test_cli_usage_errors_exact(
@@ -1189,7 +1351,7 @@ def test_cli_usage_errors_exact(
         ["tools", "bogus"],
         "usage: buildlib tools [-h] ACTION ...\n"
         "buildlib tools: error: argument ACTION: invalid choice: 'bogus' "
-        "(choose from 'lock', 'install', 'cache-key')\n",
+        "(choose from 'lock', 'install', 'cache-key', 'receipt')\n",
     )
     assert_usage_error(
         monkeypatch,
@@ -1223,6 +1385,15 @@ def test_cli_usage_errors_exact(
         "usage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n"
         "                                TOOL [TOOL ...]\n"
         "buildlib tools cache-key: error: the following arguments are required: --lock\n",
+    )
+    assert_usage_error(
+        monkeypatch,
+        capsys,
+        ["tools", "receipt", "rg", "--lock", "tools.lock.json"],
+        "usage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n"
+        "                              [--cache CACHE] [--target TARGET]\n"
+        "                              TOOL [TOOL ...]\n"
+        "buildlib tools receipt: error: the following arguments are required: --receipt\n",
     )
 
 
@@ -1281,6 +1452,48 @@ def test_cli_lock_install_cache_key(
     captured = capsys.readouterr()
     assert captured.err == ""
     assert captured.out == tools.cache_key(lock_path, ["rg"], target=foreign) + "\n"
+
+
+def test_cli_receipt_prints_and_records_the_selected_programs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    triple = foreign_triple()
+    lock = selection_lock(tmp_path, triple)
+    cache = tmp_path / "cache"
+    rg, gluon = installed(lock, "rg", cache, triple), installed(lock, "gluon", cache, triple)
+    receipt = tmp_path / "selected.json"
+    argv = ["tools", "receipt", "rg", "gluon", "--lock", str(lock.path), "--receipt", str(receipt), "--target", triple]
+    monkeypatch.setenv("PATH", os.pathsep.join([str(rg), str(gluon)]))
+
+    assert cli.main([*argv, "--cache", str(cache)]) == 0
+
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert captured.out == "".join(
+        [f"gluon {name} {gluon / name}\n" for name in ("gluon-build", "meson", "ninja")] + [f"rg rg {rg / 'rg'}\n"]
+    )
+    assert json.loads(receipt.read_text())["tools"]["rg"]["programs"] == {"rg": str(rg / "rg")}
+
+    shadow = tmp_path / "runner"
+    shadow.mkdir()
+    (shadow / "ninja").write_text("#!/bin/sh\nexit 0\n")
+    (shadow / "ninja").chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(rg), str(shadow), str(gluon)]))
+    before = receipt.read_bytes()
+
+    assert cli.main([*argv, "--cache", str(cache)]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"buildlib: gluon: PATH selects {shadow / 'ninja'}, not the locked {gluon / 'ninja'}\n"
+    assert receipt.read_bytes() == before
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", os.pathsep.join([str(rg), str(gluon)]))
+    assert cli.main(argv) == 1
+    assert capsys.readouterr().err == "buildlib: rg: locked tool is not installed; run buildlib tools install\n"
 
 
 def test_cli_lock_uses_default_lock_path(
