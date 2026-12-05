@@ -12,7 +12,7 @@ def command(
     binary: Path, checkout: Path, project: Project, fixture: Fixture, incoming: Path, *, url: str | None = None,
 ) -> tuple[str, ...]:
     project.tool_config(fixture, incoming)
-    project.env["XSH_MODULE_PATH"] = str(checkout / "xsh")
+    project.env["XSH_MODULE_PATH"] = str(checkout / xsh_product.XSH)
     triple = targets.native_target().triple
     release_url = f"https://github.com/laputa-systems/{TOOL}/releases/download/release-shootout/{TOOL}-{triple}.tar.xz"
     return (

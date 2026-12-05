@@ -6,9 +6,10 @@ import sys
 from pathlib import Path
 
 from workloads import HERE, Project
+from xsh_product import XSH
 
-ENTRY = Path("xsh/examples/reconcile.xsh")
-CLOSURE = (ENTRY, Path("xsh/check_graph.xsh"))
+ENTRY = XSH / "examples/reconcile.xsh"
+CLOSURE = (ENTRY, XSH / "check_graph.xsh")
 ROWS = {f"reconcile-library-j{jobs}": jobs for jobs in (1, 4)}
 PHASES = ("probe", "apply", "verify")
 SESSION_PREFIX = ("/bin/sh", "-c", '"$@" && exec "$@"', "reconcile-session")

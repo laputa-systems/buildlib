@@ -48,7 +48,7 @@ def test_asset_names_follow_the_contract() -> None:
         ("../node", "1", "aarch64-apple-darwin"),
         ("node", "1/2", "aarch64-apple-darwin"),
         ("node", "", "aarch64-apple-darwin"),
-        ("node", "1", "x86_64-unknown-linux-gnu"),
+        ("node", "1", "x86_64-linux-musl"),
     ],
 )
 def test_asset_names_reject_unsafe_parts(product: str, version: str, target: str) -> None:
@@ -110,7 +110,7 @@ def test_manifest_name_and_body_use_the_same_product(tmp_path: Path) -> None:
         ({"source_revision": "abc123"}, "source_revision"),
         ({"source_revision": REVISION.upper()}, "source_revision"),
         ({"sources_lock_sha256": "nope"}, "sources_lock_sha256"),
-        ({"target": "riscv64-unknown-linux-musl"}, "not supported"),
+        ({"target": "x86_64-linux-musl"}, "not supported"),
         ({"product": "bad name"}, "invalid product"),
         ({"extra": {"product": "other"}}, "redefine required fields"),
         ({"extra": {"schema_version": 2}}, "redefine required fields"),

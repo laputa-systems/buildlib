@@ -405,7 +405,7 @@ def area_plan(area: str) -> Plan:
     return Plan(
         native_tests=PILOT_TESTS + (GRAPH_TESTS if graph else ()),
         entries=("buildlib.xsh", *(("examples/reconcile.xsh",) if area == "reconcile" else ())),
-        install_entries=("install.xsh", "../benchmarks/xsh/local_install.xsh") if area == "install" else (),
+        install_entries=("install.xsh", "../../../benchmarks/xsh/local_install.xsh") if area == "install" else (),
         steps=tuple(step for step in STEPS if step in steps),
     )
 
@@ -455,9 +455,9 @@ def main() -> int:
         commands = [(env, [xsht, "check", *plan.entries, *test_files]),
                     (env, [xsht, "test", *(part for item in plan.native_tests for part in ("--exact-id", f"./{item}"))])]
         if plan.install_entries:
-            commands.append(({**env, "XSH_MODULE_PATH": str(root / "xsh")}, [xsht, "check", *plan.install_entries]))
+            commands.append(({**env, "XSH_MODULE_PATH": str(root / xsh_product.XSH)}, [xsht, "check", *plan.install_entries]))
         for command_env, command in commands:
-            subprocess.run(command, cwd=root / "xsh", env=command_env, timeout=60, check=True)
+            subprocess.run(command, cwd=root / xsh_product.XSH, env=command_env, timeout=60, check=True)
         temporary = root / ".work/tmp"
         temporary.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="xsh-check-", dir=temporary) as directory:

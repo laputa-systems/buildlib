@@ -14,7 +14,7 @@ import reconcile_workload
 import resources
 from lane_process import Usage
 from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
-from xsh_product import DARWIN_UNOBSERVED, INSTALL_ADAPTER, INSTALL_CLOSURE
+from xsh_product import DARWIN_UNOBSERVED, ENTRY, INSTALL_ADAPTER, INSTALL_CLOSURE, XSH
 
 REQUIRED = ("provenance.json", "controls.jsonl.gz", "samples.jsonl.gz", "summary.json")
 MANIFEST = "SHA256SUMS"
@@ -24,6 +24,18 @@ EXTRAS = (
 )
 ATTRIBUTION_SUFFIXES = {".json", ".jsonl", ".stderr", ".stdout", ".strace", ".trace", ".txt"}
 STATE_FILES = {"buildlib.toml", "mise.toml", "mise.lock", "tools.lock.json", "sources.lock.json", "transport.json"}
+
+
+LEGACY_XSH = Path("xsh")
+
+
+def module_layout(closure: Mapping[str, object]) -> Callable[[Path], Path]:
+    """Map the XSH module paths onto the module directory a bundle's recorded closure used."""
+    directories = {Path(PurePosixPath(key).parent) for key in closure}
+    if len(directories) != 1 or not directories <= {XSH, LEGACY_XSH}:
+        raise ValueError("raw XSH bundle closure spans an unknown module directory")
+    (directory,) = directories
+    return lambda path: directory / path.relative_to(XSH) if path.is_relative_to(XSH) else path
 
 
 def digest(path: Path) -> str:
@@ -138,13 +150,14 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         identity = provenance["xsh"]
         application = identity["application"]
         checkout = Path(application["checkout"])
+        place = module_layout(application["closure"])
         install_rows = commands.keys() & INSTALLS.keys()
         if install_rows and (
-            version != 4 or application.get("install_closure", {}).keys() != {path.as_posix() for path in INSTALL_CLOSURE}
+            version != 4 or application.get("install_closure", {}).keys() != {place(path).as_posix() for path in INSTALL_CLOSURE}
         ):
             raise ValueError("missing raw XSH installation source closure")
         if reconcile_rows and (
-            version != 4 or application.get("reconcile_closure", {}).keys() != {path.as_posix() for path in reconcile_workload.CLOSURE}
+            version != 4 or application.get("reconcile_closure", {}).keys() != {place(path).as_posix() for path in reconcile_workload.CLOSURE}
         ):
             raise ValueError("missing raw XSH reconciliation source closure")
         if provenance.get("comparison_kind") != "xsh-raw" or not commands:
@@ -153,9 +166,9 @@ def replay(root: Path, score: Score) -> dict[str, object]:
             if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
                 raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
             if name in reconcile_rows:
-                prefix = [*reconcile_workload.SESSION_PREFIX, identity["executable"], str(checkout / reconcile_workload.ENTRY), "--"]
+                prefix = [*reconcile_workload.SESSION_PREFIX, identity["executable"], str(checkout / place(reconcile_workload.ENTRY)), "--"]
             else:
-                entry = checkout / (INSTALL_ADAPTER if name in install_rows else "xsh/buildlib.xsh")
+                entry = checkout / (INSTALL_ADAPTER if name in install_rows else place(ENTRY))
                 prefix = [identity["executable"], str(entry), "--"]
             if lanes["xsh"]["argv"][:len(prefix)] != prefix:
                 raise ValueError(f"wrong XSH source or executable: {name}")
