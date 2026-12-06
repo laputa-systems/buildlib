@@ -119,6 +119,7 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("fd", "laputa-systems/fd", "fd", "bare", versioned=False, programs=('fd',)),
             ToolSpec("jaq", "laputa-systems/jaq", "jaq", "bare", versioned=False, programs=('jaq',)),
             ToolSpec("ast-grep", "laputa-systems/ast-grep", "ast-grep", "bare", versioned=False, programs=('ast-grep',)),
+            ToolSpec("gh", "joshuarli/gh", "gh", "bare", versioned=False, programs=("gh",)),
             ToolSpec(
                 "shuck",
                 "joshuarli/shck",

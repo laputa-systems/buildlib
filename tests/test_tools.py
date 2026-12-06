@@ -401,6 +401,27 @@ def test_install_bare_archive_publishes_command_name(
     assert not (bindir / f"{tool}-{triple}").exists()
 
 
+def test_gh_locks_installs_and_records_the_floor_targets(github: FakeGitHub, tmp_path: Path) -> None:
+    # joshuarli/gh also publishes Intel macOS, which is outside the target table.
+    published = (*targets.TRIPLES, "x86_64-apple-darwin")
+    archives = {f"gh-{triple}.tar.xz": tar_bytes([(f"gh-{triple}", f"#!/bin/sh\necho {triple}\n".encode())]) for triple in published}
+    github.add_release("joshuarli/gh", "release-gh", "SHA256SUMS", archives)
+
+    entry = tools.lock_entry("gh", "release-gh")
+    assert (entry.repository, entry.product, entry.version) == ("joshuarli/gh", "gh", "")
+    assert {triple: pin.name for triple, pin in entry.assets.items()} == {
+        triple: f"gh-{triple}.tar.xz" for triple in targets.TRIPLES
+    }
+    lock = write_lock(tmp_path, entry)
+    for triple in targets.TRIPLES:
+        cache = tmp_path / triple
+        bindir = tools.install(lock, "gh", cache, target=triple)
+        assert [item.name for item in bindir.iterdir()] == ["gh"]
+        assert (bindir / "gh").stat().st_mode & 0o777 == 0o755
+        receipt = tools.record_selection(lock, ["gh"], cache, tmp_path / f"{triple}.json", target=triple, search_path=str(bindir))
+        assert receipt["gh"] == {"tag": "release-gh", "version": "", "programs": {"gh": str(bindir / "gh")}}
+
+
 @pytest.mark.parametrize(("triple", "suffix"), [("aarch64-apple-darwin", ""), ("x86_64-unknown-linux-musl", "-static")])
 def test_install_kache_pairs_locked_binaries(github: FakeGitHub, tmp_path: Path, triple: str, suffix: str) -> None:
     tag = "release-kache"
@@ -1705,7 +1726,7 @@ def test_cli_reports_errors_on_stderr_exact(
     assert captured.err == (
         "buildlib: unknown tool 'bogus' (known: "
         "['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
-        "'ffmpeg-tools', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
+        "'ffmpeg-tools', 'gh', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
         "'oxish', 'rg', 'shuck', 'ssh', 'zig'])\n"
     )
 
