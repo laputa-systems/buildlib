@@ -33,7 +33,8 @@ example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `SHA256SUMS`, `<arch>-linux-musl` asset names, and `.tar.gz` on releases made before
 mold switched to `.tar.xz` — and the tool table absorbs that so consumers never
 see it. `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
-the name under which shuck runs its ShellCheck compatibility mode.
+the name under which shuck runs its ShellCheck compatibility mode. `gh` from joshuarli/gh
+locks the three supported targets and ignores the release's Intel macOS archive.
 
 ## CLI
 
