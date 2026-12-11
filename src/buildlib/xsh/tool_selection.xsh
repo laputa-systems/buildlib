@@ -8,17 +8,6 @@ export type SelectionRecord = {tag: Str, version: Str, programs: Map[Str]}
 type Entry = {tag: Str, version: Str}
 type Lock = {tools: Map[Entry]}
 
-# Kept local to this operation: cached_directory remains the authority for installation validation.
-const PROGRAMS: Map[List[Str]] = {
-  gluon: ["gluon-build", "meson", "ninja"], rg: ["rg"], fd: ["fd"], jaq: ["jaq"],
-  "ast-grep": ["ast-grep"], bun: ["bun"], kache: ["kache", "kache-engine"],
-  "kache-engine": ["kache-engine"], git: ["git"], ssh: ["ssh"], oxish: ["oxish"],
-  cmake: ["cmake"], node: ["node"], cpython: ["python3"], llvm: ["clang"],
-  "llvm-dev": ["llvm-config"], zig: ["zig"], "ffmpeg-runtime": ["ffmpeg", "ffprobe"],
-  "ffmpeg-tools": ["ffmpeg", "ffprobe"], "ffmpeg-play-sdk": [],
-  "ffmpeg-fixtures": ["ffmpeg", "ffprobe"], mold: ["mold"],
-}
-
 proc read_receipt(receipt: Path) -> Result[Map[SelectionRecord], Error] {
   if !(receipt.exists() ?? false) { return Ok({}) }
   let text = receipt.read_text()?
@@ -104,7 +93,7 @@ export proc record_selection(lock_path: Path, names: List[Str], cache: Path, rec
     let directory = tool_cache.cached_directory(lock_path, name, cache, triple)?
     let entry = lock.tools.get(name)?
     var programs: Map[Str] = {}
-    for program in PROGRAMS.get(name)? {
+    for program in tool_cache.program_names(name)? {
       programs = programs.set(program, path.absolute(fp"{directory}/{program}")?.display())
     }
     selected = selected.set(name, SelectionRecord(tag: entry.tag, version: entry.version, programs: programs))

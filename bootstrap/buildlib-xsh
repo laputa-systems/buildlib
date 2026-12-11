@@ -1,0 +1,104 @@
+#!/bin/sh
+# Runtime acquisition follows usr bootstrap/xsh-run at cef252cb5906543bdae5792dc9238ffef0334c18.
+set -eu
+
+fail() { printf 'buildlib-xsh: %s\n' "$*" >&2; exit 1; }
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+host=$(uname -s):$(uname -m)
+case "$host" in
+    Linux:x86_64) target=x86_64-unknown-linux-musl ;;
+    Linux:aarch64|Linux:arm64) target=aarch64-unknown-linux-musl ;;
+    Darwin:arm64) target=aarch64-apple-darwin ;;
+    *) fail "unsupported host $host for executor: xsh; use executor: python on Python-supported hosts" ;;
+esac
+
+url='' size='' digest=''
+while read -r row_target row_url row_size row_digest row_source extra; do
+    [ -z "$extra" ] || fail 'invalid runtime lock record'
+    case "$row_target" in
+        x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|aarch64-apple-darwin) ;;
+        *) fail "unknown target in runtime lock: $row_target" ;;
+    esac
+    case "$row_url" in https://?*) ;; *) fail 'runtime URL must use HTTPS' ;; esac
+    case "$row_size" in ''|0|0*|*[!0-9]*) fail 'invalid runtime size' ;; esac
+    [ "${#row_digest}" -eq 64 ] || fail 'invalid runtime SHA-256'
+    case "$row_digest" in *[!0-9a-f]*) fail 'invalid runtime SHA-256' ;; esac
+    [ "${#row_source}" -eq 40 ] || fail 'invalid runtime source revision'
+    case "$row_source" in *[!0-9a-f]*) fail 'invalid runtime source revision' ;; esac
+    if [ "$row_target" = "$target" ]; then
+        [ -z "$url" ] || fail "duplicate XSH runtime for $target"
+        url=$row_url size=$row_size digest=$row_digest
+    fi
+done < "$here/xsh-runtime.lock"
+[ -n "$url" ] || fail "no XSH runtime pinned for $target"
+command -v sha256sum >/dev/null 2>&1 || fail 'need sha256sum'
+
+verify() {
+    actual=$(wc -c < "$1") || return 1
+    [ "$((actual + 0))" = "$size" ] || return 1
+    sum=$(sha256sum < "$1") || return 1
+    [ "${sum%% *}" = "$digest" ]
+}
+
+if [ -n "${RUNNER_TEMP:-}" ]; then
+    cache=$RUNNER_TEMP/buildlib-xsh
+else
+    cache=${XDG_CACHE_HOME:-${HOME:?HOME is required}/.cache}/buildlib-xsh
+fi
+case "$cache" in /*) ;; *) fail 'runtime cache must be an absolute path' ;; esac
+saved_umask=$(umask)
+umask 077
+[ ! -L "$cache" ] || fail 'runtime cache is a symlink'
+mkdir -p "$cache"
+uid=$(id -u)
+private() {
+    listing=$(LC_ALL=C ls -lnd -- "$1") || return 1
+    read -r mode links owner rest <<EOF
+$listing
+EOF
+    case "$mode" in ?????w*|????????w*) return 1 ;; esac
+    [ "$owner" = "$uid" ]
+}
+private "$cache" || fail "runtime cache must be owned by uid $uid and not group- or world-writable: $cache"
+
+product=$cache/$digest
+if [ ! -e "$product" ] && [ ! -L "$product" ]; then
+    stage=$(mktemp -d "$cache/.xsh-run.XXXXXXXX")
+    fetching=''
+    trap 'rm -rf "$stage"' 0
+    interrupted() {
+        if [ -n "$fetching" ]; then
+            kill -TERM "$fetching" 2>/dev/null || :
+            wait "$fetching" 2>/dev/null || :
+        fi
+        rm -rf "$stage"
+        trap - "$1" 0
+        kill -"$1" "$$"
+        exit "$2"
+    }
+    trap 'interrupted HUP 129' HUP
+    trap 'interrupted INT 130' INT
+    trap 'interrupted QUIT 131' QUIT
+    trap 'interrupted TERM 143' TERM
+
+    candidate=$stage/$digest
+    curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+        --max-filesize "$size" --output "$candidate" "$url" &
+    fetching=$!
+    wait "$fetching"
+    fetching=''
+    verify "$candidate" || fail 'runtime size or SHA-256 mismatch'
+    chmod 700 "$candidate"
+    "$candidate" --startup || fail 'verified runtime failed its startup smoke check'
+    # Publish the verified file under its digest, without replacing a concurrent winner.
+    ln "$candidate" "$cache" 2>/dev/null || :
+    rm -rf "$stage"
+    trap - 0 HUP INT QUIT TERM
+fi
+[ ! -L "$product" ] && [ -f "$product" ] && [ -x "$product" ] && private "$product" && verify "$product" ||
+    fail "invalid cached runtime: remove $product and retry"
+
+umask "$saved_umask"
+XSH_MODULE_PATH=${here%/*}/src/buildlib/xsh
+export XSH_MODULE_PATH
+exec "$product" "$XSH_MODULE_PATH/install.xsh" -- "$@"

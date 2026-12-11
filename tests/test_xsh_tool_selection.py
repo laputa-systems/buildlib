@@ -1,4 +1,4 @@
-"""Differential fixtures for the independently runnable XSH selection entry."""
+"""Differential fixtures for the XSH tools receipt command."""
 
 import json
 import os
@@ -10,7 +10,7 @@ import pytest
 from buildlib import locks, tools
 
 XSH = os.environ.get("XSH_SELECTION")
-ENTRY = Path(__file__).resolve().parents[1] / "src/buildlib/xsh/tool_selection_entry.xsh"
+ENTRY = Path(__file__).resolve().parents[1] / "src/buildlib/xsh/install.xsh"
 TRIPLE = "x86_64-unknown-linux-musl"
 pytestmark = pytest.mark.skipif(not XSH, reason="set XSH_SELECTION to a prepared XSH runtime")
 
@@ -45,7 +45,9 @@ def fixture(tmp_path, monkeypatch):
 
 def run_xsh(lock, cache, receipt, search, names):
     assert XSH is not None
-    return subprocess.run([XSH, str(ENTRY), "--", str(lock), str(cache), str(receipt), TRIPLE, search, *names],
+    return subprocess.run([XSH, str(ENTRY), "--", "tools", "receipt", *names,
+                           "--lock", str(lock), "--cache", str(cache), "--receipt", str(receipt), "--target", TRIPLE],
+                          env={**os.environ, "PATH": search},
                           capture_output=True, text=True, check=False)
 
 
@@ -68,6 +70,12 @@ def compare(lock, cache, dirs, receipt, search, names, success=True):
     assert (result.returncode == 0) == success, result.stderr
     if success:
         assert receipt.read_bytes() == oracle.read_bytes()
+        selected = json.loads(oracle.read_bytes())["tools"]
+        assert result.stdout == "".join(
+            f"{tool} {program} {path}\n"
+            for tool, record in sorted(selected.items())
+            for program, path in sorted(record["programs"].items())
+        )
     else:
         assert (receipt.read_bytes() if receipt.exists() else None) == before
         assert (oracle.read_bytes() if oracle.exists() else None) == before

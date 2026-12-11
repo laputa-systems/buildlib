@@ -82,8 +82,8 @@ itself without an installed Python 3.15, vendor `bootstrap/` as described in
 
 ## GitHub action
 
-`laputa-systems/buildlib/setup@<sha>` is a composite action. It needs no
-registry: `setup/buildlib` bootstraps a pinned Python 3.15 through
+`laputa-systems/buildlib/setup@<sha>` is a composite action. Its default
+executor needs no package registry. `setup/buildlib` bootstraps a pinned Python 3.15 through
 `bootstrap/buildlib-run` (which needs `curl`, CA certificates, `tar`, `xz`, and
 `sha256sum`) and then runs buildlib from the action checkout's
 `src/`, dropping the pinned wheel from `sys.path`.
@@ -94,7 +94,16 @@ registry: `setup/buildlib` bootstraps a pinned Python 3.15 through
     tools: gluon ffmpeg-runtime
     lock: tools.lock.json        # default; relative to the workspace
     cache-dir: ''                # default: $RUNNER_TEMP/laputa-tools
+    executor: python             # default; set xsh for the native opt-in
 ```
+
+With `executor: xsh`, the action verifies and caches the pinned XSH executable
+under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
+steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
+certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
+pins. The tool lock must use layouts and entries supported by the XSH installer.
+Locks containing `gh` or `shuck` require `executor: python`. An XSH failure stops
+setup. To use the Python executor, explicitly select it on the next run.
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
 `actions/cache`, runs `install`, and appends each printed bin directory to

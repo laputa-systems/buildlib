@@ -751,9 +751,9 @@ implementation is available through `src/buildlib/xsh/install.xsh`. On Linux
 x86-64, usr's POSIX launcher fetched the pinned XSH `5cafd2c0b` and used
 Buildlib modules from the source checkout to compute the key for Stuff's
 `cpython git kache` selection. The cold and warm offline keys matched Python.
-The cache-key command validates the Python action's lock entries, including
-gh and shuck. The setup action still needs paired Kache installation and a
-selection receipt before it can switch executors.
+The setup action has an explicit `executor: xsh` opt-in for cache keys, ordered
+installs including paired Kache, and selection receipts. Python remains the
+default and can handle locks containing gh or shuck.
 
 1. **Ship independently runnable XSH products.** Require an immutable XSH
    release at or beyond `cd30aa848` with the features the chosen closure uses.
