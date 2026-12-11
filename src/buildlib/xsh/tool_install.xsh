@@ -131,11 +131,14 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   let engine_payload = stage_asset(staging, "kache-engine", engine, fetch)?
   let pair = fp"{staging}/pair"
   pair.mkdir()?
-  for executable in [fp"{primary}/kache", fp"{engine_payload}/kache-engine"] {
-    if !(fs.access(executable, execute: true) ?? false) {
-      return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: staged program {executable.name()} is not executable"))
+  fp"{primary}/kache".rename(to: fp"{pair}/kache", overwrite: false)?
+  fp"{engine_payload}/kache-engine".rename(to: fp"{pair}/kache-engine", overwrite: false)?
+  for name in plan.primary.programs {
+    let executable = fp"{pair}/{name}"
+    let stat = fs.stat(executable, follow_symlinks: false)?
+    if stat.kind != "file" or !(fs.access(executable, execute: true) ?? false) {
+      return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: staged program {name} is not a regular executable"))
     }
-    executable.rename(to: fp"{pair}/{executable.name()}", overwrite: false)?
   }
   Ok(pair)
 }

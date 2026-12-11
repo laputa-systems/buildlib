@@ -288,9 +288,15 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
     cache = root / "cold"
     cold = run(cache, programs, fixtures)
     pair = cache / "kache" / key
+    names = ["kache", "kache-engine"]
     if (cold.returncode != 0 or relative_output(cold.stdout, cache) != expected or
-            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != ["kache", "kache-engine"]):
+            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != names or
+            located(xsh, "xsh", lock, "kache", cache, triple) != str(expected[1])):
         raise ValueError(f"ordered install differs from Python: {cold!r}")
+    for name in names:
+        program = pair / name
+        if program.is_symlink() or not program.is_file() or not os.access(program, os.X_OK):
+            raise ValueError(f"cold Kache publication contains an invalid executable: {program}")
 
     restored = root / "restored"
     shutil.copytree(python_cache, restored, symlinks=True)
@@ -315,17 +321,23 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
                 (cache / "fd").exists()):
             raise ValueError(f"second asset {kind} failure left unexpected output or cache entries: {failed!r}")
 
-    missing_program = root / "missing-program" / engine_asset.name
-    missing_program.parent.mkdir()
-    build(missing_program, (Member("notice", data=b"no engine\n"),))
-    missing_program_lock = root / "missing-program.json"
-    missing_program_lock.write_text(json.dumps({"schema": 1, "tools": {
-        **entries, "kache-engine": {**entries["kache-engine"], "assets": {triple: asset_pin(missing_program)}},
-    }}))
-    cache = root / "failed-executable"
-    failed = run(cache, ["kache"], {**fixtures, urls["kache-engine"]: missing_program}, lock_path=missing_program_lock)
-    if failed.returncode != 1 or failed.stdout or "missing executable" not in failed.stderr or list((cache / "kache").iterdir()):
-        raise ValueError(f"verified engine archive without its program was published: {failed!r}")
+    engine_stem = engine_asset.name.removesuffix(".tar.xz")
+    for defect, members in (
+        ("missing", (Member("notice", data=b"no engine\n"),)),
+        ("linked", (Member(engine_stem, "symlink", link="real-engine"), Member("real-engine", data=PROGRAM, mode=0o755))),
+    ):
+        invalid = root / f"{defect}-program" / engine_asset.name
+        invalid.parent.mkdir()
+        build(invalid, members)
+        invalid_lock = root / f"{defect}-program.json"
+        invalid_lock.write_text(json.dumps({"schema": 1, "tools": {
+            **entries, "kache-engine": {**entries["kache-engine"], "assets": {triple: asset_pin(invalid)}},
+        }}))
+        cache = root / f"failed-{defect}-executable"
+        failed = run(cache, ["kache"], {**fixtures, urls["kache-engine"]: invalid}, lock_path=invalid_lock)
+        if (failed.returncode != 1 or failed.stdout or f"missing executable {engine_stem}" not in failed.stderr or
+                list((cache / "kache").iterdir())):
+            raise ValueError(f"verified engine archive with a {defect} program was published: {failed!r}")
 
     different_release = root / "different-release.json"
     different_release.write_text(json.dumps({"schema": 1, "tools": {
@@ -377,4 +389,4 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
                 raise ValueError(f"concurrent Kache writer failed: {result!r}")
     if list((cache / "kache").iterdir()) != [pair] or snapshot(pair) != snapshot(python_cache / "kache" / key):
         raise ValueError("concurrent Kache publication left unexpected entries")
-    return 10
+    return 11
