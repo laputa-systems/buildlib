@@ -284,7 +284,7 @@ def compare_install(xsh: Path, directory: Path) -> int:
                                     text=True, check=True, timeout=15)
             program = Path(install_oracle(project, fixture, None, result.stdout, result.returncode))
             identity = publication_identity(program, fixture)
-            command = ((str(xsh), str(root / "xsh/install.xsh"), "--", *command[5:]) if lane == "xsh"
+            command = ((str(xsh), str(root / xsh_product.XSH / "install.xsh"), "--", *command[5:]) if lane == "xsh"
                        else project.install(fixture, directory / "absent.tar.xz", cached=True))
             result = subprocess.run(command, cwd=project.root, env=project.env, capture_output=True,
                                     text=True, check=True, timeout=15)
