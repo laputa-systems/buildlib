@@ -37,6 +37,9 @@ def fixture(tmp_path, monkeypatch):
         directory.mkdir(parents=True)
         for program in spec.programs:
             path = directory / program
+            if name == "cpython":
+                path.symlink_to("python3.15")
+                path = path.with_name("python3.15")
             path.write_text("#!/bin/sh\nexit 0\n")
             path.chmod(0o755)
         dirs[name] = directory
@@ -89,6 +92,7 @@ def test_selection_and_retained_with_paired_kache(fixture):
     compare(lock, cache, dirs, receipt, search, ["cpython"])
     assert set(json.loads(receipt.read_text())["tools"]) == {"rg", "cpython", "kache"}
     assert json.loads(receipt.read_text())["tools"]["rg"]["programs"]["rg"] == str((dirs["rg"] / "rg").absolute())
+    assert json.loads(receipt.read_text())["tools"]["cpython"]["programs"]["python3"] == str((dirs["cpython"] / "python3").absolute())
 
 
 def test_first_executable_and_unchanged_failures(fixture):
@@ -96,10 +100,11 @@ def test_first_executable_and_unchanged_failures(fixture):
     receipt = Path("selected.json")
     shadow = Path("shadow")
     shadow.mkdir()
-    (shadow / "rg").write_text("decoy")
+    (shadow / "decoy").write_text("decoy")
+    (shadow / "rg").symlink_to("decoy")
     search = os.pathsep.join([str(shadow), str(dirs["rg"]), str(dirs["cpython"])])
     compare(lock, cache, dirs, receipt, search, ["rg"])
-    (shadow / "rg").chmod(0o755)
+    (shadow / "decoy").chmod(0o755)
     compare(lock, cache, dirs, receipt, search, ["cpython"], success=False)
     receipt.unlink()
     compare(lock, cache, dirs, receipt, search, ["rg"], success=False)

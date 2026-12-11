@@ -31,7 +31,10 @@ proc read_receipt(receipt: Path) -> Result[Map[SelectionRecord], Error] {
 }
 
 proc executable(location: Path) -> Bool {
-  (location.is_file() ?? false) and (fs.access(location, execute: true) ?? false)
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(stat) => stat.kind == "file" and (fs.access(location, execute: true) ?? false)
+    Err(_) => false
+  }
 }
 
 proc which(name: Str, search: Str) -> Result[Path?, Error] {
