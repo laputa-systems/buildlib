@@ -48,6 +48,11 @@ const CACHE_KEY_ONLY_TOOLS: Map[Spec] = {
   shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: [], flat_fallback: false),
 }
 
+## List the programs selected by an installed tool.
+export proc program_names(tool: Str) -> Result[List[Str], Error] {
+  Ok(TOOLS.get(tool)?.programs)
+}
+
 ## Resolve the native tool target.
 export proc native_target() -> Result[Str?, Error] {
   let host = system.uname()?
@@ -98,7 +103,10 @@ proc load(source: Path, for_cache_key = false) -> Result[Lock, Error] {
   let valid_version = if for_cache_key { rx"^[A-Za-z0-9][A-Za-z0-9._+-]*$" } else { rx"^[0-9][A-Za-z0-9._+-]*$" }
   for pair in lock.tools {
     let item = pair.value
-    let spec = if for_cache_key and pair.key in CACHE_KEY_ONLY_TOOLS {
+    if !for_cache_key and pair.key in CACHE_KEY_ONLY_TOOLS {
+      return Err(CacheError.Invalid(f"{pair.key}: native install and selection do not support this lock entry; use executor: python"))
+    }
+    let spec = if pair.key in CACHE_KEY_ONLY_TOOLS {
       CACHE_KEY_ONLY_TOOLS.get(pair.key)?
     } else {
       TOOLS.get(pair.key)?

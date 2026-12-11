@@ -10,6 +10,9 @@ inputs:
   cache-dir:
     description: Directory holding the content-addressed tool cache; empty selects $RUNNER_TEMP/laputa-tools
     default: ''
+  executor:
+    description: Tool installer and selection executor (python or xsh)
+    default: python
 outputs:
   cache-hit:
     description: Whether the tool cache was restored for exactly this lock
@@ -33,11 +36,12 @@ runs:
       id: key
       shell: bash
       env:
+        BUILDLIB_EXECUTOR: ${{ inputs.executor }}
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
         BUILDLIB_CACHE_DIR: ${{ inputs.cache-dir }}
       run: |
-        key="$("$GITHUB_ACTION_PATH/buildlib" tools cache-key --lock "$BUILDLIB_LOCK" $BUILDLIB_TOOLS)"
+        key="$("$GITHUB_ACTION_PATH/run" tools cache-key --lock "$BUILDLIB_LOCK" $BUILDLIB_TOOLS)"
         {
           echo "key=$key"
           echo "cache-dir=${BUILDLIB_CACHE_DIR:-$RUNNER_TEMP/laputa-tools}"
@@ -55,21 +59,23 @@ runs:
     - name: Install tools
       shell: bash
       env:
+        BUILDLIB_EXECUTOR: ${{ inputs.executor }}
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
         BUILDLIB_CACHE_DIR: ${{ steps.key.outputs.cache-dir }}
       run: |
         set -o pipefail
-        "$GITHUB_ACTION_PATH/buildlib" tools install $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" |
+        "$GITHUB_ACTION_PATH/run" tools install $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" |
           while IFS= read -r dir; do
             printf '%s\n' "$dir" >> "$GITHUB_PATH"
           done
     - name: Record the selected tools
       shell: bash
       env:
+        BUILDLIB_EXECUTOR: ${{ inputs.executor }}
         BUILDLIB_LOCK: ${{ inputs.lock }}
         BUILDLIB_TOOLS: ${{ inputs.tools }}
         BUILDLIB_CACHE_DIR: ${{ steps.key.outputs.cache-dir }}
         BUILDLIB_RECEIPT: ${{ steps.key.outputs.receipt }}
       run: |
-        "$GITHUB_ACTION_PATH/buildlib" tools receipt $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" --receipt "$BUILDLIB_RECEIPT"
+        "$GITHUB_ACTION_PATH/run" tools receipt $BUILDLIB_TOOLS --lock "$BUILDLIB_LOCK" --cache "$BUILDLIB_CACHE_DIR" --receipt "$BUILDLIB_RECEIPT"
