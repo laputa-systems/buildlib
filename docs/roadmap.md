@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Standalone XSH module archive (2026-12-11):** [the review branch](https://github.com/laputa-systems/buildlib/tree/feat/standalone-xsh-modules) at `9d6167a` stages an immutable-release candidate with `make stage-xsh-release`, without publishing. Two clean exports matched byte-for-byte. The 54,700-byte ZIP has SHA-256 `62666c4cbc2d8dad32c4571f2f03fa6e9d344a760de6d36e5699c56efe627151`; Linux Alpine x86-64 cold, corrupt, offline warm, and Python rollback controls passed through usr. Next: review the producer, use the accepted revision, verify an immutable owned release and its bytes before changing the usr lock, then qualify each required platform. The setup action's existing XSH opt-in is separate; no consumer default or public Python entry point has changed.
+
 **XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity, including
 rolling callback dispatch since the XSH-216 adoption. Performance: mixed,
 native macOS arm64 only. Migration: the X4 prerequisite is met. See the
