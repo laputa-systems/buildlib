@@ -746,6 +746,15 @@ as a development oracle or as an explicitly selected user tool does not
 violate that requirement. A Python-driven leaf comparison is an input to
 this cutover, not proof of it.
 
+The setup action's first buildlib call is `tools cache-key`. Its XSH
+implementation is available through `src/buildlib/xsh/install.xsh`. On Linux
+x86-64, usr's POSIX launcher fetched the pinned XSH `5cafd2c0b` and used
+Buildlib modules from the source checkout to compute the key for Stuff's
+`cpython git kache` selection. The cold and warm offline keys matched Python.
+The cache-key command validates the Python action's lock entries, including
+gh and shuck. The setup action still needs paired Kache installation and a
+selection receipt before it can switch executors.
+
 1. **Ship independently runnable XSH products.** Require an immutable XSH
    release at or beyond `cd30aa848` with the features the chosen closure uses.
    Verify macOS arm64 and static Linux musl binaries and their runtime floors
