@@ -1,9 +1,10 @@
-##! Install locked single-asset tool releases into buildlib's tool cache.
+##! Install locked tool releases into buildlib's tool cache.
 
 use tool_cache
 
 ## Write a validated release request's response body to `dest`, a new file, reading at most `size + 1` bytes.
 export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
+type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
 
 proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
   let candidate = if asset.bin == "" { payload } else { fp"{payload}/{asset.bin}" }
@@ -91,16 +92,70 @@ proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
   Ok()
 }
 
-## Return the valid-directory fast path or publish a verified installation; returns the program directory.
-export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
-  let asset = tool_cache.installation_asset(lock, tool, triple)?
+proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch: Fetch) -> Result[Path, Error] {
+  let source = fp"{staging}/{asset.name}"
+  fetch(asset.url, asset.size, source)?
+  let served = fs.stat(source)?
+  if served.kind != "file" or served.size != asset.size {
+    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {served.size} bytes, pinned {asset.size}"))
+  }
+  let digest = hash.sha256(source)?.hex()
+  if digest != asset.sha256 {
+    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served sha256 {digest}, pinned {asset.sha256}"))
+  }
+  let tree = fp"{staging}/{tool}"
+  tree.mkdir()?
+  if asset.name.ends_with(".tar.gz") {
+    archive.extract(source, tree, .Tar, compression: .Gzip, collision: .Replace, links: .Contained, special: .Refuse)?
+  } else {
+    archive.extract(source, tree, .Tar, compression: .Xz, collision: .Replace, links: .Contained, special: .Refuse)?
+  }
+  let separated = fs.tempdir_in(staging)?
+  defer {
+    separated.close()?
+  }
+  separate_hardlinks(tree, separated.host_path()?)?
+  let payload = payload_root(tree, tool, asset)?
+  let programs = program_dir(payload, asset)
+  if !published(programs) {
+    return Err(tool_cache.CacheError.Invalid(f"{tool}: archive has no {asset.bin} directory"))
+  }
+  publish_binaries(programs, tool, asset)?
+  contain_links(payload, payload, [], tool)?
+  Ok(payload)
+}
+
+proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
+  let primary = stage_asset(staging, plan.tool, plan.primary, fetch)?
+  guard let engine = plan.engine else { return Ok(primary) }
+  let engine_payload = stage_asset(staging, "kache-engine", engine, fetch)?
+  let pair = fp"{staging}/pair"
+  pair.mkdir()?
+  fp"{primary}/kache".rename(to: fp"{pair}/kache", overwrite: false)?
+  fp"{engine_payload}/kache-engine".rename(to: fp"{pair}/kache-engine", overwrite: false)?
+  for name in plan.primary.programs {
+    let executable = fp"{pair}/{name}"
+    let stat = fs.stat(executable, follow_symlinks: false)?
+    if stat.kind != "file" or !(fs.access(executable, execute: true) ?? false) {
+      return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: staged program {name} is not a regular executable"))
+    }
+  }
+  Ok(pair)
+}
+
+proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
+  let tool = plan.tool
+  let asset = plan.primary
   let parent = fp"{cache}/{tool}"
-  let final = fp"{parent}/{asset.sha256}"
+  let final = fp"{parent}/{plan.key}"
   if (final.is_symlink() ?? false) or (final.exists()? and !(final.is_dir() ?? false)) {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory"))
   }
   let damaged = final.is_dir() ?? false
   if damaged {
+    if plan.engine != null {
+      return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
+    }
     return Ok(program_dir(final, asset)) when program_dir(final, asset).is_dir() ?? false
   }
   parent.mkdir(parents: true)?
@@ -121,38 +176,13 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
       Err(failure) => { return Err(failure) when failure.errno != 2 }
     }
   }
-  let source = fp"{staging}/{asset.name}"
-  fetch(asset.url, asset.size, source)?
-  let served = fs.stat(source)?
-  if served.kind != "file" or served.size != asset.size {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {served.size} bytes, pinned {asset.size}"))
-  }
-  let digest = hash.sha256(source)?.hex()
-  if digest != asset.sha256 {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served sha256 {digest}, pinned {asset.sha256}"))
-  }
-  let tree = fp"{staging}/tree"
-  tree.mkdir()?
-  if asset.name.ends_with(".tar.gz") {
-    archive.extract(source, tree, .Tar, compression: .Gzip, collision: .Replace, links: .Contained, special: .Refuse)?
-  } else {
-    archive.extract(source, tree, .Tar, compression: .Xz, collision: .Replace, links: .Contained, special: .Refuse)?
-  }
-  let separated = fs.tempdir_in(staging)?
-  defer {
-    separated.close()?
-  }
-  separate_hardlinks(tree, separated.host_path()?)?
-  let payload = payload_root(tree, tool, asset)?
-  let programs = program_dir(payload, asset)
-  if !published(programs) {
-    return Err(tool_cache.CacheError.Invalid(f"{tool}: archive has no {asset.bin} directory"))
-  }
-  publish_binaries(programs, tool, asset)?
-  contain_links(payload, payload, [], tool)?
+  let payload = stage_install(staging, plan, fetch)?
   match fs.rename_noreplace(payload, final) {
     Ok(_) => Ok(program_dir(final, asset))
     Err(failure) => {
+      if plan.engine != null and published(final) {
+        return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
+      }
       return Ok(program_dir(final, asset)) when published(final) and (program_dir(final, asset).is_dir() ?? false)
       return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} appeared during install")) when (final.exists() ?? false) or (final.is_symlink() ?? false)
       Err(failure)
@@ -160,11 +190,32 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   }
 }
 
-## Parse the spike's explicit tool, lock, cache and target invocation.
-export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Path, Error] {
-  if arguments.len() != 9 or arguments[0] != "tools" or arguments[1] != "install" or
-     arguments[3] != "--lock" or arguments[5] != "--cache" or arguments[7] != "--target" {
-    return Err(tool_cache.CacheError.Invalid("usage: tools install TOOL --lock PATH --cache PATH --target TRIPLE"))
+## Install one locked tool and return its program directory.
+export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
+  let plans = tool_cache.installation_plans(lock, [tool], triple)?
+  install_one(lock, cache, plans[0]?, fetch)
+}
+
+## Install and report each tool in input order, stopping at the first failure.
+export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
+  if arguments.len() < 2 or arguments[0] != "tools" or arguments[1] != "install" {
+    return Err(tool_cache.CacheError.Invalid("usage: tools install TOOL... --lock PATH [--cache PATH] [--target TRIPLE]"))
   }
-  install(Path(arguments[4]), arguments[2], Path(arguments[6]), arguments[8], fetch)
+  let options: InstallOptions = cli.parse(arguments[2..], {
+    lock: {kind: "Path", required: true},
+    cache: {kind: "Path", required: false},
+    target: {kind: "Str", required: false},
+    tools: {kind: "Str", repeated: true, positional: true, required: true},
+  }, "buildlib tools install")?
+  let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
+  let target = if options.target != null { options.target } else { tool_cache.native_target()? }
+  guard let triple = target else {
+    return Err(tool_cache.CacheError.Invalid("no native tool target; pass --target TRIPLE"))
+  }
+  let plans = tool_cache.installation_plans(options.lock, options.tools, triple)?
+  for plan in plans {
+    let directory = install_one(options.lock, cache, plan?, fetch)?
+    print $directory
+  }
+  Ok()
 }

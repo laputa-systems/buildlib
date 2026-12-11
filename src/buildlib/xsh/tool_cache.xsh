@@ -13,6 +13,9 @@ export error CacheError = Invalid | Unavailable
 export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout: Str, prefix: Str, bin: Str,
                             flat_fallback: Bool, programs: List[Str]}
 
+## Validated assets and the key of the directory they publish together.
+export type InstallPlan = {tool: Str, key: Str, primary: InstallAsset, engine: InstallAsset?}
+
 const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const TOOLS: Map[Spec] = {
   gluon: Spec(repository: "laputa-systems/gluon", layout: "bare", prefix: "flat", bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
@@ -142,11 +145,16 @@ proc pin(item: Entry, triple: Str) -> Result[Pin, Error] {
   Ok(item.assets.get(triple)?)
 }
 
-proc engine_identity(lock: Lock, lock_path: Path, item: Entry, triple: Str) -> Result[Identity, Error] {
+proc paired_engine(lock: Lock, lock_path: Path, item: Entry) -> Result[Entry, Error] {
   let engine = entry(lock, lock_path, "kache-engine")?
   if item.tag != engine.tag {
     return Err(CacheError.Unavailable("kache and kache-engine must pin the same release tag"))
   }
+  Ok(engine)
+}
+
+proc engine_identity(lock: Lock, lock_path: Path, item: Entry, triple: Str) -> Result[Identity, Error] {
+  let engine = paired_engine(lock, lock_path, item)?
   let selected = pin(engine, triple)?
   Ok(Identity(tool: "kache-engine", ...selected))
 }
@@ -196,18 +204,43 @@ proc url_tag(tag: Str) -> Result[Str, Error] {
   Ok(quoted)
 }
 
-## Resolve the release asset for a supported bare tool from its lock.
-export proc installation_asset(lock_path: Path, tool: Str, triple: Str) -> Result[InstallAsset, Error] {
-  let lock = load(lock_path)?
-  let item = entry(lock, lock_path, tool)?
-  let spec = TOOLS.get(tool)?
-  if tool == "kache" {
-    return Err(CacheError.Invalid(f"{tool}: paired release assets are outside the XSH installation subset"))
-  }
+proc install_asset(item: Entry, triple: Str) -> Result[InstallAsset, Error] {
+  let spec = TOOLS.get(item.product)?
   let selected = pin(item, triple)?
   Ok(InstallAsset(url: f"https://github.com/{item.repository}/releases/download/{url_tag(item.tag)?}/{selected.name}",
                   layout: spec.layout, prefix: spec.prefix, bin: spec.bin, flat_fallback: spec.flat_fallback,
                   programs: spec.programs, ...selected))
+}
+
+## Resolve the release asset for a single-asset tool from its lock.
+export proc installation_asset(lock_path: Path, tool: Str, triple: Str) -> Result[InstallAsset, Error] {
+  let lock = load(lock_path)?
+  let item = entry(lock, lock_path, tool)?
+  if tool == "kache" {
+    return Err(CacheError.Invalid("kache: installation requires both release assets"))
+  }
+  install_asset(item, triple)
+}
+
+proc install_plan(lock: Lock, lock_path: Path, tool: Str, triple: Str) -> Result[InstallPlan, Error] {
+  let item = entry(lock, lock_path, tool)?
+  let primary = install_asset(item, triple)?
+  if tool != "kache" {
+    return Ok(InstallPlan(tool:, key: primary.sha256, primary:, engine: null))
+  }
+  let engine = install_asset(paired_engine(lock, lock_path, item)?, triple)?
+  let key = digest([Identity(tool:, name: primary.name, size: primary.size, sha256: primary.sha256),
+                    Identity(tool: "kache-engine", name: engine.name, size: engine.size, sha256: engine.sha256)])?
+  Ok(InstallPlan(tool:, key:, primary:, engine:))
+}
+
+## Resolve each requested tool against one lock snapshot in input order.
+export proc installation_plans(lock_path: Path, names: List[Str], triple: Str) -> Result[List[Result[InstallPlan, Error]], Error] {
+  let lock = load(lock_path)?
+  if triple not in TARGETS {
+    return Err(CacheError.Invalid(f"target not supported: {triple}"))
+  }
+  Ok([install_plan(lock, lock_path, name, triple) for name in names])
 }
 
 proc followed(location: Path, kind: Str) -> Bool {
@@ -220,12 +253,17 @@ proc followed(location: Path, kind: Str) -> Bool {
 proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {
   let item = entry(lock, lock_path, tool)?
   let selected = pin(item, triple)?
-  let spec = TOOLS.get(tool)?
   let key = if tool == "kache" {
     digest([Identity(tool:, ...selected), engine_identity(lock, lock_path, item, triple)?])?
   } else {
     selected.sha256
   }
+  cached_program_directory(lock_path, tool, cache, key)
+}
+
+## Check a published payload when the installation key is already known.
+export proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str) -> Result[Path, Error] {
+  let spec = TOOLS.get(tool)?
   let root = fp"{cache}/{tool}/{key}"
   let candidate = if spec.bin == "" { root } else { fp"{root}/{spec.bin}" }
   let directory = if spec.flat_fallback and !(candidate.is_dir() ?? false) { root } else { candidate }
@@ -251,16 +289,21 @@ export proc cached_directory(lock_path: Path, tool: Str, cache: Path, triple: St
   cached(load(lock_path)?, lock_path, tool, cache, triple)
 }
 
-## Resolve the ordered PATH prefix using the selected lock and cache roots.
-export proc search_path(names: List[Str], lock_path: Path, triple: Str) -> Result[Str, Error] {
-  let lock = load(lock_path)?
+## Locate the default tool cache for this environment.
+export proc default_cache_directory() -> Result[Path, Error] {
   let xdg = env.get_or("XDG_CACHE_HOME", "")?
   let home = env.get_or("HOME", "")?
   let cache_home = if xdg != "" { Path(xdg) } else {
     let home_dir = if home != "" { Path(home) } else { (user.current()?).home }
     fp"{home_dir}/.cache"
   }
-  let cache = fp"{cache_home}/laputa-tools"
+  Ok(fp"{cache_home}/laputa-tools")
+}
+
+## Resolve the ordered PATH prefix using the selected lock and cache roots.
+export proc search_path(names: List[Str], lock_path: Path, triple: Str) -> Result[Str, Error] {
+  let lock = load(lock_path)?
+  let cache = default_cache_directory()?
   var search = ""
   for name in names {
     search += cached(lock, lock_path, name, cache, triple)?.display() + ":"
