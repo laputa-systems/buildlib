@@ -17,3 +17,18 @@ If the python-build smoke test reports a relocation error on Linux, the script r
 The lock pins each Python archive and the buildlib wheel with SHA-256. The script verifies archive size and SHA-256 before extraction.
 
 To repin Python, choose a python-build release and update the `release` record and each target's HTTPS archive URL, byte size, and SHA-256 in `bootstrap/python.lock`. Verify the hashes against that release's `SHA256SUMS`. To repin buildlib, update the wheel HTTPS URL and SHA-256 from its published index. Test each supported target after repinning. The lock records use the `url`, `size`, `sha256`, and `target` fields from the source lock contract, in a shell-readable format.
+
+## Standalone XSH modules
+
+Buildlib can package its XSH modules independently of the Python wheel. Run the
+producer from the source revision you intend to ship and supply the immutable
+HTTPS URL when you need lock rows for a consumer.
+
+```sh
+python3 scripts/package_xsh.py buildlib-xsh.zip --url "$ASSET_URL" > xsh-library.lock
+```
+
+The ZIP contains the top-level production modules as regular files with fixed
+metadata and no compression. The lock pins the ZIP's byte count and SHA-256,
+plus each member's SHA-256. Consumers can use those rows after the exact archive
+is available at the supplied URL. Packaging does not publish the ZIP.

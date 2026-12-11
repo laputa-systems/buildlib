@@ -755,6 +755,11 @@ The setup action has an explicit `executor: xsh` opt-in for cache keys, ordered
 installs including paired Kache, and selection receipts. Python remains the
 default and can handle locks containing gh or shuck.
 
+Buildlib can also package a deterministic standalone XSH module ZIP and its
+consumer lock rows. An unpublished ZIP passed usr's cold `sync plan --json` and
+an offline repeat on Linux x86-64 with every plan field matching the Python
+oracle. The checked-in usr pin can move after an immutable ZIP is published.
+
 1. **Ship independently runnable XSH products.** Require an immutable XSH
    release at or beyond `cd30aa848` with the features the chosen closure uses.
    Verify macOS arm64 and static Linux musl binaries and their runtime floors
