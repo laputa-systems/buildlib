@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check test-xsh
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check test-xsh stage-xsh-release
 
 test:
 	uv run --locked pytest -q
@@ -29,6 +29,10 @@ mutants-diff:
 	uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"
 
 PYTHON ?= python3.15
+
+stage-xsh-release:
+	PYTHON="$(PYTHON)" sh scripts/stage_xsh_release.sh "$(REVISION)" "$(OUT)"
+
 XSH ?=
 XSHT ?=
 XSH_AREA ?= pilot

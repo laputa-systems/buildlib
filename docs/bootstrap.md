@@ -30,5 +30,35 @@ python3 scripts/package_xsh.py buildlib-xsh.zip --url "$ASSET_URL" > xsh-library
 
 The ZIP contains the top-level production modules as regular files with fixed
 metadata and no compression. The lock pins the ZIP's byte count and SHA-256,
-plus each member's SHA-256. Consumers can use those rows after the exact archive
-is available at the supplied URL. Packaging does not publish the ZIP.
+plus each member's SHA-256.
+
+### Stage a release locally
+
+Buildlib's Python package uses the Stuff PyPI release process. Buildlib has no
+GitHub Actions release workflow for the standalone ZIP. Stage the ZIP and a
+consumer lock from an exact Git commit, with a new absolute output directory.
+Use the approved Buildlib main commit as the revision when preparing to publish.
+
+```sh
+revision=$(git rev-parse --verify HEAD)
+mkdir -p .work
+make stage-xsh-release REVISION="$revision" OUT="$PWD/.work/xsh-release"
+(cd .work/xsh-release/assets && sha256sum -c SHA256SUMS)
+```
+
+The target exports the committed producer and module files with `git archive`.
+It writes the two attachments under `assets/`, plus `xsh-library.lock` and
+`promotion-receipt.txt` for the handoff. The receipt identifies the commit, tag,
+planned URL and archive and lock hashes. `staged-only` means the receipt is a
+local candidate. The target makes no network requests and creates no tag or
+release.
+
+For an authorized publication, use `release-<full Buildlib commit SHA>` on
+that commit and attach `buildlib-xsh.zip` and `SHA256SUMS` together. The consumer
+URL is `https://github.com/laputa-systems/buildlib/releases/download/release-<full Buildlib commit SHA>/buildlib-xsh.zip`.
+Use the approved immutable release configuration. After publication, verify the
+release's immutable flag and the tag's commit, then fetch both attachments and
+compare their bytes with the staged copies. Retain the verified release URL,
+tag, commit, size and digest in the promotion receipt before handing over the
+consumer lock. The Python package release and its consumers have a separate
+publication and upgrade process.
