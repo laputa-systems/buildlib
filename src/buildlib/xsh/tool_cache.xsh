@@ -39,6 +39,26 @@ const TOOLS: Map[Spec] = {
   mold: Spec(repository: "joshuarli/mold", layout: "mold", prefix: "top", bin: "bin", programs: ["mold"], flat_fallback: false),
 }
 
+# These lock entries contribute to keys even while installation is Python-only.
+const CACHE_KEY_ONLY_TOOLS: Map[Spec] = {
+  gh: Spec(repository: "joshuarli/gh", layout: "bare", prefix: "flat", bin: "", programs: [], flat_fallback: false),
+  shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: [], flat_fallback: false),
+}
+
+## Resolve the native tool target.
+export proc native_target() -> Result[Str?, Error] {
+  let host = system.uname()?
+  match host.sysname {
+    "Linux" => match host.machine {
+      "x86_64" | "amd64" => Ok("x86_64-unknown-linux-musl")
+      "aarch64" | "arm64" => Ok("aarch64-unknown-linux-musl")
+      else => Ok(null)
+    }
+    "Darwin" => if host.machine == "arm64" { Ok("aarch64-apple-darwin") } else { Ok(null) }
+    else => Ok(null)
+  }
+}
+
 proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   let suffix = if spec.layout == "bare-static" and triple.ends_with("-linux-musl") { "-static" } else { "" }
   let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
@@ -49,8 +69,22 @@ proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   }
 }
 
-proc load(source: Path) -> Result[Lock, Error] {
-  let value = json.read(source)?
+proc read_key_lock(source: Path) -> Result[Any, Error] {
+  let resolved = source.resolve()?
+  let parent = resolved.parent()
+  let root = fs.open_root(parent)?
+  defer { root.close()? }
+  let text = root.read_regular(resolved.strip_prefix(parent)?, max_bytes: 16777216)?.data.utf8()?
+  # XSH folds integral floats into Int. Schema and size require integer tokens.
+  let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
+  if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {
+    return Err(CacheError.Invalid("tool lock numbers must be JSON integers"))
+  }
+  json.decode(text)
+}
+
+proc load(source: Path, for_cache_key = false) -> Result[Lock, Error] {
+  let value = if for_cache_key { read_key_lock(source)? } else { json.read(source)? }
   let lock = value.require(Lock)?
   let fields = value.require(Map[Any])?
   if lock.schema != 1 or fields.keys() != ["schema", "tools"] {
@@ -58,10 +92,14 @@ proc load(source: Path) -> Result[Lock, Error] {
   }
   let entries = fields.get("tools")?.require(Map[Map[Any]])?
   let valid_digest = regex.compile("^[0-9a-f]{64}$")?
-  let valid_version = regex.compile("^[0-9][A-Za-z0-9._+-]*$")?
+  let valid_version = if for_cache_key { rx"^[A-Za-z0-9][A-Za-z0-9._+-]*$" } else { rx"^[0-9][A-Za-z0-9._+-]*$" }
   for pair in lock.tools {
     let item = pair.value
-    let spec = TOOLS.get(pair.key)?
+    let spec = if for_cache_key and pair.key in CACHE_KEY_ONLY_TOOLS {
+      CACHE_KEY_ONLY_TOOLS.get(pair.key)?
+    } else {
+      TOOLS.get(pair.key)?
+    }
     let entry = entries.get(pair.key)?
     let bare = spec.layout.starts_with("bare")
     if entry.keys() != ["assets", "product", "repository", "tag", "version"] or
@@ -73,7 +111,7 @@ proc load(source: Path) -> Result[Lock, Error] {
     for asset in item.assets {
       if asset.key not in TARGETS or assets.get(asset.key)?.keys() != ["name", "sha256", "size"] or
          (asset.value.name != asset_name(pair.key, spec, item.version, asset.key) and
-          (spec.layout != "mold" or
+          (for_cache_key or spec.layout != "mold" or
            asset.value.name != asset_name(pair.key, spec, item.version, asset.key).replace(".tar.xz", with: ".tar.gz"))) or
          asset.value.size < 0 or !valid_digest.matches(asset.value.sha256) {
         return Err(CacheError.Invalid("invalid asset pin"))
@@ -102,6 +140,42 @@ proc pin(item: Entry, triple: Str) -> Result[Pin, Error] {
     return Err(CacheError.Unavailable(f"{item.product} {item.tag}: no asset for target '{triple}'"))
   }
   Ok(item.assets.get(triple)?)
+}
+
+proc engine_identity(lock: Lock, lock_path: Path, item: Entry, triple: Str) -> Result[Identity, Error] {
+  let engine = entry(lock, lock_path, "kache-engine")?
+  if item.tag != engine.tag {
+    return Err(CacheError.Unavailable("kache and kache-engine must pin the same release tag"))
+  }
+  let selected = pin(engine, triple)?
+  Ok(Identity(tool: "kache-engine", ...selected))
+}
+
+proc digest(identities: List[Identity]) -> Result[Str, Error] {
+  Ok(hash.sha256(bytes.from_text(json.encode(identities)?)).hex())
+}
+
+## Compute the CI cache key for the selected target without opening the tool cache.
+export proc cache_key(lock_path: Path, names: List[Str], target: Str?) -> Result[Str, Error] {
+  let lock = load(lock_path, for_cache_key: true)?
+  let selected_target = if target != null { target } else { native_target()? }
+  guard let triple = selected_target else {
+    return Err(CacheError.Invalid("no native tool target; pass --target TRIPLE"))
+  }
+  if triple not in TARGETS {
+    return Err(CacheError.Invalid(f"target not supported: {triple}"))
+  }
+  let identities: List[Identity] = collect {
+    for name in names |> sort {
+      let item = entry(lock, lock_path, name)?
+      let selected = pin(item, triple)?
+      yield Identity(tool: name, ...selected)
+      if name == "kache" {
+        yield engine_identity(lock, lock_path, item, triple)?
+      }
+    }
+  }
+  digest(identities)
 }
 
 proc url_tag(tag: Str) -> Result[Str, Error] {
@@ -147,17 +221,12 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   let item = entry(lock, lock_path, tool)?
   let selected = pin(item, triple)?
   let spec = TOOLS.get(tool)?
-  var digest = selected.sha256
-  if tool == "kache" {
-    let engine = entry(lock, lock_path, "kache-engine")?
-    if item.tag != engine.tag {
-      return Err(CacheError.Unavailable("kache and kache-engine must pin the same release tag"))
-    }
-    let other = pin(engine, triple)?
-    let identities = [Identity(tool: tool, ...selected), Identity(tool: "kache-engine", ...other)]
-    digest = hash.sha256(bytes.from_text(json.encode(identities)?)).hex()
+  let key = if tool == "kache" {
+    digest([Identity(tool:, ...selected), engine_identity(lock, lock_path, item, triple)?])?
+  } else {
+    selected.sha256
   }
-  let root = fp"{cache}/{tool}/{digest}"
+  let root = fp"{cache}/{tool}/{key}"
   let candidate = if spec.bin == "" { root } else { fp"{root}/{spec.bin}" }
   let directory = if spec.flat_fallback and !(candidate.is_dir() ?? false) { root } else { candidate }
   if (root.is_symlink() ?? false) or !followed(root, "dir") or !followed(directory, "dir") {

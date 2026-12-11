@@ -19,17 +19,7 @@ proc observed_at() -> Result[Str, Error] {
 }
 
 proc target(cwd: Path) -> Result[Target, Error] {
-  let host = system.uname()?
-  let triple = match host.sysname {
-    "Linux" => match host.machine {
-      "x86_64" => "x86_64-unknown-linux-musl"
-      "aarch64" => "aarch64-unknown-linux-musl"
-      else => null
-    }
-    "Darwin" => if host.machine == "arm64" { "aarch64-apple-darwin" } else { null }
-    else => null
-  }
-  Ok(Target(cwd: cwd.display(), tool_target: triple))
+  Ok(Target(cwd: cwd.display(), tool_target: tool_cache.native_target()?))
 }
 
 ## Return the public error report for an invalid request.
