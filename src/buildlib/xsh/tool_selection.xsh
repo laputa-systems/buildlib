@@ -53,7 +53,7 @@ proc which(name: Str, search: Str) -> Result[Path?, Error] {
 # Python json.dumps defaults to ensure_ascii=True, including UTF-16 surrogate pairs.
 proc hex4(value: Int) -> Str {
   let digits = "0123456789abcdef".split("")
-  digits[(value / 4096) % 16] + digits[(value / 256) % 16] + digits[(value / 16) % 16] + digits[value % 16]
+  digits[value / 4096 % 16] + digits[value / 256 % 16] + digits[value / 16 % 16] + digits[value % 16]
 }
 proc ascii_json(text: Str) -> Result[Str, Error] {
   let data = bytes.from_text(text)
