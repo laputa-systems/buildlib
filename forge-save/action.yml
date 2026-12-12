@@ -1,0 +1,28 @@
+name: Save Forge store
+description: Verify and persist the Forge build store
+inputs:
+  key:
+    description: Key returned by forge-restore
+    required: true
+  cache-hit:
+    description: Exact cache hit output returned by forge-restore
+    default: 'false'
+  container:
+    description: A Linux container wrote the store as another user
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Verify the store has build output
+      id: store
+      shell: bash
+      env:
+        FORGE_CONTAINER: ${{ inputs.container }}
+      run: |
+        "$GITHUB_ACTION_PATH/verify"
+    - name: Save Forge store
+      if: inputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ inputs.key }}

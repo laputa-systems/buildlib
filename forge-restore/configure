@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Configure the Forge environment and cache keys for forge-restore/action.yml.
+# Inputs: FORGE_TARGET, FORGE_ENV_FILE (relative to GITHUB_WORKSPACE), FORGE_INPUT_HASH,
+# and the runner's GITHUB_JOB, RUNNER_OS, RUNNER_ARCH, GITHUB_SHA, RUNNER_TEMP,
+# GITHUB_WORKSPACE, GITHUB_ENV, and GITHUB_OUTPUT.
+set -euo pipefail
+
+fail() { printf '::error::%s\n' "$*"; exit 1; }
+
+[[ "$FORGE_TARGET" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "invalid forge target"
+
+# hashFiles reads only files inside the workspace, so a path outside it would leave the
+# settings out of the cache key.
+case "/$FORGE_ENV_FILE/" in
+  //*|*/../*) fail "env-file must be a relative path inside the workspace: $FORGE_ENV_FILE" ;;
+esac
+env_file="$GITHUB_WORKSPACE/$FORGE_ENV_FILE"
+[[ -f "$env_file" ]] || fail "env-file $FORGE_ENV_FILE does not exist; create it, even empty, so the cache key covers the Forge settings"
+[[ -n "$FORGE_INPUT_HASH" ]] || fail "hashFiles found none of the cache key inputs"
+
+settings=()
+lines=()
+number=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  number=$((number + 1))
+  [[ "$line" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+  [[ "$line" != *$'\r'* ]] || fail "$FORGE_ENV_FILE:$number: carriage return; save the file with LF line endings"
+  [[ "$line" =~ ^(FORGE_[A-Z0-9_]+)= ]] || fail "$FORGE_ENV_FILE:$number: expected FORGE_NAME=value"
+  name="${BASH_REMATCH[1]}"
+  case "$name" in
+    FORGE_STORE|FORGE_HOME|FORGE_BACKEND) fail "$FORGE_ENV_FILE:$number: forge-restore sets $name itself" ;;
+  esac
+  # Index loops keep empty arrays safe under set -u in the bash 3.2 that macOS ships.
+  for ((index = 0; index < ${#settings[@]}; index++)); do
+    [[ "${settings[index]%%=*}" != "$name" ]] || fail "$FORGE_ENV_FILE:$number: $name is already set on line ${lines[index]}"
+  done
+  settings+=("$line")
+  lines+=("$number")
+done < "$env_file"
+
+forge="$(command -v forge)" ||
+  fail "forge is not on PATH; install forge with laputa-systems/buildlib/setup first"
+forge="$(realpath "$forge")"
+case "$RUNNER_OS" in
+  macOS) backend_name=librustc_codegen_forge.dylib ;;
+  *) backend_name=librustc_codegen_forge.so ;;
+esac
+backend="$(dirname "$(dirname "$forge")")/lib/$backend_name"
+[[ -f "$backend" ]] ||
+  fail "$backend is missing beside $forge; install forge with laputa-systems/buildlib/setup first"
+
+prefix="forge-${GITHUB_JOB}-${RUNNER_OS}-${RUNNER_ARCH}-${FORGE_TARGET}-"
+scope="${prefix}${FORGE_INPUT_HASH}-"
+store="$RUNNER_TEMP/forge-store"
+home="$RUNNER_TEMP/forge-home"
+mkdir -p "$home"
+printf 'key=%s\nscope=%s\nprefix=%s\nstore=%s\n' "${scope}${GITHUB_SHA}" "$scope" "$prefix" "$store" >> "$GITHUB_OUTPUT"
+{
+  for ((index = 0; index < ${#settings[@]}; index++)); do printf '%s\n' "${settings[index]}"; done
+  printf 'FORGE_STORE=%s\nFORGE_HOME=%s\nFORGE_BACKEND=%s\n' "$store" "$home" "$backend"
+} >> "$GITHUB_ENV"

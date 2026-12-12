@@ -47,6 +47,8 @@ def cases(triple: str) -> tuple[Case, ...]:
     def program(name: str) -> Member:
         return Member(name, data=PROGRAM, mode=0o755)
 
+    backend = "dylib" if triple.endswith("-apple-darwin") else "so"
+
     return (
         Case("top-level bin", "bun", "1.2.3", (
             Member("bun-1.2.3", "dir", mode=0o755), Member("bun-1.2.3/bin", "dir", mode=0o755),
@@ -68,6 +70,14 @@ def cases(triple: str) -> tuple[Case, ...]:
         Case("top-level zig", "zig", "0.17.1", (
             Member("zig-0.17.1", "dir", mode=0o755), Member("zig-0.17.1/bin", "dir", mode=0o755),
             program("zig-0.17.1/bin/zig"), Member("zig-0.17.1/lib", "dir", mode=0o755),
+        )),
+        Case("top-level forge backend", "forge", "0.2.0.nightly20261109", (
+            Member(f"forge-0.2.0.nightly20261109-{triple}", "dir", mode=0o755),
+            Member(f"forge-0.2.0.nightly20261109-{triple}/bin", "dir", mode=0o755),
+            program(f"forge-0.2.0.nightly20261109-{triple}/bin/forge"),
+            Member(f"forge-0.2.0.nightly20261109-{triple}/lib", "dir", mode=0o755),
+            Member(f"forge-0.2.0.nightly20261109-{triple}/lib/librustc_codegen_forge.{backend}", data=b"backend\n"),
+            Member(f"forge-0.2.0.nightly20261109-{triple}/LICENSE-MIT", data=b"mit\n"),
         )),
         Case("symlinked program", "cpython", "3.15.1", (
             Member("cpython-3.15.1", "dir", mode=0o755), Member("cpython-3.15.1/bin", "dir", mode=0o755),

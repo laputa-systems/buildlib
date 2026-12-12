@@ -933,6 +933,53 @@ def test_install_zig_keeps_its_library_beside_the_executable(
     assert spec.match_asset(name, triple) == "0.17.1"
 
 
+def test_forge_locks_its_archives_and_installs_the_backend_beside_the_executable(
+    github: FakeGitHub, tmp_path: Path
+) -> None:
+    spec = tools.spec_for("forge")
+    version = "0.2.0.nightly20261109"
+    tag = "release-" + "f" * 40
+    archives: dict[str, bytes] = {}
+    backends: dict[str, str] = {}
+    release: dict[str, bytes] = {}
+    for triple in targets.TRIPLES:
+        name = spec.asset_name(version, triple)
+        assert name == f"forge-{version}-{triple}.tar.xz"
+        top = name.removesuffix(".tar.xz")
+        backend = "librustc_codegen_forge." + ("dylib" if triple.endswith("-apple-darwin") else "so")
+        archive = tar_bytes(
+            [
+                (f"{top}/", None),
+                (f"{top}/bin/", None),
+                (f"{top}/bin/forge", b"#!/bin/sh\necho forge\n"),
+                (f"{top}/lib/", None),
+                (f"{top}/lib/{backend}", f"backend {triple}\n".encode()),
+                (f"{top}/LICENSE-APACHE", b"apache\n"),
+                (f"{top}/LICENSE-MIT", b"mit\n"),
+                (f"{top}/README.md", b"forge\n"),
+            ]
+        )
+        archives[triple] = archive
+        backends[triple] = backend
+        release[name] = archive
+        release[f"{top}.manifest.json"] = b"{}\n"
+    github.add_release(spec.repository, tag, "SHA256SUMS", release)
+
+    entry = tools.lock_entry("forge", tag)
+    assert entry.version == version
+    assert set(entry.assets) == set(targets.TRIPLES)
+    path = write_lock(tmp_path, entry)
+    for triple in targets.TRIPLES:
+        pin = entry.asset_for(triple)
+        assert pin.name == spec.asset_name(version, triple)
+        assert pin.sha256 == hashlib.sha256(archives[triple]).hexdigest()
+        bindir = tools.install(path, "forge", tmp_path / "cache", target=triple)
+        assert (bindir / "forge").is_file()
+        assert (bindir.parent / "lib" / backends[triple]).read_bytes() == f"backend {triple}\n".encode()
+        assert (bindir.parent / "LICENSE-MIT").is_file()
+        assert tools.cached(tools.load_lock(path), "forge", tmp_path / "cache", target=triple) == bindir
+
+
 def test_install_bun_keeps_its_license_beside_the_executable(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     spec = tools.spec_for("bun")
@@ -1726,7 +1773,7 @@ def test_cli_reports_errors_on_stderr_exact(
     assert captured.err == (
         "buildlib: unknown tool 'bogus' (known: "
         "['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', "
-        "'ffmpeg-tools', 'gh', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
+        "'ffmpeg-tools', 'forge', 'gh', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', "
         "'oxish', 'rg', 'shuck', 'ssh', 'zig'])\n"
     )
 

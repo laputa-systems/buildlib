@@ -157,7 +157,7 @@ def test_unwritable_publication_leaves_existing_bytes(fixture):
 
 @pytest.mark.parametrize("name", [
     "gluon", "rg", "fd", "jaq", "ast-grep", "bun", "kache", "kache-engine", "git", "ssh", "oxish",
-    "cmake", "node", "cpython", "llvm", "llvm-dev", "zig", "ffmpeg-runtime", "ffmpeg-tools",
+    "cmake", "node", "cpython", "llvm", "llvm-dev", "zig", "forge", "ffmpeg-runtime", "ffmpeg-tools",
     "ffmpeg-play-sdk", "ffmpeg-fixtures", "mold",
 ])
 def test_program_table_matches_python(tmp_path, monkeypatch, name):

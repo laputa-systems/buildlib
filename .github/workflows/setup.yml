@@ -151,3 +151,58 @@ jobs:
         with:
           key: ${{ steps.warm.outputs.key }}
           cache-hit: ${{ steps.warm.outputs.cache-hit }}
+
+  forge:
+    name: forge store
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No Forge release exists yet, so a stand-in payload has the published layout.
+      - name: Put a stand-in Forge payload on PATH
+        run: |
+          payload="$RUNNER_TEMP/forge-payload"
+          mkdir -p "$payload/bin" "$payload/lib"
+          printf '#!/bin/sh\nexit 0\n' > "$payload/bin/forge"
+          chmod 755 "$payload/bin/forge"
+          printf 'backend\n' > "$payload/lib/librustc_codegen_forge.so"
+          echo "$payload/bin" >> "$GITHUB_PATH"
+      - id: cold
+        uses: ./forge-restore
+        with:
+          target: x86_64-unknown-linux-musl
+          env-file: tests/fixtures/forge.env
+      - name: Check the exported settings and write a unit
+        run: |
+          test "$FORGE_OPT_LEVEL" = 3
+          test "$FORGE_STORE" = "$RUNNER_TEMP/forge-store"
+          test "$FORGE_HOME" = "$RUNNER_TEMP/forge-home"
+          test "$FORGE_BACKEND" = "$RUNNER_TEMP/forge-payload/lib/librustc_codegen_forge.so"
+          mkdir -p "$FORGE_STORE/units"
+          printf '%s\n' "$GITHUB_SHA" > "$FORGE_STORE/units/probe"
+      - uses: ./forge-save
+        with:
+          key: ${{ steps.cold.outputs.key }}
+          cache-hit: ${{ steps.cold.outputs.cache-hit }}
+      - name: Remove the store
+        run: rm -rf "$FORGE_STORE"
+      - id: warm
+        uses: ./forge-restore
+        with:
+          target: x86_64-unknown-linux-musl
+          env-file: tests/fixtures/forge.env
+      - name: Verify the exact store came back
+        env:
+          CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
+          STORE: ${{ steps.warm.outputs.store }}
+        run: |
+          test "$CACHE_HIT" = true
+          test "$(cat "$STORE/units/probe")" = "$GITHUB_SHA"
+      - uses: ./forge-save
+        with:
+          key: ${{ steps.warm.outputs.key }}
+          cache-hit: ${{ steps.warm.outputs.cache-hit }}

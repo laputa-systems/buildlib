@@ -29,7 +29,8 @@ tag, a product, a version, and one asset per target triple:
 `version` is empty for unversioned products. Some producers
 ship several products per release; the tool name selects the product (for
 example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
-`ssh` versus `oxish`). mold is the odd layout — `checksums` instead of
+`ssh` versus `oxish`). `forge` from laputa-systems/forge installs the `forge` executable
+with its codegen backend in the payload's `lib/`, beside `bin/`. mold is the odd layout — `checksums` instead of
 `SHA256SUMS`, `<arch>-linux-musl` asset names, and `.tar.gz` on releases made before
 mold switched to `.tar.xz` — and the tool table absorbs that so consumers never
 see it. `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
@@ -131,8 +132,10 @@ bootstrap requirements above, and GNU `tar` for `actions/cache`; on Alpine,
 `apk add bash curl tar xz` before checkout. GitHub runs JavaScript actions in
 Alpine containers only on x64 runners. In a glibc container without the musl
 loader, the action runs `apt-get` directly when the job runs as root and
-through `sudo` otherwise. `kache-restore` and `kache-save` take the store
-path from `$RUNNER_TEMP` the same way.
+through `sudo` otherwise. `kache-restore`, `kache-save`, `forge-restore` and `forge-save`
+take the store path from `$RUNNER_TEMP` the same way. The README shows how to persist
+the [kache](../README.md#persist-kache-in-github-actions) and
+[Forge](../README.md#persist-the-forge-store-in-github-actions) stores.
 
 python-build's macOS cpython targets macOS 27 (`minos 27.0`), so run it on the
 fleet's `xcode-27` runners. `bootstrap/buildlib-run` refuses to run on older macOS
