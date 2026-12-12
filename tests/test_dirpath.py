@@ -1,3 +1,4 @@
+import errno
 import os
 import stat
 from collections.abc import Iterator
@@ -140,3 +141,156 @@ def test_open_creates_nonexecutable_file_and_unlink_reports_missing(directory: _
     path.unlink(missing_ok=True)
     with pytest.raises(FileNotFoundError):
         path.unlink()
+
+
+def test_intermediate_symlink_swap_cannot_redirect_operations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    outside = tmp_path / "outside"
+    (root / "mid" / "sub").mkdir(parents=True)
+    (outside / "sub").mkdir(parents=True)
+    outside_file = outside / "sub" / "victim"
+    outside_file.write_text("keep")
+    outside_file.chmod(0o755)
+    (outside / "sub" / "link").symlink_to("victim")
+
+    fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    try:
+        directory = _dirpath.DirectoryPath(fd, Path("."))
+
+        def reset_mid() -> None:
+            mid = root / "mid"
+            if mid.is_symlink():
+                mid.unlink()
+            (mid / "sub").mkdir(parents=True, exist_ok=True)
+
+        def swap_mid() -> None:
+            mid = root / "mid"
+            if not mid.is_symlink():
+                for child in (mid / "sub").iterdir():
+                    child.unlink()
+                (mid / "sub").rmdir()
+                mid.rmdir()
+                mid.symlink_to(outside, target_is_directory=True)
+
+        real_resolve = _dirpath.DirectoryPath.resolve
+        swap_on_resolve = False
+
+        def resolve_then_swap(self: _dirpath.DirectoryPath) -> Path:
+            result = real_resolve(self)
+            if swap_on_resolve:
+                swap_mid()
+            return result
+
+        monkeypatch.setattr(_dirpath.DirectoryPath, "resolve", resolve_then_swap)
+
+        def assert_blocked(action: object) -> None:
+            assert callable(action)
+            with pytest.raises(OSError, match="mid") as error:
+                action()
+            assert error.value.errno in {errno.ELOOP, errno.ENOTDIR}
+
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/victim").open("wb"))
+        assert outside_file.read_text() == "keep"
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/victim").stat())
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: list((directory / "mid/sub").iterdir()))
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/victim").unlink())
+        assert outside_file.exists()
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/created").mkdir())
+        assert not (outside / "sub" / "created").exists()
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/newlink").symlink_to("target"))
+        assert not (outside / "sub" / "newlink").is_symlink()
+
+        swap_on_resolve = False
+        reset_mid()
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/link").readlink())
+
+        swap_on_resolve = False
+        reset_mid()
+        (root / "mid/sub/src").write_text("src")
+        swap_on_resolve = True
+        assert_blocked(lambda: (directory / "mid/sub/src").rename(directory / "mid/sub/victim"))
+        assert outside_file.read_text() == "keep"
+
+        swap_on_resolve = False
+        reset_mid()
+        prog = root / "mid/sub/victim"
+        prog.write_text("prog")
+        prog.chmod(0o755)
+        real_open = os.open
+
+        def open_swap(file: Path | str, flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
+            if file in (Path("mid/sub"), "mid") and dir_fd == fd:
+                swap_mid()
+            return real_open(file, flags, mode, dir_fd=dir_fd)
+
+        monkeypatch.setattr(os, "open", open_swap)
+        assert not (directory / "mid/sub/victim").is_executable_within(directory / "mid/sub")
+    finally:
+        os.close(fd)
+
+
+def test_resolve_holds_intermediate_directory_against_swap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    outside = tmp_path / "outside"
+    (root / "mid" / "sub").mkdir(parents=True)
+    (outside / "sub").mkdir(parents=True)
+    (outside / "sub" / "leaf").symlink_to("/outside-target")
+
+    fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    try:
+        directory = _dirpath.DirectoryPath(fd, Path("."))
+        real_stat = os.stat
+        trigger = "mid"
+        swapped = False
+
+        def stat_and_swap(
+            path: Path | str, *, dir_fd: int | None = None, follow_symlinks: bool = True,
+        ) -> os.stat_result:
+            nonlocal swapped
+            result = real_stat(path, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+            if not swapped and Path(path).name == trigger:
+                (root / "mid").rename(tmp_path / f"moved-{trigger}")
+                (root / "mid").symlink_to(outside, target_is_directory=True)
+                swapped = True
+            return result
+
+        monkeypatch.setattr(os, "stat", stat_and_swap)
+        with pytest.raises(OSError, match="mid") as error:
+            (directory / "mid/sub/leaf").resolve()
+        assert error.value.errno in {errno.ELOOP, errno.ENOTDIR}
+        assert swapped
+
+        (root / "mid").unlink()
+        (root / "mid" / "sub").mkdir(parents=True)
+        trigger = "sub"
+        swapped = False
+        assert (directory / "mid/sub/leaf").resolve() == Path("mid/sub/leaf")
+        assert swapped
+    finally:
+        os.close(fd)
