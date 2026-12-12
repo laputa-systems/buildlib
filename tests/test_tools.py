@@ -1228,6 +1228,7 @@ def test_install_nested_and_out_of_order_members(github: FakeGitHub, tmp_path: P
     triple = "aarch64-apple-darwin"
     archive = tar_bytes(
         [
+            (f"rg-{triple}", b"#!/bin/sh\nexit 0\n"),
             ("deep/nested/dir/tool", b"data\n"),
             ("deep/nested/dir/tool2", b"more\n"),
             ("deep/nested/dir/", None),
@@ -1249,7 +1250,7 @@ def test_install_member_mode_defaults_and_preserves(github: FakeGitHub, tmp_path
     triple = "aarch64-apple-darwin"
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
-        for name, mode in (("plain", 0), ("exec", 0o755), ("odd", 0o640)):
+        for name, mode in ((f"rg-{triple}", 0o755), ("plain", 0), ("exec", 0o755), ("odd", 0o640)):
             data = b"x\n"
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -2444,14 +2445,27 @@ def test_install_cache_appears_invalid_during_install(
     assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
 
 
+def test_install_rejects_verified_archive_without_declared_program(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("NOTICE", b"license notice")])
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    with pytest.raises(tools.ToolError, match="rg: verified archive lacks a usable declared executable"):
+        tools.install(lock, "rg", cache, target=triple)
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert list((cache / "rg").iterdir()) == []
+
+
 def test_install_bare_symlink_payload_not_renamed(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
-    archive = tar_bytes([("rg-aarch64-apple-darwin", "link:payload")])
+    archive = tar_bytes([(f"rg-{triple}", "link:rg"), ("rg", b"#!/bin/sh\nexit 0\n")])
     serve(github, "rg", "t1", triple, archive)
     entry = lock_for("rg", "t1", triple, archive)
     path = write_lock(tmp_path, entry)
     bindir = tools.install(path, "rg", tmp_path / "cache", target=triple)
-    assert not (bindir / "rg").exists()
+    assert (bindir / "rg").is_file()
     assert not (bindir / "rg").is_symlink()
     assert (bindir / f"rg-{triple}").is_symlink()
 

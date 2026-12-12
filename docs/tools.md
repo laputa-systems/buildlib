@@ -91,7 +91,8 @@ outside the entry. Install repairs these entries by staging a replacement and
 rechecking the entry under the tool cache directory lock before publication.
 A miss downloads the pinned asset, verifies size and SHA-256 before extraction,
 extracts it with `buildlib.archive` (no absolute paths, `..`, escaping links, or
-device files), and publishes the staged directory under the same lock.
+device files), and verifies the declared executables before publishing the
+staged directory under the same lock.
 Install refuses a symlink or non-directory at the entry root. To run buildlib
 itself without an installed Python 3.15, vendor `bootstrap/` as described in
 [bootstrap.md](bootstrap.md); inside this repository `setup/buildlib` wraps

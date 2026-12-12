@@ -274,6 +274,13 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
     temporary.close()?
   }
   let payload = stage_install(staging, plan, fetch)?
+  match tool_cache.validate_program_directory(tool, payload) {
+    Ok(_) => {}
+    Err(tool_cache.CacheError.Unavailable) => {
+      return Err(tool_cache.CacheError.Invalid(f"{tool}: verified archive lacks a usable declared executable"))
+    }
+    Err(failure) => { return Err(failure) }
+  }
   let publication = fs.lock(parent)?
   defer fs.unlock(publication)
   if let installed = installed_directory(tool, final)? { return Ok(installed) }

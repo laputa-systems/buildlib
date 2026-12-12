@@ -173,11 +173,15 @@ def compare(xsh: Path, root: Path) -> str:
         if published_tree(cache) != expected_tree:
             raise ValueError("cold install published a different tree")
 
+    refusals = 0
+
     def check(argv: list[str], status: int, *, origin: str = origin, search: str = "") -> tuple[int, bytes, bytes]:
+        nonlocal refusals
         expected = python_cli(argv, origin, search)
         observed = xsh_cli(xsh, argv, origin, search)
         if expected[0] != status or observed != expected:
             raise ValueError(f"{argv[:3]} differs: Python {expected!r}, XSH {observed!r}")
+        refusals += status == 1
         return observed
 
     search = os.pathsep.join(line.decode() for line in python[1].splitlines())
@@ -248,8 +252,9 @@ def compare(xsh: Path, root: Path) -> str:
                     program.symlink_to(outside)
                 before = published_tree(cache)
                 seen.clear()
-                lookup = check(["tools", "cached", tool, *options], 1, origin=repair_origin)
-                if b"replace this entry with buildlib tools install" not in lookup[2] or seen or published_tree(cache) != before:
+                lookup = cli(["tools", "cached", tool, *options], repair_origin, "")
+                if (lookup[0] != 1 or b"replace this entry with buildlib tools install" not in lookup[2] or
+                        seen or published_tree(cache) != before):
                     raise ValueError(f"cached lookup changed or fetched the damaged entry: {damage}")
                 result = cli(args, repair_origin, "")
                 if (result[0] or seen != [target_path] or published_tree(cache) != expected_tree or
@@ -258,9 +263,10 @@ def compare(xsh: Path, root: Path) -> str:
                 inode = directory.stat().st_ino
                 if cli(args, repair_origin, "") != result or seen != [target_path] or directory.stat().st_ino != inode:
                     raise ValueError(f"warm install modified a repaired entry: {damage}")
-                repaired.append(result)
+                repaired.append((lookup, result))
             if repaired[0] != repaired[1]:
-                raise ValueError(f"repair output differs for {damage}: {repaired!r}")
+                raise ValueError(f"lookup or repair output differs for {damage}: {repaired!r}")
+            refusals += 1
 
     for winner in ("invalid", "valid"):
         results = []
@@ -314,6 +320,19 @@ def compare(xsh: Path, root: Path) -> str:
         if seen or (cache / "mold").exists():
             raise ValueError("invalid mold asset pin reached the installer")
 
+    notice = archive("NOTICE", packaged=False)
+    no_program = dict(entries["rg"], assets={
+        triple: {"name": tools.spec_for("rg").asset_name("", triple),
+                 "size": len(notice), "sha256": hashlib.sha256(notice).hexdigest()},
+    })
+    lock.write_text(json.dumps({"schema": 1, "tools": {"rg": no_program}}))
+    before = published_tree(cache)
+    with release_server({rg_path: notice}) as (notice_origin, seen):
+        rejected = check(["tools", "install", "rg", *options], 1, origin=notice_origin)
+        if (b"verified archive lacks a usable declared executable" not in rejected[2] or
+                seen != [rg_path, rg_path] or published_tree(cache) != before):
+            raise ValueError(f"an archive without its declared program was published: {rejected!r}")
+
     malformed_documents = (
         b"{", b'{\n  "schema":', '{\n  "é": 1 x}'.encode(), b'{"schema": 1,\n}', '{"bad": "\\é"}'.encode(),
         rb'{"k":"\u12\u01"}', b'{"k":1e-.}', rb'{"a":"abc\q',
@@ -335,4 +354,4 @@ def compare(xsh: Path, root: Path) -> str:
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
     return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 5 repairs, "
-            f"1 valid concurrent winner, {24 + 2 * len(malformed_documents)} refusals)")
+            f"1 valid concurrent winner, {refusals} refusals)")

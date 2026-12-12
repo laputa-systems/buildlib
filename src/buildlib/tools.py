@@ -749,6 +749,10 @@ def install(
                 _publish_binaries(asset_tree, asset_spec, pin)
                 (asset_tree / entry.tool).rename(tree / entry.tool)
         _contain_links(payload, tool)
+        try:
+            _program_directory(tool, payload)
+        except ToolError as error:
+            raise ToolError(f"{tool}: verified archive lacks a usable declared executable") from error
         directory = os.open(cache, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(directory, fcntl.LOCK_EX)
