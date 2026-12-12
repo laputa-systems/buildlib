@@ -517,7 +517,7 @@ def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Pa
     action = f"remove '{root}' and run" if state == "linked root" else "replace this entry with"
     assert str(raised.value) == (
         f"{name}: {problem}; {action} buildlib tools install {name} "
-        f"--lock {lock.path} --cache '{cache}'"
+        f"--lock {lock.path} --cache '{cache}' --target {triple}"
     )
 
 
@@ -635,7 +635,7 @@ def test_record_selection_requires_an_installed_tool(tmp_path: Path) -> None:
 
     assert str(raised.value) == (
         f"rg: locked tool is not installed at {tmp_path / 'cache' / 'rg' / lock.entry('rg').asset_for(triple).sha256}; "
-        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {tmp_path / 'cache'}"
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {tmp_path / 'cache'} --target {triple}"
     )
     assert not receipt.exists()
 
@@ -1699,7 +1699,7 @@ def test_cli_receipt_prints_and_records_the_selected_programs(
     default_cache = tmp_path / "laputa-tools"
     assert capsys.readouterr().err == (
         f"buildlib: rg: locked tool is not installed at {default_cache / 'rg' / rg.name}; "
-        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {default_cache}\n"
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {default_cache} --target {triple}\n"
     )
 
 
@@ -2320,6 +2320,27 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
     assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
     if damage == "escaping":
         assert outside.read_text() == "program"
+
+
+def test_cached_recovery_command_repairs_a_foreign_target(github: FakeGitHub, tmp_path: Path) -> None:
+    import shlex
+
+    triple = foreign_triple()
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache dir"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+
+    with pytest.raises(tools.ToolError) as refused:
+        tools.cached(lock, "rg", cache, target=triple)
+    command = shlex.split(str(refused.value).split("replace this entry with ", 1)[1])
+    assert command[-2:] == ["--target", triple]
+    assert cli.main(command[1:]) == 0
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
 def test_install_staging_uses_cache_dir(

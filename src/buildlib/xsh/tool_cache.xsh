@@ -470,10 +470,10 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   } else {
     selected.sha256
   }
-  cached_program_directory(lock_path, tool, cache, key)
+  cached_program_directory(lock_path, tool, cache, key, triple)
 }
 
-proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str) -> Result[Path, Error] {
+proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str, triple: Str) -> Result[Path, Error] {
   let root = fp"{cache}/{tool}/{key}"
   match validate_program_directory(tool, root) {
     Ok(directory) => Ok(directory)
@@ -481,7 +481,7 @@ proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str)
       let action = if (root.is_symlink() ?? false) or ((root.exists() ?? false) and !followed(root, "dir")) {
         f"remove {shell_quote(root.display())?} and run"
       } else { "replace this entry with" }
-      let command = f"buildlib tools install {shell_quote(tool)?} --lock {shell_quote(lock_path.display())?} --cache {shell_quote(cache.display())?}"
+      let command = f"buildlib tools install {shell_quote(tool)?} --lock {shell_quote(lock_path.display())?} --cache {shell_quote(cache.display())?} --target {triple}"
       Err(CacheError.Unavailable(f"{failure.message}; {action} {command}"))
     }
   }

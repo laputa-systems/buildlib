@@ -581,7 +581,7 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
             action = "replace this entry with"
         raise ToolError(
             f"{error}; {action} buildlib tools install {shlex.quote(tool)} "
-            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
+            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))} --target {triple}"
         ) from None
 
 

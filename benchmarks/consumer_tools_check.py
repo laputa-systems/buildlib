@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -289,6 +290,34 @@ def compare(xsh: Path, root: Path) -> str:
         if results[0] != results[1]:
             raise ValueError(f"install output differs for a {winner} concurrent winner: {results!r}")
 
+    foreign = next(item for item in targets.TARGETS if item != triple)
+    foreign_name = tools.spec_for("rg").asset_name("", foreign)
+    foreign_body = archive(foreign_name.removesuffix(".tar.xz"), packaged=False)
+    foreign_pin = {"name": foreign_name, "size": len(foreign_body), "sha256": hashlib.sha256(foreign_body).hexdigest()}
+    foreign_path = tools._release_url(tools.spec_for("rg").repository, RELEASE, foreign_name).removeprefix(GITHUB)
+    foreign_lock = root / "foreign.lock.json"
+    foreign_lock.write_text(json.dumps({"schema": 1, "tools": {"rg": dict(entries["rg"], assets={foreign: foreign_pin})}}))
+    foreign_root = cache / "rg" / str(foreign_pin["sha256"])
+    recovered = []
+    for cli in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
+        foreign_root.mkdir()
+        with release_server({foreign_path: foreign_body}) as (foreign_origin, seen):
+            refusal = cli(["tools", "cached", "rg", "--lock", str(foreign_lock), "--cache", str(cache),
+                           "--target", foreign], foreign_origin, "")
+            if refusal[0] != 1 or seen:
+                raise ValueError(f"cached lookup accepted an incomplete foreign entry: {refusal!r}")
+            recovered_command = shlex.split(refusal[2].decode().split("replace this entry with ", 1)[1])
+            if recovered_command[-2:] != ["--target", foreign]:
+                raise ValueError(f"recovery command omitted the target: {refusal!r}")
+            repair = cli(recovered_command[1:], foreign_origin, "")
+            if repair[0] or not (foreign_root / "rg").is_file() or seen != [foreign_path]:
+                raise ValueError(f"foreign-target repair failed: {repair!r}, {seen!r}")
+            recovered.append((refusal, repair, published_tree(foreign_root)))
+        shutil.rmtree(foreign_root)
+    if recovered[0] != recovered[1]:
+        raise ValueError(f"foreign-target recovery differs: {recovered!r}")
+    refusals += 1
+
     good = responses[rg_path]
     for label, body, code, reason in (
         ("hash", bytes([good[0] ^ 1]) + good[1:], 404, None),
@@ -353,5 +382,5 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 5 repairs, "
+    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 6 repairs, "
             f"1 valid concurrent winner, {refusals} refusals)")
