@@ -2418,6 +2418,54 @@ def test_install_rechecks_cached_executable_identity(
     assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
+def test_install_checks_execute_permission_on_the_opened_inode(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    inside = root / "real"
+    outside = tmp_path / "outside"
+    for executable in (inside, outside):
+        executable.write_text("program")
+        executable.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to("real")
+    original_fstat = os.fstat
+    original_samestat = os.path.samestat
+    identity = inside.stat()
+    switched = False
+
+    def revoke_execute(descriptor: int) -> os.stat_result:
+        opened = original_fstat(descriptor)
+        if original_samestat(identity, opened) and not switched:
+            inside.chmod(0o644)
+            return original_fstat(descriptor)
+        return opened
+
+    def switch_after_identity_check(expected: os.stat_result, opened: os.stat_result) -> bool:
+        nonlocal switched
+        matched = original_samestat(expected, opened)
+        if matched and original_samestat(identity, opened) and not switched:
+            program.unlink()
+            program.symlink_to(outside)
+            switched = True
+        return matched
+
+    monkeypatch.setattr(os, "fstat", revoke_execute)
+    monkeypatch.setattr(os.path, "samestat", switch_after_identity_check)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert switched
+    assert not program.is_symlink()
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert outside.read_text() == "program"
+
+
 def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
     github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:

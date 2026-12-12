@@ -15,6 +15,17 @@ _EXECUTABLE_FLAGS = getattr(os, "O_PATH", getattr(os, "O_EXEC", os.O_RDONLY | os
 _SEARCH_FLAGS = getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY)) | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
+def _can_execute(info: os.stat_result) -> bool:
+    uid = os.geteuid()
+    if uid == 0:
+        return bool(info.st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH))
+    if uid == info.st_uid:
+        return bool(info.st_mode & stat.S_IXUSR)
+    if info.st_gid == os.getegid() or info.st_gid in os.getgroups():
+        return bool(info.st_mode & stat.S_IXGRP)
+    return bool(info.st_mode & stat.S_IXOTH)
+
+
 def _stat_without_links(directory: int, path: Path) -> os.stat_result:
     parent = directory
     try:
@@ -102,7 +113,7 @@ class DirectoryPath:
                 try:
                     opened = os.fstat(descriptor)
                     return (stat.S_ISREG(opened.st_mode) and os.path.samestat(expected, opened)
-                            and os.access(program, os.X_OK, dir_fd=directory))
+                            and _can_execute(opened))
                 finally:
                     os.close(descriptor)
             finally:
