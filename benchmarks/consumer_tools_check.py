@@ -344,6 +344,19 @@ def compare(xsh: Path, root: Path) -> str:
         raise ValueError("offline operations changed the tool cache or fetched an asset")
 
     rg_cache = Path(python[1].splitlines()[0].decode())
+    bare_program = rg_cache / "rg"
+    real_program = rg_cache / "rg-real"
+    bare_program.rename(real_program)
+    bare_program.symlink_to(real_program)
+    linked_tree = published_tree(cache)
+    linked_inode = bare_program.lstat().st_ino
+    check(["tools", "cached", "rg", *options], 0)
+    check(["tools", "install", "rg", *options], 0)
+    if published_tree(cache) != linked_tree or bare_program.lstat().st_ino != linked_inode:
+        raise ValueError("offline install replaced a contained absolute executable link")
+    bare_program.unlink()
+    real_program.rename(bare_program)
+
     check_interrupted_repairs(
         xsh, root, lock, rg_cache.name, expected_requests[0], responses[expected_requests[0]], published_tree(rg_cache),
     )
@@ -539,7 +552,7 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 7 repairs, "
+    return ("XSH consumer CLI matched Python (1 cold install, 11 offline successes, 7 repairs, "
             f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
 
 

@@ -17,13 +17,14 @@ DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 class DirectoryPath:
     fd: int
     path: Path
+    absolute_root: Path | None = None
 
     def __post_init__(self) -> None:
         if self.path.is_absolute() or ".." in self.path.parts:
             raise ValueError("expected a path beneath the opened directory")
 
     def __truediv__(self, name: Path | str) -> DirectoryPath:
-        return DirectoryPath(self.fd, self.path / name)
+        return DirectoryPath(self.fd, self.path / name, self.absolute_root)
 
     def __str__(self) -> str:
         return str(self.path)
@@ -34,7 +35,7 @@ class DirectoryPath:
 
     @property
     def parent(self) -> DirectoryPath:
-        return DirectoryPath(self.fd, self.path.parent)
+        return DirectoryPath(self.fd, self.path.parent, self.absolute_root)
 
     def resolve(self) -> Path:
         parts: list[str] = []
@@ -58,8 +59,16 @@ class DirectoryPath:
                 continue
             target = Path(os.readlink(candidate, dir_fd=self.fd))
             links += 1
-            if target.is_absolute() or links > 40:
-                raise ValueError("path leaves the opened directory or has cyclic links")
+            if links > 40:
+                raise ValueError("path has cyclic links")
+            if target.is_absolute():
+                if self.absolute_root is None:
+                    raise ValueError("absolute link beneath a private staging directory")
+                try:
+                    target = target.relative_to(self.absolute_root)
+                except ValueError:
+                    target = target.resolve().relative_to(self.absolute_root)
+                parts.clear()
             rest.extendleft(reversed(target.parts))
         return Path(*parts)
 

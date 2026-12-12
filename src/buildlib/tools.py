@@ -730,11 +730,11 @@ def install(
     cache.mkdir(parents=True, exist_ok=True)
     directory = os.open(cache, DIRECTORY_FLAGS)
     root = DirectoryPath(directory, Path("."))
-    destination = root / digest
     staging = root / f".buildlib-stage-{secrets.token_hex(16)}"
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
         _check_cache_directory(cache, directory)
+        destination = DirectoryPath(directory, Path(digest), cache.resolve())
         _reap_stages(cache, directory)
         installed = _installed_directory(tool, destination, cache)
         if installed is not None:

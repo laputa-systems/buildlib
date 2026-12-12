@@ -2328,6 +2328,32 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
         assert outside.read_text() == "program"
 
 
+@pytest.mark.parametrize("alias", [False, True])
+def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias: bool) -> None:
+    triple = "aarch64-apple-darwin"
+    entry = lock_for("rg", "t1", triple, flat_archive("rg", triple))
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    executable = root / "real-rg"
+    executable.write_text("program")
+    executable.chmod(0o755)
+    target = executable
+    if alias:
+        named_alias = tmp_path / "alias"
+        named_alias.symlink_to(cache, target_is_directory=True)
+        target = named_alias / executable.relative_to(cache)
+    program = root / "rg"
+    program.symlink_to(target)
+    inode = program.lstat().st_ino
+
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert program.readlink() == target
+    assert program.lstat().st_ino == inode
+
+
 def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
     github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
