@@ -388,10 +388,10 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
         installs = [pool.submit(run, cache, ["kache"], fixtures, gate=gate) for _ in range(2)]
         try:
             deadline = time.monotonic() + 5
-            while len(list(gate.iterdir())) < 2 and time.monotonic() < deadline:
+            while not list(gate.iterdir()) and time.monotonic() < deadline:
                 time.sleep(0.01)
-            if len(list(gate.iterdir())) != 2 or pair.exists():
-                raise ValueError("concurrent Kache writers did not both stage the first asset before publication")
+            if len(list(gate.iterdir())) != 1 or pair.exists():
+                raise ValueError("Kache installation was published before the fetch gate opened")
         finally:
             (gate / "release").touch()
         for install in installs:
@@ -400,4 +400,6 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
                 raise ValueError(f"concurrent Kache writer failed: {result!r}")
     if list((cache / "kache").iterdir()) != [pair] or snapshot(pair) != snapshot(python_cache / "kache" / key):
         raise ValueError("concurrent Kache publication left unexpected entries")
+    if len(list(gate.iterdir())) != 2:
+        raise ValueError("concurrent Kache installation fetched the engine twice")
     return 11

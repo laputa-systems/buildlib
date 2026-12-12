@@ -244,7 +244,7 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   for name in plan.primary.programs {
     let executable = fp"{pair}/{name}"
     let stat = fs.stat(executable, follow_symlinks: false)?
-    if stat.kind != "file" or !(fs.access(executable, execute: true) ?? false) {
+    if stat.kind != "file" or stat.mode.bit_and(0o111) == 0 {
       return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: staged program {name} is not a regular executable"))
     }
   }
@@ -292,42 +292,88 @@ proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, to: RelPath) -> 
   Ok()
 }
 
+proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
+  let children = root.children(directory)?
+  if !children.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid(f"could not enumerate cache stage {directory}"))
+  }
+  for child in children.children {
+    if (root.stat(child, follow_symlinks: false)?).kind == "dir" {
+      remove_tree(root, child)?
+    } else {
+      root.remove(child)?
+    }
+  }
+  root.remove(directory, dir: true)
+}
+
+proc reap_stages(root: FsRoot) -> Result[Unit, Error] {
+  let names = root.children(p".")?
+  if !names.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid("could not enumerate cache stages"))
+  }
+  let owner = (unix.id()?).euid
+  for name in names.children {
+    if !rx"^\.buildlib-stage-[0-9a-f]{32}$".matches(name.name()) { continue }
+    let info = root.stat(name, follow_symlinks: false)?
+    if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner {
+      remove_tree(root, name)?
+    }
+  }
+  Ok()
+}
+
+proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Unit, Error] {
+  # net.download only takes ambient paths. Keep its scratch outside the cache until xsh#142.
+  let temporary = fs.tempdir()?
+  defer { temporary.close()? }
+  let payload = stage_install(temporary.host_path()?, plan, fetch)?
+  let source = fs.open_root(payload)?
+  defer { source.close()? }
+  stage.mkdir(p"payload")?
+  copy_payload(source, stage, p".", p"payload")?
+  stage.chmod(p"payload", (source.stat(p".")?).mode.bit_and(0o7777))
+}
+
 proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let tool = plan.tool
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
-  if let installed = installed_directory(tool, final)? { return Ok(installed) }
   parent.mkdir(parents: true)?
   let owned = fs.open_root(parent)?
   defer { owned.close()? }
   require_cache_directory(parent, owned)?
-  let temporary = fs.tempdir()?
-  let scratch = temporary.host_path()?
-  defer { temporary.close()? }
-  let payload = stage_install(scratch, plan, fetch)?
-  match tool_cache.validate_program_directory(tool, payload) {
+  # fs.lock only takes an ambient path. Verify the named directory before and after until xsh#143.
+  let publication = fs.lock(parent)?
+  defer fs.unlock(publication)
+  require_cache_directory(parent, owned)?
+  reap_stages(owned)?
+  if let installed = installed_directory(tool, final)? {
+    require_cache_directory(parent, owned)?
+    return Ok(installed)
+  }
+  let nonce = hash.sha256(random.bytes(32)?).hex()[0..32]
+  let name = fp".buildlib-stage-{nonce}".require(RelPath)?
+  owned.mkdir(name, mode: 0o700)?
+  defer { remove_tree(owned, name)? }
+  let stage = owned.open_root(name)?
+  defer { stage.close()? }
+  prepare_cache_stage(stage, plan, fetch)?
+  require_cache_directory(parent, owned)?
+  if let installed = installed_directory(tool, final)? { return Ok(installed) }
+  match tool_cache.validate_program_directory(tool, fp"{parent}/{name}/payload") {
     Ok(_) => {}
     Err(tool_cache.CacheError.Unavailable) => {
       return Err(tool_cache.CacheError.Invalid(f"{tool}: verified archive lacks a usable declared executable"))
     }
     Err(failure) => { return Err(failure) }
   }
-  let source = fs.open_root(payload)?
-  defer { source.close()? }
   require_cache_directory(parent, owned)?
-  let publication = fs.lock(parent)?
-  defer fs.unlock(publication)
-  require_cache_directory(parent, owned)?
-  if let installed = installed_directory(tool, final)? { return Ok(installed) }
-  let stage = owned.tempdir(prefix: ".buildlib-stage-")?
-  defer { stage.close()? }
-  let name = Path(stage.host_path()?.name()).require(RelPath)?
-  stage.mkdir(p"payload")?
-  copy_payload(source, stage, p".", p"payload")?
-  stage.chmod(p"payload", (source.stat(p".")?).mode.bit_and(0o7777))?
   let key = Path(plan.key).require(RelPath)?
   match owned.stat(key, follow_symlinks: false) {
-    Ok(info) if info.kind == "dir" => { owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)? }
+    Ok(info) if info.kind == "dir" => {
+      owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)?
+    }
     Ok(_) => { return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory")) }
     Err(failure) if failure.errno != 2 => { return Err(failure) }
     else => {}

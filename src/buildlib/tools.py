@@ -28,6 +28,7 @@ LOCK_SCHEMA = 1
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
+_STAGING_NAME = re.compile(r"\.buildlib-stage-[0-9a-f]{32}")
 _VERSION = r"[0-9][A-Za-z0-9._+-]*"
 _LOCK_KEYS = frozenset({"repository", "tag", "product", "version", "assets"})
 _ASSET_KEYS = frozenset({"name", "size", "sha256"})
@@ -615,9 +616,9 @@ def _program_directory[Entry: (Path, DirectoryPath)](tool: str, root: Entry) -> 
     return program_dir
 
 
-def _installed_directory[Entry: (Path, DirectoryPath)](tool: str, root: Entry) -> Entry | None:
+def _installed_directory(tool: str, root: DirectoryPath, cache: Path) -> DirectoryPath | None:
     if root.is_symlink() or (root.exists() and not root.is_dir()):
-        raise ToolError(f"{tool}: cache path {root} is not a directory")
+        raise ToolError(f"{tool}: cache path {cache / root.path} is not a directory")
     try:
         return _program_directory(tool, root)
     except ToolError:
@@ -723,11 +724,6 @@ def install(
     if len(entries) > 1:
         digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
-    final = cache / digest
-    installed = _installed_directory(tool, final)
-    if installed is not None:
-        return installed
-
     import fcntl
     import secrets
     import shutil
@@ -738,12 +734,19 @@ def install(
     destination = root / digest
     staging = root / f".buildlib-stage-{secrets.token_hex(16)}"
     try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        _check_cache_directory(cache, directory)
+        _reap_stages(directory)
+        installed = _installed_directory(tool, destination, cache)
+        if installed is not None:
+            _check_cache_directory(cache, directory)
+            return cache / installed.path
+
         staging.mkdir(0o700)
         try:
             payload = _stage_install(staging, tool, digest, entries)
-            fcntl.flock(directory, fcntl.LOCK_EX)
             _check_cache_directory(cache, directory)
-            installed = _installed_directory(tool, destination)
+            installed = _installed_directory(tool, destination, cache)
             if installed is None:
                 if destination.is_dir():
                     destination.rename(staging / "invalid")
@@ -755,6 +758,19 @@ def install(
             shutil.rmtree(staging.name, dir_fd=directory)
     finally:
         os.close(directory)
+
+
+def _reap_stages(directory: int) -> None:
+    import shutil
+    import stat
+
+    owner = os.geteuid()
+    for name in os.listdir(directory):
+        if _STAGING_NAME.fullmatch(name) is None:
+            continue
+        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) & 0o777 == 0o700 and info.st_uid == owner:
+            shutil.rmtree(name, dir_fd=directory)
 
 
 def _check_cache_directory(cache: Path, directory: int) -> None:

@@ -7,8 +7,10 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
+import sys
 import tarfile
 import threading
 import urllib.request
@@ -125,15 +127,116 @@ def python_cli(argv: list[str], origin: str, search: str) -> tuple[int, bytes, b
     return status, output.getvalue().encode(), errors.getvalue().encode()
 
 
-def xsh_cli(xsh: Path, argv: list[str], origin: str | None, search: str) -> tuple[int, bytes, bytes]:
+def xsh_cli(
+    xsh: Path, argv: list[str], origin: str | None, search: str, *, modules: Path = MODULES,
+) -> tuple[int, bytes, bytes]:
     if argv[1] == "install" and origin is not None:
         script = ROOT / "benchmarks/xsh/http_install.xsh"
         command = [xsh, script, "--", origin, *argv]
     else:
-        command = [xsh, MODULES / "install.xsh", "--", *argv]
-    env = {**os.environ, "PATH": search, "XSH_MODULE_PATH": str(MODULES)}
+        command = [xsh, modules / "install.xsh", "--", *argv]
+    env = {**os.environ, "PATH": search, "XSH_MODULE_PATH": str(modules)}
     result = subprocess.run(command, env=env, capture_output=True, timeout=20, check=False)
     return result.returncode, result.stdout, result.stderr
+
+
+def run_interrupted_python(boundary: str, key: str, origin: str, argv: list[str]) -> None:
+    original = os.rename
+    when, step = boundary.split("-")
+    expected_destination = "invalid" if step == "quarantine" else key
+
+    def interrupted(source: Path, destination: Path, *, src_dir_fd: int, dst_dir_fd: int) -> None:
+        stop = destination.name == expected_destination
+        if stop and when == "before":
+            os.kill(os.getpid(), signal.SIGKILL)
+        original(source, destination, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+        if stop and when == "after":
+            os.kill(os.getpid(), signal.SIGKILL)
+
+    with patch("os.rename", interrupted):
+        status, output, errors = python_cli(argv, origin, "")
+    sys.stdout.buffer.write(output)
+    sys.stderr.buffer.write(errors)
+    raise SystemExit(status)
+
+
+def check_interrupted_repairs(
+    xsh: Path, root: Path, lock: Path, key: str, route: str, data: bytes, tree: dict[str, tuple[str, int, bytes | str, int]],
+) -> None:
+    work = root / "interrupted"
+    modules = work / "modules"
+    shutil.copytree(MODULES, modules)
+    module = modules / "tool_install.xsh"
+    source = module.read_text()
+    rename = {
+        "quarantine": '      owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)?',
+        "publish": '  owned.rename(from: fp"{name}/payload".require(RelPath)?, to: key)?',
+    }
+    outside = work / "outside"
+    outside.mkdir()
+    marker = outside / "sentinel"
+    marker.write_text("retain")
+    for boundary in ("before-quarantine", "after-quarantine", "before-publish", "after-publish"):
+        when, step = boundary.split("-")
+        selected = rename[step]
+        if source.count(selected) != 1:
+            raise ValueError(f"cannot inject an interruption at {boundary}")
+        kill = f'{selected[:len(selected) - len(selected.lstrip())]}process.kill(process.current_pid()?, signal: "KILL")?'
+        module.write_text(source.replace(selected, f"{kill}\n{selected}" if when == "before" else f"{selected}\n{kill}"))
+        for lane in ("python", "xsh"):
+            cache = work / boundary / lane
+            parent = cache / "rg"
+            entry = parent / key
+            entry.mkdir(parents=True)
+            (entry / "old").write_text("invalid")
+            (entry / "old-link").symlink_to(outside, target_is_directory=True)
+            original = published_tree(entry)
+            unowned = parent / ".buildlib-stage-unrelated"
+            unowned.mkdir()
+            matching_link = parent / (".buildlib-stage-" + "0" * 32)
+            matching_link.symlink_to(outside, target_is_directory=True)
+            public = parent / (".buildlib-stage-" + "1" * 32)
+            public.mkdir(mode=0o755)
+            public.chmod(0o755)
+            retained = {entry, unowned, matching_link, public}
+            options = ["--lock", str(lock), "--cache", str(cache)]
+            args = ["tools", "install", "rg", *options]
+            with release_server({route: data}) as (origin, seen):
+                if lane == "python":
+                    result = subprocess.run(
+                        [sys.executable, __file__, boundary, key, origin, *args],
+                        capture_output=True, timeout=20, check=False,
+                    )
+                    status, errors = result.returncode, result.stderr
+                else:
+                    status, _, errors = xsh_cli(xsh, args, origin, "", modules=modules)
+                if status != -signal.SIGKILL or seen != [route]:
+                    raise ValueError(f"{lane} {boundary} did not reach its interruption: {status}, {errors!r}, {seen!r}")
+                stale = set(parent.iterdir()) - retained
+                if len(stale) != 1 or not next(iter(stale)).name.startswith(".buildlib-stage-"):
+                    raise ValueError(f"{lane} {boundary} left an unexpected staging set: {stale!r}")
+                if boundary == "before-quarantine":
+                    if published_tree(entry) != original:
+                        raise ValueError(f"{lane} {boundary} changed the old entry")
+                elif boundary == "after-publish":
+                    if published_tree(entry) != tree:
+                        raise ValueError(f"{lane} {boundary} left a partial publication")
+                elif entry.exists():
+                    raise ValueError(f"{lane} {boundary} left an unexpected canonical entry")
+                lookup = ["tools", "cached", "rg", *options]
+                python = python_cli(lookup, origin, "")
+                native = xsh_cli(xsh, lookup, origin, "")
+                if native != python or python[0] != (0 if boundary == "after-publish" else 1):
+                    raise ValueError(f"{lane} {boundary} lookup differs: {python!r}, {native!r}")
+                if lane == "python":
+                    repaired = xsh_cli(xsh, args, origin, "")
+                else:
+                    repaired = python_cli(args, origin, "")
+                expected_requests = [route] if boundary == "after-publish" else [route, route]
+                if repaired != (0, f"{entry}\n".encode(), b"") or seen != expected_requests or published_tree(entry) != tree:
+                    raise ValueError(f"{lane} {boundary} was not recovered: {repaired!r}, {seen!r}")
+                if set(parent.iterdir()) != retained or marker.read_text() != "retain":
+                    raise ValueError(f"{lane} {boundary} cleanup removed unrelated files or left staging")
 
 
 def compare(xsh: Path, root: Path) -> str:
@@ -219,6 +322,9 @@ def compare(xsh: Path, root: Path) -> str:
         raise ValueError("offline operations changed the tool cache or fetched an asset")
 
     rg_cache = Path(python[1].splitlines()[0].decode())
+    check_interrupted_repairs(
+        xsh, root, lock, rg_cache.name, expected_requests[0], responses[expected_requests[0]], published_tree(rg_cache),
+    )
     renamed = rg_cache.with_name("retained")
     rg_cache.rename(renamed)
     rg_cache.symlink_to(renamed)
@@ -341,8 +447,8 @@ def compare(xsh: Path, root: Path) -> str:
         if any(path.read_text() != ("outside" if path.parent == outside_cache else "untouched")
                for path in outside_cache.rglob("sentinel")) or not (outside_cache / "sentinel").is_file():
             raise ValueError(f"parent swap changed outside files in {lane}")
-        if lane == "python" and len(tuple(outside_cache.rglob("sentinel"))) != 2:
-            raise ValueError("parent swap removed Python's same-name outside directory")
+        if len(tuple(outside_cache.rglob("sentinel"))) != 2:
+            raise ValueError(f"parent swap removed the same-name outside directory in {lane}")
     refusals += 1
 
     good = responses[rg_path]
@@ -410,4 +516,8 @@ def compare(xsh: Path, root: Path) -> str:
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
     return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 6 repairs, "
-            f"1 valid concurrent winner, {refusals} refusals)")
+            f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
+
+
+if __name__ == "__main__":
+    run_interrupted_python(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])
