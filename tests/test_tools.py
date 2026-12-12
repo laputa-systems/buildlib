@@ -635,6 +635,25 @@ def test_record_selection_requires_an_installed_tool(tmp_path: Path) -> None:
     assert not receipt.exists()
 
 
+def test_record_selection_reports_first_failure_by_tool_and_program_name(tmp_path: Path) -> None:
+    lock = selection_lock(tmp_path, foreign_triple())
+    receipt = tmp_path / "selected.json"
+    document = {"schema": 1, "tools": {
+        "rg": {"tag": "t", "version": "", "programs": {"rg": "/locked/rg"}},
+        "cpython": {"tag": "t", "version": "3.15", "programs": {
+            "python3.15": "/locked/python3.15", "python3": "/locked/python3",
+        }},
+    }}
+    original = json.dumps(document)
+    receipt.write_text(original)
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.record_selection(lock, [], tmp_path / "cache", receipt, search_path="")
+
+    assert str(raised.value) == "cpython: python3 is not on PATH; the locked program is /locked/python3"
+    assert receipt.read_text() == original
+
+
 @pytest.mark.parametrize(
     "document",
     [
@@ -1954,6 +1973,23 @@ def test_load_lock_exact_top_level_errors(tmp_path: Path) -> None:
     with pytest.raises(locks.LockError) as raised:
         tools.load_lock(missing)
     assert str(raised.value).startswith(f"{missing}: cannot read:")
+
+
+def test_load_lock_reports_first_failure_by_tool_and_target_name(tmp_path: Path) -> None:
+    document = rg_document()
+    document["tools"]["rg"] = None
+    document["tools"]["cpython"] = {
+        "repository": tools.spec_for("cpython").repository,
+        "tag": "release", "product": "cpython", "version": "3.15",
+        "assets": {"x86_64-unknown-linux-musl": None, "aarch64-apple-darwin": None},
+    }
+    path = tmp_path / "tools.lock.json"
+    path.write_text(json.dumps(document))
+
+    with pytest.raises(locks.LockError) as raised:
+        tools.load_lock(path)
+
+    assert str(raised.value) == f"{path}: tools.cpython.assets.aarch64-apple-darwin: expected an object"
 
 
 def test_load_lock_unknown_tool_exact(tmp_path: Path) -> None:

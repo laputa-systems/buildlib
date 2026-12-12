@@ -57,6 +57,11 @@ and are checked again, so a later install that shadows one of them fails. A miss
 program or another copy ahead of the locked one exits 1 and leaves the receipt
 unchanged. Bare invocation prints help; usage errors exit 2.
 
+Diagnostics over JSON objects visit member names in sorted order. This covers
+tool lock entries and their target assets, as well as receipt tools and their
+recorded programs. The order of tool names supplied to `install` controls the
+order of installation and printed directories.
+
 The receipt maps each tool to its locked tag and version and to the absolute path
 of each program:
 

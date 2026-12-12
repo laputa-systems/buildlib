@@ -198,7 +198,7 @@ def load_budgets(path: Path | str) -> ReleaseBudgets:
     section = document.get("targets")
     if not isinstance(section, dict):
         raise LockError(path, "targets must be an object")
-    for triple, limits in section.items():
+    for triple, limits in sorted(section.items()):
         if triple not in targets.TARGETS:
             raise LockError(path, f"targets: unsupported target {triple!r}")
         if not isinstance(limits, dict):

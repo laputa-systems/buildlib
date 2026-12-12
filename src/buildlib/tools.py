@@ -283,7 +283,7 @@ def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
     if not isinstance(raw_assets, dict) or not raw_assets:
         raise lock_error(path, f"{where}: assets must be a nonempty object")
     assets: dict[str, AssetPin] = {}
-    for triple, pin_raw in raw_assets.items():
+    for triple, pin_raw in sorted(raw_assets.items()):
         asset_where = f"{where}.assets.{triple}"
         if triple not in targets.TARGETS:
             raise lock_error(path, f"{asset_where}: unsupported target {triple!r}")
@@ -321,7 +321,7 @@ def load_lock(path: Path | str) -> ToolsLock:
     raw_tools = document.get("tools")
     if not isinstance(raw_tools, dict):
         raise lock_error(path, "tools must be an object")
-    entries = {tool: _entry(path, tool, raw) for tool, raw in raw_tools.items()}
+    entries = {tool: _entry(path, tool, raw) for tool, raw in sorted(raw_tools.items())}
     return ToolsLock(path, MappingProxyType(entries))
 
 
@@ -656,8 +656,8 @@ def record_selection(
             "version": entry.version,
             "programs": {name: os.path.abspath(program_dir / name) for name in spec_for(tool).programs},
         }
-    for tool, record in selected.items():
-        for name, expected in record["programs"].items():
+    for tool, record in sorted(selected.items()):
+        for name, expected in sorted(record["programs"].items()):
             found = shutil.which(name, path=search_path)
             if found is None:
                 raise ToolError(f"{tool}: {name} is not on PATH; the locked program is {expected}")
