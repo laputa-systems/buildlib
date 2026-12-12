@@ -113,10 +113,7 @@ class DirectoryPath:
                     if target.is_absolute():
                         if self.absolute_root is None:
                             raise ValueError("absolute link beneath a private staging directory")
-                        try:
-                            target = target.relative_to(self.absolute_root)
-                        except ValueError:
-                            target = target.resolve().relative_to(self.absolute_root)
+                        target = target.relative_to(self.absolute_root)
                         _close_descriptors(fds)
                         fds.clear()
                         parts.clear()

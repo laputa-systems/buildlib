@@ -347,3 +347,22 @@ def test_chmod_refuses_swapped_leaf_and_intermediate_symlinks(
         assert stat.S_IMODE(outside_file.stat().st_mode) == 0o755
     finally:
         os.close(fd)
+
+
+def test_resolve_rejects_absolute_link_through_external_symlink(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "real").write_text("inside")
+    alias = tmp_path / "alias"
+    alias.symlink_to(root, target_is_directory=True)
+    (root / "bounce").symlink_to(alias / "real")
+    (root / "direct").symlink_to(root.resolve() / "real")
+
+    fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    try:
+        directory = _dirpath.DirectoryPath(fd, Path("."), root.resolve())
+        assert (directory / "direct").resolve() == Path("real")
+        with pytest.raises(ValueError, match="is not in the subpath"):
+            (directory / "bounce").resolve()
+    finally:
+        os.close(fd)

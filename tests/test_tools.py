@@ -2354,8 +2354,7 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
 
 
 @pytest.mark.parametrize("mode", [0o755, 0o111])
-@pytest.mark.parametrize("alias", [False, True])
-def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias: bool, mode: int) -> None:
+def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, mode: int) -> None:
     triple = "aarch64-apple-darwin"
     entry = lock_for("rg", "t1", triple, flat_archive("rg", triple))
     lock = tools.load_lock(write_lock(tmp_path, entry))
@@ -2365,11 +2364,7 @@ def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias
     executable = root / "real-rg"
     executable.write_text("program")
     executable.chmod(mode)
-    target = executable
-    if alias:
-        named_alias = tmp_path / "alias"
-        named_alias.symlink_to(cache, target_is_directory=True)
-        target = named_alias / executable.relative_to(cache)
+    target = executable.resolve()
     program = root / "rg"
     program.symlink_to(target)
     inode = program.lstat().st_ino
@@ -2378,6 +2373,30 @@ def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias
     assert tools.install(lock, "rg", cache, target=triple) == root
     assert program.readlink() == target
     assert program.lstat().st_ino == inode
+
+
+def test_install_repairs_absolute_program_link_through_external_alias(
+    github: FakeGitHub, tmp_path: Path,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    executable = root / "real-rg"
+    executable.write_text("program")
+    executable.chmod(0o755)
+    named_alias = tmp_path / "alias"
+    named_alias.symlink_to(cache, target_is_directory=True)
+    program = root / "rg"
+    program.symlink_to(named_alias / executable.relative_to(cache))
+
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert not program.is_symlink()
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
 @pytest.mark.parametrize("target", ["missing/../real", "real/"])
