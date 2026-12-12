@@ -780,7 +780,7 @@ Buildlib modules from the source checkout to compute the key for Stuff's
 `cpython git kache` selection. The cold and warm offline keys matched Python.
 The setup action has an explicit `executor: xsh` opt-in for cache keys, ordered
 installs including paired Kache, and selection receipts. Python remains the
-default and can handle locks containing gh or shuck.
+default.
 
 Buildlib can also package a deterministic standalone XSH module ZIP and its
 consumer lock rows. An unpublished ZIP passed usr's cold `sync plan --json` and
@@ -970,18 +970,21 @@ wrapper scripts through to the command or Python entry point they execute.
 
 </details>
 
-**Exact parity is blocked by [XSH #126](https://github.com/laputa-systems/xsh/issues/126).**
-Python checks retained receipt records in JSON member order, then checks
-programs in each record's order. When a receipt puts `rg` before `cpython`
-and neither program is on PATH, Python reports `rg`. The current XSH receipt
-reports `cpython` because JSON decoding discards member order and maps iterate
-by key. This also affects which malformed lock entry is reported first. The
-macOS reproduction exercised both CLIs on the same receipt with an empty PATH
-and an already cached `ffmpeg-play-sdk` entry, which selects no programs of its
-own. It used the cached XSH build at `cd30aa848`. The decoder in qualification
-pin `e60163ca` discards the same order in source. Continue the port when XSH
-exposes JSON member order or the owner approves changing Python's error order.
-Cold and offline warm qualification at the pin is pending on all three targets.
+Python and XSH use sorted JSON member names for lock and receipt diagnostics.
+The port no longer needs [XSH #126](https://github.com/laputa-systems/xsh/issues/126).
+`make test-xsh XSH_AREA=consumer-tools` checks the opt-in CLI against the
+Python oracle on the revision in `src/buildlib/xsh/runtime.lock`. It compares
+exit status, stdout, stderr, installed files and modes, and selection receipts.
+A loopback release server handles cold requests and is stopped for the warm
+install, cached lookup, and receipt checks.
+
+Complete diagnostic parity still needs access to the HTTP/1 server's original
+reason phrase. The runtime drops it, so the opt-in emits the standard reason
+for common response codes. A custom `404 Asset never published` reproduces
+the difference using the fixture in [XSH #135](https://github.com/laputa-systems/xsh/issues/135).
+Keep the native transfer streaming and single-request when addressing this.
+The XSH install also retains the existing executable checks on restored Kache
+pairs. Python performs those checks at lookup and receipt time.
 
 ## Later
 

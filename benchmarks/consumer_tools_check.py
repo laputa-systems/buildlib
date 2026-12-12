@@ -1,0 +1,235 @@
+"""Compare the consumer tool CLI against Python using pinned loopback assets."""
+
+import contextlib
+import hashlib
+import io
+import json
+import os
+import shutil
+import stat
+import subprocess
+import tarfile
+import threading
+import urllib.request
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from buildlib import locks, targets, tools
+from buildlib.__main__ import main
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = ROOT / "src/buildlib/xsh"
+GITHUB = "https://github.com"
+RELEASE = "fixture/sub +#é"
+
+
+@contextlib.contextmanager
+def release_server(responses: dict[str, bytes]) -> Iterator[tuple[str, list[str]]]:
+    requests: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requests.append(self.path)
+            body = responses.get(self.path, b"missing asset")
+            self.send_response(200 if self.path in responses else 404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, _format: str, *args: object) -> None:
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}", requests
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def archive(program: str, *, packaged: bool, aliases: bool = False) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+        if packaged:
+            directory = tarfile.TarInfo(str(Path(program).parent))
+            directory.type, directory.mode = tarfile.DIRTYPE, 0o700
+            tar.addfile(directory)
+        entry = tarfile.TarInfo(program)
+        data = b"#!/bin/sh\nexit 0\n"
+        entry.size, entry.mode = len(data), 0o755 if packaged else 0o644
+        tar.addfile(entry, io.BytesIO(data))
+        if aliases:
+            link = tarfile.TarInfo(f"{program}-link")
+            link.type, link.linkname = tarfile.SYMTYPE, Path(program).name
+            tar.addfile(link)
+            copy = tarfile.TarInfo(f"{program}-copy")
+            copy.type, copy.linkname = tarfile.LNKTYPE, program
+            tar.addfile(copy)
+            data = tarfile.TarInfo(f"{program}-data")
+            data.mode = 0
+            tar.addfile(data)
+    return buffer.getvalue()
+
+
+def published_tree(root: Path) -> dict[str, tuple[str, int, bytes | str, int]]:
+    tree = {}
+    for path in root.rglob("*"):
+        metadata = path.lstat()
+        mode = stat.S_IMODE(metadata.st_mode)
+        if path.is_symlink():
+            item = ("link", mode, os.readlink(path), 0)
+        elif path.is_file():
+            item = ("file", mode, path.read_bytes(), metadata.st_nlink)
+        else:
+            item = ("directory", mode, "", 0)
+        tree[str(path.relative_to(root))] = item
+    return tree
+
+
+def python_cli(argv: list[str], origin: str, search: str) -> tuple[int, bytes, bytes]:
+    open_url = urllib.request.urlopen
+
+    def fixture_open(request: urllib.request.Request, *, timeout: float) -> object:
+        if not request.full_url.startswith(GITHUB + "/"):
+            raise ValueError(f"unexpected asset URL {request.full_url}")
+        wire = urllib.request.Request(origin + request.full_url[len(GITHUB):], headers=dict(request.header_items()))
+        return open_url(wire, timeout=timeout)
+
+    output, errors = io.StringIO(), io.StringIO()
+    with (patch("urllib.request.urlopen", fixture_open), patch.dict(os.environ, {"PATH": search}),
+          contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors)):
+        if argv[1] == "cached":
+            try:
+                lock, cache = argv[argv.index("--lock") + 1], argv[argv.index("--cache") + 1]
+                target = argv[argv.index("--target") + 1] if "--target" in argv else None
+                output.write(f"{tools.cached(tools.load_lock(lock), argv[2], cache, target=target)}\n")
+                status = 0
+            except (locks.LockError, tools.ToolError, targets.UnsupportedTargetError) as error:
+                errors.write(f"buildlib: {error}\n")
+                status = 1
+        else:
+            status = main(argv)
+    return status, output.getvalue().encode(), errors.getvalue().encode()
+
+
+def xsh_cli(xsh: Path, argv: list[str], origin: str | None, search: str) -> tuple[int, bytes, bytes]:
+    if argv[1] == "install" and origin is not None:
+        script = ROOT / "benchmarks/xsh/http_install.xsh"
+        command = [xsh, script, "--", origin, *argv]
+    else:
+        command = [xsh, MODULES / "install.xsh", "--", *argv]
+    env = {**os.environ, "PATH": search, "XSH_MODULE_PATH": str(MODULES)}
+    result = subprocess.run(command, env=env, capture_output=True, timeout=20, check=False)
+    return result.returncode, result.stdout, result.stderr
+
+
+def compare(xsh: Path, root: Path) -> str:
+    triple = targets.native_target().triple
+    lock = root / "tools.lock.json"
+    cache = root / "tools"
+    receipt = root / "selected.json"
+    entries: dict[str, dict[str, object]] = {}
+    responses = {}
+    for tool, version, packaged, program in (
+        ("rg", "", False, ""), ("cpython", "preview", True, "payload/bin/python3"),
+        ("shuck", "", False, ""), ("gh", "", False, ""),
+        ("kache", "", False, ""), ("kache-engine", "", False, ""),
+    ):
+        spec = tools.spec_for(tool)
+        name = spec.asset_name(version, triple)
+        body = archive(program or name.removesuffix(".tar.xz"), packaged=packaged, aliases=packaged)
+        key = tools._release_url(spec.repository, RELEASE, name).removeprefix(GITHUB)
+        responses[key] = body
+        entries[tool] = {"repository": spec.repository, "tag": RELEASE, "product": tool, "version": version,
+                         "assets": {triple: {"name": name, "sha256": hashlib.sha256(body).hexdigest(), "size": len(body)}}}
+    lock.write_text(json.dumps({"schema": 1, "tools": entries}))
+    options = ["--lock", str(lock), "--cache", str(cache)]
+    selection = ["rg", "cpython", "shuck", "gh", "kache"]
+    install = ["tools", "install", *selection, *options]
+    record = ["tools", "receipt", *selection, "--receipt", str(receipt), *options]
+
+    with release_server(responses) as (origin, requests):
+        python = python_cli(install, origin, "")
+        if python[0] != 0 or len(requests) != 6:
+            raise ValueError(f"Python cold install failed: {python!r}, requests {requests!r}")
+        expected_requests = requests[:]
+        expected_tree = published_tree(cache)
+        shutil.rmtree(cache)
+        native = xsh_cli(xsh, install, origin, "")
+        if native != python or requests[6:] != expected_requests:
+            raise ValueError(f"cold install differs: Python {python!r}, XSH {native!r}; requests {requests[6:]!r}")
+        if published_tree(cache) != expected_tree:
+            raise ValueError("cold install published a different tree")
+
+    def check(argv: list[str], status: int, *, origin: str = origin, search: str = "") -> tuple[int, bytes, bytes]:
+        expected = python_cli(argv, origin, search)
+        observed = xsh_cli(xsh, argv, origin, search)
+        if expected[0] != status or observed != expected:
+            raise ValueError(f"{argv[:3]} differs: Python {expected!r}, XSH {observed!r}")
+        return observed
+
+    search = os.pathsep.join(line.decode() for line in python[1].splitlines())
+    check(install, 0)
+    if xsh_cli(xsh, install, None, "") != python:
+        raise ValueError("standalone XSH install did not reuse the warm cache")
+    for tool in selection:
+        check(["tools", "cached", tool, *options], 0)
+    expected = python_cli(record, origin, search)
+    expected_receipt = receipt.read_bytes()
+    receipt.unlink()
+    observed = xsh_cli(xsh, record, origin, search)
+    if expected[0] != 0 or observed != expected or receipt.read_bytes() != expected_receipt:
+        raise ValueError(f"selection differs: Python {expected!r}, XSH {observed!r}")
+    receipt.chmod(0o600)
+    check(record, 0, search=search)
+    if stat.S_IMODE(receipt.stat().st_mode) != 0o644:
+        raise ValueError("receipt publication did not restore mode 0644")
+
+    decoy = root / "rg"
+    decoy.write_text("#!/bin/sh\nexit 0\n")
+    decoy.chmod(0o755)
+    check(record, 1, search=f"{root}{os.pathsep}{search}")
+    if receipt.read_bytes() != expected_receipt:
+        raise ValueError("PATH shadowing rewrote the receipt")
+    check(record, 1)
+    if receipt.read_bytes() != expected_receipt:
+        raise ValueError("missing programs rewrote the receipt")
+    check(["tools", "install", "rg", *options, "--target", "riscv64-linux"], 1)
+    other = next(item for item in targets.TRIPLES if item != triple)
+    check(["tools", "install", "rg", *options, "--target", other], 1)
+    check(["tools", "cached", "rg", *options, "--target", other], 1)
+    if published_tree(cache) != expected_tree or requests != expected_requests * 2:
+        raise ValueError("offline operations changed the tool cache or fetched an asset")
+
+    rg_cache = Path(python[1].splitlines()[0].decode())
+    renamed = rg_cache.with_name("retained")
+    rg_cache.rename(renamed)
+    rg_cache.symlink_to(renamed)
+    check(["tools", "install", "rg", *options], 1)
+    check(["tools", "cached", "rg", *options], 1)
+    if not rg_cache.is_symlink():
+        raise ValueError("install or lookup replaced a cache symlink")
+    rg_cache.unlink()
+    renamed.rename(rg_cache)
+
+    rg_path = expected_requests[0]
+    good = responses[rg_path]
+    for label, body in (("hash", bytes([good[0] ^ 1]) + good[1:]), ("short", good[:-1]),
+                        ("long", good + b"x"), ("missing", None)):
+        failure_cache = root / label
+        argv = ["tools", "install", "rg", "--lock", str(lock), "--cache", str(failure_cache)]
+        with release_server({rg_path: body} if body is not None else {}) as (failure_origin, seen):
+            check(argv, 1, origin=failure_origin)
+            if list(failure_cache.glob("rg/*")) or seen != [rg_path, rg_path]:
+                raise ValueError(f"failed {label} install published files or made unexpected requests")
+
+    broken = {"schema": 1, "tools": {"rg": None, "cpython": None}}
+    lock.write_text(json.dumps(broken))
+    check(["tools", "install", "rg", *options], 1)
+    lock.unlink()
+    check(["tools", "install", "rg", *options], 1)
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 13 refusals)"

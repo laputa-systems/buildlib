@@ -107,9 +107,25 @@ With `executor: xsh`, the action verifies and caches the pinned XSH executable
 under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
 steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
 certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
-pins. The tool lock must use layouts and entries supported by the XSH installer.
-Locks containing `gh` or `shuck` require `executor: python`. An XSH failure stops
-setup. To use the Python executor, explicitly select it on the next run.
+pins. The installer supports the bare `gh` and `shuck` releases, including the
+`shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
+executor, explicitly select it on the next run.
+
+The XSH entry point also supports an offline lookup of an installed tool. It
+prints the same directory as `buildlib.tools.cached` and checks that the locked
+programs are present, executable, and contained in the cache payload.
+
+```sh
+xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
+```
+
+`tools cached` accepts `--cache` and `--target` and uses the same defaults as
+`tools install`. Run the consumer CLI differential gate with the XSH and `xsht`
+products and provenance for the revision in `src/buildlib/xsh/runtime.lock`.
+
+```sh
+make test-xsh XSH_AREA=consumer-tools XSH="$xsh" XSHT="$xsht" XSH_PROVENANCE="$provenance"
+```
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
 `actions/cache`, runs `install`, and appends each printed bin directory to

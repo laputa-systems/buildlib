@@ -4,7 +4,33 @@ use tool_cache
 
 ## Write a validated release request's response body to `dest`, a new file, reading at most `size + 1` bytes.
 export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
-type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
+## Arguments accepted by `tools install`.
+export type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
+
+## Download a bounded release response to the installer staging directory.
+export proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  match net.download({url: url, dest: dest, max_body_bytes: size, fail_status: true, timeout: 120s,
+                      headers: [{name: "User-Agent", value: "laputa-buildlib/0.1"}]}) {
+    Ok(_) => Ok()
+    Err(NetError.Status {status}) => {
+      # XSH #135 exposes the status code without the HTTP/1 reason phrase.
+      let reason = match status {
+        401 => "Unauthorized"
+        403 => "Forbidden"
+        404 => "Not Found"
+        410 => "Gone"
+        429 => "Too Many Requests"
+        500 => "Internal Server Error"
+        502 => "Bad Gateway"
+        503 => "Service Unavailable"
+        504 => "Gateway Timeout"
+        else => ""
+      }
+      Err(tool_cache.CacheError.Unavailable(f"HTTP Error {status ?? 0}: {reason}"))
+    }
+    Err(failure) => Err(failure)
+  }
+}
 
 proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
   let candidate = if asset.bin == "" { payload } else { fp"{payload}/{asset.bin}" }
@@ -34,7 +60,15 @@ proc publish_binaries(directory: Path, tool: Str, asset: tool_cache.InstallAsset
   }
   let program = fp"{directory}/{tool}"
   source.rename(to: program, overwrite: true)?
-  program.chmod(493)
+  program.chmod(493)?
+  if tool == "shuck" {
+    let alias = fp"{directory}/shellcheck"
+    if alias.exists()? or (alias.is_symlink() ?? false) {
+      return Err(tool_cache.CacheError.Invalid(f"{asset.name}: archive already has shellcheck"))
+    }
+    alias.symlink(to: Path(tool))?
+  }
+  Ok()
 }
 
 proc walk_link(payload: Path, parts: List[Str], target: Str, depth: Int) -> Result[List[Str]?, Error] {
@@ -74,18 +108,24 @@ proc contain_links(payload: Path, directory: Path, parts: List[Str], tool: Str) 
   Ok()
 }
 
-proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
+proc normalize_payload(directory: Path, scratch: Path, directory_mode: Int) -> Result[Unit, Error] {
   let entries = fs.children(directory)? |> collect()
   for entry in entries {
     if entry.kind == "dir" {
-      separate_hardlinks(entry.path, scratch)?
+      entry.path.chmod(directory_mode)?
+      normalize_payload(entry.path, scratch, directory_mode)?
     } else if entry.kind == "file" {
       let stat = fs.stat(entry.path)?
+      let original_mode = stat.mode.bit_and(0o777)
+      let mode = if original_mode == 0 { 0o644 } else { original_mode }
       if stat.nlink > 1 {
+        if original_mode != mode { entry.path.chmod(mode)? }
         let copy = fp"{scratch}/copy"
-        let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: stat.mode.bit_and(511))?
-        copy.chmod(stat.mode.bit_and(511))?
+        let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: mode)?
+        copy.chmod(mode)?
         copy.rename(to: entry.path, overwrite: true)?
+      } else if original_mode != mode {
+        entry.path.chmod(mode)?
       }
     }
   }
@@ -94,17 +134,32 @@ proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
 
 proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch: Fetch) -> Result[Path, Error] {
   let source = fp"{staging}/{asset.name}"
-  fetch(asset.url, asset.size, source)?
+  let prefix = f"{asset.name}: no URL served the pinned bytes: {asset.name}: {asset.url}"
+  match fetch(asset.url, asset.size, source) {
+    Ok(_) => {}
+    Err(failure) => {
+      if let NetError.Other {message} = failure {
+        if message == f"response body exceeds {asset.size} bytes" {
+          return Err(tool_cache.CacheError.Invalid(f"{prefix} served more than the pinned {asset.size} bytes"))
+        }
+      }
+      return Err(tool_cache.CacheError.Invalid(f"{prefix}: {failure.message}"))
+    }
+  }
   let served = fs.stat(source)?
+  if served.size > asset.size {
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served more than the pinned {asset.size} bytes"))
+  }
   if served.kind != "file" or served.size != asset.size {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {served.size} bytes, pinned {asset.size}"))
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served {served.size} bytes, pinned {asset.size}"))
   }
   let digest = hash.sha256(source)?.hex()
   if digest != asset.sha256 {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served sha256 {digest}, pinned {asset.sha256}"))
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served sha256 {digest}, pinned {asset.sha256}"))
   }
   let tree = fp"{staging}/{tool}"
   tree.mkdir()?
+  let directory_mode = (fs.stat(tree)?).mode.bit_and(0o2777)
   if asset.name.ends_with(".tar.gz") {
     archive.extract(source, tree, .Tar, compression: .Gzip, collision: .Replace, links: .Contained, special: .Refuse)?
   } else {
@@ -114,10 +169,10 @@ proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch
   defer {
     separated.close()?
   }
-  separate_hardlinks(tree, separated.host_path()?)?
+  normalize_payload(tree, separated.host_path()?, directory_mode)?
   let payload = payload_root(tree, tool, asset)?
   let programs = program_dir(payload, asset)
-  if !published(programs) {
+  if !(programs.is_dir() ?? false) {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: archive has no {asset.bin} directory"))
   }
   publish_binaries(programs, tool, asset)?
@@ -196,8 +251,8 @@ export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetc
   install_one(lock, cache, plans[0]?, fetch)
 }
 
-## Install and report each tool in input order, stopping at the first failure.
-export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
+## Parse the install command, preserving the runtime's usage exit status.
+export proc parse_install(arguments: List[Str]) -> Result[InstallOptions, Error] {
   if arguments.len() < 2 or arguments[0] != "tools" or arguments[1] != "install" {
     return Err(tool_cache.CacheError.Invalid("usage: tools install TOOL... --lock PATH [--cache PATH] [--target TRIPLE]"))
   }
@@ -207,15 +262,21 @@ export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, 
     target: {kind: "Str", required: false},
     tools: {kind: "Str", repeated: true, positional: true, required: true},
   }, "buildlib tools install")?
+  Ok(options)
+}
+
+## Install and report each tool in input order, stopping at the first failure.
+export proc install_selected(options: InstallOptions, fetch: Fetch) -> Result[Unit, Error] {
   let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
-  let target = if options.target != null { options.target } else { tool_cache.native_target()? }
-  guard let triple = target else {
-    return Err(tool_cache.CacheError.Invalid("no native tool target; pass --target TRIPLE"))
-  }
-  let plans = tool_cache.installation_plans(options.lock, options.tools, triple)?
+  let plans = tool_cache.installation_plans(options.lock, options.tools, options.target)?
   for plan in plans {
     let directory = install_one(options.lock, cache, plan?, fetch)?
     print $directory
   }
   Ok()
+}
+
+## Run install with an explicit fetcher from an embedded invocation.
+export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
+  install_selected(parse_install(arguments)?, fetch)
 }

@@ -17,6 +17,7 @@ from urllib.parse import quote
 import reconcile_workload
 import xsh_install
 import xsh_product
+from consumer_tools_check import compare as compare_consumer_tools
 from shootout import install_oracle, publication_identity
 from workloads import Project, archive
 from xsh_layouts import compare_layouts
@@ -364,13 +365,13 @@ def compare_scheduling(xsh: Path, directory: Path) -> str:
     return "XSH rolling dispatch matches Python (freed slot runs the next ready task)"
 
 
-AREAS = ("pilot", "readiness", "install", "reconcile")
+AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools")
 PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)
 GRAPH_TESTS = (
     "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
     "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
 )
-STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling")
+STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling", "consumer-tools")
 
 
 @dataclass(frozen=True)
@@ -395,6 +396,8 @@ def area_plan(area: str) -> Plan:
                     tuple(step for step in STEPS if step in steps))
     if area not in AREAS:
         raise ValueError(f"unknown XSH area {area!r}")
+    if area == "consumer-tools":
+        return Plan((), (), ("install.xsh", "../../../benchmarks/xsh/http_install.xsh"), (area,))
     graph = area in ("readiness", "reconcile")
     steps = ["pilot", "lifecycle"]
     if graph:
@@ -433,6 +436,8 @@ def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
         return f"XSH reconciliation differential checks passed ({compare_reconciliation(xsh, directory)} journeys)"
     if step == "scheduling":
         return compare_scheduling(xsh, directory)
+    if step == "consumer-tools":
+        return compare_consumer_tools(xsh, directory)
     raise ValueError(f"unknown XSH check step {step!r}")
 
 
@@ -453,8 +458,11 @@ def main() -> int:
         env = {**os.environ, "PYTHONPATH": str(root / "src"), "XSH_BIN": str(xsh)}
         env.pop("XSH_MODULE_PATH", None)
         test_files = sorted({item.split("::")[0] for item in plan.native_tests})
-        commands = [(env, [xsht, "check", *plan.entries, *test_files]),
-                    (env, [xsht, "test", *(part for item in plan.native_tests for part in ("--exact-id", f"./{item}"))])]
+        commands = []
+        if plan.entries or test_files:
+            commands.append((env, [xsht, "check", *plan.entries, *test_files]))
+        if plan.native_tests:
+            commands.append((env, [xsht, "test", *(part for item in plan.native_tests for part in ("--exact-id", f"./{item}"))]))
         if plan.install_entries:
             commands.append(({**env, "XSH_MODULE_PATH": str(root / xsh_product.XSH)}, [xsht, "check", *plan.install_entries]))
         for command_env, command in commands:

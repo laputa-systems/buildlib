@@ -3,24 +3,32 @@ use tool_install
 use tool_selection
 
 type CacheKeyOptions = {lock: Path, target: Str?, tools: List[Str]}
+type CachedOptions = {lock: Path, cache: Path?, target: Str?, tool: Str}
 type ReceiptOptions = {lock: Path, cache: Path?, receipt: Path, target: Str?, tools: List[Str]}
 
+# XSH #136 rejects the imported downloader when passed directly as a callback.
 proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
-  let _ = net.download({url: url, dest: dest, max_body_bytes: size + 1, fail_status: true})?
+  tool_install.fetch_release(url, size, dest)
+}
+
+proc cached_options(arguments: List[Str]) -> Result[CachedOptions, Error] {
+  let options: CachedOptions = cli.parse(arguments, {
+    lock: {kind: "Path", required: true},
+    cache: {kind: "Path", required: false},
+    target: {kind: "Str", required: false},
+    tool: {kind: "Str", positional: true, required: true},
+  }, "buildlib tools cached")?
+  Ok(options)
+}
+
+proc cached(options: CachedOptions) -> Result[Unit, Error] {
+  let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
+  let directory = tool_cache.cached_directory(options.lock, options.tool, cache, tool_cache.command_target(options.target)?)?
+  print $directory
   Ok()
 }
 
-proc install_or_cached(arguments: List[Str]) -> Result[Unit, Error] {
-  if arguments.len() == 9 and arguments[0] == "tools" and arguments[1] == "cached" and
-     arguments[3] == "--lock" and arguments[5] == "--cache" and arguments[7] == "--target" {
-    let directory = tool_cache.cached_directory(fp"{arguments[4]}", arguments[2], fp"{arguments[6]}", arguments[8])?
-    print $directory
-    return Ok()
-  }
-  tool_install.install_command(arguments, fetch_release)
-}
-
-proc receipt(arguments: List[Str]) -> Result[Unit, Error] {
+proc receipt_options(arguments: List[Str]) -> Result[ReceiptOptions, Error] {
   let options: ReceiptOptions = cli.parse(arguments, {
     lock: {kind: "Path", required: true},
     cache: {kind: "Path", required: false},
@@ -28,12 +36,13 @@ proc receipt(arguments: List[Str]) -> Result[Unit, Error] {
     target: {kind: "Str", required: false},
     tools: {kind: "Str", repeated: true, positional: true, required: true},
   }, "buildlib tools receipt")?
+  Ok(options)
+}
+
+proc receipt(options: ReceiptOptions) -> Result[Unit, Error] {
   let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
-  let target = if options.target != null { options.target } else { tool_cache.native_target()? }
-  guard let triple = target else {
-    return Err(tool_cache.CacheError.Invalid("no native tool target; pass --target TRIPLE"))
-  }
-  let records = tool_selection.record_selection(options.lock, options.tools, cache, options.receipt, triple, env.get_or("PATH", "")?)?
+  let triple = tool_cache.command_target(options.target)?
+  let records = tool_selection.record_selection(options.lock, options.tools, cache, options.receipt, triple, env.get_or("PATH", "/bin:/usr/bin")?)?
   for tool in records.keys() {
     let record = records.get(tool)?
     for program in record.programs.keys() {
@@ -57,9 +66,14 @@ let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key
     Err(failure) => Err(failure)
   }
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "receipt" {
-  receipt(args[2..])
+  receipt(receipt_options(args[2..])?)
+} else if args.len() >= 2 and args[0] == "tools" and args[1] == "cached" {
+  cached(cached_options(args[2..])?)
+} else if args.len() >= 2 and args[0] == "tools" and args[1] == "install" {
+  tool_install.install_selected(tool_install.parse_install(args)?, fetch_release)
 } else {
-  install_or_cached(args)
+  eprint "usage: tools install|cached|receipt|cache-key ..."
+  exit 2
 }
 match result {
   Ok(_) => {}

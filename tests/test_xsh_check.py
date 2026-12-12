@@ -34,7 +34,7 @@ def test_every_planned_step_reaches_its_comparison(
     called: list[str] = []
     for name in ("compare_pilot", "compare_lifecycle", "compare_readiness", "compare_cached",
                  "compare_parallel_interrupt", "compare_install", "compare_layouts", "compare_reconciliation",
-                 "compare_scheduling"):
+                 "compare_scheduling", "compare_consumer_tools"):
         monkeypatch.setattr(xsh_check, name, lambda *args, name=name: called.append(name) or "")
 
     for step in xsh_check.area_plan("all").steps:
@@ -42,6 +42,6 @@ def test_every_planned_step_reaches_its_comparison(
 
     assert called == ["compare_pilot", "compare_lifecycle", "compare_readiness", "compare_cached",
                       "compare_parallel_interrupt", "compare_install", "compare_layouts", "compare_reconciliation",
-                      "compare_scheduling"]
+                      "compare_scheduling", "compare_consumer_tools"]
     with pytest.raises(ValueError, match="unknown XSH area"):
         xsh_check.area_plan("everything")

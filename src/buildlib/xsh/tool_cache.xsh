@@ -5,6 +5,7 @@ type Pin = {name: Str, size: Int, sha256: Str}
 type Entry = {repository: Str, product: Str, tag: Str, version: Str, assets: Map[Pin]}
 type Lock = {schema: Int, tools: Map[Entry]}
 type Identity = {tool: Str, name: Str, size: Int, sha256: Str}
+type CachedSelection = {tag: Str, version: Str, directory: Path, programs: List[Str]}
 
 ## A missing or unusable tool has a distinct public readiness hint.
 export error CacheError = Invalid | Unavailable
@@ -23,6 +24,8 @@ const TOOLS: Map[Spec] = {
   fd: Spec(repository: "laputa-systems/fd", layout: "bare", prefix: "flat", bin: "", programs: ["fd"], flat_fallback: false),
   jaq: Spec(repository: "laputa-systems/jaq", layout: "bare", prefix: "flat", bin: "", programs: ["jaq"], flat_fallback: false),
   "ast-grep": Spec(repository: "laputa-systems/ast-grep", layout: "bare", prefix: "flat", bin: "", programs: ["ast-grep"], flat_fallback: false),
+  gh: Spec(repository: "joshuarli/gh", layout: "bare", prefix: "flat", bin: "", programs: ["gh"], flat_fallback: false),
+  shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: ["shuck", "shellcheck"], flat_fallback: false),
   bun: Spec(repository: "laputa-systems/bun-build", layout: "std", prefix: "top", bin: "bin", programs: ["bun"], flat_fallback: false),
   kache: Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache", "kache-engine"], flat_fallback: false),
   "kache-engine": Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache-engine"], flat_fallback: false),
@@ -41,12 +44,6 @@ const TOOLS: Map[Spec] = {
   "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "", programs: [], flat_fallback: false),
   "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
   mold: Spec(repository: "joshuarli/mold", layout: "mold", prefix: "top", bin: "bin", programs: ["mold"], flat_fallback: false),
-}
-
-# These lock entries contribute to keys even while installation is Python-only.
-const CACHE_KEY_ONLY_TOOLS: Map[Spec] = {
-  gh: Spec(repository: "joshuarli/gh", layout: "bare", prefix: "flat", bin: "", programs: [], flat_fallback: false),
-  shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: [], flat_fallback: false),
 }
 
 ## List the programs selected by an installed tool.
@@ -68,6 +65,21 @@ export proc native_target() -> Result[Str?, Error] {
   }
 }
 
+## Resolve a command's explicit target or the native target.
+export proc command_target(target: Str?) -> Result[Str, Error] {
+  if let triple = target {
+    if triple not in TARGETS {
+      return Err(CacheError.Invalid(f"target not supported: {quoted(triple)} (supported: {listed(TARGETS)})"))
+    }
+    return Ok(triple)
+  }
+  guard let triple = native_target()? else {
+    let host = system.uname()?
+    return Err(CacheError.Invalid(f"no target for host {host.sysname} {host.machine}; supported: {listed(TARGETS)}"))
+  }
+  Ok(triple)
+}
+
 proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   let suffix = if spec.layout == "bare-static" and triple.ends_with("-linux-musl") { "-static" } else { "" }
   let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
@@ -78,59 +90,160 @@ proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   }
 }
 
-proc read_key_lock(source: Path) -> Result[Any, Error] {
+proc read_lock_text(source: Path) -> Result[Str, Error] {
   let resolved = source.resolve()?
   let parent = resolved.parent()
   let root = fs.open_root(parent)?
   defer { root.close()? }
-  let text = root.read_regular(resolved.strip_prefix(parent)?, max_bytes: 16777216)?.data.utf8()?
+  root.read_regular(resolved.strip_prefix(parent)?, max_bytes: 16777216)?.data.utf8()
+}
+
+proc read_lock(source: Path) -> Result[Any, Error] {
+  let text = match read_lock_text(source) {
+    Ok(value) => value
+    Err(failure) => {
+      if let errno = failure.errno {
+        let message = failure.message.replace(f" (os error {errno})", with: "")
+        return Err(invalid(source, f"cannot read: [Errno {errno}] {message}: {quoted(source.display())}"))
+      }
+      return Err(invalid(source, f"cannot read: {failure.message}"))
+    }
+  }
   # XSH folds integral floats into Int. Schema and size require integer tokens.
   let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
   if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {
-    return Err(CacheError.Invalid("tool lock numbers must be JSON integers"))
+    return Err(invalid(source, "tool lock numbers must be JSON integers"))
   }
   json.decode(text)
 }
 
+proc invalid(source: Path, message: Str) -> Error {
+  CacheError.Invalid(f"{source}: {message}")
+}
+
+proc quoted(value: Str) -> Str {
+  let quote = if "'" in value and !("\"" in value) { "\"" } else { "'" }
+  let escaped = value.replace("\\", with: "\\\\").replace("\n", with: "\\n").replace("\r", with: "\\r").replace("\t", with: "\\t")
+  quote + escaped.replace(quote, with: "\\" + quote) + quote
+}
+
+proc listed(values: List[Str]) -> Str {
+  "[" + [quoted(value) for value in values].join(separator: ", ") + "]"
+}
+
+proc check_fields(source: Path, where: Str, fields: Map[Any], expected: List[Str]) -> Result[Unit, Error] {
+  let missing = [key for key in expected if key not in fields]
+  let unexpected = [key for key in fields.keys() if key not in expected]
+  var reasons: List[Str] = []
+  if missing.len() > 0 { reasons += [f"missing {listed(missing)}"] }
+  if unexpected.len() > 0 { reasons += [f"unexpected {listed(unexpected)}"] }
+  if reasons.len() > 0 {
+    let detail = reasons.join(separator: "; ")
+    return Err(invalid(source, f"{where}: {detail}"))
+  }
+  Ok()
+}
+
+proc text_field(source: Path, where: Str, fields: Map[Any], key: Str) -> Result[Str, Error] {
+  if let Ok(value) = fields.get(key)?.require(Str) {
+    return Ok(value) when value != ""
+  }
+  Err(invalid(source, f"{where}: {key} must be a nonempty string"))
+}
+
+proc read_entry(source: Path, tool: Str, raw: Any, for_cache_key: Bool) -> Result[Entry, Error] {
+  let where = "tools." + tool
+  let spec = match TOOLS.get(tool) {
+    Ok(value) => value
+    Err(_) => { return Err(invalid(source, f"{where}: unknown tool (known: {listed(TOOLS.keys())})")) }
+  }
+  let fields = match raw.require(Map[Any]) {
+    Ok(value) => value
+    Err(_) => { return Err(invalid(source, f"{where}: expected an object")) }
+  }
+  check_fields(source, where, fields, ["assets", "product", "repository", "tag", "version"])?
+  let repository = text_field(source, where, fields, "repository")?
+  if repository != spec.repository {
+    return Err(invalid(source, f"{where}: repository {quoted(repository)} != {quoted(spec.repository)}"))
+  }
+  let tag = text_field(source, where, fields, "tag")?
+  let product = text_field(source, where, fields, "product")?
+  if product != tool {
+    return Err(invalid(source, f"{where}: product {quoted(product)} != {quoted(tool)}"))
+  }
+  let version = match fields.get("version")?.require(Str) {
+    Ok(value) => value
+    Err(_) => { return Err(invalid(source, f"{where}: version must be a string")) }
+  }
+  let bare = spec.layout.starts_with("bare")
+  if bare and version != "" {
+    return Err(invalid(source, f"{where}: {tool} is unversioned; version must be empty"))
+  }
+  if !bare and version == "" {
+    return Err(invalid(source, f"{where}: version must be nonempty for {tool}"))
+  }
+  if !bare and !rx"^[A-Za-z0-9][A-Za-z0-9._+-]*$".matches(version) {
+    return Err(invalid(source, f"invalid version for an asset name: {quoted(version)}"))
+  }
+  let raw_assets = fields.get("assets")?.require(Map[Any]) ?? {}
+  if raw_assets.len() == 0 {
+    return Err(invalid(source, f"{where}: assets must be a nonempty object"))
+  }
+  var assets: Map[Pin] = {}
+  for asset in raw_assets {
+    let location = f"{where}.assets.{asset.key}"
+    if asset.key not in TARGETS {
+      return Err(invalid(source, f"{location}: unsupported target {quoted(asset.key)}"))
+    }
+    let pin = match asset.value.require(Map[Any]) {
+      Ok(value) => value
+      Err(_) => { return Err(invalid(source, f"{location}: expected an object")) }
+    }
+    check_fields(source, location, pin, ["name", "sha256", "size"])?
+    let name = text_field(source, location, pin, "name")?
+    let expected = asset_name(tool, spec, version, asset.key)
+    if name != expected and (for_cache_key or spec.layout != "mold" or name != expected.replace(".tar.xz", with: ".tar.gz")) {
+      return Err(invalid(source, f"{location}: name {quoted(name)} != {quoted(expected)}"))
+    }
+    let size = pin.get("size")?.require(Int) ?? -1
+    if size < 0 {
+      return Err(invalid(source, f"{location}: size must be a nonnegative integer"))
+    }
+    let sha256 = pin.get("sha256")?.require(Str) ?? ""
+    if !rx"^[0-9a-f]{64}$".matches(sha256) {
+      return Err(invalid(source, f"{location}: sha256 must be 64 lowercase hex digits"))
+    }
+    assets = assets.set(asset.key, Pin(name:, size:, sha256:))
+  }
+  Ok(Entry(repository:, product:, tag:, version:, assets:))
+}
+
 proc load(source: Path, for_cache_key = false) -> Result[Lock, Error] {
-  let value = if for_cache_key { read_key_lock(source)? } else { json.read(source)? }
-  let lock = value.require(Lock)?
-  let fields = value.require(Map[Any])?
-  if lock.schema != 1 or fields.keys() != ["schema", "tools"] {
-    return Err(CacheError.Invalid("invalid tool lock schema"))
+  let value = read_lock(source)?
+  let fields = match value.require(Map[Any]) {
+    Ok(object) => object
+    Err(_) => { return Err(invalid(source, "expected a JSON object")) }
   }
-  let entries = fields.get("tools")?.require(Map[Map[Any]])?
-  let valid_digest = regex.compile("^[0-9a-f]{64}$")?
-  let valid_version = if for_cache_key { rx"^[A-Za-z0-9][A-Za-z0-9._+-]*$" } else { rx"^[0-9][A-Za-z0-9._+-]*$" }
-  for pair in lock.tools {
-    let item = pair.value
-    if !for_cache_key and pair.key in CACHE_KEY_ONLY_TOOLS {
-      return Err(CacheError.Invalid(f"{pair.key}: native install and selection do not support this lock entry; use executor: python"))
+  check_fields(source, "lock", fields, ["schema", "tools"])?
+  let schema = fields.get("schema")?
+  if (schema.require(Int) ?? 0) != 1 {
+    let found = match schema {
+      text is Str => quoted(text)
+      flag is Bool => if flag { "True" } else { "False" }
+      null => "None"
+      else => json.encode(schema)?
     }
-    let spec = if pair.key in CACHE_KEY_ONLY_TOOLS {
-      CACHE_KEY_ONLY_TOOLS.get(pair.key)?
-    } else {
-      TOOLS.get(pair.key)?
-    }
-    let entry = entries.get(pair.key)?
-    let bare = spec.layout.starts_with("bare")
-    if entry.keys() != ["assets", "product", "repository", "tag", "version"] or
-       item.repository != spec.repository or item.product != pair.key or item.tag == "" or item.assets.len() == 0 or
-       (if bare { item.version != "" } else { !valid_version.matches(item.version) }) {
-      return Err(CacheError.Invalid("invalid tool lock entry"))
-    }
-    let assets = entry.get("assets")?.require(Map[Map[Any]])?
-    for asset in item.assets {
-      if asset.key not in TARGETS or assets.get(asset.key)?.keys() != ["name", "sha256", "size"] or
-         (asset.value.name != asset_name(pair.key, spec, item.version, asset.key) and
-          (for_cache_key or spec.layout != "mold" or
-           asset.value.name != asset_name(pair.key, spec, item.version, asset.key).replace(".tar.xz", with: ".tar.gz"))) or
-         asset.value.size < 0 or !valid_digest.matches(asset.value.sha256) {
-        return Err(CacheError.Invalid("invalid asset pin"))
-      }
-    }
+    return Err(invalid(source, f"schema must be 1, found {found}"))
   }
-  Ok(lock)
+  let entries = match fields.get("tools")?.require(Map[Any]) {
+    Ok(object) => object
+    Err(_) => { return Err(invalid(source, "tools must be an object")) }
+  }
+  var tools: Map[Entry] = {}
+  for item in entries {
+    tools = tools.set(item.key, read_entry(source, item.key, item.value, for_cache_key)?)
+  }
+  Ok(Lock(schema: 1, tools:))
 }
 
 proc shell_quote(value: Str) -> Result[Str, Error] {
@@ -142,7 +255,7 @@ proc shell_quote(value: Str) -> Result[Str, Error] {
 
 proc entry(lock: Lock, lock_path: Path, tool: Str) -> Result[Entry, Error] {
   if tool not in lock.tools {
-    return Err(CacheError.Unavailable(f"{lock_path}: no entry for tool '{tool}'"))
+    return Err(CacheError.Unavailable(f"{lock_path}: no entry for tool {quoted(tool)}"))
   }
   Ok(lock.tools.get(tool)?)
 }
@@ -216,7 +329,7 @@ proc url_tag(tag: Str) -> Result[Str, Error] {
 proc install_asset(item: Entry, triple: Str) -> Result[InstallAsset, Error] {
   let spec = TOOLS.get(item.product)?
   let selected = pin(item, triple)?
-  Ok(InstallAsset(url: f"https://github.com/{item.repository}/releases/download/{url_tag(item.tag)?}/{selected.name}",
+  Ok(InstallAsset(url: f"https://github.com/{item.repository}/releases/download/{url_tag(item.tag)?}/{url_tag(selected.name)?}",
                   layout: spec.layout, prefix: spec.prefix, bin: spec.bin, flat_fallback: spec.flat_fallback,
                   programs: spec.programs, ...selected))
 }
@@ -244,11 +357,9 @@ proc install_plan(lock: Lock, lock_path: Path, tool: Str, triple: Str) -> Result
 }
 
 ## Resolve each requested tool against one lock snapshot in input order.
-export proc installation_plans(lock_path: Path, names: List[Str], triple: Str) -> Result[List[Result[InstallPlan, Error]], Error] {
+export proc installation_plans(lock_path: Path, names: List[Str], target: Str?) -> Result[List[Result[InstallPlan, Error]], Error] {
   let lock = load(lock_path)?
-  if triple not in TARGETS {
-    return Err(CacheError.Invalid(f"target not supported: {triple}"))
-  }
+  let triple = command_target(target)?
   Ok([install_plan(lock, lock_path, name, triple) for name in names])
 }
 
@@ -296,6 +407,18 @@ export proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, ke
 ## Locate a locked executable directory without installing or repairing it.
 export proc cached_directory(lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {
   cached(load(lock_path)?, lock_path, tool, cache, triple)
+}
+
+proc selection(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) -> Result[CachedSelection, Error] {
+  let item = entry(lock, lock_path, tool)?
+  let directory = cached(lock, lock_path, tool, cache, triple)?
+  Ok(CachedSelection(tag: item.tag, version: item.version, directory:, programs: program_names(tool)?))
+}
+
+## Validate the lock, then inspect each requested tool using the same snapshot.
+export proc cached_selections(lock_path: Path, names: List[Str], cache: Path, triple: Str) -> Result[List[Result[CachedSelection, Error]], Error] {
+  let lock = load(lock_path)?
+  Ok([selection(lock, lock_path, name, cache, triple) for name in names])
 }
 
 ## Locate the default tool cache for this environment.

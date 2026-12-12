@@ -5,34 +5,41 @@ use tool_cache
 export error SelectionError = Invalid | Shadowed
 ## One locked tool selection.
 export type SelectionRecord = {tag: Str, version: Str, programs: Map[Str]}
-type Entry = {tag: Str, version: Str}
-type Lock = {tools: Map[Entry]}
-
 proc read_receipt(receipt: Path) -> Result[Map[SelectionRecord], Error] {
   if !(receipt.exists() ?? false) { return Ok({}) }
   let text = receipt.read_text()?
   # JSON decoding folds integral floats into integers; schema must be an integer token.
   let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
   if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {
-    return Err(SelectionError.Invalid("receipt schema must be an integer"))
+    return Err(SelectionError.Invalid(f"{receipt}: not a schema 1 selection receipt"))
   }
   let value = json.decode(text)?
-  let fields = value.require(Map[Any])?
-  if fields.keys() != ["schema", "tools"] or fields.get("schema")?.require(Int)? != 1 {
-    return Err(SelectionError.Invalid("not a schema 1 selection receipt"))
+  let invalid = SelectionError.Invalid(f"{receipt}: not a schema 1 selection receipt")
+  let fields = match value.require(Map[Any]) {
+    Ok(object) => object
+    Err(_) => { return Err(invalid) }
   }
-  let records = fields.get("tools")?.require(Map[Map[Any]])?
+  if fields.keys() != ["schema", "tools"] or (fields.get("schema")?.require(Int) ?? 0) != 1 {
+    return Err(invalid)
+  }
+  let records = match fields.get("tools")?.require(Map[Map[Any]]) {
+    Ok(object) => object
+    Err(_) => { return Err(invalid) }
+  }
   for pair in records {
     if pair.value.keys() != ["programs", "tag", "version"] {
-      return Err(SelectionError.Invalid("not a schema 1 selection receipt"))
+      return Err(invalid)
     }
   }
-  fields.get("tools")?.require(Map[SelectionRecord])
+  match fields.get("tools")?.require(Map[SelectionRecord]) {
+    Ok(selected) => Ok(selected)
+    Err(_) => Err(invalid)
+  }
 }
 
 proc executable(location: Path) -> Bool {
   match fs.stat(location, follow_symlinks: true) {
-    Ok(stat) => stat.kind == "file" and (fs.access(location, execute: true) ?? false)
+    Ok(stat) => stat.kind != "dir" and (fs.access(location, execute: true) ?? false)
     Err(_) => false
   }
 }
@@ -90,16 +97,16 @@ proc ascii_json(text: Str) -> Result[Str, Error] {
 export proc record_selection(lock_path: Path, names: List[Str], cache: Path, receipt: Path,
                              triple: Str, search_path: Str) -> Result[Map[SelectionRecord], Error] {
   if names.len() == 0 { return Err(SelectionError.Invalid("at least one tool is required")) }
+  let inputs = tool_cache.cached_selections(lock_path, names, cache, triple)?
   var selected = read_receipt(receipt)?
-  let lock = json.read(lock_path)?.require(Lock)?
-  for name in names {
-    let directory = tool_cache.cached_directory(lock_path, name, cache, triple)?
-    let entry = lock.tools.get(name)?
+  for index in range(0, names.len()) {
+    let input = inputs[index]?
+    let directory = input.directory
     var programs: Map[Str] = {}
-    for program in tool_cache.program_names(name)? {
+    for program in input.programs {
       programs = programs.set(program, path.absolute(fp"{directory}/{program}")?.display())
     }
-    selected = selected.set(name, SelectionRecord(tag: entry.tag, version: entry.version, programs: programs))
+    selected = selected.set(names[index], SelectionRecord(tag: input.tag, version: input.version, programs: programs))
   }
   for item in selected {
     for program in item.value.programs {
@@ -113,7 +120,11 @@ export proc record_selection(lock_path: Path, names: List[Str], cache: Path, rec
     }
   }
   let text = ascii_json(json.encode({schema: 1, tools: selected}, pretty: true)?)? + "\n"
-  receipt.parent().mkdir(parents: true)?
-  receipt.write_atomic(text)?
+  let destination = path.absolute(receipt)?
+  let parent = destination.parent()
+  parent.mkdir(parents: true)?
+  let root = fs.open_root(parent.resolve()?)?
+  defer { root.close()? }
+  root.write_atomic(destination.strip_prefix(parent)?, text, mode: 0o644, durability: .Full)?
   Ok(selected)
 }
