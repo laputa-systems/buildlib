@@ -2491,6 +2491,90 @@ def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
     assert github.requests == []
 
 
+@pytest.mark.parametrize(("pid", "probed"), [(0, False), (1, True), (2**31 - 1, True), (2**31, False)])
+def test_stage_owner_probe_only_checks_valid_pids(
+    monkeypatch: pytest.MonkeyPatch, pid: int, probed: bool,
+) -> None:
+    calls = []
+
+    def live(owner: int, signal: int) -> None:
+        calls.append((owner, signal))
+
+    monkeypatch.setattr(os, "kill", live)
+    assert tools._stage_owner_gone(pid) is False
+    assert calls == ([(pid, 0)] if probed else [])
+
+
+def test_quarantine_cleanup_only_restores_readonly_subdirectory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stage = tmp_path / "stage"
+    readonly = stage / "readonly"
+    writable = stage / "writable"
+    readonly.mkdir(parents=True)
+    writable.mkdir()
+    for path in (readonly, writable):
+        (path / "data").write_text("old")
+    readonly.chmod(0o555)
+    writable.chmod(0o755)
+    stage.chmod(0o700)
+    original = tools._restore_directory_permissions
+    readonly_inode = readonly.stat().st_ino
+    restored = []
+
+    def restore(fd: int, mode: int) -> None:
+        restored.append((os.fstat(fd).st_ino, mode))
+        original(fd, mode)
+
+    monkeypatch.setattr(tools, "_restore_directory_permissions", restore)
+    fd = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        tools._remove_stage_tree(fd, stage.name)
+    finally:
+        os.close(fd)
+    assert restored == [(readonly_inode, 0o755)]
+    assert not stage.exists()
+
+
+@pytest.mark.parametrize(("dir_fd", "nofollow", "reject"), [
+    (False, False, False), (True, False, False), (False, True, False),
+    (True, True, False), (True, True, True),
+])
+def test_restore_directory_permissions_only_uses_supported_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dir_fd: bool, nofollow: bool, reject: bool,
+) -> None:
+    path = tmp_path / "quarantine"
+    path.mkdir()
+    path.chmod(0o555)
+    descriptor = os.open(path, tools.DIRECTORY_FLAGS)
+    original_fchmod = os.fchmod
+    attempted = []
+    fallback = []
+
+    def chmod(name: str, mode: int, *, dir_fd: int, follow_symlinks: bool) -> None:
+        assert (name, dir_fd, follow_symlinks) == (".", descriptor, False)
+        attempted.append(mode)
+        if reject:
+            raise NotImplementedError
+        original_fchmod(dir_fd, mode)
+
+    def fchmod(fd: int, mode: int) -> None:
+        fallback.append((fd, mode))
+        original_fchmod(fd, mode)
+
+    monkeypatch.setattr(os, "chmod", chmod)
+    monkeypatch.setattr(os, "fchmod", fchmod)
+    monkeypatch.setattr(os, "supports_dir_fd", {chmod} if dir_fd else set())
+    monkeypatch.setattr(os, "supports_follow_symlinks", {chmod} if nofollow else set())
+    try:
+        tools._restore_directory_permissions(descriptor, 0o755)
+    finally:
+        os.close(descriptor)
+    assert attempted == ([0o755] if dir_fd and nofollow else [])
+    assert fallback == ([(descriptor, 0o755)] if reject or not (dir_fd and nofollow) else [])
+    assert path.stat().st_mode & 0o777 == 0o755
+
+
 def test_stage_owner_probe_keeps_permission_denied_owner(monkeypatch: pytest.MonkeyPatch) -> None:
     def deny(pid: int, signal: int) -> None:
         assert (pid, signal) == (123, 0)
