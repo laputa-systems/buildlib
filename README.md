@@ -87,3 +87,49 @@ container path as `KACHE_CACHE_DIR`. Set `RUSTC_WRAPPER=kache` and install the l
 Kache binaries inside the container. Stop the daemon with `kache daemon stop` under the
 build user before the container exits. Set `container: 'true'` on `kache-save` so it returns
 ownership of the store to the runner before saving it.
+
+## Persist the Forge store in GitHub Actions
+
+Forge is a Rust codegen backend with its own build store. It replaces `RUSTC_WRAPPER` caches
+such as kache for the builds it runs, so a job uses Forge or kache, not both.
+Each Forge release is built for one rustc nightly, which its version names (for example
+`0.2.0.nightly20261109`); pin the release that matches `rust-toolchain.toml`.
+
+```sh
+python -m buildlib tools lock forge --tag "$FORGE_RELEASE" --lock .github/tools.lock.json
+```
+
+Put every `FORGE_*` setting the job builds with in `.github/forge.env`, or another
+workspace-relative file named by `env-file`, one `FORGE_NAME=value` per line. Blank lines and
+`#` comments are allowed. Keep the file even with no settings. `forge-restore` exports the
+settings and adds the file to the cache key, along with `Cargo.lock`, `rust-toolchain.toml`
+and `.github/tools.lock.json`, which pins Forge; the key reads the lock at that path only.
+The action sets `FORGE_STORE`, `FORGE_HOME` and `FORGE_BACKEND` itself and rejects them
+in the file. `FORGE_BACKEND` is the `lib/librustc_codegen_forge.so` (`.dylib` on macOS)
+beside the `forge` that `PATH` selects, so run `setup` first.
+
+```yaml
+- uses: laputa-systems/buildlib/setup@BUILDLIB_SHA
+  with:
+    tools: forge
+    lock: .github/tools.lock.json
+- id: forge
+  uses: laputa-systems/buildlib/forge-restore@BUILDLIB_SHA
+  with:
+    target: x86_64-unknown-linux-musl
+    env-file: .github/forge.env   # default
+- run: cargo test --locked
+- uses: laputa-systems/buildlib/forge-save@BUILDLIB_SHA
+  with:
+    key: ${{ steps.forge.outputs.key }}
+    cache-hit: ${{ steps.forge.outputs.cache-hit }}
+```
+
+A setting made elsewhere, such as a workflow `env:`, still reaches Forge, which keys its
+units on it, but leaves the cache key unchanged; keep such settings in the file.
+
+`forge-restore` also outputs `store`, the store directory. It still needs Forge from `setup`
+on the runner. For a Linux container build, mount the store into the container, install Forge
+inside the container, and pass the container paths as `FORGE_STORE`, `FORGE_HOME` and
+`FORGE_BACKEND` with the same settings. Set `container: 'true'` on `forge-save` so it returns
+ownership of the store to the runner before saving it.
