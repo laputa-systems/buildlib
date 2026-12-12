@@ -23,7 +23,8 @@ from xsh_layouts import compare_layouts
 
 from buildlib import targets
 
-TRUE = Path("/usr/bin/true")
+TRUE = next(path for path in (Path("/usr/bin/true"), Path("/bin/true")) if path.exists())
+FALSE = TRUE.with_name("false")
 
 
 def drop_observed_at(report: dict[str, Any]) -> None:
@@ -81,12 +82,12 @@ def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
     contender = [str(xsh), str(xsh_product.ROOT / xsh_product.ENTRY), "--", *args]
     config = cwd / "buildlib.toml"
     base = '[project]\n[profiles.dev]\nchecks=["join","solo"]\n[profiles.other]\nchecks=["outside"]\n'
-    job = 'command=["/usr/bin/true"]\n'
+    job = f'command=["{TRUE}"]\n'
     graph = (
         '[checks.join]\nneeds=["failed","pass"]\nhint="fix inputs"\n' + job
         + '[checks.solo]\n' + job
         + '[checks.pass]\n' + job
-        + '[checks.failed]\ncommand=["/usr/bin/false"]\nlevel="custom"\n'
+        + f'[checks.failed]\ncommand=["{FALSE}"]\nlevel="custom"\n'
         + '[checks.outside]\ncommand=["/bin/sh","-c","touch ran-outside"]\n'
     )
     cases = [base + graph, base + graph.replace("failed", "zeta").replace("solo", "alpha"),
@@ -119,7 +120,7 @@ def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
     status, report = readiness_report(contender, cwd, env)
     if status != 1 or "outside the XSH readiness subset" not in report["error"]["hint"]:
         raise ValueError(f"unexpected native-evidence rejection: {status}, {report!r}")
-    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", "/usr/bin/true"],
+    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", str(TRUE)],
                                   cwd=cwd, env=env, capture_output=True, timeout=15, check=False)
     if exec_request.returncode != 2 or b"outside the XSH readiness subset" not in exec_request.stderr:
         raise ValueError("exec --require was not explicitly rejected")

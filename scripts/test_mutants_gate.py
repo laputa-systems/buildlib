@@ -27,6 +27,13 @@ class SelectionTests(unittest.TestCase):
         changes = parse_changes(b'D\0tests/test_release.py\0M\0src/buildlib/targets.py\0')
         self.assertEqual(select(changes), CRITICAL | {'src/buildlib/targets.py'})
 
+    def test_xsh_release_producer_keeps_critical_shards_selected(self):
+        for path in ('scripts/package_xsh.py', 'scripts/stage_xsh_release.sh', '.github/workflows/release.yml',
+                     '.github/workflows/scripts/require-green-ci.sh'):
+            with self.subTest(path=path):
+                self.assertEqual(classify(path, 'A'), 'configuration')
+                self.assertEqual(select({path: 'A'}), CRITICAL)
+
     def test_kache_actions_and_smoke_keep_critical_shards_selected(self):
         for path in ('kache-restore/action.yml', 'kache-save/action.yml', 'tests/fixtures/kache_smoke.py'):
             with self.subTest(path=path):

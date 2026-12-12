@@ -11,8 +11,10 @@ rolling callback dispatch since the XSH-216 adoption. Performance: mixed,
 native macOS arm64 only. Migration: the X4 prerequisite is met. See the
 [operational consumer](#operational-consumer-usr-named-locked-tools) and
 [bootstrap plan](#python-free-bootstrap-acquisition-and-rollout-plan).** The XSH pin is
-`cd30aa848`, built unpatched for aarch64-apple-darwin. It adds work lists (XSH-216),
-which `check_graph.reconcile` uses ([adoption](#xsh-216-work-list-reconcile)),
+`e60163ca5089894c8401657dc70e9d30424f1e51`, which contains the fleet's `30a551d1` and
+later fixes. The X4 evidence below was measured on `cd30aa848`, built unpatched for
+aarch64-apple-darwin, which added work lists (XSH-216, used by
+`check_graph.reconcile`; [adoption](#xsh-216-work-list-reconcile)),
 the macOS temporary-root fix (XSH-215), and the `set.empty()` record-argument
 fix (XSH-220). `toml.declared_keys` (XSH-217)
 still supplies check order. `make test-xsh XSH_AREA=all` passes every scoped area. The frozen
@@ -24,6 +26,29 @@ still supplies check order. `make test-xsh XSH_AREA=all` passes every scoped are
 exactly. The separate [work-list adoption](../benchmarks/results/xsh-worklist-macos/)
 measures current reconciliation. Earlier VM bundles stay as exploratory
 history. Nothing in this campaign remains to resume.
+
+**Python-free bootstrap, producer slice (2026-12-12): release-ready, not published.**
+The standalone module archive is reproducible: staging one commit yields identical
+bytes on Linux x86-64 with Python 3.14.8 and 3.15.1 and on macOS arm64 with 3.15.1,
+and the `release` workflow stages twice and requires identical output. The branch's
+modules stage to a 54,694-byte `buildlib-xsh.zip` (SHA-256
+`ae3d003eb54448688dbf60f475f71356e45625d4d829d45d1ee144e71d1d9e8f`); the earlier
+54,700-byte candidate (`62666c4c`) predates the lint fix below, and the published
+bytes will be those of the approved main commit. The `release` workflow
+(dispatch-only, default branch, green CI, `release-<sha>`, assets attached at creation,
+read-back of the immutable flag, tag commit and bytes) has not been dispatched.
+Immutable releases are not enabled on this repository, so the owner must enable them
+before dispatch. The buildlib XSH pin moved to `e60163ca`.
+`make test-xsh XSH_AREA=all` passed on Alpine Linux x86-64 (musl, static-pie XSH
+`e60163ca`, unpatched, built on the host by another session). Two things came out of it: the harness
+hardcoded `/usr/bin/true`, which Alpine lacks (it now falls back to `/bin`); and
+`xsht check` on the new pin rejected the redundant parentheses in
+`tool_selection.xsh`'s `hex4`, which `test-xsh` does not lint, so they are removed and
+`xsht check` over every module in `src/buildlib/xsh` now exits 0. Not done: Linux arm64
+(no arm64 XSH build at the pin exists, and none was built), macOS requalification on the
+new pin (deferred to the owner's laptop), usr's cold/offline/rollback controls on the new
+pin and archive, the setup action default, and usr's lock. The next slice is the owner's
+publication, then the usr lock move.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
@@ -757,11 +782,16 @@ The setup action has an explicit `executor: xsh` opt-in for cache keys, ordered
 installs including paired Kache, and selection receipts. Python remains the
 default and can handle locks containing gh or shuck.
 
+Buildlib can also package a deterministic standalone XSH module ZIP and its
+consumer lock rows. An unpublished ZIP passed usr's cold `sync plan --json` and
+an offline repeat on Linux x86-64 with every plan field matching the Python
+oracle. The checked-in usr pin can move after an immutable ZIP is published.
+
 1. **Ship independently runnable XSH products.** Require an immutable XSH
-   release at or beyond `cd30aa848` with the features the chosen closure uses.
+   release at or beyond `e60163ca` with the features the chosen closure uses.
    Verify macOS arm64 and static Linux musl binaries and their runtime floors
    before pinning them. The pin used in the pilot was built from source and
-   does not have a published release at `release-cd30aa84845cf5562ef36530bc6523e80d978429`.
+   does not have a published release at `release-e60163ca5089894c8401657dc70e9d30424f1e51`.
    Qualify Linux x86-64 and arm64 separately. Prefer a
    raw executable asset so stage zero does not need a general archive
    extractor. Vendoring binaries would enable a network-free first launch

@@ -17,3 +17,61 @@ If the python-build smoke test reports a relocation error on Linux, the script r
 The lock pins each Python archive and the buildlib wheel with SHA-256. The script verifies archive size and SHA-256 before extraction.
 
 To repin Python, choose a python-build release and update the `release` record and each target's HTTPS archive URL, byte size, and SHA-256 in `bootstrap/python.lock`. Verify the hashes against that release's `SHA256SUMS`. To repin buildlib, update the wheel HTTPS URL and SHA-256 from its published index. Test each supported target after repinning. The lock records use the `url`, `size`, `sha256`, and `target` fields from the source lock contract, in a shell-readable format.
+
+## Standalone XSH modules
+
+Buildlib can package its XSH modules independently of the Python wheel. Run the
+producer from the source revision you intend to ship and supply the immutable
+HTTPS URL when you need lock rows for a consumer.
+
+```sh
+python3 scripts/package_xsh.py buildlib-xsh.zip --url "$ASSET_URL" > xsh-library.lock
+```
+
+The ZIP contains the top-level production modules as regular files with fixed
+metadata and no compression. The lock pins the ZIP's byte count and SHA-256,
+plus each member's SHA-256.
+
+### Stage a release locally
+
+Stage the ZIP and a consumer lock from an exact Git commit, with a new absolute
+output directory. Use the approved Buildlib main commit as the revision when
+preparing to publish.
+
+```sh
+revision=$(git rev-parse --verify HEAD)
+mkdir -p .work
+make stage-xsh-release REVISION="$revision" OUT="$PWD/.work/xsh-release"
+(cd .work/xsh-release/assets && sha256sum -c SHA256SUMS)
+```
+
+The target exports the committed producer and module files with `git archive`.
+It writes the two attachments under `assets/`, plus `xsh-library.lock` and
+`promotion-receipt.txt` for the handoff. The receipt identifies the commit, tag,
+planned URL and archive and lock hashes. `staged-only` means the receipt is a
+local candidate. The target makes no network requests and creates no tag or
+release. Staging the same commit again, on any host or Python 3.14 or newer,
+yields the same bytes; the release workflow requires it.
+
+### Publish a release
+
+Buildlib's Python package uses the Stuff PyPI release process, which this
+workflow does not touch. The `release` workflow publishes only the standalone
+ZIP. Publication is owner-controlled: the workflow runs by
+`workflow_dispatch` on the default branch and refuses any other ref.
+
+1. Enable immutable releases for the repository. The workflow cannot check the
+   setting before publishing; it fails after publication if the release is not
+   immutable, and a `release-<sha>` tag cannot then be reused.
+2. Dispatch `release` on the approved main commit. It requires green CI on that
+   commit, stages the ZIP twice from the exact commit and requires identical
+   output, creates `release-<full Buildlib commit SHA>` at that commit, and
+   creates the pre-release with `buildlib-xsh.zip` and `SHA256SUMS` attached in the
+   same step. The release notes carry the consumer lock rows.
+3. The workflow then reads the release back: the immutable flag is set, the tag
+   resolves to the commit, and both downloaded attachments equal the staged bytes.
+
+The consumer URL is `https://github.com/laputa-systems/buildlib/releases/download/release-<full Buildlib commit SHA>/buildlib-xsh.zip`.
+Keep the verified release URL, tag, commit, size and digest in the promotion
+receipt before handing over the consumer lock. The Python package release and its
+consumers have a separate publication and upgrade process.
