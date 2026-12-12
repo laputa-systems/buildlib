@@ -62,6 +62,9 @@ tool lock entries and their target assets, as well as receipt tools and their
 recorded programs. The order of tool names supplied to `install` controls the
 order of installation and printed directories.
 
+HTTP failure diagnostics use the status code and its standard phrase, such as
+`HTTP Error 404 Not Found`. Unassigned status codes appear on their own.
+
 The receipt maps each tool to its locked tag and version and to the absolute path
 of each program:
 

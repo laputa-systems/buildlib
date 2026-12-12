@@ -16,3 +16,17 @@ def lock_error(path: Path | str, reason: str) -> LockError:
     from .locks import LockError
 
     return LockError(path, reason)
+
+
+def request_error_text(error: Exception) -> str:
+    """Render HTTP errors using the status code and its standard phrase."""
+    from http import HTTPStatus
+    from urllib.error import HTTPError
+
+    if not isinstance(error, HTTPError):
+        return str(error)
+    try:
+        phrase = HTTPStatus(error.code).phrase
+    except ValueError:
+        return f"HTTP Error {error.code}"
+    return f"HTTP Error {error.code} {phrase}"

@@ -216,6 +216,7 @@ class Origin:
         self.requests: list[str] = []
         self.user_agents: list[str | None] = []
         self.redirects: dict[str, str] = {}
+        self.errors: dict[str, tuple[int, str]] = {}
         self.base = ""
 
 
@@ -234,7 +235,8 @@ def origin() -> Iterator[Origin]:
                 return
             body = state.files.get(self.path)
             if body is None:
-                self.send_error(404)
+                code, phrase = state.errors.get(self.path, (404, None))
+                self.send_error(code, phrase)
                 return
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
@@ -326,12 +328,26 @@ def test_fetch_failure_lists_every_url_and_leaves_nothing_behind(origin: Origin,
     assert "served sha256" in message
     incidents = message.split(": no URL served the pinned bytes: ", 1)[1].split("; ")
     assert incidents == [
-        f"tarball: {origin.base}/missing: HTTP Error 404: Not Found",
+        f"tarball: {origin.base}/missing: HTTP Error 404 Not Found",
         f"tarball: {origin.base}/short served {len(PAYLOAD) - 1} bytes, pinned {len(PAYLOAD)}",
         f"tarball: {origin.base}/long served more than the pinned {len(PAYLOAD)} bytes",
         f"tarball: {origin.base}/wrong served sha256 {hashlib.sha256(origin.files['/wrong']).hexdigest()}, pinned {DIGEST}",
     ]
     assert list(destination.parent.iterdir()) == []
+
+
+@pytest.mark.parametrize(("code", "status"), [(404, "404 Not Found"), (599, "599")])
+def test_fetch_reports_standard_status_for_custom_http_reason(
+    origin: Origin, tmp_path: Path, code: int, status: str,
+) -> None:
+    origin.errors["/missing"] = (code, "Asset never published")
+    destination = tmp_path / "tarball"
+    with pytest.raises(locks.FetchError) as raised:
+        locks.fetch_input(item(origin, "/missing"), destination)
+    assert str(raised.value) == (
+        f"tarball: no URL served the pinned bytes: tarball: {origin.base}/missing: HTTP Error {status}"
+    )
+    assert not destination.exists()
 
 
 def test_fetch_without_a_pinned_size_still_checks_the_digest(origin: Origin, tmp_path: Path) -> None:

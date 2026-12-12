@@ -21,7 +21,7 @@ from typing import Any
 
 from . import hashing, targets
 from ._lock_support import USER_AGENT as USER_AGENT
-from ._lock_support import lock_error
+from ._lock_support import lock_error, request_error_text
 
 LOCK_SCHEMA = 1
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
@@ -375,12 +375,12 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
     try:
         sums_text = _fetch(sums_url).decode()
     except (OSError, UnicodeDecodeError) as error:
-        raise ToolError(f"{tool}: cannot fetch {sums_url}: {error}") from error
+        raise ToolError(f"{tool}: cannot fetch {sums_url}: {request_error_text(error)}") from error
     sums = _parse_sums(sums_text, Path(sums_url))
     try:
         api = json.loads(_fetch(_api_url(spec.repository, tag)))
     except (OSError, json.JSONDecodeError) as error:
-        raise ToolError(f"{tool}: cannot fetch release API for {spec.repository}@{tag}: {error}") from error
+        raise ToolError(f"{tool}: cannot fetch release API for {spec.repository}@{tag}: {request_error_text(error)}") from error
     sizes: dict[str, int] = {}
     assets = api.get("assets", []) if isinstance(api, dict) else []
     for asset in assets:

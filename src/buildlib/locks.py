@@ -16,6 +16,7 @@ from typing import Any
 
 from . import hashing, targets
 from ._lock_support import USER_AGENT as USER_AGENT
+from ._lock_support import request_error_text
 
 SCHEMA_VERSION = 1
 
@@ -285,7 +286,7 @@ def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0)
         except FetchError as error:
             failures.append(str(error))
         except (OSError, HTTPException) as error:
-            failures.append(f"{item.name}: {url}: {error}")
+            failures.append(f"{item.name}: {url}: {request_error_text(error)}")
         else:
             return destination
     raise FetchError(f"{item.name}: no URL served the pinned bytes: " + "; ".join(failures))

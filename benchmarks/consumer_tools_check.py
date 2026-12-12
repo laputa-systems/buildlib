@@ -26,14 +26,19 @@ RELEASE = "fixture/sub +#é"
 
 
 @contextlib.contextmanager
-def release_server(responses: dict[str, bytes]) -> Iterator[tuple[str, list[str]]]:
+def release_server(
+    responses: dict[str, bytes], *, missing_status: int = 404, missing_reason: str | None = None,
+) -> Iterator[tuple[str, list[str]]]:
     requests: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             requests.append(self.path)
             body = responses.get(self.path, b"missing asset")
-            self.send_response(200 if self.path in responses else 404)
+            if self.path in responses:
+                self.send_response(200)
+            else:
+                self.send_response(missing_status, missing_reason)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -218,11 +223,18 @@ def compare(xsh: Path, root: Path) -> str:
 
     rg_path = expected_requests[0]
     good = responses[rg_path]
-    for label, body in (("hash", bytes([good[0] ^ 1]) + good[1:]), ("short", good[:-1]),
-                        ("long", good + b"x"), ("missing", None)):
+    for label, body, code, reason in (
+        ("hash", bytes([good[0] ^ 1]) + good[1:], 404, None),
+        ("short", good[:-1], 404, None),
+        ("long", good + b"x", 404, None),
+        ("missing", None, 404, None),
+        ("custom-reason", None, 404, "Asset never published"),
+        ("standard-status", None, 413, "Asset too large"),
+        ("unassigned-status", None, 599, "Unassigned status"),
+    ):
         failure_cache = root / label
         argv = ["tools", "install", "rg", "--lock", str(lock), "--cache", str(failure_cache)]
-        with release_server({rg_path: body} if body is not None else {}) as (failure_origin, seen):
+        with release_server({rg_path: body} if body is not None else {}, missing_status=code, missing_reason=reason) as (failure_origin, seen):
             check(argv, 1, origin=failure_origin)
             if list(failure_cache.glob("rg/*")) or seen != [rg_path, rg_path]:
                 raise ValueError(f"failed {label} install published files or made unexpected requests")
@@ -232,4 +244,4 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 13 refusals)"
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 16 refusals)"

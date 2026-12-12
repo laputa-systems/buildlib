@@ -978,11 +978,10 @@ exit status, stdout, stderr, installed files and modes, and selection receipts.
 A loopback release server handles cold requests and is stopped for the warm
 install, cached lookup, and receipt checks.
 
-Complete diagnostic parity still needs access to the HTTP/1 server's original
-reason phrase. The runtime drops it, so the opt-in emits the standard reason
-for common response codes. A custom `404 Asset never published` reproduces
-the difference using the fixture in [XSH #135](https://github.com/laputa-systems/xsh/issues/135).
-Keep the native transfer streaming and single-request when addressing this.
+Both implementations derive HTTP error text from the response code and the
+standard phrase. The loopback suite verifies that `404 Asset never published`
+produces `HTTP Error 404 Not Found`. The port no longer depends on
+[XSH #135](https://github.com/laputa-systems/xsh/issues/135).
 The XSH install also retains the existing executable checks on restored Kache
 pairs. Python performs those checks at lookup and receipt time.
 
