@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
 import tarfile
@@ -2265,6 +2266,30 @@ def test_install_rejects_non_directory_cache_path(github: FakeGitHub, tmp_path: 
     assert str(raised.value) == f"rg: cache path {final} is not a directory"
 
 
+def test_install_reports_non_directory_created_during_staging(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    path = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    final = cache / "rg" / entry.asset_for(triple).sha256
+    fetch = locks.fetch_staged_input
+
+    def appear(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        fetch(item, destination)
+        final.write_text("occupied")
+
+    monkeypatch.setattr(locks, "fetch_staged_input", appear)
+    with pytest.raises(tools.ToolError) as raised:
+        tools.install(path, "rg", cache, target=triple)
+    assert str(raised.value) == f"rg: cache path {final} is not a directory"
+    assert final.read_text() == "occupied"
+    assert list(final.parent.iterdir()) == [final]
+
+
 def test_install_repairs_partial_cache_without_program_directory(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = top_archive("cmake-4.4.5-x", triple, "cmake")
@@ -2515,7 +2540,7 @@ def test_quarantine_cleanup_only_restores_readonly_subdirectory(
     writable.mkdir()
     for path in (readonly, writable):
         (path / "data").write_text("old")
-    readonly.chmod(0o555)
+    readonly.chmod(0o550)
     writable.chmod(0o755)
     stage.chmod(0o700)
     original = tools._restore_directory_permissions
@@ -2532,7 +2557,7 @@ def test_quarantine_cleanup_only_restores_readonly_subdirectory(
         tools._remove_stage_tree(fd, stage.name)
     finally:
         os.close(fd)
-    assert restored == [(readonly_inode, 0o755)]
+    assert restored == [(readonly_inode, 0o750)]
     assert not stage.exists()
 
 
@@ -2710,6 +2735,48 @@ def test_install_staging_uses_cache_dir(
 
     monkeypatch.setattr(locks, "fetch_staged_input", observe)
     assert tools.install(path, "rg", cache, target=triple).parent == parent
+
+
+def test_install_reaps_its_private_stage_after_cleanup_failure(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    final = cache / "rg" / entry.asset_for(triple).sha256
+    final.mkdir(parents=True)
+    (final / "marker").write_text("old entry")
+
+    def deny_cleanup(_parent: int, _name: str) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tools, "_remove_stage_tree", deny_cleanup)
+        mask = os.umask(0o022)
+        try:
+            assert tools.install(lock, "rg", cache, target=triple) == final
+        finally:
+            os.umask(mask)
+
+    stage, = set(final.parent.iterdir()) - {final}
+    assert stat.S_IMODE(stage.stat().st_mode) == 0o700
+    assert "invalid" in {child.name for child in stage.iterdir()}
+    assert (stage / "invalid" / "marker").read_text() == "old entry"
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {stage}: Permission denied\n"
+
+    def owner_gone(pid: int, signal: int) -> None:
+        assert (pid, signal) == (os.getpid(), 0)
+        raise ProcessLookupError(3, "No such process")
+
+    github.requests.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "kill", owner_gone)
+        assert tools.install(lock, "rg", cache, target=triple) == final
+    assert list(final.parent.iterdir()) == [final]
+    assert github.requests == []
 
 
 @pytest.mark.parametrize("replace_parent", [False, True])

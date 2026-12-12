@@ -74,7 +74,7 @@ def test_resolve_link_limit(directory: _dirpath.DirectoryPath) -> None:
         (directory / "0").resolve()
 
 
-def test_stat_without_links_keeps_final_symlink_and_releases_parent_descriptors(
+def test_stat_without_links_keeps_final_symlink_and_open_root(
     directory: _dirpath.DirectoryPath,
 ) -> None:
     deep = directory / "a/b/c"
