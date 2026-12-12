@@ -63,7 +63,7 @@ def cases(triple: str) -> tuple[Case, ...]:
         )),
         Case("bare programs", "gluon", "", (program("gluon-build"), program("meson"), program("ninja"))),
         Case("bare rename", "rg", "", (program(f"rg-{triple}"),)),
-        Case("gzip top-level", "mold", "2.40.1", (
+        Case("mold top-level", "mold", "2.40.1", (
             Member("mold-2.40.1", "dir", mode=0o755), Member("mold-2.40.1/bin", "dir", mode=0o755),
             program("mold-2.40.1/bin/mold"), Member("mold-2.40.1/bin/ld.mold", "symlink", link="mold"),
         )),

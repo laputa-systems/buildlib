@@ -151,7 +151,7 @@ proc text_field(source: Path, where: Str, fields: Map[Any], key: Str) -> Result[
   Err(invalid(source, f"{where}: {key} must be a nonempty string"))
 }
 
-proc read_entry(source: Path, tool: Str, raw: Any, for_cache_key: Bool) -> Result[Entry, Error] {
+proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   let where = "tools." + tool
   let spec = match TOOLS.get(tool) {
     Ok(value) => value
@@ -202,7 +202,7 @@ proc read_entry(source: Path, tool: Str, raw: Any, for_cache_key: Bool) -> Resul
     check_fields(source, location, pin, ["name", "sha256", "size"])?
     let name = text_field(source, location, pin, "name")?
     let expected = asset_name(tool, spec, version, asset.key)
-    if name != expected and (for_cache_key or spec.layout != "mold" or name != expected.replace(".tar.xz", with: ".tar.gz")) {
+    if name != expected {
       return Err(invalid(source, f"{location}: name {quoted(name)} != {quoted(expected)}"))
     }
     let size = pin.get("size")?.require(Int) ?? -1
@@ -218,7 +218,7 @@ proc read_entry(source: Path, tool: Str, raw: Any, for_cache_key: Bool) -> Resul
   Ok(Entry(repository:, product:, tag:, version:, assets:))
 }
 
-proc load(source: Path, for_cache_key = false) -> Result[Lock, Error] {
+proc load(source: Path) -> Result[Lock, Error] {
   let value = read_lock(source)?
   let fields = match value.require(Map[Any]) {
     Ok(object) => object
@@ -241,7 +241,7 @@ proc load(source: Path, for_cache_key = false) -> Result[Lock, Error] {
   }
   var tools: Map[Entry] = {}
   for item in entries {
-    tools = tools.set(item.key, read_entry(source, item.key, item.value, for_cache_key)?)
+    tools = tools.set(item.key, read_entry(source, item.key, item.value)?)
   }
   Ok(Lock(schema: 1, tools:))
 }
@@ -287,7 +287,7 @@ proc digest(identities: List[Identity]) -> Result[Str, Error] {
 
 ## Compute the CI cache key for the selected target without opening the tool cache.
 export proc cache_key(lock_path: Path, names: List[Str], target: Str?) -> Result[Str, Error] {
-  let lock = load(lock_path, for_cache_key: true)?
+  let lock = load(lock_path)?
   let selected_target = if target != null { target } else { native_target()? }
   guard let triple = selected_target else {
     return Err(CacheError.Invalid("no native tool target; pass --target TRIPLE"))

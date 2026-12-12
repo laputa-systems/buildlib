@@ -56,9 +56,9 @@ def release_server(
             thread.join()
 
 
-def archive(program: str, *, packaged: bool, aliases: bool = False) -> bytes:
+def archive(program: str, *, packaged: bool, aliases: bool = False, gzip: bool = False) -> bytes:
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+    with tarfile.open(fileobj=buffer, mode="w:gz" if gzip else "w:xz") as tar:
         if packaged:
             directory = tarfile.TarInfo(str(Path(program).parent))
             directory.type, directory.mode = tarfile.DIRTYPE, 0o700
@@ -239,9 +239,23 @@ def compare(xsh: Path, root: Path) -> str:
             if list(failure_cache.glob("rg/*")) or seen != [rg_path, rg_path]:
                 raise ValueError(f"failed {label} install published files or made unexpected requests")
 
+    mold = tools.spec_for("mold")
+    mold_version = "2.40.1"
+    mold_name = mold.asset_name(mold_version, triple).removesuffix(".xz") + ".gz"
+    mold_body = archive("payload/bin/mold", packaged=True, gzip=True)
+    lock.write_text(json.dumps({"schema": 1, "tools": {"mold": {
+        "repository": mold.repository, "tag": RELEASE, "product": "mold", "version": mold_version,
+        "assets": {triple: {"name": mold_name, "size": len(mold_body), "sha256": hashlib.sha256(mold_body).hexdigest()}},
+    }}}))
+    mold_path = tools._release_url(mold.repository, RELEASE, mold_name).removeprefix(GITHUB)
+    with release_server({mold_path: mold_body}) as (mold_origin, seen):
+        check(["tools", "install", "mold", *options], 1, origin=mold_origin)
+        if seen or (cache / "mold").exists():
+            raise ValueError("invalid mold asset pin reached the installer")
+
     broken = {"schema": 1, "tools": {"rg": None, "cpython": None}}
     lock.write_text(json.dumps(broken))
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 16 refusals)"
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 17 refusals)"
