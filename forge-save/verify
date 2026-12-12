@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Check the Forge store for forge-save/action.yml and print its path to GITHUB_OUTPUT.
+# Inputs: FORGE_CONTAINER and the runner's RUNNER_TEMP and GITHUB_OUTPUT.
+set -euo pipefail
+
+fail() { printf '::error::%s\n' "$*"; exit 1; }
+
+store="$RUNNER_TEMP/forge-store"
+case "$FORGE_CONTAINER" in
+  true) sudo chown -R "$(id -u):$(id -g)" "$store" ;;
+  false) ;;
+  *) fail "container must be true or false" ;;
+esac
+[[ -d "$store" && ! -L "$store" ]] || fail "Forge store $store is missing; run forge-restore before the build"
+file="$(find "$store" -type f -size +0c -print -quit)"
+[[ -n "$file" ]] || fail "Forge stored no build output in $store"
+echo "path=$store" >> "$GITHUB_OUTPUT"

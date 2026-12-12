@@ -1,0 +1,40 @@
+name: Restore Forge store
+description: Point Forge at the locked backend and its settings, and restore its build store
+inputs:
+  target:
+    description: Compilation target, including the matrix variant if jobs share a target
+    required: true
+  env-file:
+    description: Workspace-relative file of FORGE_NAME=value settings that every build in the job uses
+    default: .github/forge.env
+outputs:
+  key:
+    description: Store key to pass to forge-save
+    value: ${{ steps.keys.outputs.key }}
+  cache-hit:
+    description: Whether the exact store key was restored
+    value: ${{ steps.restore.outputs.cache-hit }}
+  store:
+    description: The store directory, also exported as FORGE_STORE
+    value: ${{ steps.keys.outputs.store }}
+runs:
+  using: composite
+  steps:
+    - name: Configure Forge, its store, and cache keys
+      id: keys
+      shell: bash
+      env:
+        FORGE_TARGET: ${{ inputs.target }}
+        FORGE_ENV_FILE: ${{ inputs.env-file }}
+        FORGE_INPUT_HASH: ${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.github/tools.lock.json', inputs.env-file) }}
+      run: |
+        "$GITHUB_ACTION_PATH/configure"
+    - name: Restore Forge store
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.store }}
+        key: ${{ steps.keys.outputs.key }}
+        restore-keys: |
+          ${{ steps.keys.outputs.scope }}
+          ${{ steps.keys.outputs.prefix }}

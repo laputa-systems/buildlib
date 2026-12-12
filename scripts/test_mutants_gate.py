@@ -39,6 +39,12 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select({path: 'M'}), CRITICAL)
 
+    def test_forge_actions_keep_critical_shards_selected(self):
+        for path in ('forge-restore/action.yml', 'forge-restore/configure', 'forge-save/action.yml', 'forge-save/verify'):
+            with self.subTest(path=path):
+                self.assertEqual(classify(path, 'A'), 'configuration')
+                self.assertEqual(select({path: 'A'}), CRITICAL)
+
     def test_benchmark_harness_and_evidence_are_tests_or_fixtures(self):
         paths = ('benchmarks/shootout.py', 'benchmarks/probe.c', 'benchmarks/input_driver.py',
                  'benchmarks/results/reference/samples.jsonl.gz')

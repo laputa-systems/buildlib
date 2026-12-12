@@ -21,6 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OPTIONAL_TEST_TREES = ('benchmarks',)
+# Composite actions whose scripts tests/test_forge_actions.py runs from the checkout.
+ACTION_TREES = ('forge-restore', 'forge-save')
+CONFIGURATION_TREES = ('.github/', 'bootstrap/', 'setup/', *(f'{tree}/' for tree in ACTION_TREES))
 CRITICAL = frozenset({'src/buildlib/elf.py', 'src/buildlib/macho.py',
                       'src/buildlib/locks.py', 'src/buildlib/release.py'})
 GATE = frozenset({'Makefile', '.github/workflows/ci.yml', '.github/workflows/lint.yml',
@@ -63,7 +66,7 @@ def parse_changes(data):
 
 
 def classify(path, status):
-    if (path in GATE or path.startswith(('.github/', 'bootstrap/', 'setup/')) or path == 'src/buildlib/py.typed' or
+    if (path in GATE or path.startswith(CONFIGURATION_TREES) or path == 'src/buildlib/py.typed' or
             ('/' not in path and path.startswith('requirements') and path.endswith(('.in', '.txt')))):
         return 'configuration'
     if path.startswith(('tests/', 'fixtures/', 'benchmarks/', 'src/buildlib/xsh/')):
@@ -174,7 +177,7 @@ def run_command(args, directory, deadline):
 
 
 def write_config(directory, multiplier):
-    also_copy = ['bootstrap', 'scripts', *(tree for tree in OPTIONAL_TEST_TREES if (directory / tree).is_dir())]
+    also_copy = ['bootstrap', 'scripts', *ACTION_TREES, *(tree for tree in OPTIONAL_TEST_TREES if (directory / tree).is_dir())]
     (directory / 'pyproject.toml').write_text(
         '[tool.mutmut]\nsource_paths = ["src"]\n'
         'pytest_add_cli_args_test_selection = ["tests", "--ignore=tests/test_wheel.py"]\n'
@@ -254,7 +257,7 @@ def run_module(source, config, deadline):
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='mutants-gate-', dir=scratch) as temp:
         directory = Path(temp)
-        trees = ('src', 'tests', 'bootstrap', 'scripts', *(tree for tree in OPTIONAL_TEST_TREES if (ROOT / tree).exists()))
+        trees = ('src', 'tests', 'bootstrap', 'scripts', *ACTION_TREES, *(tree for tree in OPTIONAL_TEST_TREES if (ROOT / tree).exists()))
         for tree in trees:
             if (ROOT / tree).is_symlink():
                 raise GateError(f'symlink in {tree}: {ROOT / tree}')
