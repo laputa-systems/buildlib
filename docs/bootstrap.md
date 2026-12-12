@@ -34,10 +34,9 @@ plus each member's SHA-256.
 
 ### Stage a release locally
 
-Buildlib's Python package uses the Stuff PyPI release process. Buildlib has no
-GitHub Actions release workflow for the standalone ZIP. Stage the ZIP and a
-consumer lock from an exact Git commit, with a new absolute output directory.
-Use the approved Buildlib main commit as the revision when preparing to publish.
+Stage the ZIP and a consumer lock from an exact Git commit, with a new absolute
+output directory. Use the approved Buildlib main commit as the revision when
+preparing to publish.
 
 ```sh
 revision=$(git rev-parse --verify HEAD)
@@ -51,14 +50,28 @@ It writes the two attachments under `assets/`, plus `xsh-library.lock` and
 `promotion-receipt.txt` for the handoff. The receipt identifies the commit, tag,
 planned URL and archive and lock hashes. `staged-only` means the receipt is a
 local candidate. The target makes no network requests and creates no tag or
-release.
+release. Staging the same commit again, on any host or Python 3.14 or newer,
+yields the same bytes; the release workflow requires it.
 
-For an authorized publication, use `release-<full Buildlib commit SHA>` on
-that commit and attach `buildlib-xsh.zip` and `SHA256SUMS` together. The consumer
-URL is `https://github.com/laputa-systems/buildlib/releases/download/release-<full Buildlib commit SHA>/buildlib-xsh.zip`.
-Use the approved immutable release configuration. After publication, verify the
-release's immutable flag and the tag's commit, then fetch both attachments and
-compare their bytes with the staged copies. Retain the verified release URL,
-tag, commit, size and digest in the promotion receipt before handing over the
-consumer lock. The Python package release and its consumers have a separate
-publication and upgrade process.
+### Publish a release
+
+Buildlib's Python package uses the Stuff PyPI release process, which this
+workflow does not touch. The `release` workflow publishes only the standalone
+ZIP. Publication is owner-controlled: the workflow runs by
+`workflow_dispatch` on the default branch and refuses any other ref.
+
+1. Enable immutable releases for the repository. The workflow cannot check the
+   setting before publishing; it fails after publication if the release is not
+   immutable, and a `release-<sha>` tag cannot then be reused.
+2. Dispatch `release` on the approved main commit. It requires green CI on that
+   commit, stages the ZIP twice from the exact commit and requires identical
+   output, creates `release-<full Buildlib commit SHA>` at that commit, and
+   creates the pre-release with `buildlib-xsh.zip` and `SHA256SUMS` attached in the
+   same step. The release notes carry the consumer lock rows.
+3. The workflow then reads the release back: the immutable flag is set, the tag
+   resolves to the commit, and both downloaded attachments equal the staged bytes.
+
+The consumer URL is `https://github.com/laputa-systems/buildlib/releases/download/release-<full Buildlib commit SHA>/buildlib-xsh.zip`.
+Keep the verified release URL, tag, commit, size and digest in the promotion
+receipt before handing over the consumer lock. The Python package release and its
+consumers have a separate publication and upgrade process.
