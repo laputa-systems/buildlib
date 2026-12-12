@@ -144,3 +144,12 @@ source_sha256 = "410def5cd7eda81bcaf572ee750e6eec2b94289b4c3ce01438bb0f7268bba2b
 survivors = [
   "buildlib.archive.x__below_link__mutmut_10=53a9320458f6a81c611e4e61bc8cc82de3fa08d61a14f79ec59f0cb576ea7dfc",
 ]
+
+[qualified._dirpath]
+source_sha256 = "d52e4dae71ce25f7bb029645ab231ae409c2c413b9b129e8f207f6450d60577a"
+survivors = [
+  "buildlib._dirpath.x__stat_without_links__mutmut_16=93a6f3b10492cfafc187b11e80d74be1f6d38c98a603eb6b7310a783caf66b5f",
+  "buildlib._dirpath.xǁDirectoryPathǁresolve__mutmut_21=0a0089a3629161d4c6c9c72660687e414c6f46ec36d4c59f1b4eb46ef59b8b4d",
+  "buildlib._dirpath.xǁDirectoryPathǁstat__mutmut_8=586c2731ae1eb26aab73ebc49bca4678ad12cd563236eb48cd7d0e263a9be280",
+  "buildlib._dirpath.xǁDirectoryPathǁis_symlink__mutmut_2=0de437ee1188fd0944dda2bf0b332cf00995883a844844455b332f313b2587b1",
+]

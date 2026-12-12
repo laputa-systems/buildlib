@@ -159,3 +159,12 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | Identity | Reason |
 | --- | --- |
 | `buildlib.archive.x__below_link__mutmut_10` | Equivalent: depth 0 joins to the empty string, and normalized member names are never empty, so it is never a recorded symlink. |
+
+## _dirpath
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib._dirpath.x__stat_without_links__mutmut_16` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib._dirpath.xǁDirectoryPathǁresolve__mutmut_21` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib._dirpath.xǁDirectoryPathǁstat__mutmut_8` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib._dirpath.xǁDirectoryPathǁis_symlink__mutmut_2` | Equivalent. The internal helper chooses the no-follow branch for both `None` and `False`. |
