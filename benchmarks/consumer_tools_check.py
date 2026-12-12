@@ -314,8 +314,11 @@ def compare(xsh: Path, root: Path) -> str:
         if seen or (cache / "mold").exists():
             raise ValueError("invalid mold asset pin reached the installer")
 
-    malformed_documents = (b"{", b'{\n  "schema":', '{\n  "é": 1 x}'.encode(), b'{"schema": 1,\n}',
-                           '{"bad": "\\é"}'.encode())
+    malformed_documents = (
+        b"{", b'{\n  "schema":', '{\n  "é": 1 x}'.encode(), b'{"schema": 1,\n}', '{"bad": "\\é"}'.encode(),
+        rb'{"k":"\u12\u01"}', b'{"k":1e-.}', rb'{"a":"abc\q',
+        rb'["\u123', b'[1.e]', b'[1e-]', b'[true false]', b'["abc' + b"\\",
+    )
     lock.write_text(json.dumps({"schema": 1, "tools": entries}))
     for malformed in malformed_documents:
         receipt.write_bytes(malformed)
@@ -331,4 +334,5 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 5 repairs, 1 valid concurrent winner, 34 refusals)"
+    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 5 repairs, "
+            f"1 valid concurrent winner, {24 + 2 * len(malformed_documents)} refusals)")

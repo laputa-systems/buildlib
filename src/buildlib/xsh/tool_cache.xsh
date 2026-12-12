@@ -117,7 +117,6 @@ proc syntax_detail(text: Str, message: Str, offset: Int) -> Result[Str, Error] {
   let data = bytes.from_text(text)
   let boundary = character_boundary(data, offset)?
   let prefix = data.slice(0, boundary).utf8()?
-  let at_end = offset == data.len()
   let kind = if message == "unexpected end of file" {
     # A sentinel makes the decoder disclose which token it expected at EOF.
     match json.decode(text + "?") {
@@ -138,12 +137,18 @@ proc syntax_detail(text: Str, message: Str, offset: Int) -> Result[Str, Error] {
     "expected a comma" | "unexpected end of seq" | "unexpected end of map" | "only a single leading 0 is allowed" => {
       {message: "Expecting ',' delimiter", offset: offset}
     }
-    "expected a digit" | "expected digit after exponent" => {
-      {message: "Expecting ',' delimiter", offset: suffix_start(rx"[.eE][+-]?[^.eE0-9+-]?$", prefix, offset)}
+    "expected a digit" => {
+      {message: "Expecting ',' delimiter", offset: suffix_start(rx"\.$", prefix, offset)}
+    }
+    "expected digit after exponent" => {
+      {message: "Expecting ',' delimiter", offset: suffix_start(rx"[eE][+-]?[^\r\n]?$", prefix, offset)}
     }
     "unexpected character in string" => {message: "Invalid control character at", offset: boundary}
-    "invalid hex escape" => {message: "Invalid \\uXXXX escape", offset: suffix_start(rx"\\u[^\\]*$", prefix, boundary - 1) + 1}
-    "invalid escape in string" if !at_end => {
+    "invalid hex escape" => {
+      let escape = rx"\\u[0-9a-fA-F]{0,3}[^0-9a-fA-F]?$"
+      {message: "Invalid \\uXXXX escape", offset: suffix_start(escape, prefix, boundary - 1) + 1}
+    }
+    "invalid escape in string" if message == kind => {
       {message: "Invalid \\escape", offset: suffix_start(rx"\\[^\\]*$", prefix, boundary)}
     }
     "invalid escape in string" | "unexpected end of string" => {
