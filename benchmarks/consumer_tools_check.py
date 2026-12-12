@@ -271,9 +271,21 @@ def compare(xsh: Path, root: Path) -> str:
         if seen or (cache / "mold").exists():
             raise ValueError("invalid mold asset pin reached the installer")
 
+    malformed_documents = (b"{", b'{\n  "schema":', '{\n  "é": 1 x}'.encode(), b'{"schema": 1,\n}',
+                           '{"bad": "\\é"}'.encode())
+    lock.write_text(json.dumps({"schema": 1, "tools": entries}))
+    for malformed in malformed_documents:
+        receipt.write_bytes(malformed)
+        check(record, 1, search=search)
+        if receipt.read_bytes() != malformed:
+            raise ValueError("receipt syntax failure changed the receipt")
+    for malformed in malformed_documents:
+        lock.write_bytes(malformed)
+        check(["tools", "install", "rg", *options], 1)
+
     broken = {"schema": 1, "tools": {"rg": None, "cpython": None}}
     lock.write_text(json.dumps(broken))
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 23 refusals)"
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 33 refusals)"

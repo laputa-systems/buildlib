@@ -8,12 +8,12 @@ export type SelectionRecord = {tag: Str, version: Str, programs: Map[Str]}
 proc read_receipt(receipt: Path) -> Result[Map[SelectionRecord], Error] {
   if !(receipt.exists() ?? false) { return Ok({}) }
   let text = receipt.read_text()?
+  let value = tool_cache.decode_tool_json(receipt, text)?
   # JSON decoding folds integral floats into integers; schema must be an integer token.
   let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
   if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {
     return Err(SelectionError.Invalid(f"{receipt}: not a schema 1 selection receipt"))
   }
-  let value = json.decode(text)?
   let invalid = SelectionError.Invalid(f"{receipt}: not a schema 1 selection receipt")
   let fields = match value.require(Map[Any]) {
     Ok(object) => object
