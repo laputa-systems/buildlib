@@ -468,24 +468,39 @@ proc cached(lock: Lock, lock_path: Path, tool: Str, cache: Path, triple: Str) ->
   cached_program_directory(lock_path, tool, cache, key)
 }
 
-## Check a published payload when the installation key is already known.
-export proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str) -> Result[Path, Error] {
-  let spec = TOOLS.get(tool)?
+proc cached_program_directory(lock_path: Path, tool: Str, cache: Path, key: Str) -> Result[Path, Error] {
   let root = fp"{cache}/{tool}/{key}"
+  match validate_program_directory(tool, root) {
+    Ok(directory) => Ok(directory)
+    Err(failure) => {
+      let action = if (root.is_symlink() ?? false) or ((root.exists() ?? false) and !followed(root, "dir")) {
+        f"remove {shell_quote(root.display())?} and run"
+      } else { "replace this entry with" }
+      let command = f"buildlib tools install {shell_quote(tool)?} --lock {shell_quote(lock_path.display())?} --cache {shell_quote(cache.display())?}"
+      Err(CacheError.Unavailable(f"{failure.message}; {action} {command}"))
+    }
+  }
+}
+
+## Check that an entry contains every executable declared for the tool.
+export proc validate_program_directory(tool: Str, root: Path) -> Result[Path, Error] {
+  let spec = TOOLS.get(tool)?
   let candidate = if spec.bin == "" { root } else { fp"{root}/{spec.bin}" }
   let directory = if spec.flat_fallback and !(candidate.is_dir() ?? false) { root } else { candidate }
-  if (root.is_symlink() ?? false) or !followed(root, "dir") or !followed(directory, "dir") {
-    return Err(CacheError.Unavailable(f"{tool}: locked tool is not installed; run buildlib tools install"))
+  if (root.is_symlink() ?? false) or !followed(root, "dir") {
+    return Err(CacheError.Unavailable(f"{tool}: locked tool is not installed at {root}"))
+  }
+  if !followed(directory, "dir") {
+    return Err(CacheError.Unavailable(f"{tool}: locked program directory {directory} is missing from {root}"))
   }
   let resolved = root.resolve()?
-  let recover = f"remove {shell_quote(root.display())?} and run buildlib tools install {shell_quote(tool)?} --lock {shell_quote(lock_path.display())?} --cache {shell_quote(cache.display())?}"
   if !(directory.resolve()?).starts_with(resolved) {
-    return Err(CacheError.Unavailable(f"{tool}: locked program directory {directory} escapes {root}; {recover}"))
+    return Err(CacheError.Unavailable(f"{tool}: locked program directory {directory} escapes {root}"))
   }
   for name in spec.programs {
     let program = fp"{directory}/{name}"
     if !followed(program, "file") or !(fs.access(program, execute: true) ?? false) or !(program.resolve()?).starts_with(resolved) {
-      return Err(CacheError.Unavailable(f"{tool}: locked executable {program} is missing or not executable; {recover}"))
+      return Err(CacheError.Unavailable(f"{tool}: locked executable {program} is missing or not executable in {root}"))
     }
   }
   Ok(directory)

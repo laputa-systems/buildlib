@@ -508,15 +508,17 @@ def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Pa
 
     with pytest.raises(tools.ToolError) as raised:
         tools.cached(lock, name, cache)
-    if state in ("missing bin", "linked root"):
-        assert str(raised.value) == f"{name}: locked tool is not installed; run buildlib tools install"
-    else:
-        problem = (f"program directory {bindir} escapes {root}" if state == "escaped bin"
-                   else f"executable {program} is missing or not executable")
-        assert str(raised.value) == (
-            f"{name}: locked {problem}; remove '{root}' and run buildlib tools install {name} "
-            f"--lock {lock.path} --cache '{cache}'"
-        )
+    problems = {
+        "missing bin": f"locked program directory {bindir} is missing from {root}",
+        "linked root": f"locked tool is not installed at {root}",
+        "escaped bin": f"locked program directory {bindir} escapes {root}",
+    }
+    problem = problems.get(state, f"locked executable {program} is missing or not executable in {root}")
+    action = f"remove '{root}' and run" if state == "linked root" else "replace this entry with"
+    assert str(raised.value) == (
+        f"{name}: {problem}; {action} buildlib tools install {name} "
+        f"--lock {lock.path} --cache '{cache}'"
+    )
 
 
 def installed(lock: tools.ToolsLock, tool: str, cache: Path, triple: str) -> Path:
@@ -631,7 +633,10 @@ def test_record_selection_requires_an_installed_tool(tmp_path: Path) -> None:
     with pytest.raises(tools.ToolError) as raised:
         tools.record_selection(lock, ["rg"], tmp_path / "cache", receipt, target=triple, search_path="")
 
-    assert str(raised.value) == "rg: locked tool is not installed; run buildlib tools install"
+    assert str(raised.value) == (
+        f"rg: locked tool is not installed at {tmp_path / 'cache' / 'rg' / lock.entry('rg').asset_for(triple).sha256}; "
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {tmp_path / 'cache'}"
+    )
     assert not receipt.exists()
 
 
@@ -1690,7 +1695,11 @@ def test_cli_receipt_prints_and_records_the_selected_programs(
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setenv("PATH", os.pathsep.join([str(rg), str(gluon)]))
     assert cli.main(argv) == 1
-    assert capsys.readouterr().err == "buildlib: rg: locked tool is not installed; run buildlib tools install\n"
+    default_cache = tmp_path / "laputa-tools"
+    assert capsys.readouterr().err == (
+        f"buildlib: rg: locked tool is not installed at {default_cache / 'rg' / rg.name}; "
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {default_cache}\n"
+    )
 
 
 def test_cli_lock_uses_default_lock_path(
@@ -2255,7 +2264,7 @@ def test_install_rejects_non_directory_cache_path(github: FakeGitHub, tmp_path: 
     assert str(raised.value) == f"rg: cache path {final} is not a directory"
 
 
-def test_install_refuses_partial_cache_without_program_directory(github: FakeGitHub, tmp_path: Path) -> None:
+def test_install_repairs_partial_cache_without_program_directory(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = top_archive("cmake-4.4.5-x", triple, "cmake")
     spec = tools.spec_for("cmake")
@@ -2268,16 +2277,20 @@ def test_install_refuses_partial_cache_without_program_directory(github: FakeGit
     stale = cache / "cmake" / pin.sha256
     stale.mkdir(parents=True)
     (stale / "junk").write_text("x")
-    with pytest.raises(tools.ToolError, match="locked tool is not installed"):
-        tools.install(path, "cmake", cache, target=triple)
-    assert (stale / "junk").read_text() == "x"
-    assert github.requests == []
+    with pytest.raises(tools.ToolError, match=r"locked program directory .* is missing from"):
+        tools.cached(tools.load_lock(path), "cmake", cache, target=triple)
+    assert tools.install(path, "cmake", cache, target=triple) == stale / "bin"
+    assert (stale / "bin" / "cmake").is_file()
+    assert not (stale / "junk").exists()
+    assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
 
 
 @pytest.mark.parametrize("damage", ["missing", "non-executable", "escaping"])
-def test_install_validates_warm_cache_like_cached(github: FakeGitHub, tmp_path: Path, damage: str) -> None:
+def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, damage: str) -> None:
     triple = "aarch64-apple-darwin"
-    entry = lock_for("rg", "t1", triple, flat_archive("rg", triple))
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
     lock = tools.load_lock(write_lock(tmp_path, entry))
     cache = tmp_path / "cache"
     root = cache / "rg" / entry.asset_for(triple).sha256
@@ -2293,11 +2306,19 @@ def test_install_validates_warm_cache_like_cached(github: FakeGitHub, tmp_path: 
         program.symlink_to(outside)
     with pytest.raises(tools.ToolError) as lookup_error:
         tools.cached(lock, "rg", cache, target=triple)
-    with pytest.raises(tools.ToolError) as install_error:
-        tools.install(lock, "rg", cache, target=triple)
-    assert str(install_error.value) == str(lookup_error.value)
-    assert f"locked executable {program} is missing or not executable" in str(install_error.value)
+    assert f"locked executable {program} is missing or not executable" in str(lookup_error.value)
+    assert f"{root}; replace this entry with buildlib tools install rg" in str(lookup_error.value)
     assert github.requests == []
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    inode = program.stat().st_ino
+    assert not program.is_symlink()
+    assert os.access(program, os.X_OK)
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert program.stat().st_ino == inode
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    if damage == "escaping":
+        assert outside.read_text() == "program"
 
 
 def test_install_staging_uses_cache_dir(
@@ -2417,12 +2438,10 @@ def test_install_cache_appears_invalid_during_install(
         (final / "bin").mkdir(parents=True)
 
     monkeypatch.setattr(tools, "_publish_binaries", appear)
-    with pytest.raises(tools.ToolError) as raised:
-        tools.install(path, "cmake", cache, target=triple)
-    with pytest.raises(tools.ToolError) as lookup_error:
-        tools.cached(tools.load_lock(path), "cmake", cache, target=triple)
-    assert str(raised.value) == str(lookup_error.value)
+    assert tools.install(path, "cmake", cache, target=triple) == final / "bin"
+    assert tools.cached(tools.load_lock(path), "cmake", cache, target=triple) == final / "bin"
     assert list(final.parent.iterdir()) == [final]
+    assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
 
 
 def test_install_bare_symlink_payload_not_renamed(github: FakeGitHub, tmp_path: Path) -> None:

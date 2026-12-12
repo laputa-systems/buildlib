@@ -251,17 +251,22 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   Ok(pair)
 }
 
-proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
+proc installed_directory(tool: Str, root: Path) -> Result[Path?, Error] {
+  if (root.is_symlink() ?? false) or (root.exists()? and !(root.is_dir() ?? false)) {
+    return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {root} is not a directory"))
+  }
+  match tool_cache.validate_program_directory(tool, root) {
+    Ok(directory) => Ok(directory)
+    Err(tool_cache.CacheError.Unavailable) => Ok(null)
+    Err(failure) => Err(failure)
+  }
+}
+
+proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let tool = plan.tool
-  let asset = plan.primary
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
-  if (final.is_symlink() ?? false) or (final.exists()? and !(final.is_dir() ?? false)) {
-    return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory"))
-  }
-  if final.is_dir() ?? false {
-    return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
-  }
+  if let installed = installed_directory(tool, final)? { return Ok(installed) }
   parent.mkdir(parents: true)?
   let temporary = fs.tempdir_in(parent)?
   let staging = temporary.host_path()?
@@ -269,21 +274,20 @@ proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: F
     temporary.close()?
   }
   let payload = stage_install(staging, plan, fetch)?
-  match fs.rename_noreplace(payload, final) {
-    Ok(_) => Ok(program_dir(final, asset))
-    Err(failure) => {
-      if (final.exists() ?? false) or (final.is_symlink() ?? false) {
-        return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
-      }
-      Err(failure)
-    }
+  let publication = fs.lock(parent)?
+  defer fs.unlock(publication)
+  if let installed = installed_directory(tool, final)? { return Ok(installed) }
+  if final.is_dir() ?? false {
+    fs.rename_noreplace(final, fp"{staging}/invalid")?
   }
+  fs.rename_noreplace(payload, final)?
+  Ok(program_dir(final, plan.primary))
 }
 
 ## Install one locked tool and return its program directory.
 export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
   let plans = tool_cache.installation_plans(lock, [tool], triple)?
-  install_one(lock, cache, plans[0]?, fetch)
+  install_one(cache, plans[0]?, fetch)
 }
 
 ## Parse the install command, preserving the runtime's usage exit status.
@@ -305,7 +309,7 @@ export proc install_selected(options: InstallOptions, fetch: Fetch) -> Result[Un
   let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
   let plans = tool_cache.installation_plans(options.lock, options.tools, options.target)?
   for plan in plans {
-    let directory = install_one(options.lock, cache, plan?, fetch)?
+    let directory = install_one(cache, plan?, fetch)?
     print $directory
   }
   Ok()

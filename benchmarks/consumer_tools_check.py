@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import threading
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -28,12 +28,15 @@ RELEASE = "fixture/sub +#é"
 @contextlib.contextmanager
 def release_server(
     responses: dict[str, bytes], *, missing_status: int = 404, missing_reason: str | None = None,
+    before_send: Callable[[], None] | None = None,
 ) -> Iterator[tuple[str, list[str]]]:
     requests: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             requests.append(self.path)
+            if before_send is not None:
+                before_send()
             body = responses.get(self.path, b"missing asset")
             if self.path in responses:
                 self.send_response(200)
@@ -221,25 +224,65 @@ def compare(xsh: Path, root: Path) -> str:
     rg_cache.unlink()
     renamed.rename(rg_cache)
 
-    program = rg_cache / "rg"
     outside = root / "outside-rg"
-    program.rename(outside)
-    with release_server(responses) as (warm_origin, seen):
-        for damage in ("missing", "non-executable", "escaping"):
-            if damage == "non-executable":
-                program.write_bytes(outside.read_bytes())
-                program.chmod(0o644)
-            elif damage == "escaping":
-                program.symlink_to(outside)
-            before = published_tree(cache)
-            lookup = check(["tools", "cached", "rg", *options], 1, origin=warm_origin)
-            installed = check(["tools", "install", "rg", *options], 1, origin=warm_origin)
-            if installed != lookup or seen or published_tree(cache) != before:
-                raise ValueError(f"{damage} warm cache was modified, fetched, or reported inconsistently")
-            program.unlink(missing_ok=True)
-    outside.rename(program)
-
+    outside.write_bytes(b"outside fixture")
+    outside.chmod(0o755)
     rg_path = expected_requests[0]
+    cpython_bin = Path(python[1].splitlines()[1].decode())
+    with release_server(responses) as (repair_origin, seen):
+        for damage in ("missing directory", "missing", "non-executable", "escaping"):
+            tool, directory = ("cpython", cpython_bin) if damage == "missing directory" else ("rg", rg_cache)
+            args = ["tools", "install", tool, *options]
+            program = directory / "rg"
+            target_path = expected_requests[1] if tool == "cpython" else rg_path
+            repaired = []
+            for cli in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
+                if damage == "missing directory":
+                    shutil.rmtree(directory)
+                elif damage == "missing":
+                    program.unlink()
+                elif damage == "non-executable":
+                    program.chmod(0o644)
+                else:
+                    program.unlink()
+                    program.symlink_to(outside)
+                before = published_tree(cache)
+                seen.clear()
+                lookup = check(["tools", "cached", tool, *options], 1, origin=repair_origin)
+                if b"replace this entry with buildlib tools install" not in lookup[2] or seen or published_tree(cache) != before:
+                    raise ValueError(f"cached lookup changed or fetched the damaged entry: {damage}")
+                result = cli(args, repair_origin, "")
+                if (result[0] or seen != [target_path] or published_tree(cache) != expected_tree or
+                        outside.read_bytes() != b"outside fixture"):
+                    raise ValueError(f"install did not repair {damage}: {result!r}, {seen!r}")
+                inode = directory.stat().st_ino
+                if cli(args, repair_origin, "") != result or seen != [target_path] or directory.stat().st_ino != inode:
+                    raise ValueError(f"warm install modified a repaired entry: {damage}")
+                repaired.append(result)
+            if repaired[0] != repaired[1]:
+                raise ValueError(f"repair output differs for {damage}: {repaired!r}")
+
+    for winner in ("invalid", "valid"):
+        results = []
+        for cli in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
+            shutil.rmtree(rg_cache)
+
+            def publish_winner(winner: str = winner) -> None:
+                rg_cache.mkdir()
+                if winner == "valid":
+                    program = rg_cache / "rg"
+                    program.write_bytes(b"winner")
+                    program.chmod(0o755)
+
+            with release_server(responses, before_send=publish_winner) as (race_origin, seen):
+                result = cli(["tools", "install", "rg", *options], race_origin, "")
+            expected_program = b"winner" if winner == "valid" else expected_tree[str((rg_cache / "rg").relative_to(cache))][2]
+            if result[0] or seen != [rg_path] or (rg_cache / "rg").read_bytes() != expected_program:
+                raise ValueError(f"install did not handle a {winner} concurrent winner: {result!r}, {seen!r}")
+            results.append(result)
+        if results[0] != results[1]:
+            raise ValueError(f"install output differs for a {winner} concurrent winner: {results!r}")
+
     good = responses[rg_path]
     for label, body, code, reason in (
         ("hash", bytes([good[0] ^ 1]) + good[1:], 404, None),
@@ -288,4 +331,4 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 33 refusals)"
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 5 repairs, 1 valid concurrent winner, 34 refusals)"

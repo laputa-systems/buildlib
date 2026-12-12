@@ -86,7 +86,7 @@ def cases(triple: str) -> tuple[Case, ...]:
         Case("damaged cache", "bun", "1.2.7", (
             Member("bun-1.2.7", "dir", mode=0o755), Member("bun-1.2.7/bin", "dir", mode=0o755),
             program("bun-1.2.7/bin/bun"),
-        ), succeeds=False, damaged=True),
+        ), damaged=True),
         Case("escaping link", "bun", "1.2.4", (
             Member("bun-1.2.4", "dir", mode=0o755), Member("bun-1.2.4/bin", "dir", mode=0o755),
             program("bun-1.2.4/bin/bun"), Member("bun-1.2.4/bin/out", "symlink", link="../../../escape"),
@@ -215,7 +215,6 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
                 stale = cache / case.tool / entry["assets"][triple]["sha256"]
                 stale.mkdir(parents=True)
                 (stale / "partial").write_bytes(b"interrupted\n")
-            before = snapshot(cache)
             if lane == "python":
                 try:
                     with local_transport({url: archive_path}):
@@ -234,14 +233,14 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
                     raise ValueError(f"{case.label}: XSH installer exited {result.returncode}: {result.stderr}")
                 selected = Path(result.stdout.strip()) if result.returncode == 0 else None
             relative = str(selected.relative_to(cache)) if selected is not None else None
-            if case.damaged and snapshot(cache) != before:
-                raise ValueError(f"{case.label}: refused install changed its cache entry")
+            if case.damaged and any(path.endswith("/partial") for path in snapshot(cache)):
+                raise ValueError(f"{case.label}: install left the damaged entry in place")
             outcomes.append((relative, located(xsh, lane, lock, case.tool, cache, triple), snapshot(cache)))
         if outcomes[0] != outcomes[1]:
             raise ValueError(f"{case.label}: Python and XSH installs differ: {outcomes[0]!r} != {outcomes[1]!r}")
         if (outcomes[0][0] is not None) != case.succeeds or outcomes[0][0] != outcomes[0][1]:
             raise ValueError(f"{case.label}: expected success={case.succeeds}, got {outcomes[0][0]!r}")
-        if not case.succeeds and not case.damaged and any(path.count("/") > 0 for path in outcomes[0][2]):
+        if not case.succeeds and any(path.count("/") > 0 for path in outcomes[0][2]):
             raise ValueError(f"{case.label}: a refused install left entries: {outcomes[0][2]!r}")
         count += 1
     return count + compare_ordered_install(xsh, directory, triple)
@@ -374,13 +373,12 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
             executable.unlink()
             if damage == "escaping":
                 executable.symlink_to(outside)
-        before = snapshot(cache)
-        failed = run(cache, ["kache"], {})
-        if (failed.returncode != 1 or failed.stdout or "missing or not executable" not in failed.stderr or
-                str(executable.parent) not in failed.stderr or snapshot(cache) != before or
-                located(xsh, "python", lock, "kache", cache, triple) is not None or
+        if (located(xsh, "python", lock, "kache", cache, triple) is not None or
                 located(xsh, "xsh", lock, "kache", cache, triple) is not None):
-            raise ValueError(f"corrupt restored Kache cache was accepted or changed: {failed!r}")
+            raise ValueError(f"cached lookup accepted a corrupt restored Kache cache: {damage}")
+        repaired = run(cache, ["kache"], fixtures)
+        if repaired.returncode != 0 or snapshot(cache) != snapshot(python_cache) or outside.read_bytes() != PROGRAM:
+            raise ValueError(f"install did not repair a corrupt restored Kache cache: {repaired!r}")
 
     cache = root / "concurrent"
     gate = root / "gate"

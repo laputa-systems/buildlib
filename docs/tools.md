@@ -85,11 +85,14 @@ of each program:
 ```
 
 `install` caches under `<cache>/<tool>/<sha256>/`. A cache hit makes no network
-request. Install and lookup refuse an existing entry if a declared program is
-missing, fails the executable-file check, or resolves outside the entry. Remove
-the invalid entry before retrying. A miss downloads the pinned asset, verifies size and SHA-256 before
-extraction, extracts it with `buildlib.archive` (no absolute paths, `..`, escaping
-links, or device files), and publishes the directory with one rename. To run buildlib
+request. Cached lookup refuses an entry if its program directory is absent or
+a declared program is missing, fails the executable-file check, or resolves
+outside the entry. Install repairs these entries by staging a replacement and
+rechecking the entry under the tool cache directory lock before publication.
+A miss downloads the pinned asset, verifies size and SHA-256 before extraction,
+extracts it with `buildlib.archive` (no absolute paths, `..`, escaping links, or
+device files), and publishes the staged directory under the same lock.
+Install refuses a symlink or non-directory at the entry root. To run buildlib
 itself without an installed Python 3.15, vendor `bootstrap/` as described in
 [bootstrap.md](bootstrap.md); inside this repository `setup/buildlib` wraps
 `bootstrap/buildlib-run` and runs the CLI from `src/`.
