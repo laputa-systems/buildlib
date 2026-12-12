@@ -294,3 +294,56 @@ def test_resolve_holds_intermediate_directory_against_swap(
         assert swapped
     finally:
         os.close(fd)
+
+
+def test_chmod_refuses_swapped_leaf_and_intermediate_symlinks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    outside = tmp_path / "outside"
+    (root / "mid" / "sub").mkdir(parents=True)
+    (outside / "sub").mkdir(parents=True)
+    outside_file = outside / "sub" / "victim"
+    outside_file.write_text("victim")
+    outside_file.chmod(0o644)
+    inside_file = root / "mid" / "sub" / "victim"
+    inside_file.write_text("inside")
+    inside_file.chmod(0o644)
+
+    fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    try:
+        directory = _dirpath.DirectoryPath(fd, Path("."))
+        (directory / "mid/sub/victim").chmod(0o755)
+        assert stat.S_IMODE(inside_file.stat().st_mode) == 0o755
+
+        real_resolve = _dirpath.DirectoryPath.resolve
+        mode = "leaf"
+
+        def resolve_then_swap(self: _dirpath.DirectoryPath) -> Path:
+            result = real_resolve(self)
+            if mode == "leaf":
+                inside_file.unlink()
+                inside_file.symlink_to(outside_file)
+            elif mode == "mid":
+                (root / "mid").rename(tmp_path / "moved-mid")
+                (root / "mid").symlink_to(outside, target_is_directory=True)
+            return result
+
+        monkeypatch.setattr(_dirpath.DirectoryPath, "resolve", resolve_then_swap)
+
+        with pytest.raises(OSError, match="victim") as leaf_error:
+            (directory / "mid/sub/victim").chmod(0o755)
+        assert leaf_error.value.errno == errno.ELOOP
+        assert stat.S_IMODE(outside_file.stat().st_mode) == 0o644
+
+        outside_file.chmod(0o755)
+        inside_file.unlink()
+        inside_file.write_text("inside")
+        inside_file.chmod(0o755)
+        mode = "mid"
+        with pytest.raises(OSError, match="mid") as mid_error:
+            (directory / "mid/sub/victim").chmod(0o644)
+        assert mid_error.value.errno in {errno.ELOOP, errno.ENOTDIR}
+        assert stat.S_IMODE(outside_file.stat().st_mode) == 0o755
+    finally:
+        os.close(fd)

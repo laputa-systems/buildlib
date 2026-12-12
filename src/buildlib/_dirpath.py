@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import BinaryIO, Literal
 
 DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_CHMOD_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
 _EXECUTABLE_FLAGS = getattr(os, "O_PATH", getattr(os, "O_EXEC", os.O_RDONLY | os.O_NONBLOCK))
 _SEARCH_FLAGS = getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY)) | os.O_DIRECTORY | os.O_NOFOLLOW
 
@@ -205,7 +206,12 @@ class DirectoryPath:
             os.close(fd)
 
     def chmod(self, mode: int) -> None:
-        os.chmod(self.resolve(), mode, dir_fd=self.fd)
+        with _open_parent(self.fd, self.resolve()) as (parent, name):
+            descriptor = os.open(name, _CHMOD_FLAGS, dir_fd=parent)
+            try:
+                os.fchmod(descriptor, mode)
+            finally:
+                os.close(descriptor)
 
     def open(self, mode: Literal["rb", "wb"]) -> BinaryIO:
         flags = os.O_RDONLY if mode == "rb" else os.O_WRONLY | os.O_CREAT | os.O_TRUNC
