@@ -221,6 +221,24 @@ def compare(xsh: Path, root: Path) -> str:
     rg_cache.unlink()
     renamed.rename(rg_cache)
 
+    program = rg_cache / "rg"
+    outside = root / "outside-rg"
+    program.rename(outside)
+    with release_server(responses) as (warm_origin, seen):
+        for damage in ("missing", "non-executable", "escaping"):
+            if damage == "non-executable":
+                program.write_bytes(outside.read_bytes())
+                program.chmod(0o644)
+            elif damage == "escaping":
+                program.symlink_to(outside)
+            before = published_tree(cache)
+            lookup = check(["tools", "cached", "rg", *options], 1, origin=warm_origin)
+            installed = check(["tools", "install", "rg", *options], 1, origin=warm_origin)
+            if installed != lookup or seen or published_tree(cache) != before:
+                raise ValueError(f"{damage} warm cache was modified, fetched, or reported inconsistently")
+            program.unlink(missing_ok=True)
+    outside.rename(program)
+
     rg_path = expected_requests[0]
     good = responses[rg_path]
     for label, body, code, reason in (
@@ -258,4 +276,4 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 17 refusals)"
+    return "XSH consumer CLI matched Python (1 cold install, 9 offline successes, 23 refusals)"

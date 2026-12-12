@@ -13,7 +13,7 @@ Next: 16
 
 - **Area:** tools
 - **Where:** src/buildlib/tools.py install and cached; xsh/tool_install.xsh install and cached_directory
-- **Problem:** An existing `<cache>/<tool>/<digest>/` program directory is trusted without rehashing, in Python and XSH alike, so a flipped or truncated installed binary stays in use and every later install reports it current. usr's XS-5 qualification journey reproduces this for rg, fd, jaq and ctrs on three platforms (usr USR-175). Rehashing every entry on every call is too costly.
+- **Problem:** Python and XSH check that declared programs in an existing cache entry are contained, executable regular files. A flipped or truncated executable that passes those checks can still be reused because neither implementation hashes installed bytes. usr's XS-5 qualification journey reproduces this for rg, fd, jaq and ctrs on three platforms (usr USR-175). Rehashing every entry on every call is too costly.
 - **Recommendation:** Write a manifest (relative path, mode, size, SHA-256) when an entry is published, and add a verify mode that checks an entry against it and a repair mode that replaces a failing entry through the normal staged install. Expose both through the CLI and the XSH entry so sync's doctor can report and repair (USR-175). Acceptance: a test that corrupts an installed program fails verify and is restored by repair, in both implementations.
 - **Fix with:** durable-state
 - **Effort:** M

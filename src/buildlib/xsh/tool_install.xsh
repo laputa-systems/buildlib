@@ -94,10 +94,6 @@ proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
   if asset.flat_fallback and !(candidate.is_dir() ?? false) { payload } else { candidate }
 }
 
-proc published(directory: Path) -> Bool {
-  (directory.is_dir() ?? false) and !(directory.is_symlink() ?? false)
-}
-
 proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Path, Error] {
   return Ok(tree) when asset.prefix == "flat"
   let entries = fs.children(tree)? |> collect()
@@ -263,12 +259,8 @@ proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: F
   if (final.is_symlink() ?? false) or (final.exists()? and !(final.is_dir() ?? false)) {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory"))
   }
-  let damaged = final.is_dir() ?? false
-  if damaged {
-    if plan.engine != null {
-      return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
-    }
-    return Ok(program_dir(final, asset)) when program_dir(final, asset).is_dir() ?? false
+  if final.is_dir() ?? false {
+    return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
   }
   parent.mkdir(parents: true)?
   let temporary = fs.tempdir_in(parent)?
@@ -276,27 +268,13 @@ proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: F
   defer {
     temporary.close()?
   }
-  if damaged {
-    let aside = fp"{staging}/damaged"
-    match final.rename(to: aside, overwrite: false) {
-      Ok(_) => {
-        if program_dir(aside, asset).is_dir() ?? false {
-          aside.rename(to: final, overwrite: false)?
-          return Ok(program_dir(final, asset))
-        }
-      }
-      Err(failure) => { return Err(failure) when failure.errno != 2 }
-    }
-  }
   let payload = stage_install(staging, plan, fetch)?
   match fs.rename_noreplace(payload, final) {
     Ok(_) => Ok(program_dir(final, asset))
     Err(failure) => {
-      if plan.engine != null and published(final) {
+      if (final.exists() ?? false) or (final.is_symlink() ?? false) {
         return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
       }
-      return Ok(program_dir(final, asset)) when published(final) and (program_dir(final, asset).is_dir() ?? false)
-      return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} appeared during install")) when (final.exists() ?? false) or (final.is_symlink() ?? false)
       Err(failure)
     }
   }

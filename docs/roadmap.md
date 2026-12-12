@@ -982,8 +982,8 @@ Both implementations derive HTTP error text from the response code and the
 standard phrase. The loopback suite verifies that `404 Asset never published`
 produces `HTTP Error 404 Not Found`. The port no longer depends on
 [XSH #135](https://github.com/laputa-systems/xsh/issues/135).
-The XSH install also retains the existing executable checks on restored Kache
-pairs. Python performs those checks at lookup and receipt time.
+Both installers use the cache lookup's executable checks on warm entries,
+including restored Kache pairs and entries published by a concurrent install.
 
 ## Later
 

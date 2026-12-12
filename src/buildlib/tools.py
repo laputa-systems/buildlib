@@ -569,8 +569,13 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     triple = _resolve_target(target)
     pins = [entry.asset_for(triple) for entry in selected]
     digest = pins[0].sha256 if len(pins) == 1 else cache_key(lock, [tool], target=triple)
+    return _cached_program_directory(lock.path, tool, cache_dir, digest)
+
+
+def _cached_program_directory(lock_path: Path, tool: str, cache_dir: Path | str, digest: str) -> Path:
     root = Path(cache_dir) / tool / digest
-    program_dir = spec_for(tool).program_dir(root)
+    spec = spec_for(tool)
+    program_dir = spec.program_dir(root)
     if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
         raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
     if not _inside(root.resolve(), program_dir.resolve()):
@@ -579,9 +584,9 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
         raise ToolError(
             f"{tool}: locked program directory {program_dir} escapes {root}; "
             f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
-            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
+            f"--lock {shlex.quote(str(lock_path))} --cache {shlex.quote(str(cache_dir))}"
         )
-    for name in spec_for(tool).programs:
+    for name in spec.programs:
         program = program_dir / name
         if not program.is_file() or not os.access(program, os.X_OK) or not _inside(root.resolve(), program.resolve()):
             import shlex
@@ -589,7 +594,7 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
             raise ToolError(
                 f"{tool}: locked executable {program} is missing or not executable; "
                 f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
-                f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
+                f"--lock {shlex.quote(str(lock_path))} --cache {shlex.quote(str(cache_dir))}"
             )
     return program_dir
 
@@ -679,8 +684,8 @@ def install(
 ) -> Path:
     """Install `tool` from the lock into `cache_dir`; return its bin directory.
 
-    The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit returns without network
-    access. A miss verifies each pinned asset before extraction and publishes the
+    The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit validates the declared
+    executables without network access. A miss verifies each pinned asset before extraction and publishes the
     installation with one rename. Kache installs both binaries from the same release.
     """
     resolved = _resolve_lock(lock)
@@ -693,20 +698,16 @@ def install(
         digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
     final = cache / digest
-    cached = spec.program_dir(final)
     if final.is_symlink() or (final.exists() and not final.is_dir()):
         raise ToolError(f"{tool}: cache path {final} is not a directory")
-    final_is_dir = final.is_dir()
-    if final_is_dir and cached.is_dir():
-        return cached
+    if final.is_dir():
+        return _cached_program_directory(resolved.path, tool, cache_dir, digest)
 
     import shutil
     import tempfile
 
     from . import locks
 
-    if final_is_dir:
-        shutil.rmtree(final)
     cache.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(dir=cache))
     try:
@@ -736,16 +737,16 @@ def install(
                 (asset_tree / entry.tool).rename(tree / entry.tool)
         _contain_links(payload, tool)
         if final.exists() or final.is_symlink():
-            if final.is_dir() and spec.program_dir(final).is_dir():
-                shutil.rmtree(staging)
-                return spec.program_dir(final)
-            raise ToolError(f"{tool}: cache path {final} appeared during install")
-        os.rename(payload, final)
-    except BaseException:
+            return _cached_program_directory(resolved.path, tool, cache_dir, digest)
+        try:
+            os.rename(payload, final)
+        except OSError:
+            if not final.exists() and not final.is_symlink():
+                raise
+            return _cached_program_directory(resolved.path, tool, cache_dir, digest)
+        return spec.program_dir(final)
+    finally:
         shutil.rmtree(staging)
-        raise
-    shutil.rmtree(staging)
-    return spec.program_dir(final)
 
 
 __all__ = [

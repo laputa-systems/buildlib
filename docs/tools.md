@@ -82,7 +82,9 @@ of each program:
 ```
 
 `install` caches under `<cache>/<tool>/<sha256>/`. A cache hit makes no network
-request. A miss downloads the pinned asset, verifies size and SHA-256 before
+request. Install and lookup refuse an existing entry if a declared program is
+missing, fails the executable-file check, or resolves outside the entry. Remove
+the invalid entry before retrying. A miss downloads the pinned asset, verifies size and SHA-256 before
 extraction, extracts it with `buildlib.archive` (no absolute paths, `..`, escaping
 links, or device files), and publishes the directory with one rename. To run buildlib
 itself without an installed Python 3.15, vendor `bootstrap/` as described in
