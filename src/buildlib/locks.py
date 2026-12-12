@@ -8,13 +8,15 @@ Other top-level source and budget keys are discarded.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, BinaryIO
 
 from . import hashing, targets
+from ._dirpath import DirectoryPath
 from ._lock_support import USER_AGENT as USER_AGENT
 from ._lock_support import request_error_text
 
@@ -225,11 +227,9 @@ def verify_file(path: Path | str, item: Input) -> None:
         raise FetchError(f"{item.name}: sha256 {sha256} != pinned {item.sha256}")
 
 
-def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
+def _download(item: Input, url: str, destination: Path | DirectoryPath, timeout: float) -> None:
     import hashlib
     import urllib.request
-
-    from . import _atomic
 
     try:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -238,7 +238,7 @@ def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
         raise FetchError(f"{item.name}: {url}: invalid URL or redirect: {error}") from error
     digest = hashlib.sha256()
     received = 0
-    with response, _atomic.atomic_file(destination) as output:
+    with response, _download_file(destination) as output:
         while chunk := response.read(_CHUNK):
             received += len(chunk)
             if item.size is not None and received > item.size:
@@ -249,6 +249,22 @@ def _download(item: Input, url: str, destination: Path, timeout: float) -> None:
             raise FetchError(f"{item.name}: {url} served {received} bytes, pinned {item.size}")
         if digest.hexdigest() != item.sha256:
             raise FetchError(f"{item.name}: {url} served sha256 {digest.hexdigest()}, pinned {item.sha256}")
+
+
+@contextmanager
+def _download_file(destination: Path | DirectoryPath) -> Generator[BinaryIO]:
+    from . import _atomic
+
+    if isinstance(destination, Path):
+        with _atomic.atomic_file(destination) as output:
+            yield output
+        return
+    try:
+        with destination.open("wb") as output:
+            yield output
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
 
 
 def _digest_fallbacks(item: Input) -> tuple[str, ...]:
@@ -268,13 +284,22 @@ def fetch_input(item: Input, destination: Path | str, *, timeout: float = 120.0)
     pin; a destination that already verifies is returned untouched. Raises
     FetchError listing every URL's failure when none serves the pinned bytes.
     """
-    destination = Path(destination)
-    try:
-        verify_file(destination, item)
-    except FetchError:
-        pass
-    else:
-        return destination
+    return _fetch_input(item, Path(destination), timeout)
+
+
+def fetch_staged_input(item: Input, destination: DirectoryPath) -> None:
+    """Fetch into an exclusively owned staging directory beneath an open descriptor."""
+    _fetch_input(item, destination, 120.0)
+
+
+def _fetch_input[Destination: (Path, DirectoryPath)](item: Input, destination: Destination, timeout: float) -> Destination:
+    if isinstance(destination, Path):
+        try:
+            verify_file(destination, item)
+        except FetchError:
+            pass
+        else:
+            return destination
     if destination.is_symlink():
         raise FetchError(f"{item.name}: refusing to replace symlink {destination}")
     from http.client import HTTPException

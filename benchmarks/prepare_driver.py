@@ -59,8 +59,8 @@ def audit_operations(record: dict[str, list[int]]) -> Generator[None]:
         return observed
 
     with ExitStack() as stack:
-        for module, name in ((locks, "load_sources"), (locks, "verify_file"), (tools, "load_lock"),
-                             (tools, "_extract"), (tools, "cached")):
+        for module, name in ((locks, "load_sources"), (locks, "verify_file"), (locks, "fetch_staged_input"),
+                             (tools, "load_lock"), (tools, "_extract"), (tools, "cached")):
             original = getattr(module, name)
             record[name] = []
             stack.callback(setattr, module, name, original)

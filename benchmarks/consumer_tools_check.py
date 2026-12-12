@@ -318,6 +318,33 @@ def compare(xsh: Path, root: Path) -> str:
         raise ValueError(f"foreign-target recovery differs: {recovered!r}")
     refusals += 1
 
+    for lane, cli in (("python", python_cli), ("xsh", lambda argv, origin, search: xsh_cli(xsh, argv, origin, search))):
+        swap_cache = root / f"swap-{lane}"
+        parent = swap_cache / "rg"
+        moved = swap_cache / "moved"
+        outside_cache = root / f"outside-{lane}"
+        outside_cache.mkdir()
+
+        def swap_parent(parent: Path = parent, moved: Path = moved, outside_cache: Path = outside_cache) -> None:
+            parent.rename(moved)
+            for entry in moved.iterdir():
+                (outside_cache / entry.name).mkdir()
+                (outside_cache / entry.name / "sentinel").write_text("untouched")
+            (outside_cache / "sentinel").write_text("outside")
+            parent.symlink_to(outside_cache, target_is_directory=True)
+
+        with release_server(responses, before_send=swap_parent) as (swap_origin, seen):
+            result = cli(["tools", "install", "rg", "--lock", str(lock), "--cache", str(swap_cache)], swap_origin, "")
+        expected = f"buildlib: cache directory {parent} changed during install\n".encode()
+        if result != (1, b"", expected) or seen != [rg_path] or list(moved.iterdir()):
+            raise ValueError(f"parent swap did not safely abort {lane}: {result!r}, {seen!r}")
+        if any(path.read_text() != ("outside" if path.parent == outside_cache else "untouched")
+               for path in outside_cache.rglob("sentinel")) or not (outside_cache / "sentinel").is_file():
+            raise ValueError(f"parent swap changed outside files in {lane}")
+        if lane == "python" and len(tuple(outside_cache.rglob("sentinel"))) != 2:
+            raise ValueError("parent swap removed Python's same-name outside directory")
+    refusals += 1
+
     good = responses[rg_path]
     for label, body, code, reason in (
         ("hash", bytes([good[0] ^ 1]) + good[1:], 404, None),

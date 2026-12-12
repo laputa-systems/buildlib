@@ -262,18 +262,49 @@ proc installed_directory(tool: Str, root: Path) -> Result[Path?, Error] {
   }
 }
 
+proc require_cache_directory(parent: Path, root: FsRoot) -> Result[Unit, Error] {
+  let opened = root.stat(p".")?
+  match fs.stat(parent, follow_symlinks: false) {
+    Ok(named) if named.kind == "dir" and named.dev == opened.dev and named.ino == opened.ino => Ok()
+    else => Err(tool_cache.CacheError.Invalid(f"cache directory {parent} changed during install"))
+  }
+}
+
+proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, to: RelPath) -> Result[Unit, Error] {
+  let entries = source.children(from)?
+  if !entries.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid("could not enumerate the staged cache payload"))
+  }
+  for child in entries.children {
+    let destination = fp"{to}/{child.name()}".require(RelPath)?
+    let info = source.stat(child, follow_symlinks: false)?
+    match info.kind {
+      "dir" => {
+        cache.mkdir(destination)?
+        copy_payload(source, cache, child, destination)?
+        cache.chmod(destination, info.mode.bit_and(0o7777))?
+      }
+      "symlink" => cache.symlink(target: source.readlink(child)?, path: destination)?
+      "file" => fs.root_install_file(source, child, cache, destination, mode: info.mode.bit_and(0o777))?
+      else => { return Err(tool_cache.CacheError.Invalid(f"unexpected staged entry {child}")) }
+    }
+  }
+  Ok()
+}
+
 proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let tool = plan.tool
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
   if let installed = installed_directory(tool, final)? { return Ok(installed) }
   parent.mkdir(parents: true)?
-  let temporary = fs.tempdir_in(parent)?
-  let staging = temporary.host_path()?
-  defer {
-    temporary.close()?
-  }
-  let payload = stage_install(staging, plan, fetch)?
+  let owned = fs.open_root(parent)?
+  defer { owned.close()? }
+  require_cache_directory(parent, owned)?
+  let temporary = fs.tempdir()?
+  let scratch = temporary.host_path()?
+  defer { temporary.close()? }
+  let payload = stage_install(scratch, plan, fetch)?
   match tool_cache.validate_program_directory(tool, payload) {
     Ok(_) => {}
     Err(tool_cache.CacheError.Unavailable) => {
@@ -281,13 +312,28 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
     }
     Err(failure) => { return Err(failure) }
   }
+  let source = fs.open_root(payload)?
+  defer { source.close()? }
+  require_cache_directory(parent, owned)?
   let publication = fs.lock(parent)?
   defer fs.unlock(publication)
+  require_cache_directory(parent, owned)?
   if let installed = installed_directory(tool, final)? { return Ok(installed) }
-  if final.is_dir() ?? false {
-    fs.rename_noreplace(final, fp"{staging}/invalid")?
+  let stage = owned.tempdir(prefix: ".buildlib-stage-")?
+  defer { stage.close()? }
+  let name = Path(stage.host_path()?.name()).require(RelPath)?
+  stage.mkdir(p"payload")?
+  copy_payload(source, stage, p".", p"payload")?
+  stage.chmod(p"payload", (source.stat(p".")?).mode.bit_and(0o7777))?
+  let key = Path(plan.key).require(RelPath)?
+  match owned.stat(key, follow_symlinks: false) {
+    Ok(info) if info.kind == "dir" => { owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)? }
+    Ok(_) => { return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory")) }
+    Err(failure) if failure.errno != 2 => { return Err(failure) }
+    else => {}
   }
-  fs.rename_noreplace(payload, final)?
+  owned.rename(from: fp"{name}/payload".require(RelPath)?, to: key)?
+  require_cache_directory(parent, owned)?
   Ok(program_dir(final, plan.primary))
 }
 

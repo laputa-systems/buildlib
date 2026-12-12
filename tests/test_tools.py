@@ -2351,18 +2351,51 @@ def test_install_staging_uses_cache_dir(
     serve(github, "rg", "t1", triple, archive)
     entry = lock_for("rg", "t1", triple, archive)
     path = write_lock(tmp_path, entry)
-    calls: list[dict[str, Any]] = []
-    real_mkdtemp = __import__("tempfile").mkdtemp
+    cache = tmp_path / "cache"
+    parent = cache / "rg"
+    fetch = locks.fetch_staged_input
 
-    def spy(**kwargs: Any) -> str:
-        calls.append(kwargs)
-        result = real_mkdtemp(**kwargs)
-        assert isinstance(result, str)
-        return result
+    def observe(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        assert os.path.samestat(os.fstat(destination.fd), parent.stat())
+        assert destination.parent.name.startswith(".buildlib-stage-")
+        assert (parent / destination.parent.name).is_dir()
+        fetch(item, destination)
 
-    monkeypatch.setattr("tempfile.mkdtemp", spy)
-    tools.install(path, "rg", tmp_path / "cache", target=triple)
-    assert calls == [{"dir": tmp_path / "cache" / "rg"}]
+    monkeypatch.setattr(locks, "fetch_staged_input", observe)
+    assert tools.install(path, "rg", cache, target=triple).parent == parent
+
+
+def test_install_cleanup_does_not_follow_a_replaced_cache_parent(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    path = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    parent = cache / "rg"
+    moved = cache / "moved"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    created = []
+    fetch = locks.fetch_staged_input
+
+    def swap_parent(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        parent.rename(moved)
+        unrelated = outside / destination.parent.name
+        unrelated.mkdir()
+        marker = unrelated / "sentinel"
+        marker.write_text("outside")
+        created.append(marker)
+        parent.symlink_to(outside, target_is_directory=True)
+        fetch(item, destination)
+
+    monkeypatch.setattr(locks, "fetch_staged_input", swap_parent)
+    with pytest.raises(tools.ToolError, match="changed during install"):
+        tools.install(path, "rg", cache, target=triple)
+    assert created[0].read_text() == "outside"
+    assert list(created[0].parent.iterdir()) == created
+    assert list(moved.iterdir()) == []
 
 
 def test_install_fetch_input_fields(
@@ -2376,12 +2409,12 @@ def test_install_fetch_input_fields(
     pin = entry.asset_for(triple)
     seen: list[locks.Input] = []
 
-    def fake_fetch(item: locks.Input, destination: Path, **kwargs: Any) -> Path:
+    def fake_fetch(item: locks.Input, destination: tools.DirectoryPath) -> None:
         seen.append(item)
-        Path(destination).write_bytes(archive)
-        return Path(destination)
+        with destination.open("wb") as handle:
+            handle.write(archive)
 
-    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_staged_input", fake_fetch)
     tools.install(path, "rg", tmp_path / "cache", target=triple)
     spec = tools.spec_for("rg")
     assert len(seen) == 1
@@ -2407,12 +2440,12 @@ def test_install_versioned_entry_uses_version(
     path = write_lock(tmp_path, entry)
     seen: list[locks.Input] = []
 
-    def fake_fetch(item: locks.Input, destination: Path, **kwargs: Any) -> Path:
+    def fake_fetch(item: locks.Input, destination: tools.DirectoryPath) -> None:
         seen.append(item)
-        Path(destination).write_bytes(archive)
-        return Path(destination)
+        with destination.open("wb") as handle:
+            handle.write(archive)
 
-    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_staged_input", fake_fetch)
     tools.install(path, "cmake", tmp_path / "cache", target=triple)
     assert seen[0].version == "4.4.5"
 
@@ -2431,7 +2464,7 @@ def test_install_cache_appears_during_install(
     cache = tmp_path / "cache"
     final = cache / "cmake" / pin.sha256
 
-    def appear(binaries: Path, tool_spec: tools.ToolSpec, target_triple: str) -> None:
+    def appear(binaries: tools.DirectoryPath, tool_spec: tools.ToolSpec, pin: tools.AssetPin) -> None:
         (final / "bin").mkdir(parents=True)
         (final / "bin" / "cmake").write_text("stale")
         (final / "bin" / "cmake").chmod(0o755)
@@ -2456,7 +2489,7 @@ def test_install_cache_appears_invalid_during_install(
     cache = tmp_path / "cache"
     final = cache / "cmake" / pin.sha256
 
-    def appear(binaries: Path, tool_spec: tools.ToolSpec, target_triple: str) -> None:
+    def appear(binaries: tools.DirectoryPath, tool_spec: tools.ToolSpec, pin: tools.AssetPin) -> None:
         (final / "bin").mkdir(parents=True)
 
     monkeypatch.setattr(tools, "_publish_binaries", appear)

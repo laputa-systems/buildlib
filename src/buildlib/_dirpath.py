@@ -1,0 +1,131 @@
+"""Paths in a directory held open across cache staging and publication."""
+
+from __future__ import annotations
+
+import os
+import stat
+from collections import deque
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import BinaryIO, Literal
+
+DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+@dataclass(frozen=True)
+class DirectoryPath:
+    fd: int
+    path: Path
+
+    def __post_init__(self) -> None:
+        if self.path.is_absolute() or ".." in self.path.parts:
+            raise ValueError("expected a path beneath the opened directory")
+
+    def __truediv__(self, name: Path | str) -> DirectoryPath:
+        return DirectoryPath(self.fd, self.path / name)
+
+    def __str__(self) -> str:
+        return str(self.path)
+
+    @property
+    def name(self) -> str:
+        return self.path.name
+
+    @property
+    def parent(self) -> DirectoryPath:
+        return DirectoryPath(self.fd, self.path.parent)
+
+    def resolve(self) -> Path:
+        parts: list[str] = []
+        rest = deque(self.path.parts)
+        links = 0
+        while rest:
+            name = rest.popleft()
+            if name == "..":
+                if not parts:
+                    raise ValueError("path leaves the opened directory")
+                parts.pop()
+                continue
+            candidate = Path(*parts, name)
+            try:
+                info = os.stat(candidate, dir_fd=self.fd, follow_symlinks=False)
+            except (FileNotFoundError, NotADirectoryError):
+                parts.append(name)
+                continue
+            if not stat.S_ISLNK(info.st_mode):
+                parts.append(name)
+                continue
+            target = Path(os.readlink(candidate, dir_fd=self.fd))
+            links += 1
+            if target.is_absolute() or links > 40:
+                raise ValueError("path leaves the opened directory or has cyclic links")
+            rest.extendleft(reversed(target.parts))
+        return Path(*parts)
+
+    def stat(self, *, follow_symlinks: bool = True) -> os.stat_result:
+        location = self.resolve() if follow_symlinks else self.parent.resolve() / self.name
+        return os.stat(location, dir_fd=self.fd, follow_symlinks=False)
+
+    def _is(self, kind: int, *, follow_symlinks: bool = True) -> bool:
+        try:
+            return stat.S_IFMT(self.stat(follow_symlinks=follow_symlinks).st_mode) == kind
+        except (FileNotFoundError, NotADirectoryError, ValueError):
+            return False
+
+    def is_dir(self) -> bool:
+        return self._is(stat.S_IFDIR)
+
+    def is_file(self) -> bool:
+        return self._is(stat.S_IFREG)
+
+    def is_symlink(self) -> bool:
+        return self._is(stat.S_IFLNK, follow_symlinks=False)
+
+    def exists(self) -> bool:
+        try:
+            self.stat()
+        except (FileNotFoundError, NotADirectoryError, ValueError):
+            return False
+        return True
+
+    def readlink(self) -> Path:
+        return Path(os.readlink(self.parent.resolve() / self.name, dir_fd=self.fd))
+
+    def symlink_to(self, target: Path | str) -> None:
+        os.symlink(target, self.parent.resolve() / self.name, dir_fd=self.fd)
+
+    def mkdir(self, mode: int = 0o777, *, parents: bool = False, exist_ok: bool = False) -> None:
+        if parents and self.parent.path != self.path and not self.parent.is_dir():
+            self.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.mkdir(self.parent.resolve() / self.name, mode, dir_fd=self.fd)
+        except FileExistsError:
+            if not exist_ok or not self.is_dir():
+                raise
+
+    def iterdir(self) -> Iterator[DirectoryPath]:
+        fd = os.open(self.resolve(), DIRECTORY_FLAGS, dir_fd=self.fd)
+        try:
+            for name in os.listdir(fd):
+                yield self / name
+        finally:
+            os.close(fd)
+
+    def chmod(self, mode: int) -> None:
+        os.chmod(self.resolve(), mode, dir_fd=self.fd)
+
+    def open(self, mode: Literal["rb", "wb"]) -> BinaryIO:
+        flags = os.O_RDONLY if mode == "rb" else os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        return os.fdopen(os.open(self.resolve(), flags | os.O_NOFOLLOW, 0o666, dir_fd=self.fd), mode)
+
+    def unlink(self, *, missing_ok: bool = False) -> None:
+        try:
+            os.unlink(self.parent.resolve() / self.name, dir_fd=self.fd)
+        except FileNotFoundError:
+            if not missing_ok:
+                raise
+
+    def rename(self, destination: DirectoryPath) -> None:
+        os.rename(self.parent.resolve() / self.name, destination.parent.resolve() / destination.name,
+                  src_dir_fd=self.fd, dst_dir_fd=destination.fd)

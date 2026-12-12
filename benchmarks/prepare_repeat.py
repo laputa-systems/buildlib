@@ -173,7 +173,7 @@ class Preparation:
             row = json.loads((self.root / "receipts" / f"audit-{number}.json").read_bytes())
             cold = number == 1
             expected = {"load_sources": 1, "load_lock": 1, "receipt": 1,
-                        "verify_file": len(chosen_inputs) + (len(tool_requests) if cold else 0),
+                        "verify_file": len(chosen_inputs), "fetch_staged_input": len(tool_requests) if cold else 0,
                         "_extract": len(tool_requests) if cold else 0, "cached": len(chosen_tools)}
             if (row["requests"] != (source_requests + tool_requests if cold else [])
                     or {name: len(times) for name, times in row["operations_ns"].items()} != expected):
