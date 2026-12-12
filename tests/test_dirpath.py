@@ -28,6 +28,7 @@ def directory(tmp_path: Path) -> Iterator[_dirpath.DirectoryPath]:
     (200, 9, [8], 0o010, True),
     (200, 9, [8], 0o001, False),
     (200, 9, [], 0o001, True),
+    (200, 9, [], 0o640, False),
 ])
 def test_execute_permissions_use_effective_identity(
     monkeypatch: pytest.MonkeyPatch, uid: int, gid: int, groups: list[int], mode: int, executable: bool,
