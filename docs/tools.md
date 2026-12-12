@@ -100,8 +100,10 @@ Repair moves the old entry out of the way before publishing the complete
 staged directory. An interruption can leave the old entry, the complete new
 entry, or a cache miss. The next install removes abandoned cache staging and
 quarantine directories under the same lock, even when the entry already
-validates. Cleanup is relative to the open cache directory and never follows
-links. It only reaps private directories owned by the caller whose names
+validates. Cleanup adds owner write and search permissions as needed. It is
+relative to the open cache directory and never follows links. A cleanup failure
+is reported on stderr with the affected path. A valid installed entry can still
+be used. It only reaps private directories owned by the caller whose names
 match `.buildlib-stage-` followed by 32 lowercase hexadecimal characters.
 The cache path must still name the opened directory at publication.
 

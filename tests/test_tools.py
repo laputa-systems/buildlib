@@ -2286,7 +2286,7 @@ def test_install_repairs_partial_cache_without_program_directory(github: FakeGit
     assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
 
 
-@pytest.mark.parametrize("damage", ["missing", "non-executable", "escaping"])
+@pytest.mark.parametrize("damage", ["missing", "non-executable", "escaping", "read-only directory"])
 def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, damage: str) -> None:
     triple = "aarch64-apple-darwin"
     archive = flat_archive("rg", triple)
@@ -2305,6 +2305,11 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
         outside.write_text("program")
         outside.chmod(0o755)
         program.symlink_to(outside)
+    elif damage == "read-only directory":
+        lib = root / "lib"
+        lib.mkdir()
+        (lib / "data").write_text("invalid")
+        lib.chmod(0o555)
     with pytest.raises(tools.ToolError) as lookup_error:
         tools.cached(lock, "rg", cache, target=triple)
     assert f"locked executable {program} is missing or not executable" in str(lookup_error.value)
@@ -2317,9 +2322,35 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
     assert tools.cached(lock, "rg", cache, target=triple) == root
     assert tools.install(lock, "rg", cache, target=triple) == root
     assert program.stat().st_ino == inode
+    assert list(root.parent.iterdir()) == [root]
     assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
     if damage == "escaping":
         assert outside.read_text() == "program"
+
+
+def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("rg", "t1", triple, archive)))
+    cache = tmp_path / "cache"
+    selected = tools.install(lock, "rg", cache, target=triple)
+    stranded = selected.parent / (".buildlib-stage-" + "0" * 32)
+    stranded.mkdir(mode=0o700)
+    github.requests.clear()
+
+    def deny(parent: int, name: str) -> None:
+        assert name == stranded.name
+        raise PermissionError(13, "Permission denied", name)
+
+    monkeypatch.setattr(tools, "_remove_stage_tree", deny)
+    assert tools.install(lock, "rg", cache, target=triple) == selected
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {stranded}: Permission denied\n"
+    assert tools.cached(lock, "rg", cache, target=triple) == selected
+    assert stranded.is_dir()
+    assert github.requests == []
 
 
 def test_cached_recovery_command_repairs_a_foreign_target(github: FakeGitHub, tmp_path: Path) -> None:

@@ -140,6 +140,13 @@ def xsh_cli(
     return result.returncode, result.stdout, result.stderr
 
 
+def readonly_cache_data(entry: Path) -> None:
+    lib = entry / "lib"
+    lib.mkdir()
+    (lib / "data").write_text("invalid cache data")
+    lib.chmod(0o555)
+
+
 def run_interrupted_python(boundary: str, key: str, origin: str, argv: list[str]) -> None:
     original = os.rename
     when, step = boundary.split("-")
@@ -188,7 +195,7 @@ def check_interrupted_repairs(
             parent = cache / "rg"
             entry = parent / key
             entry.mkdir(parents=True)
-            (entry / "old").write_text("invalid")
+            readonly_cache_data(entry)
             (entry / "old-link").symlink_to(outside, target_is_directory=True)
             original = published_tree(entry)
             unowned = parent / ".buildlib-stage-unrelated"
@@ -228,6 +235,21 @@ def check_interrupted_repairs(
                 native = xsh_cli(xsh, lookup, origin, "")
                 if native != python or python[0] != (0 if boundary == "after-publish" else 1):
                     raise ValueError(f"{lane} {boundary} lookup differs: {python!r}, {native!r}")
+                if boundary == "after-publish" and lane == "python":
+                    blocked = next(iter(stale))
+                    signature = "proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {"
+                    forced = f'  return Err(tool_cache.CacheError.Invalid("Permission denied")) when directory.name() == "{blocked.name}"'
+                    if source.count(signature) != 1:
+                        raise ValueError("cannot inject a cache cleanup failure")
+                    module.write_text(source.replace(signature, f"{signature}\n{forced}"))
+                    expected = (0, f"{entry}\n".encode(),
+                                f"buildlib: could not clean cache staging at {blocked}: Permission denied\n".encode())
+                    with patch.object(tools, "_remove_stage_tree", side_effect=PermissionError(13, "Permission denied")):
+                        if python_cli(args, origin, "") != expected:
+                            raise ValueError("Python failed to preserve a warm hit after a cleanup failure")
+                    if xsh_cli(xsh, args, origin, "", modules=modules) != expected or seen != [route] or not blocked.is_dir():
+                        raise ValueError("XSH failed to preserve a warm hit after a cleanup failure")
+                    module.write_text(source.replace(selected, f"{selected}\n{kill}"))
                 if lane == "python":
                     repaired = xsh_cli(xsh, args, origin, "")
                 else:
@@ -341,7 +363,7 @@ def compare(xsh: Path, root: Path) -> str:
     rg_path = expected_requests[0]
     cpython_bin = Path(python[1].splitlines()[1].decode())
     with release_server(responses) as (repair_origin, seen):
-        for damage in ("missing directory", "missing", "non-executable", "escaping"):
+        for damage in ("missing directory", "missing", "non-executable", "escaping", "read-only directory"):
             tool, directory = ("cpython", cpython_bin) if damage == "missing directory" else ("rg", rg_cache)
             args = ["tools", "install", tool, *options]
             program = directory / "rg"
@@ -350,8 +372,10 @@ def compare(xsh: Path, root: Path) -> str:
             for cli in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
                 if damage == "missing directory":
                     shutil.rmtree(directory)
-                elif damage == "missing":
+                elif damage in ("missing", "read-only directory"):
                     program.unlink()
+                    if damage == "read-only directory":
+                        readonly_cache_data(directory)
                 elif damage == "non-executable":
                     program.chmod(0o644)
                 else:
@@ -515,7 +539,7 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 6 repairs, "
+    return ("XSH consumer CLI matched Python (1 cold install, 9 offline successes, 7 repairs, "
             f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
 
 

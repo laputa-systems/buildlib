@@ -726,7 +726,6 @@ def install(
     cache = Path(cache_dir) / tool
     import fcntl
     import secrets
-    import shutil
 
     cache.mkdir(parents=True, exist_ok=True)
     directory = os.open(cache, DIRECTORY_FLAGS)
@@ -736,7 +735,7 @@ def install(
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
         _check_cache_directory(cache, directory)
-        _reap_stages(directory)
+        _reap_stages(cache, directory)
         installed = _installed_directory(tool, destination, cache)
         if installed is not None:
             _check_cache_directory(cache, directory)
@@ -755,22 +754,75 @@ def install(
             _check_cache_directory(cache, directory)
             return cache / installed.path
         finally:
-            shutil.rmtree(staging.name, dir_fd=directory)
+            _discard_stage(cache, directory, staging.name)
     finally:
         os.close(directory)
 
 
-def _reap_stages(directory: int) -> None:
-    import shutil
+def _remove_stage_tree(parent: int, name: str) -> None:
     import stat
 
+    directory = os.open(name, DIRECTORY_FLAGS, dir_fd=parent)
+    try:
+        mode = stat.S_IMODE(os.fstat(directory).st_mode)
+        if mode & 0o300 != 0o300:
+            _restore_directory_permissions(directory, mode | 0o300)
+        for child in os.listdir(directory):
+            if stat.S_ISDIR(os.stat(child, dir_fd=directory, follow_symlinks=False).st_mode):
+                _remove_stage_tree(directory, child)
+            else:
+                os.unlink(child, dir_fd=directory)
+    finally:
+        os.close(directory)
+    os.rmdir(name, dir_fd=parent)
+
+
+def _restore_directory_permissions(directory: int, mode: int) -> None:
+    if os.chmod in os.supports_dir_fd and os.chmod in os.supports_follow_symlinks:
+        try:
+            os.chmod(".", mode, dir_fd=directory, follow_symlinks=False)
+        except (NotImplementedError, ValueError):
+            pass
+        else:
+            return
+    os.fchmod(directory, mode)
+
+
+def _warn_stage_cleanup(path: Path, error: OSError) -> None:
+    import sys
+
+    sys.stderr.write(f"buildlib: could not clean cache staging at {path}: {error.strerror or error}\n")
+
+
+def _discard_stage(cache: Path, directory: int, name: str) -> None:
+    try:
+        _remove_stage_tree(directory, name)
+    except OSError as error:
+        _warn_stage_cleanup(cache / name, error)
+
+
+def _reap_stages(cache: Path, directory: int) -> None:
+    import stat
+
+    try:
+        names = os.listdir(directory)
+    except OSError as error:
+        _warn_stage_cleanup(cache, error)
+        return
+
     owner = os.geteuid()
-    for name in os.listdir(directory):
+    for name in names:
         if _STAGING_NAME.fullmatch(name) is None:
             continue
-        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        try:
+            info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            _warn_stage_cleanup(cache / name, error)
+            continue
         if stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) & 0o777 == 0o700 and info.st_uid == owner:
-            shutil.rmtree(name, dir_fd=directory)
+            _discard_stage(cache, directory, name)
 
 
 def _check_cache_directory(cache: Path, directory: int) -> None:

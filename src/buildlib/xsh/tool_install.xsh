@@ -293,21 +293,46 @@ proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, to: RelPath) -> 
 }
 
 proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
-  let children = root.children(directory)?
+  let named = root.stat(directory, follow_symlinks: false)?
+  if named.kind != "dir" {
+    return Err(tool_cache.CacheError.Invalid(f"cache stage directory {directory} was replaced"))
+  }
+  let opened = root.open_root(directory)?
+  defer { opened.close()? }
+  let info = opened.stat(p".")?
+  if info.dev != named.dev or info.ino != named.ino {
+    return Err(tool_cache.CacheError.Invalid(f"cache stage directory {directory} was replaced"))
+  }
+  let mode = info.mode.bit_and(0o7777)
+  if mode.bit_and(0o300) != 0o300 {
+    opened.chmod(p".", mode.bit_or(0o300))?
+  }
+  let children = opened.children(p".")?
   if !children.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid(f"could not enumerate cache stage {directory}"))
   }
   for child in children.children {
-    if (root.stat(child, follow_symlinks: false)?).kind == "dir" {
-      remove_tree(root, child)?
+    if (opened.stat(child, follow_symlinks: false)?).kind == "dir" {
+      remove_tree(opened, child)?
     } else {
-      root.remove(child)?
+      opened.remove(child)?
     }
   }
   root.remove(directory, dir: true)
 }
 
-proc reap_stages(root: FsRoot) -> Result[Unit, Error] {
+proc warn_stage_cleanup(location: Path, failure: Error) {
+  eprint f"buildlib: could not clean cache staging at {location}: {failure.message}"
+}
+
+proc discard_stage(root: FsRoot, parent: Path, name: RelPath) {
+  match remove_tree(root, name) {
+    Err(failure) => warn_stage_cleanup(fp"{parent}/{name}", failure)
+    Ok(_) => {}
+  }
+}
+
+proc reap_stages(root: FsRoot, parent: Path) -> Result[Unit, Error] {
   let names = root.children(p".")?
   if !names.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid("could not enumerate cache stages"))
@@ -315,9 +340,12 @@ proc reap_stages(root: FsRoot) -> Result[Unit, Error] {
   let owner = (unix.id()?).euid
   for name in names.children {
     if !rx"^\.buildlib-stage-[0-9a-f]{32}$".matches(name.name()) { continue }
-    let info = root.stat(name, follow_symlinks: false)?
-    if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner {
-      remove_tree(root, name)?
+    match root.stat(name, follow_symlinks: false) {
+      Ok(info) if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner => {
+        discard_stage(root, parent, name)
+      }
+      Err(failure) if failure.errno != 2 => warn_stage_cleanup(fp"{parent}/{name}", failure)
+      else => {}
     }
   }
   Ok()
@@ -347,7 +375,10 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
   let publication = fs.lock(parent)?
   defer fs.unlock(publication)
   require_cache_directory(parent, owned)?
-  reap_stages(owned)?
+  match reap_stages(owned, parent) {
+    Err(failure) => warn_stage_cleanup(parent, failure)
+    Ok(_) => {}
+  }
   if let installed = installed_directory(tool, final)? {
     require_cache_directory(parent, owned)?
     return Ok(installed)
@@ -355,7 +386,7 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
   let nonce = hash.sha256(random.bytes(32)?).hex()[0..32]
   let name = fp".buildlib-stage-{nonce}".require(RelPath)?
   owned.mkdir(name, mode: 0o700)?
-  defer { remove_tree(owned, name)? }
+  defer discard_stage(owned, parent, name)
   let stage = owned.open_root(name)?
   defer { stage.close()? }
   prepare_cache_stage(stage, plan, fetch)?
