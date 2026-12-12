@@ -197,6 +197,13 @@ def test_load_budgets_rejects_invalid_documents(tmp_path: Path, document: Any, r
         assert raised.value.reason == reason
 
 
+def test_load_budgets_reports_first_invalid_target_by_name(tmp_path: Path) -> None:
+    path = write(tmp_path, {"schema_version": 1, "targets": {"z-invalid": {}, "a-invalid": {}}}, "release-budgets.json")
+    with pytest.raises(locks.LockError) as raised:
+        locks.load_budgets(path)
+    assert str(raised.value) == f"{path}: targets: unsupported target 'a-invalid'"
+
+
 def test_load_bootstrap_checks_only_the_schema(tmp_path: Path) -> None:
     path = write(tmp_path, {"schema_version": 1, "toolchain": {"llvm": "23"}}, "bootstrap.lock.json")
     document = locks.load_bootstrap(path)

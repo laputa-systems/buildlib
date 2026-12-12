@@ -1992,6 +1992,25 @@ def test_load_lock_reports_first_failure_by_tool_and_target_name(tmp_path: Path)
     assert str(raised.value) == f"{path}: tools.cpython.assets.aarch64-apple-darwin: expected an object"
 
 
+def test_load_lock_keeps_entry_and_asset_order(tmp_path: Path) -> None:
+    document = rg_document()
+    rg = document["tools"]["rg"]
+    linux, macos = "x86_64-unknown-linux-musl", "aarch64-apple-darwin"
+    macos_pin = rg["assets"][macos]
+    rg["assets"] = {linux: {**macos_pin, "name": f"rg-{linux}.tar.xz"}, macos: macos_pin}
+    document["tools"]["cpython"] = {
+        "repository": tools.spec_for("cpython").repository,
+        "tag": "release", "product": "cpython", "version": "3.15",
+        "assets": {macos: {**macos_pin, "name": f"cpython-3.15-{macos}.tar.xz"}},
+    }
+    path = tmp_path / "tools.lock.json"
+    path.write_text(json.dumps(document))
+
+    loaded = tools.load_lock(path)
+    assert list(loaded.entries) == ["rg", "cpython"]
+    assert list(loaded.entry("rg").assets) == [linux, macos]
+
+
 def test_load_lock_unknown_tool_exact(tmp_path: Path) -> None:
     document = rg_document()
     document["tools"]["bogus"] = document["tools"].pop("rg")

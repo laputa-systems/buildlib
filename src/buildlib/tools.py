@@ -307,7 +307,7 @@ def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
         tag=tag,
         product=product,
         version=version,
-        assets=MappingProxyType(assets),
+        assets=MappingProxyType({triple: assets[triple] for triple in raw_assets}),
     )
 
 
@@ -322,7 +322,7 @@ def load_lock(path: Path | str) -> ToolsLock:
     if not isinstance(raw_tools, dict):
         raise lock_error(path, "tools must be an object")
     entries = {tool: _entry(path, tool, raw) for tool, raw in sorted(raw_tools.items())}
-    return ToolsLock(path, MappingProxyType(entries))
+    return ToolsLock(path, MappingProxyType({tool: entries[tool] for tool in raw_tools}))
 
 
 def _fetch(url: str) -> bytes:
