@@ -48,8 +48,8 @@ class Member:
 
 
 def extract(
-    archive: Path | DirectoryPath,
-    destination: Path | DirectoryPath,
+    archive: Path | DirectoryPath | str,
+    destination: Path | DirectoryPath | str,
     *,
     accept: Callable[[Sequence[Member]], None] | None = None,
 ) -> None:

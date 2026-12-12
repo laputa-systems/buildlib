@@ -248,3 +248,9 @@ def test_descriptor_extraction_refuses_existing_absolute_parent_link(tmp_path: P
     finally:
         os.close(fd)
     assert list(outside.iterdir()) == []
+
+def test_extract_accepts_string_paths(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "input.tar.gz", [("program", b"data", 0o755)])
+    destination = fresh(tmp_path)
+    archive.extract(str(source), str(destination))
+    assert (destination / "program").read_bytes() == b"data"
