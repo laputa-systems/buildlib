@@ -171,3 +171,11 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib._dirpath.xǁDirectoryPathǁresolve__mutmut_21` | Equivalent. CPython treats `follow_symlinks=None` as false. |
 | `buildlib._dirpath.xǁDirectoryPathǁstat__mutmut_8` | Equivalent. CPython treats `follow_symlinks=None` as false. |
 | `buildlib._dirpath.xǁDirectoryPathǁis_symlink__mutmut_2` | Equivalent. The internal helper chooses the no-follow branch for both `None` and `False`. |
+
+## tools
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.tools.x__remove_stage_tree__mutmut_25` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x__stage_hostname__mutmut_8` | Equivalent. UTF-8 and utf-8 name the same Python codec. |
+| `buildlib.tools.x__reap_stages__mutmut_26` | Equivalent. CPython treats `follow_symlinks=None` as false. |

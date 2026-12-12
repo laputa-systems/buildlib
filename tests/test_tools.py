@@ -2575,6 +2575,90 @@ def test_restore_directory_permissions_only_uses_supported_calls(
     assert path.stat().st_mode & 0o777 == 0o755
 
 
+def test_stage_hostname_replaces_non_utf8_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    host = os.uname()
+    name = os.fsdecode(b"worker-\xff")
+    monkeypatch.setattr(os, "uname", lambda: os.uname_result((host.sysname, name, host.release, host.version, host.machine)))
+    assert tools._stage_hostname() == hashlib.sha256("worker-�".encode()).hexdigest()
+
+
+def test_reap_stages_checks_owner_kind_mode_and_liveness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    host = tools._stage_hostname()
+    foreign = hashlib.sha256(b"another host").hexdigest()
+
+    def stage(pid: int, suffix: str, hostname: str = host) -> Path:
+        return tmp_path / f".buildlib-stage-{hostname}-{pid}-{suffix * 32}"
+
+    gone = stage(123, "a")
+    live = stage(321, "b")
+    remote = stage(123, "c", foreign)
+    public = stage(123, "d")
+    linked = stage(123, "e")
+    other_user = stage(123, "f")
+    lost = stage(123, "1")
+    inaccessible = stage(123, "2")
+    unrelated = tmp_path / "preserve"
+    file = stage(123, "3")
+    for path in (gone, live, remote, public, other_user, lost, inaccessible, unrelated):
+        path.mkdir(mode=0o700)
+    public.chmod(0o755)
+    linked.symlink_to(unrelated, target_is_directory=True)
+    file.write_text("file")
+    probes = []
+
+    def kill(pid: int, sig: int) -> None:
+        probes.append((pid, sig))
+        if pid == 123:
+            raise ProcessLookupError(3, "No such process")
+        assert pid == 321
+
+    original_stat = os.stat
+
+    def stat_owner(name: str | Path | int, *, dir_fd: int | None = None, follow_symlinks: bool = True) -> os.stat_result:
+        if dir_fd == descriptor:
+            if name == lost.name:
+                lost.rmdir()
+                raise FileNotFoundError(2, "No such file or directory")
+            if name == inaccessible.name:
+                raise PermissionError(13, "Permission denied")
+        info = original_stat(name, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+        if dir_fd == descriptor and name == other_user.name:
+            return os.stat_result((*info[:4], info.st_uid + 1, *info[5:]))
+        return info
+
+    descriptor = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "kill", kill)
+            patch.setattr(os, "stat", stat_owner)
+            entries = [unrelated, live, remote, lost, inaccessible, file, linked, public, other_user, gone]
+            patch.setattr(os, "listdir", lambda _fd: [path.name for path in entries])
+            tools._reap_stages(tmp_path, descriptor)
+        assert set(probes) == {(123, 0), (321, 0)}
+    finally:
+        os.close(descriptor)
+    assert set(tmp_path.iterdir()) == {live, remote, public, linked, other_user, inaccessible, unrelated, file}
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {inaccessible}: Permission denied\n"
+
+
+def test_reap_reports_directory_listing_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    def deny(_fd: int) -> list[str]:
+        raise OSError("directory listing failed")
+
+    descriptor = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "listdir", deny)
+            tools._reap_stages(tmp_path, descriptor)
+    finally:
+        os.close(descriptor)
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {tmp_path}: directory listing failed\n"
+
+
 def test_stage_owner_probe_keeps_permission_denied_owner(monkeypatch: pytest.MonkeyPatch) -> None:
     def deny(pid: int, signal: int) -> None:
         assert (pid, signal) == (123, 0)
