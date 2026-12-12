@@ -159,6 +159,7 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | Identity | Reason |
 | --- | --- |
 | `buildlib.archive.x__below_link__mutmut_10` | Equivalent: depth 0 joins to the empty string, and normalized member names are never empty, so it is never a recorded symlink. |
+| `buildlib.archive.x__write__mutmut_20` | Equivalent. A containment lookup failure stores a falsy value and the guard immediately rejects it for both `False` and `None`. |
 
 ## _dirpath
 

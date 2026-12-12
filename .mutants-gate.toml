@@ -140,9 +140,10 @@ survivors = [
 ]
 
 [qualified.archive]
-source_sha256 = "410def5cd7eda81bcaf572ee750e6eec2b94289b4c3ce01438bb0f7268bba2b8"
+source_sha256 = "679d6e0165b9b7d7ffee427c56fd3c306653659284df7b6e4fe1bb8191ddef40"
 survivors = [
   "buildlib.archive.x__below_link__mutmut_10=53a9320458f6a81c611e4e61bc8cc82de3fa08d61a14f79ec59f0cb576ea7dfc",
+  "buildlib.archive.x__write__mutmut_20=1b187f621db956db8ab7f79bc9507c863ba2d9fad68e36da33ff579f6df55dc7",
 ]
 
 [qualified._dirpath]

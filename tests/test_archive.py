@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from buildlib import archive
+from buildlib import _dirpath, archive
 from buildlib.archive import ArchiveError, Member
 
 
@@ -234,3 +234,17 @@ def test_no_member_is_written_below_an_earlier_symlink(tmp_path: Path) -> None:
     )
     with pytest.raises(ArchiveError, match="hardlink 'copy' names no earlier file: 'link/file'"):
         archive.extract(source, fresh(tmp_path / "hard"))
+
+def test_descriptor_extraction_refuses_existing_absolute_parent_link(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "input.tar.gz", [("link/file", b"data", 0o644)])
+    destination = fresh(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (destination / "link").symlink_to(outside, target_is_directory=True)
+    fd = os.open(destination, _dirpath.DIRECTORY_FLAGS)
+    try:
+        with pytest.raises(ArchiveError, match="member path escapes the root"):
+            archive.extract(source, _dirpath.DirectoryPath(fd, Path(".")))
+    finally:
+        os.close(fd)
+    assert list(outside.iterdir()) == []
