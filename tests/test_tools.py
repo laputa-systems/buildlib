@@ -2615,6 +2615,7 @@ def test_reap_stages_checks_owner_kind_mode_and_liveness(
         assert pid == 321
 
     original_stat = os.stat
+    original_listdir = os.listdir
 
     def stat_owner(name: str | Path | int, *, dir_fd: int | None = None, follow_symlinks: bool = True) -> os.stat_result:
         if dir_fd == descriptor:
@@ -2634,7 +2635,7 @@ def test_reap_stages_checks_owner_kind_mode_and_liveness(
             patch.setattr(os, "kill", kill)
             patch.setattr(os, "stat", stat_owner)
             entries = [unrelated, live, remote, lost, inaccessible, file, linked, public, other_user, gone]
-            patch.setattr(os, "listdir", lambda _fd: [path.name for path in entries])
+            patch.setattr(os, "listdir", lambda fd: [path.name for path in entries] if fd == descriptor else original_listdir(fd))
             tools._reap_stages(tmp_path, descriptor)
         assert set(probes) == {(123, 0), (321, 0)}
     finally:
@@ -2711,8 +2712,9 @@ def test_install_staging_uses_cache_dir(
     assert tools.install(path, "rg", cache, target=triple).parent == parent
 
 
+@pytest.mark.parametrize("replace_parent", [False, True])
 def test_install_cleanup_does_not_follow_a_replaced_cache_parent(
-    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replace_parent: bool,
 ) -> None:
     triple = "aarch64-apple-darwin"
     archive = flat_archive("rg", triple)
@@ -2733,7 +2735,8 @@ def test_install_cleanup_does_not_follow_a_replaced_cache_parent(
         marker = unrelated / "sentinel"
         marker.write_text("outside")
         created.append(marker)
-        parent.symlink_to(outside, target_is_directory=True)
+        if replace_parent:
+            parent.symlink_to(outside, target_is_directory=True)
         fetch(item, destination)
 
     monkeypatch.setattr(locks, "fetch_staged_input", swap_parent)

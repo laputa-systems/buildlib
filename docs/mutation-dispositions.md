@@ -176,6 +176,7 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 
 | Identity | Reason |
 | --- | --- |
+| `buildlib.tools.x__check_cache_directory__mutmut_7` | Equivalent. A vanished cache pathname produces a falsy sentinel and is rejected for both `False` and `None`. |
 | `buildlib.tools.x__remove_stage_tree__mutmut_25` | Equivalent. CPython treats `follow_symlinks=None` as false. |
 | `buildlib.tools.x__stage_hostname__mutmut_8` | Equivalent. UTF-8 and utf-8 name the same Python codec. |
 | `buildlib.tools.x__reap_stages__mutmut_26` | Equivalent. CPython treats `follow_symlinks=None` as false. |

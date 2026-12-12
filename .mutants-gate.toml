@@ -160,6 +160,7 @@ survivors = [
 [qualified.tools]
 source_sha256 = "4e6dade48856db2b4301c14174d0f35f814513047fca21988e5fc70f1132582c"
 survivors = [
+  "buildlib.tools.x__check_cache_directory__mutmut_7=82334bbbf7b2e2963f1014dbe5b5d22ac2bc53ffa1e6dd7e5c93a831c7d526b3",
   "buildlib.tools.x__remove_stage_tree__mutmut_25=4505ee5976d8bf81104645ec29299619e94ba3d0084f8b70f4a48dc966335dc7",
   "buildlib.tools.x__stage_hostname__mutmut_8=6add4f6561c8a0ce4a4411f1a0088222d44352fdd2f7a624da608973a2f724d0",
   "buildlib.tools.x__reap_stages__mutmut_26=0f867e9b44355172033a72e0153dcdc3e55ee5272568d4af817027432705f407",
