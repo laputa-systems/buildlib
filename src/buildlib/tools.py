@@ -607,11 +607,13 @@ def _program_directory[Entry: (Path, DirectoryPath)](tool: str, root: Entry) -> 
         raise ToolError(f"{tool}: locked program directory {program_dir} escapes {root}")
     for name in spec.programs:
         program = program_dir / name
-        if isinstance(program, DirectoryPath):
-            executable = program.is_file() and os.access(program.resolve(), os.X_OK, dir_fd=program.fd)
+        if isinstance(program, Path):
+            executable = (program.is_file() and os.access(program, os.X_OK)
+                          and _inside(resolved, _resolved(program)))
         else:
-            executable = program.is_file() and os.access(program, os.X_OK)
-        if not executable or not _inside(resolved, _resolved(program)):
+            assert isinstance(root, DirectoryPath)
+            executable = program.is_executable_within(root)
+        if not executable:
             raise ToolError(f"{tool}: locked executable {program} is missing or not executable in {root}")
     return program_dir
 

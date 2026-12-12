@@ -2328,8 +2328,9 @@ def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, 
         assert outside.read_text() == "program"
 
 
+@pytest.mark.parametrize("mode", [0o755, 0o111])
 @pytest.mark.parametrize("alias", [False, True])
-def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias: bool) -> None:
+def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias: bool, mode: int) -> None:
     triple = "aarch64-apple-darwin"
     entry = lock_for("rg", "t1", triple, flat_archive("rg", triple))
     lock = tools.load_lock(write_lock(tmp_path, entry))
@@ -2338,7 +2339,7 @@ def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias
     root.mkdir(parents=True)
     executable = root / "real-rg"
     executable.write_text("program")
-    executable.chmod(0o755)
+    executable.chmod(mode)
     target = executable
     if alias:
         named_alias = tmp_path / "alias"
@@ -2352,6 +2353,69 @@ def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, alias
     assert tools.install(lock, "rg", cache, target=triple) == root
     assert program.readlink() == target
     assert program.lstat().st_ino == inode
+
+
+@pytest.mark.parametrize("target", ["missing/../real", "real/"])
+@pytest.mark.parametrize("absolute", [False, True])
+def test_install_repairs_untraversable_cached_links(
+    github: FakeGitHub, tmp_path: Path, target: str, absolute: bool,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    real = root / "real"
+    real.write_text("program")
+    real.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to(f"{root}/{target}" if absolute else target)
+
+    with pytest.raises(tools.ToolError, match="missing or not executable"):
+        tools.cached(lock, "rg", cache, target=triple)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert not program.is_symlink()
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+
+
+def test_install_rechecks_cached_executable_identity(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    for name in ("first", "second"):
+        candidate = root / name
+        candidate.write_text("program")
+        candidate.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to("first")
+    original = os.open
+    switched = False
+
+    def switch(file: Path | str, flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
+        nonlocal switched
+        if file == Path("rg") and dir_fd is not None and not switched:
+            assert os.path.samestat(os.fstat(dir_fd), root.stat())
+            program.unlink()
+            program.symlink_to("second")
+            switched = True
+        return original(file, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "open", switch)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert switched
+    assert program.readlink() == Path("second")
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
 def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
@@ -2568,6 +2632,22 @@ def test_install_cache_appears_invalid_during_install(
 def test_install_rejects_verified_archive_without_declared_program(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = tar_bytes([("NOTICE", b"license notice")])
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    with pytest.raises(tools.ToolError, match="rg: verified archive lacks a usable declared executable"):
+        tools.install(lock, "rg", cache, target=triple)
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert list((cache / "rg").iterdir()) == []
+
+
+@pytest.mark.parametrize("target", ["missing/../real", "real/"])
+def test_install_rejects_verified_archive_with_untraversable_program_link(
+    github: FakeGitHub, tmp_path: Path, target: str,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("real", b"#!/bin/sh\nexit 0\n"), ("rg", f"link:{target}")])
     serve(github, "rg", "t1", triple, archive)
     entry = lock_for("rg", "t1", triple, archive)
     lock = write_lock(tmp_path, entry)

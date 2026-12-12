@@ -91,8 +91,9 @@ outside the entry. The diagnostic includes the exact target and lock to use
 when repairing the entry.
 
 Install verifies asset size and SHA-256 before extraction. Extraction rejects
-absolute paths, `..`, escaping links, and device files. Install checks the
-declared executables before publication. A per-tool lock covers cache staging,
+absolute paths, `..`, escaping links, and device files. Install checks that
+each declared executable opens through the filesystem and resolves inside the
+entry, both on cache hits and before publication. A per-tool lock covers cache staging,
 cleanup, the recheck of any concurrent winner, and publication. Install
 refuses a symlink or non-directory at the entry root.
 

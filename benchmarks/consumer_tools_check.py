@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ROOT / "src/buildlib/xsh"
 GITHUB = "https://github.com"
 RELEASE = "fixture/sub +#é"
+UNTRAVERSABLE_TARGETS = ("missing/../real", "real/")
 
 
 @contextlib.contextmanager
@@ -62,7 +63,9 @@ def release_server(
             thread.join()
 
 
-def archive(program: str, *, packaged: bool, aliases: bool = False, gzip: bool = False) -> bytes:
+def archive(
+    program: str, *, packaged: bool, aliases: bool = False, gzip: bool = False, rg_link: str | None = None,
+) -> bytes:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz" if gzip else "w:xz") as tar:
         if packaged:
@@ -71,8 +74,12 @@ def archive(program: str, *, packaged: bool, aliases: bool = False, gzip: bool =
             tar.addfile(directory)
         entry = tarfile.TarInfo(program)
         data = b"#!/bin/sh\nexit 0\n"
-        entry.size, entry.mode = len(data), 0o755 if packaged else 0o644
+        entry.size, entry.mode = len(data), 0o755 if packaged or rg_link is not None else 0o644
         tar.addfile(entry, io.BytesIO(data))
+        if rg_link is not None:
+            link = tarfile.TarInfo("rg")
+            link.type, link.linkname = tarfile.SYMTYPE, rg_link
+            tar.addfile(link)
         if aliases:
             link = tarfile.TarInfo(f"{program}-link")
             link.type, link.linkname = tarfile.SYMTYPE, Path(program).name
@@ -389,8 +396,10 @@ def compare(xsh: Path, root: Path) -> str:
     outside.chmod(0o755)
     rg_path = expected_requests[0]
     cpython_bin = Path(python[1].splitlines()[1].decode())
+    broken_links = {target: target for target in UNTRAVERSABLE_TARGETS}
+    broken_links.update({f"absolute {target}": f"{rg_cache}/{target}" for target in UNTRAVERSABLE_TARGETS})
     with release_server(responses) as (repair_origin, seen):
-        for damage in ("missing directory", "missing", "non-executable", "escaping", "read-only directory"):
+        for damage in ("missing directory", "missing", "non-executable", "escaping", "read-only directory", *broken_links):
             tool, directory = ("cpython", cpython_bin) if damage == "missing directory" else ("rg", rg_cache)
             args = ["tools", "install", tool, *options]
             program = directory / "rg"
@@ -405,6 +414,9 @@ def compare(xsh: Path, root: Path) -> str:
                         readonly_cache_data(directory)
                 elif damage == "non-executable":
                     program.chmod(0o644)
+                elif damage in broken_links:
+                    program.rename(directory / "real")
+                    program.symlink_to(broken_links[damage])
                 else:
                     program.unlink()
                     program.symlink_to(outside)
@@ -546,6 +558,28 @@ def compare(xsh: Path, root: Path) -> str:
                 seen != [rg_path, rg_path] or published_tree(cache) != before):
             raise ValueError(f"an archive without its declared program was published: {rejected!r}")
 
+    for target in broken_links.values():
+        data = archive("real", packaged=False, rg_link=target)
+        entry = dict(entries["rg"], assets={
+            triple: {"name": tools.spec_for("rg").asset_name("", triple),
+                     "size": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+        })
+        lock.write_text(json.dumps({"schema": 1, "tools": {"rg": entry}}))
+        command = ["tools", "install", "rg", *options]
+        with release_server({rg_path: data}) as (archive_origin, seen):
+            if target.startswith("/"):
+                python = python_cli(command, archive_origin, "")
+                native = xsh_cli(xsh, command, archive_origin, "")
+                if python[:2] != (1, b"") or native[:2] != python[:2] or not (python[2] and native[2]):
+                    raise ValueError(f"archive with absolute link was not refused: {python!r}, {native!r}")
+                refusals += 1
+            else:
+                rejected = check(command, 1, origin=archive_origin)
+                if b"verified archive lacks a usable declared executable" not in rejected[2]:
+                    raise ValueError(f"archive with untraversable link was not refused by executable validation: {rejected!r}")
+            if seen != [rg_path, rg_path] or published_tree(cache) != before:
+                raise ValueError(f"refusing archive link {target!r} changed the cache or unexpected requests: {seen!r}")
+
     malformed_documents = (
         b"{", b'{\n  "schema":', '{\n  "é": 1 x}'.encode(), b'{"schema": 1,\n}', '{"bad": "\\é"}'.encode(),
         rb'{"k":"\u12\u01"}', b'{"k":1e-.}', rb'{"a":"abc\q',
@@ -566,7 +600,7 @@ def compare(xsh: Path, root: Path) -> str:
     check(["tools", "install", "rg", *options], 1)
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
-    return ("XSH consumer CLI matched Python (1 cold install, 11 offline successes, 7 repairs, "
+    return ("XSH consumer CLI matched Python (1 cold install, 11 offline successes, 11 repairs, "
             f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
 
 

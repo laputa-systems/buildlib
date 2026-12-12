@@ -11,6 +11,22 @@ from pathlib import Path
 from typing import BinaryIO, Literal
 
 DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_EXECUTABLE_FLAGS = getattr(os, "O_PATH", getattr(os, "O_EXEC", os.O_RDONLY | os.O_NONBLOCK))
+_SEARCH_FLAGS = getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY)) | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def _stat_without_links(directory: int, path: Path) -> os.stat_result:
+    parent = directory
+    try:
+        for component in path.parts[:-1]:
+            child = os.open(component, _SEARCH_FLAGS, dir_fd=parent)
+            if parent != directory:
+                os.close(parent)
+            parent = child
+        return os.stat(path.name or ".", dir_fd=parent, follow_symlinks=False)
+    finally:
+        if parent != directory:
+            os.close(parent)
 
 
 @dataclass(frozen=True)
@@ -71,6 +87,28 @@ class DirectoryPath:
                 parts.clear()
             rest.extendleft(reversed(target.parts))
         return Path(*parts)
+
+    def is_executable_within(self, entry: DirectoryPath) -> bool:
+        """Verify containment and that the kernel opens the same executable."""
+        try:
+            target = self.resolve().relative_to(entry.resolve())
+            program = self.path.relative_to(entry.path)
+            directory = os.open(entry.path, _SEARCH_FLAGS, dir_fd=self.fd)
+            try:
+                expected = _stat_without_links(directory, target)
+                if not stat.S_ISREG(expected.st_mode):
+                    return False
+                descriptor = os.open(program, _EXECUTABLE_FLAGS, dir_fd=directory)
+                try:
+                    opened = os.fstat(descriptor)
+                    return (stat.S_ISREG(opened.st_mode) and os.path.samestat(expected, opened)
+                            and os.access(program, os.X_OK, dir_fd=directory))
+                finally:
+                    os.close(descriptor)
+            finally:
+                os.close(directory)
+        except (OSError, ValueError):
+            return False
 
     def stat(self, *, follow_symlinks: bool = True) -> os.stat_result:
         location = self.resolve() if follow_symlinks else self.parent.resolve() / self.name
