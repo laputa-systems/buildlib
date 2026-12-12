@@ -2363,7 +2363,7 @@ def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
     lock = tools.load_lock(write_lock(tmp_path, lock_for("rg", "t1", triple, archive)))
     cache = tmp_path / "cache"
     selected = tools.install(lock, "rg", cache, target=triple)
-    stranded = selected.parent / (".buildlib-stage-" + "0" * 32)
+    stranded = selected.parent / f".buildlib-stage-{tools._stage_hostname()}-2147483647-{'0' * 32}"
     stranded.mkdir(mode=0o700)
     github.requests.clear()
 
@@ -2377,6 +2377,15 @@ def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
     assert tools.cached(lock, "rg", cache, target=triple) == selected
     assert stranded.is_dir()
     assert github.requests == []
+
+
+def test_stage_owner_probe_keeps_permission_denied_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny(pid: int, signal: int) -> None:
+        assert (pid, signal) == (123, 0)
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(tools.os, "kill", deny)
+    assert not tools._stage_owner_gone(123)
 
 
 def test_cached_recovery_command_repairs_a_foreign_target(github: FakeGitHub, tmp_path: Path) -> None:

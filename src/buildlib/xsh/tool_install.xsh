@@ -332,14 +332,26 @@ proc discard_stage(root: FsRoot, parent: Path, name: RelPath) {
   }
 }
 
-proc reap_stages(root: FsRoot, parent: Path) -> Result[Unit, Error] {
+proc stage_owner_gone(name: Str, host: Str) -> Bool {
+  let owner = rx"^\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}$".captures(name)
+  if owner.len() != 3 or owner[1] != host { return false }
+  let parsed = json.decode(owner[2]) ?? null
+  let process_id = parsed.require(Int) ?? 0
+  if process_id < 1 or process_id > 2147483647 { return false }
+  match process.kill(process_id, signal: "0") {
+    Err(failure) => failure.errno == 3
+    Ok(_) => false
+  }
+}
+
+proc reap_stages(root: FsRoot, parent: Path, host: Str) -> Result[Unit, Error] {
   let names = root.children(p".")?
   if !names.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid("could not enumerate cache stages"))
   }
   let owner = (unix.id()?).euid
   for name in names.children {
-    if !rx"^\.buildlib-stage-[0-9a-f]{32}$".matches(name.name()) { continue }
+    if !stage_owner_gone(name.name(), host) { continue }
     match root.stat(name, follow_symlinks: false) {
       Ok(info) if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner => {
         discard_stage(root, parent, name)
@@ -375,7 +387,8 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
   let publication = fs.lock(parent)?
   defer fs.unlock(publication)
   require_cache_directory(parent, owned)?
-  match reap_stages(owned, parent) {
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  match reap_stages(owned, parent, host) {
     Err(failure) => warn_stage_cleanup(parent, failure)
     Ok(_) => {}
   }
@@ -384,7 +397,8 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
     return Ok(installed)
   }
   let nonce = hash.sha256(random.bytes(32)?).hex()[0..32]
-  let name = fp".buildlib-stage-{nonce}".require(RelPath)?
+  let pid = process.current_pid()?
+  let name = fp".buildlib-stage-{host}-{pid}-{nonce}".require(RelPath)?
   owned.mkdir(name, mode: 0o700)?
   defer discard_stage(owned, parent, name)
   let stage = owned.open_root(name)?

@@ -28,7 +28,7 @@ LOCK_SCHEMA = 1
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
-_STAGING_NAME = re.compile(r"\.buildlib-stage-[0-9a-f]{32}")
+_STAGING_NAME = re.compile(r"\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}")
 _VERSION = r"[0-9][A-Za-z0-9._+-]*"
 _LOCK_KEYS = frozenset({"repository", "tag", "product", "version", "assets"})
 _ASSET_KEYS = frozenset({"name", "size", "sha256"})
@@ -725,12 +725,10 @@ def install(
         digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
     import fcntl
-    import secrets
 
     cache.mkdir(parents=True, exist_ok=True)
     directory = os.open(cache, DIRECTORY_FLAGS)
     root = DirectoryPath(directory, Path("."))
-    staging = root / f".buildlib-stage-{secrets.token_hex(16)}"
     try:
         fcntl.flock(directory, fcntl.LOCK_EX)
         _check_cache_directory(cache, directory)
@@ -741,6 +739,9 @@ def install(
             _check_cache_directory(cache, directory)
             return cache / installed.path
 
+        import secrets
+
+        staging = root / f".buildlib-stage-{_stage_hostname()}-{os.getpid()}-{secrets.token_hex(16)}"
         staging.mkdir(0o700)
         try:
             payload = _stage_install(staging, tool, digest, entries)
@@ -801,6 +802,25 @@ def _discard_stage(cache: Path, directory: int, name: str) -> None:
         _warn_stage_cleanup(cache / name, error)
 
 
+def _stage_hostname() -> str:
+    import hashlib
+
+    hostname = os.fsencode(os.uname().nodename).decode("utf-8", "replace")
+    return hashlib.sha256(hostname.encode()).hexdigest()
+
+
+def _stage_owner_gone(pid: int) -> bool:
+    if not 0 < pid <= 2**31 - 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def _reap_stages(cache: Path, directory: int) -> None:
     import stat
 
@@ -811,8 +831,14 @@ def _reap_stages(cache: Path, directory: int) -> None:
         return
 
     owner = os.geteuid()
+    host = None
     for name in names:
-        if _STAGING_NAME.fullmatch(name) is None:
+        match = _STAGING_NAME.fullmatch(name)
+        if match is None:
+            continue
+        if host is None:
+            host = _stage_hostname()
+        if match[1] != host or not _stage_owner_gone(int(match[2])):
             continue
         try:
             info = os.stat(name, dir_fd=directory, follow_symlinks=False)

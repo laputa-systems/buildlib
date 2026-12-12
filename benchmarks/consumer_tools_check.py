@@ -183,6 +183,9 @@ def check_interrupted_repairs(
     outside.mkdir()
     marker = outside / "sentinel"
     marker.write_text("retain")
+    local_host = hashlib.sha256(os.uname().nodename.encode()).hexdigest()
+    foreign_host = hashlib.sha256(b"an unrelated cache host").hexdigest()
+    dead_pid = 2**31 - 1
     for boundary in ("before-quarantine", "after-quarantine", "before-publish", "after-publish"):
         when, step = boundary.split("-")
         selected = rename[step]
@@ -198,14 +201,24 @@ def check_interrupted_repairs(
             readonly_cache_data(entry)
             (entry / "old-link").symlink_to(outside, target_is_directory=True)
             original = published_tree(entry)
+            def stage_name(host: str, pid: str | int, digit: str, parent: Path = parent) -> Path:
+                return parent / f".buildlib-stage-{host}-{pid}-{digit * 32}"
+
             unowned = parent / ".buildlib-stage-unrelated"
-            unowned.mkdir()
-            matching_link = parent / (".buildlib-stage-" + "0" * 32)
+            legacy = parent / (".buildlib-stage-" + "2" * 32)
+            live = stage_name(local_host, os.getpid(), "3")
+            remote = stage_name(foreign_host, dead_pid, "4")
+            malformed = stage_name(local_host, "9999999999", "5")
+            for kept in (unowned, legacy, live, remote, malformed):
+                kept.mkdir(mode=0o700)
+                (kept / "keep").write_text("untouched")
+            matching_link = stage_name(local_host, dead_pid, "0")
             matching_link.symlink_to(outside, target_is_directory=True)
-            public = parent / (".buildlib-stage-" + "1" * 32)
+            public = stage_name(local_host, dead_pid, "1")
             public.mkdir(mode=0o755)
             public.chmod(0o755)
-            retained = {entry, unowned, matching_link, public}
+            retained = {entry, unowned, legacy, live, remote, malformed, matching_link, public}
+            untouched = {kept: published_tree(kept) for kept in (unowned, legacy, live, remote, malformed)}
             options = ["--lock", str(lock), "--cache", str(cache)]
             args = ["tools", "install", "rg", *options]
             with release_server({route: data}) as (origin, seen):
@@ -257,8 +270,9 @@ def check_interrupted_repairs(
                 expected_requests = [route] if boundary == "after-publish" else [route, route]
                 if repaired != (0, f"{entry}\n".encode(), b"") or seen != expected_requests or published_tree(entry) != tree:
                     raise ValueError(f"{lane} {boundary} was not recovered: {repaired!r}, {seen!r}")
-                if set(parent.iterdir()) != retained or marker.read_text() != "retain":
-                    raise ValueError(f"{lane} {boundary} cleanup removed unrelated files or left staging")
+                if (set(parent.iterdir()) != retained or marker.read_text() != "retain" or
+                        any(published_tree(kept) != before for kept, before in untouched.items())):
+                    raise ValueError(f"{lane} {boundary} cleanup changed protected stages or left abandoned stages")
 
 
 def compare(xsh: Path, root: Path) -> str:
