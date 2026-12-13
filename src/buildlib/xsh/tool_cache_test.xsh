@@ -41,7 +41,7 @@ test cache_key_matches_python_for_target_order_duplicates_and_kache_pair { |ctx|
   assert tool_cache.cache_key(lock_path, ["missing"], LINUX) is Err(tool_cache.CacheError.Unavailable)
 }
 
-test cache_key_accepts_python_only_tools_and_standard_release_versions { |ctx|
+test cache_key_accepts_bare_tools_and_standard_release_versions { |ctx|
   let lock_path = fp"{ctx.temp_root}/tools.lock.json"
   let tools = {
     gh: fixture_entry("gh", "joshuarli/gh", "a", "b"),
@@ -50,7 +50,9 @@ test cache_key_accepts_python_only_tools_and_standard_release_versions { |ctx|
   }
   lock_path.write(json.encode({schema: 1, tools})?)
   assert tool_cache.cache_key(lock_path, ["shuck", "gh", "git"], LINUX)? == "5f60ace51bb2a7ad2ef0b8240bff05d646605ee39b96cc0a18af0cbccfaefbfb"
-  assert tool_cache.installation_asset(lock_path, "gh", LINUX) is Err(_)
+  let asset = tool_cache.installation_asset(lock_path, "gh", LINUX)?
+  assert asset.name == f"gh-{LINUX}.tar.xz"
+  assert asset.sha256 == ["b" for _ in range(64)].join("")
 }
 
 test cache_key_requires_integer_tokens_in_the_entire_lock { |ctx|
@@ -66,7 +68,12 @@ test cache_key_requires_integer_tokens_in_the_entire_lock { |ctx|
     text.replace("\"size\":0", with: "\"size\":0.0"),
   ] {
     lock_path.write(malformed)
-    assert tool_cache.cache_key(lock_path, ["rg"], LINUX) is Err(tool_cache.CacheError.Invalid {message: "tool lock numbers must be JSON integers"})
+    let expected = f"{lock_path}: tool lock numbers must be JSON integers"
+    let result = tool_cache.cache_key(lock_path, ["rg"], LINUX)
+    match result {
+      Err(tool_cache.CacheError.Invalid {message}) => { assert message == expected }
+      else => { assert false }
+    }
   }
 }
 

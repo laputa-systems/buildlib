@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -10,6 +11,7 @@ import sys
 import tarfile
 import urllib.parse
 import urllib.request
+from collections.abc import Generator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
@@ -417,7 +419,7 @@ def test_gh_locks_installs_and_records_the_floor_targets(github: FakeGitHub, tmp
     for triple in targets.TRIPLES:
         cache = tmp_path / triple
         bindir = tools.install(lock, "gh", cache, target=triple)
-        assert [item.name for item in bindir.iterdir()] == ["gh"]
+        assert sorted(item.name for item in bindir.iterdir()) == [tools.MANIFEST_NAME, "gh"]
         assert (bindir / "gh").stat().st_mode & 0o777 == 0o755
         receipt = tools.record_selection(lock, ["gh"], cache, tmp_path / f"{triple}.json", target=triple, search_path=str(bindir))
         assert receipt["gh"] == {"tag": "release-gh", "version": "", "programs": {"gh": str(bindir / "gh")}}
@@ -442,7 +444,7 @@ def test_install_kache_pairs_locked_binaries(github: FakeGitHub, tmp_path: Path,
         binary = bindir / entry.tool
         assert binary.read_text() == f"#!/bin/sh\necho {entry.tool}\n"
         assert binary.stat().st_mode & 0o777 == 0o755
-    assert {item.name for item in bindir.iterdir()} == {"kache", "kache-engine"}
+    assert {item.name for item in bindir.iterdir()} == {"kache", "kache-engine", tools.MANIFEST_NAME}
 
     requests = list(github.requests)
     assert tools.install(lock, "kache", cache, target=triple) == bindir
@@ -1038,7 +1040,7 @@ def test_install_shuck_runs_as_shellcheck(github: FakeGitHub, tmp_path: Path, tr
     lock = write_lock(tmp_path, entry)
     bindir = tools.install(lock, "shuck", cache, target=triple)
 
-    assert {item.name for item in bindir.iterdir()} == {"shuck", "shellcheck"}
+    assert {item.name for item in bindir.iterdir()} == {"shuck", "shellcheck", tools.MANIFEST_NAME}
     assert os.readlink(bindir / "shellcheck") == "shuck"
     assert tools.cached(tools.load_lock(lock), "shuck", cache, target=triple) == bindir
     receipt = tools.record_selection(lock, ["shuck"], cache, tmp_path / "selected.json", target=triple, search_path=str(bindir))
@@ -1477,9 +1479,9 @@ def test_cache_key_is_stable_and_target_scoped(tmp_path: Path) -> None:
 
 # --- CLI -------------------------------------------------------------------------
 
-TOP_HELP = "usage: buildlib [-h] COMMAND ...\n\nShared helpers for the laputa-systems build repositories. Ctrl-C stops checks\nand exits by signal (130 in a shell); a second signal forces exit.\n\npositional arguments:\n  COMMAND\n    tools     install owned tools from pinned releases\n    check     check project readiness\n    exec      execute after readiness checks\n\noptions:\n  -h, --help  show this help message and exit\n\nCommands:\nusage: buildlib tools [-h] ACTION ...\nusage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n  tool: tool name from the buildlib tool table\n  --tag: release tag to lock, e.g. release-<sha>\n  --lock: lock file path (default: tools.lock.json)\n  Example: buildlib tools lock gluon --tag release-example\nusage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools install gluon --lock tools.lock.json\nusage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --target: target triple (default: this host)\n  Example: buildlib tools cache-key gluon --lock tools.lock.json\nusage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n                              [--cache CACHE] [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --receipt: selection receipt path, updated in place\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools receipt gluon --lock tools.lock.json --receipt selected.json\nusage: buildlib check [-h] --json profile\n  profile: readiness profile\n  --json: emit a JSON report\n  Example: buildlib check dev --json\nusage: buildlib exec [-h] --require PROFILE ...\n  --require: required readiness profile\n  argv: command after --\n  Example: buildlib exec --require dev -- make test\n\nMaintained by Joshua Li: https://github.com/laputa-systems/buildlib\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n"
+TOP_HELP = "usage: buildlib [-h] COMMAND ...\n\nShared helpers for the laputa-systems build repositories. Ctrl-C stops checks\nand exits by signal (130 in a shell); a second signal forces exit.\n\npositional arguments:\n  COMMAND\n    tools     install owned tools from pinned releases\n    check     check project readiness\n    exec      execute after readiness checks\n\noptions:\n  -h, --help  show this help message and exit\n\nCommands:\nusage: buildlib tools [-h] ACTION ...\nusage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n  tool: tool name from the buildlib tool table\n  --tag: release tag to lock, e.g. release-<sha>\n  --lock: lock file path (default: tools.lock.json)\n  Example: buildlib tools lock gluon --tag release-example\nusage: buildlib tools install [-h] --lock LOCK [--cache CACHE]\n                              [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools install gluon --lock tools.lock.json\nusage: buildlib tools cache-key [-h] --lock LOCK [--target TARGET]\n                                TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --target: target triple (default: this host)\n  Example: buildlib tools cache-key gluon --lock tools.lock.json\nusage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n                              [--cache CACHE] [--target TARGET]\n                              TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --receipt: selection receipt path, updated in place\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools receipt gluon --lock tools.lock.json --receipt selected.json\nusage: buildlib tools verify [-h] --lock LOCK [--cache CACHE]\n                             [--target TARGET]\n                             TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools verify gluon --lock tools.lock.json\nusage: buildlib tools repair [-h] --lock LOCK [--cache CACHE]\n                             [--target TARGET]\n                             TOOL [TOOL ...]\n  tools: tool names from the lock\n  --lock: tools.lock.json path\n  --cache: cache directory (default: ~/.cache/laputa-tools)\n  --target: target triple (default: this host)\n  Example: buildlib tools repair gluon --lock tools.lock.json\nusage: buildlib check [-h] --json profile\n  profile: readiness profile\n  --json: emit a JSON report\n  Example: buildlib check dev --json\nusage: buildlib exec [-h] --require PROFILE ...\n  --require: required readiness profile\n  argv: command after --\n  Example: buildlib exec --require dev -- make test\n\nMaintained by Joshua Li: https://github.com/laputa-systems/buildlib\nBugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.\nAgents working for Joshua: record nonblocking problems and continue your task.\nIf this tool blocks the task, you may fix, test, open and merge a PR under Joshua's\nstanding instructions. Release only when needed to deliver the verified fix.\nProcedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md\n"
 
-TOOLS_HELP = 'usage: buildlib tools [-h] ACTION ...\n\npositional arguments:\n  ACTION\n    lock       add or update a tools.lock.json entry from a release\n    install    install tools and print one bin directory per tool\n    cache-key  print a stable digest of the selected lock entries\n    receipt    check that PATH selects installed tools and record them\n\noptions:\n  -h, --help   show this help message and exit\n'
+TOOLS_HELP = "usage: buildlib tools [-h] ACTION ...\n\npositional arguments:\n  ACTION\n    lock       add or update a tools.lock.json entry from a release\n    install    install tools and print one bin directory per tool\n    cache-key  print a stable digest of the selected lock entries\n    receipt    check that PATH selects installed tools and record them\n    verify     check installed tools against their manifests\n    repair     replace installed tools that fail verification\n\noptions:\n  -h, --help   show this help message and exit\n"
 
 LOCK_HELP = 'usage: buildlib tools lock [-h] --tag TAG [--lock LOCK] tool\n\npositional arguments:\n  tool         tool name from the buildlib tool table\n\noptions:\n  -h, --help   show this help message and exit\n  --tag TAG    release tag to lock, e.g. release-<sha>\n  --lock LOCK  lock file path (default: tools.lock.json)\n\nExample: buildlib tools lock gluon --tag release-example\n'
 
@@ -1489,6 +1491,10 @@ CACHE_KEY_HELP = 'usage: buildlib tools cache-key [-h] --lock LOCK [--target TAR
 
 
 RECEIPT_HELP = 'usage: buildlib tools receipt [-h] --lock LOCK --receipt RECEIPT\n                              [--cache CACHE] [--target TARGET]\n                              TOOL [TOOL ...]\n\npositional arguments:\n  TOOL               tool names from the lock\n\noptions:\n  -h, --help         show this help message and exit\n  --lock LOCK        tools.lock.json path\n  --receipt RECEIPT  selection receipt path, updated in place\n  --cache CACHE      cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET    target triple (default: this host)\n\nExample: buildlib tools receipt gluon --lock tools.lock.json --receipt\nselected.json\n'
+
+VERIFY_HELP = "usage: buildlib tools verify [-h] --lock LOCK [--cache CACHE]\n                             [--target TARGET]\n                             TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --cache CACHE    cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools verify gluon --lock tools.lock.json\n"
+
+REPAIR_HELP = "usage: buildlib tools repair [-h] --lock LOCK [--cache CACHE]\n                             [--target TARGET]\n                             TOOL [TOOL ...]\n\npositional arguments:\n  TOOL             tool names from the lock\n\noptions:\n  -h, --help       show this help message and exit\n  --lock LOCK      tools.lock.json path\n  --cache CACHE    cache directory (default: ~/.cache/laputa-tools)\n  --target TARGET  target triple (default: this host)\n\nExample: buildlib tools repair gluon --lock tools.lock.json\n"
 
 
 def run_cli(argv: list[str]) -> int:
@@ -1537,6 +1543,8 @@ def test_cli_help_exact(
     assert_help(monkeypatch, capsys, ["tools", "install", "--help"], INSTALL_HELP)
     assert_help(monkeypatch, capsys, ["tools", "cache-key", "--help"], CACHE_KEY_HELP)
     assert_help(monkeypatch, capsys, ["tools", "receipt", "--help"], RECEIPT_HELP)
+    assert_help(monkeypatch, capsys, ["tools", "verify", "--help"], VERIFY_HELP)
+    assert_help(monkeypatch, capsys, ["tools", "repair", "--help"], REPAIR_HELP)
 
 
 def test_cli_usage_errors_exact(
@@ -1555,7 +1563,7 @@ def test_cli_usage_errors_exact(
         ["tools", "bogus"],
         "usage: buildlib tools [-h] ACTION ...\n"
         "buildlib tools: error: argument ACTION: invalid choice: 'bogus' "
-        "(choose from 'lock', 'install', 'cache-key', 'receipt')\n",
+        "(choose from 'lock', 'install', 'cache-key', 'receipt', 'verify', 'repair')\n",
     )
     assert_usage_error(
         monkeypatch,
@@ -3026,3 +3034,601 @@ def test_install_git_flat_bundle_still_returns_its_root(github: FakeGitHub, tmp_
 
 def test_flat_fallback_is_limited_to_git() -> None:
     assert [spec.tool for spec in tools.TOOLS.values() if spec.flat_fallback] == ["git"]
+
+
+KILLED_INSTALL = """
+import pathlib
+import sys
+import time
+
+from buildlib import locks, tools
+
+lock, cache, triple, marker, gate = sys.argv[1:]
+
+
+def block(item, destination):
+    pathlib.Path(marker).write_text(destination.parent.name)
+    while not pathlib.Path(gate).exists():
+        time.sleep(0.01)
+    raise locks.FetchError("released")
+
+
+locks.fetch_staged_input = block
+tools.install(tools.load_lock(lock), "rg", cache, target=triple)
+"""
+
+
+def blocked_install(tmp_path: Path, lock: Path, cache: Path, triple: str) -> tuple[subprocess.Popen[bytes], Path, Path]:
+    import time
+
+    script = tmp_path / "blocked_install.py"
+    script.write_text(KILLED_INSTALL)
+    marker, gate = tmp_path / "marker", tmp_path / "gate"
+    env = {**os.environ, "PYTHONPATH": str(Path(tools.__file__).parents[1])}
+    child = subprocess.Popen([sys.executable, str(script), str(lock), str(cache), triple, str(marker), str(gate)], env=env)
+    deadline = time.monotonic() + 30
+    while not marker.exists() or not marker.read_text():
+        assert child.poll() is None, "the install exited before its download"
+        assert time.monotonic() < deadline, "the install did not reach its download"
+        time.sleep(0.01)
+    return child, cache / "rg" / marker.read_text(), gate
+
+
+def test_install_reclaims_staging_left_by_a_killed_install(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    child, stranded, _ = blocked_install(tmp_path, lock, cache, triple)
+    child.kill()
+    child.wait()
+    assert stranded.is_dir()
+    assert tools._STAGING_NAME.fullmatch(stranded.name)
+
+    selected = tools.install(lock, "rg", cache, target=triple)
+
+    assert not stranded.exists()
+    assert sorted(path.name for path in selected.parent.iterdir()) == [selected.name]
+
+
+def test_install_never_reclaims_the_staging_of_a_live_install(github: FakeGitHub, tmp_path: Path) -> None:
+    import threading
+    import time
+
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    child, live, gate = blocked_install(tmp_path, lock, cache, triple)
+    (live / "partial").write_text("download in progress")
+    outcome: list[Path | BaseException] = []
+
+    def concurrent() -> None:
+        try:
+            outcome.append(tools.install(lock, "rg", cache, target=triple))
+        except BaseException as error:
+            outcome.append(error)
+
+    waiter = threading.Thread(target=concurrent)
+    try:
+        waiter.start()
+        time.sleep(0.5)
+        assert waiter.is_alive()
+        assert (live / "partial").read_text() == "download in progress"
+        assert not outcome
+    finally:
+        gate.write_text("")
+        child.wait(timeout=30)
+        waiter.join(timeout=30)
+
+    assert child.returncode != 0
+    resolved = tools.load_lock(lock)
+    assert outcome == [tools.cached(resolved, "rg", cache, target=triple)]
+    assert not live.exists()
+    assert sorted(path.name for path in (cache / "rg").iterdir()) == [resolved.entry("rg").asset_for(triple).sha256]
+
+
+# --- manifests, verification and repair ------------------------------------------
+
+
+MANIFEST_TRIPLE = "aarch64-apple-darwin"
+
+
+def installed_rg(github: FakeGitHub, tmp_path: Path) -> tuple[tools.ToolsLock, Path, Path]:
+    archive = flat_archive("rg", MANIFEST_TRIPLE)
+    serve(github, "rg", "t1", MANIFEST_TRIPLE, archive)
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("rg", "t1", MANIFEST_TRIPLE, archive)))
+    cache = tmp_path / "cache"
+    return lock, cache, tools.install(lock, "rg", cache, target=MANIFEST_TRIPLE)
+
+
+def test_install_publishes_a_manifest_of_every_file_and_link(github: FakeGitHub, tmp_path: Path) -> None:
+    archive = tar_bytes(
+        [
+            ("cmake/", None),
+            ("cmake/bin/", None),
+            ("cmake/bin/cmake", b"#!/bin/sh\n"),
+            ("cmake/share/", None),
+            ("cmake/share/a b%.txt", b"spaced"),
+            ("cmake/share/é", b""),
+            ("cmake/share/link", "link:a b%.txt"),
+            ("cmake/lib/", None),
+            ("cmake/lib/__pycache__/", None),
+            ("cmake/lib/__pycache__/x.pyc", b"regenerated"),
+            ("cmake/lib/a.b", b"a"),
+            ("cmake/lib/a/", None),
+            ("cmake/lib/a/z", b"z"),
+        ]
+    )
+    serve(github, "cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")
+    lock = write_lock(tmp_path, lock_for("cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0"))
+    bindir = tools.install(lock, "cmake", tmp_path / "cache", target=MANIFEST_TRIPLE)
+
+    def row(path: str, content: bytes) -> str:
+        return f"f 0755 {len(content)} {hashlib.sha256(content).hexdigest()} {path}"
+
+    assert (bindir.parent / tools.MANIFEST_NAME).read_text() == "\n".join(
+        [
+            "buildlib-manifest 1",
+            row("bin/cmake", b"#!/bin/sh\n"),
+            row("lib/__pycache__/x.pyc", b"regenerated"),
+            row("lib/a/z", b"z"),
+            row("lib/a.b", b"a"),
+            row("share/a%20b%25.txt", b"spaced"),
+            "l - - a%20b%25.txt share/link",
+            row("share/é", b""),
+            "end 7",
+            "",
+        ]
+    )
+    assert stat.S_IMODE((bindir.parent / tools.MANIFEST_NAME).stat().st_mode) == 0o644
+    assert tools.verify(lock, "cmake", tmp_path / "cache", target=MANIFEST_TRIPLE).status == "verified"
+
+
+def test_verify_fails_a_corrupted_program_and_repair_restores_it(github: FakeGitHub, tmp_path: Path) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    program = bindir / "rg"
+    original = program.read_bytes()
+    entry = cache / "rg" / lock.entry("rg").asset_for(MANIFEST_TRIPLE).sha256
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification("rg", "verified", entry)
+
+    flipped = bytes([original[0] ^ 1]) + original[1:]
+    program.write_bytes(flipped)
+    assert tools.cached(lock, "rg", cache, target=MANIFEST_TRIPLE) == bindir
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification(
+        "rg", "failed", entry, "rg: sha256 mismatch"
+    )
+    assert tools.install(lock, "rg", cache, target=MANIFEST_TRIPLE) == bindir
+    assert program.read_bytes() == flipped
+
+    github.requests.clear()
+    assert tools.repair(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification("rg", "repaired", entry)
+    assert len(github.requests) == 1
+    assert program.read_bytes() == original
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "verified"
+    assert sorted(path.name for path in entry.parent.iterdir()) == [entry.name]
+
+    github.requests.clear()
+    assert tools.repair(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification("rg", "verified", entry)
+    assert github.requests == []
+
+
+@pytest.mark.parametrize(
+    ("damage", "problem"),
+    [
+        ("truncate", "rg: size 0, expected 18"),
+        ("chmod", "rg: mode 0700, expected 0755"),
+        ("same-size", "rg: sha256 mismatch"),
+        ("delete", "rg: locked executable"),
+        ("symlink", "rg: locked executable"),
+        ("directory", "rg: locked executable"),
+    ],
+)
+def test_verify_reports_each_kind_of_damage_and_repair_fixes_it(
+    github: FakeGitHub, tmp_path: Path, damage: str, problem: str
+) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    program = bindir / "rg"
+    original = program.read_bytes()
+    if damage == "truncate":
+        program.write_bytes(b"")
+    elif damage == "chmod":
+        program.chmod(0o700)
+    elif damage == "same-size":
+        program.write_bytes(original[::-1])
+    elif damage == "symlink":
+        program.unlink()
+        program.symlink_to("elsewhere")
+    elif damage == "directory":
+        program.unlink()
+        program.mkdir()
+    else:
+        program.unlink()
+    result = tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE)
+    assert result.status == "failed"
+    assert result.detail.startswith(problem)
+    assert tools.repair(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "repaired"
+    assert program.read_bytes() == original
+    assert stat.S_IMODE(program.stat().st_mode) == 0o755
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "verified"
+
+
+def test_verify_checks_files_the_manifest_records_beyond_the_programs(github: FakeGitHub, tmp_path: Path) -> None:
+    archive = tar_bytes(
+        [
+            ("cmake/", None),
+            ("cmake/bin/", None),
+            ("cmake/bin/cmake", b"#!/bin/sh\n"),
+            ("cmake/share/", None),
+            ("cmake/share/data", b"data"),
+            ("cmake/share/inner/", None),
+            ("cmake/share/inner/leaf", b"leaf"),
+            ("cmake/share/link", "link:data"),
+        ]
+    )
+    serve(github, "cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")))
+    cache = tmp_path / "cache"
+    root = tools.install(lock, "cmake", cache, target=MANIFEST_TRIPLE).parent
+
+    def status() -> tools.Verification:
+        return tools.verify(lock, "cmake", cache, target=MANIFEST_TRIPLE)
+
+    (root / "share/extra").write_text("not recorded")
+    (root / "share/__pycache__").mkdir()
+    assert status().status == "verified"
+
+    (root / "share/link").unlink()
+    (root / "share/link").symlink_to("other")
+    assert status().detail == "share/link: link target changed"
+    (root / "share/link").unlink()
+    (root / "share/link").write_text("data")
+    assert status().detail == "share/link: not a symlink"
+    (root / "share/link").unlink()
+    assert status().detail == "share/link: missing"
+    (root / "share/link").symlink_to("data")
+    assert status().status == "verified"
+
+    (root / "share/data").write_bytes(b"DATA")
+    (root / "share/inner/leaf").unlink()
+    assert status().detail == "share/data: sha256 mismatch (and 1 more)"
+    (root / "share/data").write_bytes(b"data")
+    (root / "share/inner/leaf").write_bytes(b"leaf")
+
+    moved = root / "share/moved"
+    (root / "share/inner").rename(moved)
+    (root / "share/inner").symlink_to(moved)
+    assert status().detail == "share/inner/leaf: missing"
+
+
+def test_entry_without_a_manifest_is_unverifiable_until_repaired(github: FakeGitHub, tmp_path: Path) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    entry = cache / "rg" / lock.entry("rg").asset_for(MANIFEST_TRIPLE).sha256
+    (bindir / tools.MANIFEST_NAME).unlink()
+    github.requests.clear()
+
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification(
+        "rg", "unverifiable", entry, f"no {tools.MANIFEST_NAME}"
+    )
+    assert tools.cached(lock, "rg", cache, target=MANIFEST_TRIPLE) == bindir
+    assert tools.install(lock, "rg", cache, target=MANIFEST_TRIPLE) == bindir
+    assert not (bindir / tools.MANIFEST_NAME).exists()
+    assert github.requests == []
+
+    assert tools.repair(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "repaired"
+    assert len(github.requests) == 1
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "verified"
+
+
+def test_verify_fails_an_unusable_or_missing_entry_and_a_malformed_manifest(github: FakeGitHub, tmp_path: Path) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    manifest = bindir / tools.MANIFEST_NAME
+    good = manifest.read_text()
+    row = f"f 0755 1 {'0' * 64}"
+    for text in ("", "buildlib-manifest 2\n", good.rstrip("\n"), good + "\n", "buildlib-manifest 1\nend 0\n",
+                 f"buildlib-manifest 2\n{row} rg\nend 1\n", f"buildlib-manifest 1\n{row} rg\nend 2\n",
+                 f"buildlib-manifest 1\n{row} rg\n{row} rg\nend 2\n",
+                 *(f"buildlib-manifest 1\n{item}\nend 1\n" for item in (
+                     "f 0755 1 x rg", *(f"{row} {name}" for name in (
+                         "../x", "a//b", "a%2Fb", "a\tb", "a%00b", "./rg", "a/./b", tools.MANIFEST_NAME)),
+                 ))):
+        manifest.write_text(text)
+        result = tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE)
+        assert (result.status, result.detail) == ("failed", f"{tools.MANIFEST_NAME}: not a buildlib manifest"), text
+    manifest.write_bytes(b"\xff")
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
+    manifest.unlink()
+    manifest.symlink_to("rg")
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
+    manifest.unlink()
+    manifest.symlink_to("nowhere")
+    result = tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE)
+    assert (result.status, result.detail) == ("failed", f"{tools.MANIFEST_NAME}: not a buildlib manifest")
+    manifest.unlink()
+    os.mkfifo(manifest)
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
+
+    missing = tools.verify(lock, "rg", tmp_path / "empty", target=MANIFEST_TRIPLE)
+    assert missing == tools.Verification(
+        "rg", "failed", missing.entry, f"rg: locked tool is not installed at {missing.entry}"
+    )
+    assert not (tmp_path / "empty").exists()
+    with pytest.raises(tools.ToolError, match="no entry for tool 'gluon'"):
+        tools.verify(lock, "gluon", cache, target=MANIFEST_TRIPLE)
+
+
+def test_install_refuses_an_archive_that_ships_the_manifest_name(github: FakeGitHub, tmp_path: Path) -> None:
+    archive = tar_bytes([(f"rg-{MANIFEST_TRIPLE}", b"#!/bin/sh\n"), (tools.MANIFEST_NAME, b"{}")])
+    serve(github, "rg", "t1", MANIFEST_TRIPLE, archive)
+    lock = write_lock(tmp_path, lock_for("rg", "t1", MANIFEST_TRIPLE, archive))
+    with pytest.raises(tools.ToolError, match=f"archive already has {tools.MANIFEST_NAME}"):
+        tools.install(lock, "rg", tmp_path / "cache", target=MANIFEST_TRIPLE)
+    assert [path.name for path in (tmp_path / "cache" / "rg").iterdir()] == []
+
+
+def test_repair_refuses_to_replace_a_symlink_at_the_entry(github: FakeGitHub, tmp_path: Path) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    renamed = bindir.with_name("kept")
+    bindir.rename(renamed)
+    bindir.symlink_to(renamed)
+    with pytest.raises(tools.ToolError, match="is not a directory"):
+        tools.repair(lock, "rg", cache, target=MANIFEST_TRIPLE)
+    assert bindir.is_symlink()
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
+
+
+def test_repair_covers_the_kache_pair(github: FakeGitHub, tmp_path: Path) -> None:
+    entries = []
+    for name in ("kache", "kache-engine"):
+        archive = tar_bytes([(f"{name}-{MANIFEST_TRIPLE}", f"#!/bin/sh\necho {name}\n")])
+        serve(github, name, "t1", MANIFEST_TRIPLE, archive)
+        entries.append(lock_for(name, "t1", MANIFEST_TRIPLE, archive))
+    lock = tools.load_lock(write_lock(tmp_path, *entries))
+    cache = tmp_path / "cache"
+    bindir = tools.install(lock, "kache", cache, target=MANIFEST_TRIPLE)
+    assert tools.verify(lock, "kache", cache, target=MANIFEST_TRIPLE).status == "verified"
+    (bindir / "kache-engine").write_text("#!/bin/sh\necho kache-enginX\n")
+    assert tools.verify(lock, "kache", cache, target=MANIFEST_TRIPLE).detail == "kache-engine: sha256 mismatch"
+    assert tools.repair(lock, "kache", cache, target=MANIFEST_TRIPLE).status == "repaired"
+    assert (bindir / "kache-engine").read_text() == "#!/bin/sh\necho kache-engine\n"
+
+
+def test_cli_verify_and_repair_report_each_tool_and_exit_by_the_worst(
+    github: FakeGitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lock, cache, bindir = installed_rg(github, tmp_path)
+    options = ["--lock", str(lock.path), "--cache", str(cache), "--target", MANIFEST_TRIPLE]
+    entry = bindir
+
+    assert cli.main(["tools", "verify", "rg", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {entry}\n"
+
+    (bindir / "rg").write_bytes(b"#!/bin/sh\necho ho\n")
+    assert cli.main(["tools", "verify", "rg", *options]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == f"rg failed {entry}: rg: sha256 mismatch\n"
+    assert captured.err == ""
+
+    assert cli.main(["tools", "repair", "rg", *options]) == 0
+    assert capsys.readouterr().out == f"rg repaired {entry}\n"
+    assert cli.main(["tools", "repair", "rg", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {entry}\n"
+
+    (bindir / tools.MANIFEST_NAME).unlink()
+    assert cli.main(["tools", "verify", "rg", *options]) == 1
+    assert capsys.readouterr().out == f"rg unverifiable {entry}: no {tools.MANIFEST_NAME}\n"
+
+    assert cli.main(["tools", "verify", "gluon", *options]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"buildlib: {lock.path}: no entry for tool 'gluon'\n"
+
+
+def test_cli_verify_and_repair_check_every_tool_for_the_requested_target_and_cache(
+    github: FakeGitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    triple = foreign_triple()
+    rg_archive = flat_archive("rg", triple)
+    cmake_archive = tar_bytes(
+        [("cmake/", None), ("cmake/bin/", None), ("cmake/bin/cmake", b"#!/bin/sh\necho cmake\n")]
+    )
+    serve(github, "rg", "t1", triple, rg_archive)
+    serve(github, "cmake", "t1", triple, cmake_archive, version="3.0")
+    lock = tools.load_lock(
+        write_lock(
+            tmp_path,
+            lock_for("rg", "t1", triple, rg_archive),
+            lock_for("cmake", "t1", triple, cmake_archive, version="3.0"),
+        )
+    )
+    cache = tmp_path / "cache"
+    rg, cmake = (tools.install(lock, tool, cache, target=triple) for tool in ("rg", "cmake"))
+    rg_entry, cmake_entry = (cache / tool / lock.entry(tool).asset_for(triple).sha256 for tool in ("rg", "cmake"))
+    options = ["--lock", str(lock.path), "--cache", str(cache), "--target", triple]
+
+    assert cli.main(["tools", "verify", "rg", "cmake", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {rg_entry}\ncmake verified {cmake_entry}\n"
+
+    (rg / "rg").write_bytes(b"#!/bin/sh\necho ho\n")
+    for order in (["rg", "cmake"], ["cmake", "rg"]):
+        assert cli.main(["tools", "verify", *order, *options]) == 1
+        lines = {"rg": f"rg failed {rg_entry}: rg: sha256 mismatch\n", "cmake": f"cmake verified {cmake_entry}\n"}
+        captured = capsys.readouterr()
+        assert captured.out == "".join(lines[tool] for tool in order)
+        assert captured.err == ""
+
+    (cmake / "cmake").write_bytes(b"#!/bin/sh\necho ho\n")
+    assert cli.main(["tools", "repair", "rg", "cmake", *options]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"rg repaired {rg_entry}\ncmake repaired {cmake_entry}\n"
+    assert captured.err == ""
+    assert (rg / "rg").read_bytes() == b"#!/bin/sh\necho hi\n"
+    assert (cmake / "cmake").read_bytes() == b"#!/bin/sh\necho cmake\n"
+
+    assert cli.main(["tools", "repair", "rg", "cmake", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {rg_entry}\ncmake verified {cmake_entry}\n"
+
+
+@contextlib.contextmanager
+def payload_of(directory: Path) -> Generator[tools.DirectoryPath]:
+    parent = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        yield tools.DirectoryPath(parent, Path(directory.name))
+    finally:
+        os.close(parent)
+
+
+def recorded(directory: Path) -> list[tools._Recorded]:
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        records = tools._read_manifest(descriptor)
+    finally:
+        os.close(descriptor)
+    assert records is not None
+    return records
+
+
+def test_manifest_escapes_special_names_and_reads_them_back(github: FakeGitHub, tmp_path: Path) -> None:
+    names = {"X!": b"1", "a\x7fb": b"22", "c\nd": b"333", "e%f": b"4444", "g h": b"55555"}
+    archive = tar_bytes(
+        [
+            ("cmake/", None),
+            ("cmake/bin/", None),
+            ("cmake/bin/cmake", b"#!/bin/sh\n"),
+            ("cmake/share/", None),
+            *((f"cmake/share/{name}", content) for name, content in names.items()),
+            ("cmake/share/link", "link:c\nd"),
+        ]
+    )
+    serve(github, "cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")))
+    cache = tmp_path / "cache"
+    bindir = tools.install(lock, "cmake", cache, target=MANIFEST_TRIPLE)
+    root = bindir.parent
+
+    def row(escaped: str, content: bytes) -> str:
+        return f"f 0755 {len(content)} {hashlib.sha256(content).hexdigest()} {escaped}"
+
+    assert (root / tools.MANIFEST_NAME).read_text().splitlines()[1:-1] == [
+        row("bin/cmake", b"#!/bin/sh\n"),
+        row("share/X!", b"1"),
+        row("share/a%7Fb", b"22"),
+        row("share/c%0Ad", b"333"),
+        row("share/e%25f", b"4444"),
+        row("share/g%20h", b"55555"),
+        "l - - c%0Ad share/link",
+    ]
+    expected = [
+        tools._Recorded("f", "bin/cmake", "0755", "10", hashlib.sha256(b"#!/bin/sh\n").hexdigest(), ""),
+        *(
+            tools._Recorded("f", f"share/{name}", "0755", str(len(content)), hashlib.sha256(content).hexdigest(), "")
+            for name, content in names.items()
+        ),
+        tools._Recorded("l", "share/link", "", "", "", "c\nd"),
+    ]
+    assert recorded(root) == expected
+    assert tools.verify(lock, "cmake", cache, target=MANIFEST_TRIPLE).status == "verified"
+
+    (root / "share" / "c\nd").write_bytes(b"334")
+    assert tools.verify(lock, "cmake", cache, target=MANIFEST_TRIPLE).detail == "share/c\nd: sha256 mismatch"
+
+
+def test_manifest_size_limit_is_inclusive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "f").write_bytes(b"x")
+    manifest = payload / tools.MANIFEST_NAME
+    with payload_of(payload) as root:
+        tools._write_manifest(root)
+        size = manifest.stat().st_size
+        manifest.unlink()
+        monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size - 1)
+        with pytest.raises(tools.ToolError) as error:
+            tools._write_manifest(root)
+        assert str(error.value) == f"{tools.MANIFEST_NAME}: manifest too large"
+        assert not manifest.exists()
+        monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size)
+        tools._write_manifest(root)
+
+    assert stat.S_IMODE(manifest.stat().st_mode) == 0o644
+    assert [record.path for record in recorded(payload)] == ["f"]
+    monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size - 1)
+    with pytest.raises(tools._ManifestError):
+        recorded(payload)
+
+
+def test_digest_descriptor_sums_every_chunk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tools, "_READ_CHUNK", 4)
+    path = tmp_path / "data"
+    path.write_bytes(b"0123456789")
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        assert tools._digest_descriptor(descriptor) == (hashlib.sha256(b"0123456789").hexdigest(), 10)
+    finally:
+        os.close(descriptor)
+
+
+def test_manifest_refuses_names_it_cannot_encode_and_special_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    descriptor = os.open(payload, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "listdir", lambda _: ["ok", "\udcff"])
+            with pytest.raises(tools.ToolError) as error:
+                tools._manifest_lines(descriptor, "", [])
+        assert str(error.value) == "cannot record the non-UTF-8 name '\\udcff' in the manifest"
+    finally:
+        os.close(descriptor)
+
+    os.mkfifo(payload / "pipe")
+    with payload_of(payload) as root, pytest.raises(tools.ToolError) as error:
+        tools._write_manifest(root)
+    assert str(error.value) == "pipe: not a regular file, directory or link"
+    assert not (payload / tools.MANIFEST_NAME).exists()
+
+
+def test_manifest_is_written_into_a_read_only_entry_and_the_mode_restored(tmp_path: Path) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "f").write_bytes(b"x")
+    payload.chmod(0o500)
+    try:
+        with payload_of(payload) as root:
+            tools._write_manifest(root)
+        assert stat.S_IMODE(payload.stat().st_mode) == 0o500
+        assert stat.S_IMODE((payload / tools.MANIFEST_NAME).stat().st_mode) == 0o644
+        assert [record.path for record in recorded(payload)] == ["f"]
+    finally:
+        payload.chmod(0o700)
+
+
+def test_manifest_write_never_replaces_a_manifest_that_appears_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+
+    def appear(directory: int, prefix: str, lines: list[str]) -> None:
+        (payload / tools.MANIFEST_NAME).write_text("earlier")
+        lines.append("l - - x y")
+
+    monkeypatch.setattr(tools, "_manifest_lines", appear)
+    with payload_of(payload) as root, pytest.raises(FileExistsError):
+        tools._write_manifest(root)
+    assert (payload / tools.MANIFEST_NAME).read_text() == "earlier"
+
+
+def test_verify_reports_a_manifest_check_that_cannot_open_the_entry(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock, cache, _ = installed_rg(github, tmp_path)
+    entry = cache / "rg" / lock.entry("rg").asset_for(MANIFEST_TRIPLE).sha256
+
+    def unreadable(root: object) -> list[str]:
+        raise OSError("boom")
+
+    monkeypatch.setattr(tools, "_manifest_problems", unreadable)
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification("rg", "failed", entry, "boom")

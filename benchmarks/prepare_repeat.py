@@ -10,10 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
-from prepare_fixtures import STATES, Asset, Fixtures, Source
+from prepare_fixtures import STATES, Asset, Fixtures, Source, expected_manifest
 from workloads import HERE, Project, sha256
 
-from buildlib import targets
+from buildlib import targets, tools
 
 ROWS = {f"prepare-repeat-{shape}-{state}": (shape, state)
         for shape in ("loop", "session") for state in STATES}
@@ -141,7 +141,8 @@ class Preparation:
             expected_paths.add(path)
         for item in (*chosen_tools, *initial_tools):
             asset = asset_root(item)
-            for relative, pin in item.files.items():
+            manifest = {tools.MANIFEST_NAME: expected_manifest(item.files, item.links)}
+            for relative, pin in (item.files | manifest).items():
                 path = asset / relative
                 expect_file(self.root / path, pin.digest, pin.size, pin.mode)
                 expected_paths.add(path)

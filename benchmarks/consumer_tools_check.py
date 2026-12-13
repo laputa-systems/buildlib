@@ -15,6 +15,7 @@ import tarfile
 import threading
 import urllib.request
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -81,6 +82,12 @@ def archive(
             link.type, link.linkname = tarfile.SYMTYPE, rg_link
             tar.addfile(link)
         if aliases:
+            data = tarfile.TarInfo(f"{program} data%é")
+            data.size = 4
+            tar.addfile(data, io.BytesIO(b"data"))
+            data_link = tarfile.TarInfo(f"{program}-data-link")
+            data_link.type, data_link.linkname = tarfile.SYMTYPE, Path(data.name).name
+            tar.addfile(data_link)
             link = tarfile.TarInfo(f"{program}-link")
             link.type, link.linkname = tarfile.SYMTYPE, Path(program).name
             tar.addfile(link)
@@ -137,7 +144,7 @@ def python_cli(argv: list[str], origin: str, search: str) -> tuple[int, bytes, b
 def xsh_cli(
     xsh: Path, argv: list[str], origin: str | None, search: str, *, modules: Path = MODULES,
 ) -> tuple[int, bytes, bytes]:
-    if argv[1] == "install" and origin is not None:
+    if argv[1] in {"install", "repair"} and origin is not None:
         script = ROOT / "benchmarks/xsh/http_install.xsh"
         command = [xsh, script, "--", origin, *argv]
     else:
@@ -282,6 +289,41 @@ def check_interrupted_repairs(
                     raise ValueError(f"{lane} {boundary} cleanup changed protected stages or left abandoned stages")
 
 
+def check_live_stage(xsh: Path, cache: Path, lock: Path, route: str, data: bytes, key: str) -> None:
+    fetching = threading.Event()
+    release = threading.Event()
+
+    def hold_download() -> None:
+        fetching.set()
+        if not release.wait(10):
+            raise TimeoutError("live installer was not released")
+
+    parent = cache / "rg"
+    argv = ["tools", "install", "rg", "--lock", str(lock), "--cache", str(cache)]
+    with release_server({route: data}, before_send=hold_download) as (origin, seen), ThreadPoolExecutor(2) as pool:
+        owner = pool.submit(xsh_cli, xsh, argv, origin, "")
+        try:
+            if not fetching.wait(5):
+                raise ValueError("XSH installer did not reach its download")
+            stages = set(parent.glob(".buildlib-stage-*"))
+            if len(stages) != 1:
+                raise ValueError(f"XSH did not create one live stage: {stages!r}")
+            contender = pool.submit(xsh_cli, xsh, argv, origin, "")
+            try:
+                early = contender.result(timeout=0.25)
+            except TimeoutError:
+                pass
+            else:
+                raise ValueError(f"concurrent XSH installer finished before publication: {early!r}")
+            if set(parent.glob(".buildlib-stage-*")) != stages or seen != [route]:
+                raise ValueError("concurrent XSH installer did not preserve the live stage")
+        finally:
+            release.set()
+        expected = (0, f"{parent / key}\n".encode(), b"")
+        if owner.result() != expected or contender.result() != expected or seen != [route] or set(parent.iterdir()) != {parent / key}:
+            raise ValueError("concurrent XSH installers failed to share the published entry")
+
+
 def compare(xsh: Path, root: Path) -> str:
     triple = targets.native_target().triple
     lock = root / "tools.lock.json"
@@ -365,6 +407,42 @@ def compare(xsh: Path, root: Path) -> str:
         raise ValueError("offline operations changed the tool cache or fetched an asset")
 
     rg_cache = Path(python[1].splitlines()[0].decode())
+    rg_route = expected_requests[0]
+    check_live_stage(xsh, root / "live-stage", lock, rg_route, responses[rg_route], rg_cache.name)
+    verify = ["tools", "verify", "rg", *options]
+    repair = ["tools", "repair", "rg", *options]
+    program = rg_cache / "rg"
+    manifest = rg_cache / tools.MANIFEST_NAME
+    original = program.read_bytes()
+    saved_manifest = manifest.read_bytes()
+    verified = (0, f"rg verified {rg_cache}\n".encode(), b"")
+    repaired = (0, f"rg repaired {rg_cache}\n".encode(), b"")
+    if check(["tools", "verify", *selection, *options], 0)[1].count(b" verified ") != len(selection):
+        raise ValueError("verification omitted an installed tool")
+    for lane in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
+        for damage in ("corrupt", "legacy"):
+            if damage == "corrupt":
+                program.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+                rejected = f"rg failed {rg_cache}: rg: sha256 mismatch\n"
+            else:
+                manifest.unlink()
+                rejected = f"rg unverifiable {rg_cache}: no {tools.MANIFEST_NAME}\n"
+            if check(verify, 1) != (1, rejected.encode(), b""):
+                raise ValueError(f"verification did not report a {damage} entry")
+            before_repair = published_tree(rg_cache)
+            with release_server({}) as (missing_origin, seen):
+                status, output, error = lane(repair, missing_origin, "")
+                if status != 1 or output or b"no URL served the pinned bytes" not in error or seen != [rg_route]:
+                    raise ValueError(f"repair did not report the unavailable release for a {damage} entry: {error!r}")
+            if published_tree(rg_cache) != before_repair or set(rg_cache.parent.iterdir()) != {rg_cache}:
+                raise ValueError(f"failed repair changed a {damage} cache entry")
+            with release_server({rg_route: responses[rg_route]}) as (repair_origin, seen):
+                if lane(repair, repair_origin, "") != repaired or seen != [rg_route]:
+                    raise ValueError(f"repair did not replace a {damage} entry")
+            if program.read_bytes() != original or manifest.read_bytes() != saved_manifest or check(verify, 0) != verified:
+                raise ValueError(f"repair left a {damage} entry")
+    if check(repair, 0) != verified or xsh_cli(xsh, repair, None, "") != verified:
+        raise ValueError("a verified entry did not get an offline repair hit")
     bare_program = rg_cache / "rg"
     real_program = rg_cache / "rg-real"
     bare_program.rename(real_program)
@@ -601,7 +679,7 @@ def compare(xsh: Path, root: Path) -> str:
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
     return ("XSH consumer CLI matched Python (1 cold install, 11 offline successes, 11 repairs, "
-            f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
+            f"1 valid concurrent winner, 1 live-stage check, 8 interruption recoveries, 4 manifest repairs, {refusals} refusals)")
 
 
 if __name__ == "__main__":

@@ -91,6 +91,17 @@ def _parser(argv: list[str]) -> tuple[argparse.ArgumentParser, argparse.Argument
         receipt.add_argument("--receipt", required=True, help="selection receipt path, updated in place")
         receipt.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
         receipt.add_argument("--target", help="target triple (default: this host)")
+        check_entry = actions.add_parser("verify", help="check installed tools against their manifests", epilog="Example: buildlib tools verify gluon --lock tools.lock.json")
+        check_entry.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        check_entry.add_argument("--lock", required=True, help="tools.lock.json path")
+        check_entry.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
+        check_entry.add_argument("--target", help="target triple (default: this host)")
+
+        repair = actions.add_parser("repair", help="replace installed tools that fail verification", epilog="Example: buildlib tools repair gluon --lock tools.lock.json")
+        repair.add_argument("tools", nargs="+", metavar="TOOL", help="tool names from the lock")
+        repair.add_argument("--lock", required=True, help="tools.lock.json path")
+        repair.add_argument("--cache", help="cache directory (default: ~/.cache/laputa-tools)")
+        repair.add_argument("--target", help="target triple (default: this host)")
     return parser, tool_parser
 
 
@@ -102,7 +113,7 @@ def _cache_arg(value: str | None) -> Path:
     return Path(value) if value else _default_cache()
 
 
-def _run_tools(args: argparse.Namespace) -> None:
+def _run_tools(args: argparse.Namespace) -> int:
     from . import tools
 
     if args.action == "lock":
@@ -115,6 +126,17 @@ def _run_tools(args: argparse.Namespace) -> None:
         target = _target_arg(args.target)
         for tool in args.tools:
             print(tools.install(lock, tool, cache, target=target))
+    elif args.action in ("verify", "repair"):
+        lock = tools.load_lock(args.lock)
+        cache = _cache_arg(args.cache)
+        target = _target_arg(args.target)
+        check = tools.verify if args.action == "verify" else tools.repair
+        failed = False
+        for tool in args.tools:
+            result = check(lock, tool, cache, target=target)
+            print(f"{result.tool} {result.status} {result.entry}" + (f": {result.detail}" if result.detail else ""))
+            failed |= result.status in ("unverifiable", "failed")
+        return int(failed)
     elif args.action == "cache-key":
         target = _target_arg(args.target)
         print(tools.cache_key(args.lock, args.tools, target=target))
@@ -125,6 +147,7 @@ def _run_tools(args: argparse.Namespace) -> None:
         for tool, record in sorted(selected.items()):
             for name, location in sorted(record["programs"].items()):
                 print(f"{tool} {name} {location}")
+    return 0
 
 
 def _command_errors() -> tuple[type[Exception], ...]:
@@ -179,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "exec":
                 os.execvpe(args.argv[1], args.argv[1:], env)
         else:
-            _run_tools(args)
+            return _run_tools(args)
     except _command_errors() as error:
         if args.command == "check":
             from datetime import UTC, datetime
