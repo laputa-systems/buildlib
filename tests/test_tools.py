@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -10,6 +11,7 @@ import sys
 import tarfile
 import urllib.parse
 import urllib.request
+from collections.abc import Generator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
@@ -3326,8 +3328,11 @@ def test_verify_fails_an_unusable_or_missing_entry_and_a_malformed_manifest(gith
     good = manifest.read_text()
     row = f"f 0755 1 {'0' * 64}"
     for text in ("", "buildlib-manifest 2\n", good.rstrip("\n"), good + "\n", "buildlib-manifest 1\nend 0\n",
+                 f"buildlib-manifest 2\n{row} rg\nend 1\n", f"buildlib-manifest 1\n{row} rg\nend 2\n",
+                 f"buildlib-manifest 1\n{row} rg\n{row} rg\nend 2\n",
                  *(f"buildlib-manifest 1\n{item}\nend 1\n" for item in (
-                     "f 0755 1 x rg", *(f"{row} {name}" for name in ("../x", "a//b", "a%2Fb", "a\tb")),
+                     "f 0755 1 x rg", *(f"{row} {name}" for name in (
+                         "../x", "a//b", "a%2Fb", "a\tb", "a%00b", "./rg", "a/./b", tools.MANIFEST_NAME)),
                  ))):
         manifest.write_text(text)
         result = tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE)
@@ -3338,12 +3343,17 @@ def test_verify_fails_an_unusable_or_missing_entry_and_a_malformed_manifest(gith
     manifest.symlink_to("rg")
     assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
     manifest.unlink()
+    manifest.symlink_to("nowhere")
+    result = tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE)
+    assert (result.status, result.detail) == ("failed", f"{tools.MANIFEST_NAME}: not a buildlib manifest")
+    manifest.unlink()
     os.mkfifo(manifest)
     assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE).status == "failed"
 
     missing = tools.verify(lock, "rg", tmp_path / "empty", target=MANIFEST_TRIPLE)
-    assert missing.status == "failed"
-    assert missing.detail == f"rg: locked tool is not installed at {missing.entry}"
+    assert missing == tools.Verification(
+        "rg", "failed", missing.entry, f"rg: locked tool is not installed at {missing.entry}"
+    )
     assert not (tmp_path / "empty").exists()
     with pytest.raises(tools.ToolError, match="no entry for tool 'gluon'"):
         tools.verify(lock, "gluon", cache, target=MANIFEST_TRIPLE)
@@ -3459,3 +3469,166 @@ def test_cli_verify_and_repair_check_every_tool_for_the_requested_target_and_cac
 
     assert cli.main(["tools", "repair", "rg", "cmake", *options]) == 0
     assert capsys.readouterr().out == f"rg verified {rg_entry}\ncmake verified {cmake_entry}\n"
+
+
+@contextlib.contextmanager
+def payload_of(directory: Path) -> Generator[tools.DirectoryPath]:
+    parent = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        yield tools.DirectoryPath(parent, Path(directory.name))
+    finally:
+        os.close(parent)
+
+
+def recorded(directory: Path) -> list[tools._Recorded]:
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        records = tools._read_manifest(descriptor)
+    finally:
+        os.close(descriptor)
+    assert records is not None
+    return records
+
+
+def test_manifest_escapes_special_names_and_reads_them_back(github: FakeGitHub, tmp_path: Path) -> None:
+    names = {"X!": b"1", "a\x7fb": b"22", "c\nd": b"333", "e%f": b"4444", "g h": b"55555"}
+    archive = tar_bytes(
+        [
+            ("cmake/", None),
+            ("cmake/bin/", None),
+            ("cmake/bin/cmake", b"#!/bin/sh\n"),
+            ("cmake/share/", None),
+            *((f"cmake/share/{name}", content) for name, content in names.items()),
+            ("cmake/share/link", "link:c\nd"),
+        ]
+    )
+    serve(github, "cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("cmake", "t1", MANIFEST_TRIPLE, archive, version="3.0")))
+    cache = tmp_path / "cache"
+    bindir = tools.install(lock, "cmake", cache, target=MANIFEST_TRIPLE)
+    root = bindir.parent
+
+    def row(escaped: str, content: bytes) -> str:
+        return f"f 0755 {len(content)} {hashlib.sha256(content).hexdigest()} {escaped}"
+
+    assert (root / tools.MANIFEST_NAME).read_text().splitlines()[1:-1] == [
+        row("bin/cmake", b"#!/bin/sh\n"),
+        row("share/X!", b"1"),
+        row("share/a%7Fb", b"22"),
+        row("share/c%0Ad", b"333"),
+        row("share/e%25f", b"4444"),
+        row("share/g%20h", b"55555"),
+        "l - - c%0Ad share/link",
+    ]
+    expected = [
+        tools._Recorded("f", "bin/cmake", "0755", "10", hashlib.sha256(b"#!/bin/sh\n").hexdigest(), ""),
+        *(
+            tools._Recorded("f", f"share/{name}", "0755", str(len(content)), hashlib.sha256(content).hexdigest(), "")
+            for name, content in names.items()
+        ),
+        tools._Recorded("l", "share/link", "", "", "", "c\nd"),
+    ]
+    assert recorded(root) == expected
+    assert tools.verify(lock, "cmake", cache, target=MANIFEST_TRIPLE).status == "verified"
+
+    (root / "share" / "c\nd").write_bytes(b"334")
+    assert tools.verify(lock, "cmake", cache, target=MANIFEST_TRIPLE).detail == "share/c\nd: sha256 mismatch"
+
+
+def test_manifest_size_limit_is_inclusive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "f").write_bytes(b"x")
+    manifest = payload / tools.MANIFEST_NAME
+    with payload_of(payload) as root:
+        tools._write_manifest(root)
+        size = manifest.stat().st_size
+        manifest.unlink()
+        monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size - 1)
+        with pytest.raises(tools.ToolError) as error:
+            tools._write_manifest(root)
+        assert str(error.value) == f"{tools.MANIFEST_NAME}: manifest too large"
+        assert not manifest.exists()
+        monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size)
+        tools._write_manifest(root)
+
+    assert stat.S_IMODE(manifest.stat().st_mode) == 0o644
+    assert [record.path for record in recorded(payload)] == ["f"]
+    monkeypatch.setattr(tools, "_MANIFEST_LIMIT", size - 1)
+    with pytest.raises(tools._ManifestError):
+        recorded(payload)
+
+
+def test_digest_descriptor_sums_every_chunk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tools, "_READ_CHUNK", 4)
+    path = tmp_path / "data"
+    path.write_bytes(b"0123456789")
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        assert tools._digest_descriptor(descriptor) == (hashlib.sha256(b"0123456789").hexdigest(), 10)
+    finally:
+        os.close(descriptor)
+
+
+def test_manifest_refuses_names_it_cannot_encode_and_special_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    descriptor = os.open(payload, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "listdir", lambda _: ["ok", "\udcff"])
+            with pytest.raises(tools.ToolError) as error:
+                tools._manifest_lines(descriptor, "", [])
+        assert str(error.value) == "cannot record the non-UTF-8 name '\\udcff' in the manifest"
+    finally:
+        os.close(descriptor)
+
+    os.mkfifo(payload / "pipe")
+    with payload_of(payload) as root, pytest.raises(tools.ToolError) as error:
+        tools._write_manifest(root)
+    assert str(error.value) == "pipe: not a regular file, directory or link"
+    assert not (payload / tools.MANIFEST_NAME).exists()
+
+
+def test_manifest_is_written_into_a_read_only_entry_and_the_mode_restored(tmp_path: Path) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "f").write_bytes(b"x")
+    payload.chmod(0o500)
+    try:
+        with payload_of(payload) as root:
+            tools._write_manifest(root)
+        assert stat.S_IMODE(payload.stat().st_mode) == 0o500
+        assert stat.S_IMODE((payload / tools.MANIFEST_NAME).stat().st_mode) == 0o644
+        assert [record.path for record in recorded(payload)] == ["f"]
+    finally:
+        payload.chmod(0o700)
+
+
+def test_manifest_write_never_replaces_a_manifest_that_appears_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = tmp_path / "payload"
+    payload.mkdir()
+
+    def appear(directory: int, prefix: str, lines: list[str]) -> None:
+        (payload / tools.MANIFEST_NAME).write_text("earlier")
+        lines.append("l - - x y")
+
+    monkeypatch.setattr(tools, "_manifest_lines", appear)
+    with payload_of(payload) as root, pytest.raises(FileExistsError):
+        tools._write_manifest(root)
+    assert (payload / tools.MANIFEST_NAME).read_text() == "earlier"
+
+
+def test_verify_reports_a_manifest_check_that_cannot_open_the_entry(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock, cache, _ = installed_rg(github, tmp_path)
+    entry = cache / "rg" / lock.entry("rg").asset_for(MANIFEST_TRIPLE).sha256
+
+    def unreadable(root: object) -> list[str]:
+        raise OSError("boom")
+
+    monkeypatch.setattr(tools, "_manifest_problems", unreadable)
+    assert tools.verify(lock, "rg", cache, target=MANIFEST_TRIPLE) == tools.Verification("rg", "failed", entry, "boom")

@@ -179,3 +179,19 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.tools.x__remove_stage_tree__mutmut_25` | Equivalent. CPython treats `follow_symlinks=None` as false. |
 | `buildlib.tools.x__stage_hostname__mutmut_8` | Equivalent. UTF-8 and utf-8 name the same Python codec. |
 | `buildlib.tools.x__reap_stages__mutmut_26` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x__manifest_lines__mutmut_15` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x__write_manifest__mutmut_19` | Equivalent. The variant differs only for entries without read permission, which cannot be opened, and otherwise makes a no-op chmod. |
+| `buildlib.tools.x__write_manifest__mutmut_20` | Equivalent. The extra bit 0o001 only makes a redundant, restored chmod on an already writable entry. |
+| `buildlib.tools.x__write_manifest__mutmut_22` | Equivalent. The comparison is always true, so a writable entry is chmodded to its own mode and restored. |
+| `buildlib.tools.x__write_manifest__mutmut_28` | Equivalent. The extra other-execute bit exists only while the manifest is written and is restored afterwards. |
+| `buildlib.tools.x__write_manifest__mutmut_36` | Equivalent. The creation mode is replaced by `fchmod` to 0o644 on the same descriptor before the file is published. |
+| `buildlib.tools.x__write_manifest__mutmut_41` | Equivalent. The creation mode is replaced by `fchmod` to 0o644 on the same descriptor before the file is published. |
+| `buildlib.tools.x__write_manifest__mutmut_54` | Equivalent. The variant differs only for entries without read permission, which cannot be opened, and otherwise restores a mode that is already set. |
+| `buildlib.tools.x__write_manifest__mutmut_55` | Equivalent. The extra bit 0o001 only makes a redundant restore of an already writable entry. |
+| `buildlib.tools.x__write_manifest__mutmut_57` | Equivalent. The comparison is always true, so a writable entry is restored to its own mode. |
+| `buildlib.tools.x__read_manifest__mutmut_5` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x__read_manifest__mutmut_27` | Equivalent. An unbounded read returns the same bytes and the length check rejects the same oversize manifests. |
+| `buildlib.tools.x__read_manifest__mutmut_29` | Equivalent. Reading one more byte than the limit plus one is rejected exactly as before. |
+| `buildlib.tools.x__record_problem__mutmut_4` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x_install__mutmut_5` | Equivalent. `repair=None` and `repair=False` are both falsy in the install path. |
+| `buildlib.tools.x__install__mutmut_78` | Equivalent. The location passed to the verification is not part of the status that decides the branch. |
