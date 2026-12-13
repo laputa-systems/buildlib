@@ -159,3 +159,23 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | Identity | Reason |
 | --- | --- |
 | `buildlib.archive.x__below_link__mutmut_10` | Equivalent: depth 0 joins to the empty string, and normalized member names are never empty, so it is never a recorded symlink. |
+| `buildlib.archive.x__tar_entries__mutmut_4` | Equivalent. With an open file object, tarfile reads that object and detects compression from its bytes. The optional name only labels tarfile's internal archive object. buildlib uses its own path for diagnostics. |
+| `buildlib.archive.x__tar_entries__mutmut_6` | Equivalent. Omitting the optional tarfile name defaults to `None`, as in mutant 4. |
+| `buildlib.archive.x__write__mutmut_20` | Equivalent. A containment lookup failure stores a falsy value and the guard immediately rejects it for both `False` and `None`. |
+
+## _dirpath
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib._dirpath.x__stat_without_links__mutmut_7` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib._dirpath.xǁDirectoryPathǁresolve__mutmut_30` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib._dirpath.xǁDirectoryPathǁis_symlink__mutmut_2` | Equivalent. The internal helper chooses the no-follow branch for both `None` and `False`. |
+
+## tools
+
+| Identity | Reason |
+| --- | --- |
+| `buildlib.tools.x__check_cache_directory__mutmut_7` | Equivalent. A vanished cache pathname produces a falsy sentinel and is rejected for both `False` and `None`. |
+| `buildlib.tools.x__remove_stage_tree__mutmut_25` | Equivalent. CPython treats `follow_symlinks=None` as false. |
+| `buildlib.tools.x__stage_hostname__mutmut_8` | Equivalent. UTF-8 and utf-8 name the same Python codec. |
+| `buildlib.tools.x__reap_stages__mutmut_26` | Equivalent. CPython treats `follow_symlinks=None` as false. |

@@ -63,7 +63,7 @@ def cases(triple: str) -> tuple[Case, ...]:
         )),
         Case("bare programs", "gluon", "", (program("gluon-build"), program("meson"), program("ninja"))),
         Case("bare rename", "rg", "", (program(f"rg-{triple}"),)),
-        Case("gzip top-level", "mold", "2.40.1", (
+        Case("mold top-level", "mold", "2.40.1", (
             Member("mold-2.40.1", "dir", mode=0o755), Member("mold-2.40.1/bin", "dir", mode=0o755),
             program("mold-2.40.1/bin/mold"), Member("mold-2.40.1/bin/ld.mold", "symlink", link="mold"),
         )),
@@ -233,6 +233,8 @@ def compare_layouts(xsh: Path, directory: Path) -> int:
                     raise ValueError(f"{case.label}: XSH installer exited {result.returncode}: {result.stderr}")
                 selected = Path(result.stdout.strip()) if result.returncode == 0 else None
             relative = str(selected.relative_to(cache)) if selected is not None else None
+            if case.damaged and any(path.endswith("/partial") for path in snapshot(cache)):
+                raise ValueError(f"{case.label}: install left the damaged entry in place")
             outcomes.append((relative, located(xsh, lane, lock, case.tool, cache, triple), snapshot(cache)))
         if outcomes[0] != outcomes[1]:
             raise ValueError(f"{case.label}: Python and XSH installs differ: {outcomes[0]!r} != {outcomes[1]!r}")
@@ -371,13 +373,12 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
             executable.unlink()
             if damage == "escaping":
                 executable.symlink_to(outside)
-        before = snapshot(cache)
-        failed = run(cache, ["kache"], {})
-        if (failed.returncode != 1 or failed.stdout or "missing or not executable" not in failed.stderr or
-                str(executable.parent) not in failed.stderr or snapshot(cache) != before or
-                located(xsh, "python", lock, "kache", cache, triple) is not None or
+        if (located(xsh, "python", lock, "kache", cache, triple) is not None or
                 located(xsh, "xsh", lock, "kache", cache, triple) is not None):
-            raise ValueError(f"corrupt restored Kache cache was accepted or changed: {failed!r}")
+            raise ValueError(f"cached lookup accepted a corrupt restored Kache cache: {damage}")
+        repaired = run(cache, ["kache"], fixtures)
+        if repaired.returncode != 0 or snapshot(cache) != snapshot(python_cache) or outside.read_bytes() != PROGRAM:
+            raise ValueError(f"install did not repair a corrupt restored Kache cache: {repaired!r}")
 
     cache = root / "concurrent"
     gate = root / "gate"
@@ -387,10 +388,10 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
         installs = [pool.submit(run, cache, ["kache"], fixtures, gate=gate) for _ in range(2)]
         try:
             deadline = time.monotonic() + 5
-            while len(list(gate.iterdir())) < 2 and time.monotonic() < deadline:
+            while not list(gate.iterdir()) and time.monotonic() < deadline:
                 time.sleep(0.01)
-            if len(list(gate.iterdir())) != 2 or pair.exists():
-                raise ValueError("concurrent Kache writers did not both stage the first asset before publication")
+            if len(list(gate.iterdir())) != 1 or pair.exists():
+                raise ValueError("Kache installation was published before the fetch gate opened")
         finally:
             (gate / "release").touch()
         for install in installs:
@@ -399,4 +400,6 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
                 raise ValueError(f"concurrent Kache writer failed: {result!r}")
     if list((cache / "kache").iterdir()) != [pair] or snapshot(pair) != snapshot(python_cache / "kache" / key):
         raise ValueError("concurrent Kache publication left unexpected entries")
+    if len(list(gate.iterdir())) != 2:
+        raise ValueError("concurrent Kache installation fetched the engine twice")
     return 11

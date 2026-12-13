@@ -780,7 +780,7 @@ Buildlib modules from the source checkout to compute the key for Stuff's
 `cpython git kache` selection. The cold and warm offline keys matched Python.
 The setup action has an explicit `executor: xsh` opt-in for cache keys, ordered
 installs including paired Kache, and selection receipts. Python remains the
-default and can handle locks containing gh or shuck.
+default.
 
 Buildlib can also package a deterministic standalone XSH module ZIP and its
 consumer lock rows. An unpublished ZIP passed usr's cold `sync plan --json` and
@@ -828,6 +828,162 @@ oracle. The checked-in usr pin can move after an immutable ZIP is published.
    both paths exist. Never retry a failed mutating XSH run in Python
    automatically. Remove the Python bootstrap only after the agreed
    operational closure and rollback window have both cleared.
+
+### Consumer tool CLI inventory and parity gate
+
+The 2026-12-12 inventory used tracked files in fleet checkouts and a GitHub
+code-search cross-check for action and bootstrap references. It counts static
+call sites before expanding workflow matrices. The local scan includes pinned
+action revisions in use and development checkouts that can differ from GitHub's
+indexed branches.
+
+| Caller | Commands and flags in use | Tool targets |
+| --- | --- | --- |
+| Buildlib `setup/action.yml` via `setup/run` | `tools cache-key --lock`, `tools install --lock --cache`, and `tools receipt --lock --cache --receipt`, each with the requested tool list. All resolve the runner target. Checkout tests also use the local action. | macOS arm64 and Linux x86-64/arm64, including Ubuntu runners selecting musl assets and x86-64 Alpine container jobs |
+| Buildlib `kache-restore/`, `kache-save/` | Shell and Actions cache steps. Save runs the Kache that setup selected on PATH or uses a store already stopped by the container build. | macOS arm64 and Linux x86-64/arm64 |
+| Buildlib `forge-restore/`, `forge-save/` | Shell and Actions cache steps. Restore locates Forge on PATH and its adjacent backend. Fleet references are in XSH's `ci.yml` and `lint.yml`. Buildlib's own `setup.yml` exercises the local actions. | Linux arm64 in XSH CI and Linux x86-64 in Buildlib smoke |
+| Stuff `docker/musl/Dockerfile` | Three calls to `tools install kache --lock --cache --target`. The printed directory supplies both Kache executables. | Linux x86-64/arm64 |
+| Stuff `docker/owned-tools/Dockerfile` | `tools install --lock --cache --target` once per tool in the fetch stage for `cmake cpython fd ffmpeg-runtime git gluon jaq kache llvm mold oxish rg ssh`. It moves each installed tree using the printed program directory. | Linux x86-64/arm64 |
+| Stuff `deploy/musl-linux.Dockerfile` | `tools install node --lock --cache --target` with the architecture from `uname -m`. | Linux x86-64/arm64 |
+| `img/scripts/setup-dev` | `tools install llvm mold ffmpeg-play-sdk cmake git --lock .github/tools.lock.json` through the vendored bootstrap. It saves the ordered directory list to `.work/musl/tools`. | Linux x86-64/arm64 |
+| Manganese `scripts/setup-dev` | Two `tools install --lock .github/tools.lock.json` calls through the vendored bootstrap, for `git` and `cpython`. | Alpine x86-64 |
+| usr `tools/code-mode/ci-pi.sh` | `tools install node --lock tools/sync/tools.lock.json --cache` through the vendored bootstrap. | macOS arm64 and Linux x86-64/arm64 |
+
+There are nine direct consumer CLI sites outside `setup`, all `tools install`.
+The tracked callers did not invoke `tools lock`, `check`, or `exec --require`.
+Python has no `tools which` subcommand. The oracle for XSH's `tools cached`
+is `buildlib.tools.cached`, which returns the program directory without an
+install or repair. Existing Python API users include Stuff's `scripts/dev-tools`
+through `scripts/owned-tools.py`, ctrs's `scripts/setup-dev` through
+`scripts/dev-tools.py`, and usr's `tools/sync/installer.py`. The Python installer
+verifies the locked byte count and SHA-256. Schema 1 has no per-asset signature
+field or signature verification step in this CLI.
+
+The bootstrap shim forwards Python argv. Generic Python uses include the
+Makefiles in bun-build, cmake-build, ffmpeg-build, node-build, zig-build,
+smolrunners, shck and usr, the Buildlib setup smoke check, usr's sync and Alpine
+provisioning, the bun-build and node-build release controllers, and scripts in
+ctrs, img, play and smolrunners. Those call paths reach Python modules or scripts
+independently of the three tool operations. A CLI port alone cannot retire the
+bootstrap shim.
+
+The fleet uses 405 pinned action references in 151 workflows across 82
+repositories. These comprise 177 setup, 112 Kache restore, 112 Kache save,
+two Forge restore and two Forge save steps. The duplicate Graviola checkout
+is counted once. Buildlib itself adds seven local setup steps and two local
+steps for each of the four store actions. The fleet references to setup select
+its default executor. Runner types in the list cover jobs that use one of the
+five actions. `Lx` is Linux x86-64, `La` is Linux arm64, and `M` is macOS arm64.
+Workflow paths are relative to each checkout's `.github/workflows/`.
+
+To refresh the inventory, search each checkout with `git grep -n -E` for
+`laputa-systems/buildlib/(setup|kache-restore|kache-save|forge-restore|forge-save)@`,
+`-m buildlib`, `buildlib-run`, and `setup/buildlib`. Inspect each matched
+action's containing job and matrix for the runner architecture, and follow
+wrapper scripts through to the command or Python entry point they execute.
+
+<details>
+<summary>Fleet workflow call sites by checkout</summary>
+
+- `big-pile-of-zig` — `ci.yml` (Lx, La), `qualification-macos.yml` (M)
+- `bleep` — `lint.yml` (Lx), `test.yml` (Lx)
+- `bt` — `lint.yml` (La), `release.yml` (Lx, M), `test-macos.yml` (M), `test.yml` (Lx)
+- `crabc` — `ci.yml` (Lx)
+- `ctrs` — `ci.yml` (Lx)
+- `defuddle-rs` — `ci.yml` (Lx, La), `lint.yml` (La)
+- `ghostty` — `release.yml` (Lx, La)
+- `iac` — `check.yml` (Lx)
+- `img` — `ci.yml` (M), `release.yml` (Lx, La, M)
+- `iphone` — `ci.yml` (Lx)
+- `ish` — `ci.yml` (Lx, La, M), `lint.yml` (La)
+- `kache` — `ci.yml` (Lx, La, M)
+- `laputa-systems/ast-grep` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/bbtree` — `lint.yml` (La), `test.yml` (La)
+- `laputa-systems/bun-build` — `lint.yml` (La)
+- `laputa-systems/cargo-mutants` — `test.yml` (La)
+- `laputa-systems/chromium-build` — `ci.yml` (La, M), `release.yml` (M)
+- `laputa-systems/cmake-build` — `ci.yml` (Lx), `lint.yml` (La), `qualify.yml` (Lx, La, M)
+- `laputa-systems/crabtables` — `lint.yml` (La)
+- `laputa-systems/deser` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/diff-pretty` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/doas-rs` — `ci.yml` (La)
+- `laputa-systems/e` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/expat-parity` — `lint.yml` (La), `test.yml` (M)
+- `laputa-systems/fastermod` — `lint.yml` (La), `mutation-trial.yml` (La, M)
+- `laputa-systems/fd` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/ffmpeg-build` — `ci.yml` (La), `lint.yml` (La), `release.yml` (Lx, La, M)
+- `laputa-systems/fz` — `lint.yml` (La)
+- `laputa-systems/gluon` — `ci.yml` (M), `lint.yml` (La)
+- `laputa-systems/graviola` — `lint.yml` (La), `test.yml` (Lx, La)
+- `laputa-systems/harfrust` — `lint.yml` (Lx), `test.yml` (Lx)
+- `laputa-systems/hi-lite` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/hickory-dns` — `ci.yml` (La)
+- `laputa-systems/jaq` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/kbvm` — `lint.yml` (La), `test.yml` (La)
+- `laputa-systems/laputa-ui-dashboard` — `ci.yml` (Lx)
+- `laputa-systems/laputa` — `ci.yml` (Lx)
+- `laputa-systems/leveldb-rs` — `ci.yml` (La)
+- `laputa-systems/lexopt` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/manganese` — `ci.yml` (Lx)
+- `laputa-systems/mdevd-rs` — `ci.yml` (Lx)
+- `laputa-systems/miniserde` — `lint.yml` (La), `test.yml` (La)
+- `laputa-systems/node-build` — `ci.yml` (La), `lint.yml` (La), `release.yml` (Lx, La, M)
+- `laputa-systems/oxish` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/ptytest` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/python-build` — `ci.yml` (La)
+- `laputa-systems/rage` — `lint.yml` (La)
+- `laputa-systems/rawzip` — `lint.yml` (La), `test.yml` (La)
+- `laputa-systems/rg` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/rust-brotli` — `lint.yml` (La), `test.yml` (La)
+- `laputa-systems/rust-fontconfig` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/rustix` — `ci.yml` (Lx), `lint.yml` (La)
+- `laputa-systems/rustls` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/rustybench` — `ci.yml` (La, M), `lint.yml` (La)
+- `laputa-systems/smolith` — `ci.yml` (Lx, La), `lint.yml` (La), `macos.yml` (M)
+- `laputa-systems/srv` — `lint.yml` (La)
+- `laputa-systems/stuff` — `ci-regression.yml` (La), `ci.yml` (Lx, M), `lint.yml` (La), `release.yml` (Lx)
+- `laputa-systems/tm` — `lint.yml` (La)
+- `laputa-systems/vault` — `ci.yml` (Lx, La), `lint.yml` (La)
+- `laputa-systems/webpki` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/xsh` — `ci.yml` (La), `lint.yml` (La), `release.yml` (Lx, La, M)
+- `laputa-systems/zig-build` — `ci.yml` (Lx)
+- `laputa-systems/zlib-rs` — `ci.yml` (La), `lint.yml` (La)
+- `laputa-systems/zstd-rs` — `ci.yml` (La), `test.yml` (La)
+- `laputa-systems/zzz` — `ci.yml` (Lx), `lint.yml` (Lx), `release.yml` (Lx)
+- `loc` — `ci.yml` (Lx, La, M), `lint.yml` (La), `mutation-trial.yml` (Lx, La, M)
+- `lz` — `ci.yml` (Lx, La, M), `lint.yml` (La)
+- `mold` — `test.yml` (Lx)
+- `obscura` — `ci.yml` (M)
+- `pi-build` — `ci.yml` (La), `lint.yml` (La)
+- `play` — `ci.yml` (Lx), `ctrs.yml` (Lx), `macos.yml` (M)
+- `pytest-parallel` — `ci.yml` (La, M), `lint.yml` (La), `release.yml` (La)
+- `shadowdriver` — `ci.yml` (Lx), `lint.yml` (La)
+- `shck` — `test.yml` (Lx)
+- `slsk` — `ci.yml` (La), `lint.yml` (La)
+- `stats` — `ci.yml` (La)
+- `tansu` — `ci.yml` (Lx), `lint.yml` (La)
+- `tf` — `ci.yml` (Lx, M), `lint.yml` (M)
+- `toolbox` — `ci.yml` (La, M), `lint.yml` (La)
+- `usr` — `ci.yml` (Lx), `pi-offline-verify.yml` (La, M), `policy.yml` (La)
+- `view` — `lint.yml` (M), `test.yml` (M)
+- `vpn` — `lint.yml` (Lx)
+
+</details>
+
+Python and XSH use sorted JSON member names for lock and receipt diagnostics.
+The port no longer needs [XSH #126](https://github.com/laputa-systems/xsh/issues/126).
+`make test-xsh XSH_AREA=consumer-tools` checks the opt-in CLI against the
+Python oracle on the revision in `src/buildlib/xsh/runtime.lock`. It compares
+exit status, stdout, stderr, installed files and modes, and selection receipts.
+A loopback release server handles cold requests and is stopped for the warm
+install, cached lookup, and receipt checks.
+
+Both implementations derive HTTP error text from the response code and the
+standard phrase. The loopback suite verifies that `404 Asset never published`
+produces `HTTP Error 404 Not Found`. The port no longer depends on
+[XSH #135](https://github.com/laputa-systems/xsh/issues/135).
+Both installers use the cache lookup's executable checks on warm entries,
+including restored Kache pairs and entries published by a concurrent install.
 
 ## Later
 

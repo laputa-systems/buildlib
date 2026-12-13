@@ -20,13 +20,15 @@ from types import MappingProxyType
 from typing import Any
 
 from . import hashing, targets
+from ._dirpath import DIRECTORY_FLAGS, DirectoryPath
 from ._lock_support import USER_AGENT as USER_AGENT
-from ._lock_support import lock_error
+from ._lock_support import lock_error, request_error_text
 
 LOCK_SCHEMA = 1
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
+_STAGING_NAME = re.compile(r"\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}")
 _VERSION = r"[0-9][A-Za-z0-9._+-]*"
 _LOCK_KEYS = frozenset({"repository", "tag", "product", "version", "assets"})
 _ASSET_KEYS = frozenset({"name", "size", "sha256"})
@@ -70,10 +72,7 @@ class ToolSpec:
 
     def program_dir(self, payload: Path) -> Path:
         """The directory under `payload` that holds the programs."""
-        candidate = payload / self.bin_dir
-        if self.flat_fallback and not candidate.is_dir():
-            return payload
-        return candidate
+        return _program_path(payload, self)
 
     def _bare_asset_name(self, target: targets.Target) -> str:
         suffix = "-static" if self.layout == "bare-static" and target.is_linux else ""
@@ -283,7 +282,7 @@ def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
     if not isinstance(raw_assets, dict) or not raw_assets:
         raise lock_error(path, f"{where}: assets must be a nonempty object")
     assets: dict[str, AssetPin] = {}
-    for triple, pin_raw in raw_assets.items():
+    for triple, pin_raw in sorted(raw_assets.items()):
         asset_where = f"{where}.assets.{triple}"
         if triple not in targets.TARGETS:
             raise lock_error(path, f"{asset_where}: unsupported target {triple!r}")
@@ -307,7 +306,7 @@ def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
         tag=tag,
         product=product,
         version=version,
-        assets=MappingProxyType(assets),
+        assets=MappingProxyType({triple: assets[triple] for triple in raw_assets}),
     )
 
 
@@ -321,8 +320,8 @@ def load_lock(path: Path | str) -> ToolsLock:
     raw_tools = document.get("tools")
     if not isinstance(raw_tools, dict):
         raise lock_error(path, "tools must be an object")
-    entries = {tool: _entry(path, tool, raw) for tool, raw in raw_tools.items()}
-    return ToolsLock(path, MappingProxyType(entries))
+    entries = {tool: _entry(path, tool, raw) for tool, raw in sorted(raw_tools.items())}
+    return ToolsLock(path, MappingProxyType({tool: entries[tool] for tool in raw_tools}))
 
 
 def _fetch(url: str) -> bytes:
@@ -375,12 +374,12 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
     try:
         sums_text = _fetch(sums_url).decode()
     except (OSError, UnicodeDecodeError) as error:
-        raise ToolError(f"{tool}: cannot fetch {sums_url}: {error}") from error
+        raise ToolError(f"{tool}: cannot fetch {sums_url}: {request_error_text(error)}") from error
     sums = _parse_sums(sums_text, Path(sums_url))
     try:
         api = json.loads(_fetch(_api_url(spec.repository, tag)))
     except (OSError, json.JSONDecodeError) as error:
-        raise ToolError(f"{tool}: cannot fetch release API for {spec.repository}@{tag}: {error}") from error
+        raise ToolError(f"{tool}: cannot fetch release API for {spec.repository}@{tag}: {request_error_text(error)}") from error
     sizes: dict[str, int] = {}
     assets = api.get("assets", []) if isinstance(api, dict) else []
     for asset in assets:
@@ -478,7 +477,7 @@ def _inside(root: Path, candidate: Path) -> bool:
     return True
 
 
-def _extract(archive: Path, destination: Path) -> None:
+def _extract(archive: DirectoryPath, destination: DirectoryPath) -> None:
     from . import archive as archives
 
     try:
@@ -487,7 +486,7 @@ def _extract(archive: Path, destination: Path) -> None:
         raise ToolError(str(error)) from error
 
 
-def _payload(root: Path, spec: ToolSpec) -> Path:
+def _payload(root: DirectoryPath, spec: ToolSpec) -> DirectoryPath:
     """The directory `bin_dir` is relative to: the single top-level directory for "top" archives."""
     if spec.prefix == "flat":
         return root
@@ -497,7 +496,7 @@ def _payload(root: Path, spec: ToolSpec) -> Path:
     return entries[0]
 
 
-def _walk_link(payload: Path, parts: list[str], target: str, depth: int) -> list[str] | None:
+def _walk_link(payload: Path | DirectoryPath, parts: list[str], target: str, depth: int) -> list[str] | None:
     """The payload-relative components `target` reaches from `parts`, or None when it leaves the payload."""
     if depth > 40 or target.startswith("/"):
         return None
@@ -510,9 +509,9 @@ def _walk_link(payload: Path, parts: list[str], target: str, depth: int) -> list
                 return None
             current.pop()
             continue
-        candidate = payload.joinpath(*current, component)
+        candidate = payload / Path(*current, component)
         if candidate.is_symlink():
-            reached = _walk_link(payload, current, os.readlink(candidate), depth + 1)
+            reached = _walk_link(payload, current, str(candidate.readlink()), depth + 1)
             if reached is None:
                 return None
             current = reached
@@ -521,26 +520,33 @@ def _walk_link(payload: Path, parts: list[str], target: str, depth: int) -> list
     return current
 
 
-def _contain_links(payload: Path, tool: str) -> None:
-    """Refuse a payload with a symlink that leaves it once the payload is published on its own."""
-    for directory, names, files in os.walk(payload):
-        for name in (*names, *files):
-            path = Path(directory, name)
+def _contain_links(payload: Path | DirectoryPath, tool: str) -> None:
+    """Refuse symlinks that will leave the payload once it is published."""
+    pending = [payload]
+    while pending:
+        for path in pending.pop().iterdir():
             if path.is_symlink():
-                parts = list(path.parent.relative_to(payload).parts)
-                if _walk_link(payload, parts, os.readlink(path), 0) is None:
-                    raise ToolError(f"{tool}: link {path.relative_to(payload)} leaves the payload")
+                relative = Path(str(path)).relative_to(str(payload))
+                if _walk_link(payload, list(relative.parent.parts), str(path.readlink()), 0) is None:
+                    raise ToolError(f"{tool}: link {relative} leaves the payload")
+            elif path.is_dir():
+                pending.append(path)
 
 
-def _bin_dir(payload: Path, spec: ToolSpec) -> Path:
+def _bin_dir(payload: DirectoryPath, spec: ToolSpec) -> DirectoryPath:
     """The payload-relative directory holding the programs."""
-    candidate = spec.program_dir(payload)
+    candidate = _program_path(payload, spec)
     if not candidate.is_dir():
         raise ToolError(f"{spec.tool}: archive has no {spec.bin_dir} directory")
     return candidate
 
 
-def _publish_binaries(directory: Path, spec: ToolSpec, pin: AssetPin) -> None:
+def _program_path[Entry: (Path, DirectoryPath)](root: Entry, spec: ToolSpec) -> Entry:
+    candidate = root / spec.bin_dir
+    return root if spec.flat_fallback and not candidate.is_dir() else candidate
+
+
+def _publish_binaries(directory: DirectoryPath, spec: ToolSpec, pin: AssetPin) -> None:
     """Rename bare-archive payloads to their command names.
 
     A bare release ships the program as `<product>-<triple>`; consumers put the
@@ -554,7 +560,7 @@ def _publish_binaries(directory: Path, spec: ToolSpec, pin: AssetPin) -> None:
             raise ToolError(f"{pin.name}: missing executable {source.name}")
         return
     target = directory / spec.product
-    source.replace(target)
+    source.rename(target)
     target.chmod(0o755)
     for alias in spec.aliases:
         try:
@@ -570,28 +576,55 @@ def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targ
     pins = [entry.asset_for(triple) for entry in selected]
     digest = pins[0].sha256 if len(pins) == 1 else cache_key(lock, [tool], target=triple)
     root = Path(cache_dir) / tool / digest
-    program_dir = spec_for(tool).program_dir(root)
-    if root.is_symlink() or not root.is_dir() or not program_dir.is_dir():
-        raise ToolError(f"{tool}: locked tool is not installed; run buildlib tools install")
-    if not _inside(root.resolve(), program_dir.resolve()):
+    try:
+        return _program_directory(tool, root)
+    except ToolError as error:
         import shlex
 
+        if root.is_symlink() or (root.exists() and not root.is_dir()):
+            action = f"remove {shlex.quote(str(root))} and run"
+        else:
+            action = "replace this entry with"
         raise ToolError(
-            f"{tool}: locked program directory {program_dir} escapes {root}; "
-            f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
-            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
-        )
-    for name in spec_for(tool).programs:
-        program = program_dir / name
-        if not program.is_file() or not os.access(program, os.X_OK) or not _inside(root.resolve(), program.resolve()):
-            import shlex
+            f"{error}; {action} buildlib tools install {shlex.quote(tool)} "
+            f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))} --target {triple}"
+        ) from None
 
-            raise ToolError(
-                f"{tool}: locked executable {program} is missing or not executable; "
-                f"remove {shlex.quote(str(root))} and run buildlib tools install {shlex.quote(tool)} "
-                f"--lock {shlex.quote(str(lock.path))} --cache {shlex.quote(str(cache_dir))}"
-            )
+
+def _resolved(path: Path | DirectoryPath) -> Path:
+    return path.resolve()
+
+
+def _program_directory[Entry: (Path, DirectoryPath)](tool: str, root: Entry) -> Entry:
+    spec = spec_for(tool)
+    program_dir = _program_path(root, spec)
+    if root.is_symlink() or not root.is_dir():
+        raise ToolError(f"{tool}: locked tool is not installed at {root}")
+    if not program_dir.is_dir():
+        raise ToolError(f"{tool}: locked program directory {program_dir} is missing from {root}")
+    resolved = _resolved(root)
+    if not _inside(resolved, _resolved(program_dir)):
+        raise ToolError(f"{tool}: locked program directory {program_dir} escapes {root}")
+    for name in spec.programs:
+        program = program_dir / name
+        if isinstance(program, Path):
+            executable = (program.is_file() and os.access(program, os.X_OK)
+                          and _inside(resolved, _resolved(program)))
+        else:
+            assert isinstance(root, DirectoryPath)
+            executable = program.is_executable_within(root)
+        if not executable:
+            raise ToolError(f"{tool}: locked executable {program} is missing or not executable in {root}")
     return program_dir
+
+
+def _installed_directory(tool: str, root: DirectoryPath, cache: Path) -> DirectoryPath | None:
+    if root.is_symlink() or (root.exists() and not root.is_dir()):
+        raise ToolError(f"{tool}: cache path {cache / root.path} is not a directory")
+    try:
+        return _program_directory(tool, root)
+    except ToolError:
+        return None
 
 
 RECEIPT_SCHEMA = 1
@@ -656,8 +689,8 @@ def record_selection(
             "version": entry.version,
             "programs": {name: os.path.abspath(program_dir / name) for name in spec_for(tool).programs},
         }
-    for tool, record in selected.items():
-        for name, expected in record["programs"].items():
+    for tool, record in sorted(selected.items()):
+        for name, expected in sorted(record["programs"].items()):
             found = shutil.which(name, path=search_path)
             if found is None:
                 raise ToolError(f"{tool}: {name} is not on PATH; the locked program is {expected}")
@@ -679,9 +712,10 @@ def install(
 ) -> Path:
     """Install `tool` from the lock into `cache_dir`; return its bin directory.
 
-    The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit returns without network
-    access. A miss verifies each pinned asset before extraction and publishes the
-    installation with one rename. Kache installs both binaries from the same release.
+    The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit validates the declared
+    executables without network access. A miss or invalid entry stages a verified
+    replacement, then publishes it under the cache directory lock. Kache installs
+    both binaries from the same release.
     """
     resolved = _resolve_lock(lock)
     selected = _install_entries(resolved, tool)
@@ -692,60 +726,177 @@ def install(
     if len(entries) > 1:
         digest = cache_key(resolved, [tool], target=triple)
     cache = Path(cache_dir) / tool
-    final = cache / digest
-    cached = spec.program_dir(final)
-    if final.is_symlink() or (final.exists() and not final.is_dir()):
-        raise ToolError(f"{tool}: cache path {final} is not a directory")
-    final_is_dir = final.is_dir()
-    if final_is_dir and cached.is_dir():
-        return cached
+    import fcntl
 
-    import shutil
-    import tempfile
+    cache.mkdir(parents=True, exist_ok=True)
+    directory = os.open(cache, DIRECTORY_FLAGS)
+    root = DirectoryPath(directory, Path("."))
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        _check_cache_directory(cache, directory)
+        destination = DirectoryPath(directory, Path(digest), cache.resolve())
+        _reap_stages(cache, directory)
+        installed = _installed_directory(tool, destination, cache)
+        if installed is not None:
+            _check_cache_directory(cache, directory)
+            return cache / installed.path
 
+        import secrets
+
+        staging = root / f".buildlib-stage-{_stage_hostname()}-{os.getpid()}-{secrets.token_hex(16)}"
+        staging.mkdir(0o700)
+        try:
+            payload = _stage_install(staging, tool, digest, entries)
+            _check_cache_directory(cache, directory)
+            installed = _installed_directory(tool, destination, cache)
+            if installed is None:
+                if destination.is_dir():
+                    destination.rename(staging / "invalid")
+                payload.rename(destination)
+                installed = _program_path(destination, spec)
+            _check_cache_directory(cache, directory)
+            return cache / installed.path
+        finally:
+            _discard_stage(cache, directory, staging.name)
+    finally:
+        os.close(directory)
+
+
+def _remove_stage_tree(parent: int, name: str) -> None:
+    import stat
+
+    directory = os.open(name, DIRECTORY_FLAGS, dir_fd=parent)
+    try:
+        mode = stat.S_IMODE(os.fstat(directory).st_mode)
+        if mode & 0o300 != 0o300:
+            _restore_directory_permissions(directory, mode | 0o300)
+        for child in os.listdir(directory):
+            if stat.S_ISDIR(os.stat(child, dir_fd=directory, follow_symlinks=False).st_mode):
+                _remove_stage_tree(directory, child)
+            else:
+                os.unlink(child, dir_fd=directory)
+    finally:
+        os.close(directory)
+    os.rmdir(name, dir_fd=parent)
+
+
+def _restore_directory_permissions(directory: int, mode: int) -> None:
+    if os.chmod in os.supports_dir_fd and os.chmod in os.supports_follow_symlinks:
+        try:
+            os.chmod(".", mode, dir_fd=directory, follow_symlinks=False)
+        except (NotImplementedError, ValueError):
+            pass
+        else:
+            return
+    os.fchmod(directory, mode)
+
+
+def _warn_stage_cleanup(path: Path, error: OSError) -> None:
+    import sys
+
+    sys.stderr.write(f"buildlib: could not clean cache staging at {path}: {error.strerror or error}\n")
+
+
+def _discard_stage(cache: Path, directory: int, name: str) -> None:
+    try:
+        _remove_stage_tree(directory, name)
+    except OSError as error:
+        _warn_stage_cleanup(cache / name, error)
+
+
+def _stage_hostname() -> str:
+    import hashlib
+
+    hostname = os.fsencode(os.uname().nodename).decode("utf-8", "replace")
+    return hashlib.sha256(hostname.encode()).hexdigest()
+
+
+def _stage_owner_gone(pid: int) -> bool:
+    if not 0 < pid <= 2**31 - 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _reap_stages(cache: Path, directory: int) -> None:
+    import stat
+
+    try:
+        names = os.listdir(directory)
+    except OSError as error:
+        _warn_stage_cleanup(cache, error)
+        return
+
+    owner = os.geteuid()
+    host = None
+    for name in names:
+        match = _STAGING_NAME.fullmatch(name)
+        if match is None:
+            continue
+        if host is None:
+            host = _stage_hostname()
+        if match[1] != host or not _stage_owner_gone(int(match[2])):
+            continue
+        try:
+            info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            _warn_stage_cleanup(cache / name, error)
+            continue
+        if stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) & 0o777 == 0o700 and info.st_uid == owner:
+            _discard_stage(cache, directory, name)
+
+
+def _check_cache_directory(cache: Path, directory: int) -> None:
+    try:
+        same = os.path.samestat(cache.lstat(), os.fstat(directory))
+    except FileNotFoundError:
+        same = False
+    if not same:
+        raise ToolError(f"cache directory {cache} changed during install")
+
+
+def _stage_install(
+    staging: DirectoryPath, tool: str, digest: str, entries: list[tuple[ToolEntry, AssetPin]],
+) -> DirectoryPath:
     from . import locks
 
-    if final_is_dir:
-        shutil.rmtree(final)
-    cache.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(dir=cache))
+    tree = staging / digest
+    tree.mkdir()
+    payload = tree
+    for entry, pin in entries:
+        archive = staging / pin.name
+        item = locks.Input(
+            name=pin.name,
+            version=entry.version or entry.tag,
+            sha256=pin.sha256,
+            urls=(_release_url(entry.repository, entry.tag, pin.name),),
+            size=pin.size,
+        )
+        locks.fetch_staged_input(item, archive)
+        asset_spec = spec_for(entry.tool)
+        if len(entries) == 1:
+            _extract(archive, tree)
+            payload = _payload(tree, asset_spec)
+            _publish_binaries(_bin_dir(payload, asset_spec), asset_spec, pin)
+        else:
+            asset_tree = staging / entry.tool
+            asset_tree.mkdir()
+            _extract(archive, asset_tree)
+            _publish_binaries(asset_tree, asset_spec, pin)
+            (asset_tree / entry.tool).rename(tree / entry.tool)
+    _contain_links(payload, tool)
     try:
-        tree = staging / digest
-        tree.mkdir()
-        payload = tree
-        for entry, pin in entries:
-            archive = staging / pin.name
-            item = locks.Input(
-                name=pin.name,
-                version=entry.version or entry.tag,
-                sha256=pin.sha256,
-                urls=(_release_url(entry.repository, entry.tag, pin.name),),
-                size=pin.size,
-            )
-            locks.fetch_input(item, archive)
-            asset_spec = spec_for(entry.tool)
-            if len(entries) == 1:
-                _extract(archive, tree)
-                payload = _payload(tree, asset_spec)
-                _publish_binaries(_bin_dir(payload, asset_spec), asset_spec, pin)
-            else:
-                asset_tree = staging / entry.tool
-                asset_tree.mkdir()
-                _extract(archive, asset_tree)
-                _publish_binaries(asset_tree, asset_spec, pin)
-                (asset_tree / entry.tool).rename(tree / entry.tool)
-        _contain_links(payload, tool)
-        if final.exists() or final.is_symlink():
-            if final.is_dir() and spec.program_dir(final).is_dir():
-                shutil.rmtree(staging)
-                return spec.program_dir(final)
-            raise ToolError(f"{tool}: cache path {final} appeared during install")
-        os.rename(payload, final)
-    except BaseException:
-        shutil.rmtree(staging)
-        raise
-    shutil.rmtree(staging)
-    return spec.program_dir(final)
+        _program_directory(tool, payload)
+    except ToolError as error:
+        raise ToolError(f"{tool}: verified archive lacks a usable declared executable") from error
+    return payload
 
 
 __all__ = [

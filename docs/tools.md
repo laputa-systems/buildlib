@@ -30,10 +30,10 @@ tag, a product, a version, and one asset per target triple:
 ship several products per release; the tool name selects the product (for
 example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `ssh` versus `oxish`). `forge` from laputa-systems/forge installs the `forge` executable
-with its codegen backend in the payload's `lib/`, beside `bin/`. mold is the odd layout — `checksums` instead of
-`SHA256SUMS`, `<arch>-linux-musl` asset names, and `.tar.gz` on releases made before
-mold switched to `.tar.xz` — and the tool table absorbs that so consumers never
-see it. `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
+with its codegen backend in the payload's `lib/`, beside `bin/`. mold publishes
+`checksums` and uses `<arch>-linux-musl` asset names. Its older releases shipped
+`.tar.gz` assets. Tool locks require the `.tar.xz` asset name.
+`shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
 the name under which shuck runs its ShellCheck compatibility mode. `gh` from joshuarli/gh
 locks the three supported targets and ignores the release's Intel macOS archive.
 
@@ -57,6 +57,17 @@ and are checked again, so a later install that shadows one of them fails. A miss
 program or another copy ahead of the locked one exits 1 and leaves the receipt
 unchanged. Bare invocation prints help; usage errors exit 2.
 
+Diagnostics over JSON objects visit member names in sorted order. This covers
+tool lock entries and their target assets, as well as receipt tools and their
+recorded programs. The order of tool names supplied to `install` controls the
+order of installation and printed directories.
+
+JSON syntax errors in tool locks and selection receipts identify the document
+and report a character-based location.
+
+HTTP failure diagnostics use the status code and its standard phrase, such as
+`HTTP Error 404 Not Found`. Unassigned status codes appear on their own.
+
 The receipt maps each tool to its locked tag and version and to the absolute path
 of each program:
 
@@ -74,9 +85,34 @@ of each program:
 ```
 
 `install` caches under `<cache>/<tool>/<sha256>/`. A cache hit makes no network
-request. A miss downloads the pinned asset, verifies size and SHA-256 before
-extraction, extracts it with `buildlib.archive` (no absolute paths, `..`, escaping
-links, or device files), and publishes the directory with one rename. To run buildlib
+request. Cached lookup refuses an entry if its program directory is absent or
+a declared program is missing, fails the executable-file check, or resolves
+outside the entry. The diagnostic includes the exact target and lock to use
+when repairing the entry.
+
+Install verifies asset size and SHA-256 before extraction. Extraction rejects
+absolute paths, `..`, escaping links, and device files. Install checks that
+each declared executable opens through the filesystem and resolves inside the
+entry, both on cache hits and before publication. A per-tool lock covers cache staging,
+cleanup, the recheck of any concurrent winner, and publication. Install
+refuses a symlink or non-directory at the entry root.
+
+Repair moves the old entry out of the way before publishing the complete
+staged directory. An interruption can leave the old entry, the complete new
+entry, or a cache miss. The next install removes abandoned cache staging and
+quarantine directories under the same lock, even when the entry already
+validates. Cleanup adds owner write and search permissions as needed. It is
+relative to the open cache directory and never follows links. A cleanup failure
+is reported on stderr with the affected path. A valid installed entry can still
+be used. It only reaps private directories owned by the caller whose names have
+the form `.buildlib-stage-<hostname SHA-256>-<PID>-<32 lowercase hex digits>`.
+Staging from another hostname, an unparseable owner, or a PID whose absence
+cannot be confirmed stays in place. This protects a live stage even if the
+pathname was swapped and restored during XSH lock acquisition. The cache path
+must still name the opened directory at publication.
+[XSH #143](https://github.com/laputa-systems/xsh/issues/143)
+
+To run buildlib
 itself without an installed Python 3.15, vendor `bootstrap/` as described in
 [bootstrap.md](bootstrap.md); inside this repository `setup/buildlib` wraps
 `bootstrap/buildlib-run` and runs the CLI from `src/`.
@@ -102,9 +138,25 @@ With `executor: xsh`, the action verifies and caches the pinned XSH executable
 under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
 steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
 certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
-pins. The tool lock must use layouts and entries supported by the XSH installer.
-Locks containing `gh` or `shuck` require `executor: python`. An XSH failure stops
-setup. To use the Python executor, explicitly select it on the next run.
+pins. The installer supports the bare `gh` and `shuck` releases, including the
+`shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
+executor, explicitly select it on the next run.
+
+The XSH entry point also supports an offline lookup of an installed tool. It
+prints the same directory as `buildlib.tools.cached` and checks that the locked
+programs are present, executable, and contained in the cache payload.
+
+```sh
+xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
+```
+
+`tools cached` accepts `--cache` and `--target` and uses the same defaults as
+`tools install`. Run the consumer CLI differential gate with the XSH and `xsht`
+products and provenance for the revision in `src/buildlib/xsh/runtime.lock`.
+
+```sh
+make test-xsh XSH_AREA=consumer-tools XSH="$xsh" XSHT="$xsht" XSH_PROVENANCE="$provenance"
+```
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
 `actions/cache`, runs `install`, and appends each printed bin directory to

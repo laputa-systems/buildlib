@@ -4,15 +4,94 @@ use tool_cache
 
 ## Write a validated release request's response body to `dest`, a new file, reading at most `size + 1` bytes.
 export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
-type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
+## Arguments accepted by `tools install`.
+export type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
+
+# Match Python http.HTTPStatus.phrase, including the standard library's wording for legacy codes.
+pure http_status_suffix(code: Int) -> Str {
+  match code {
+    100 => " Continue"
+    101 => " Switching Protocols"
+    102 => " Processing"
+    103 => " Early Hints"
+    200 => " OK"
+    201 => " Created"
+    202 => " Accepted"
+    203 => " Non-Authoritative Information"
+    204 => " No Content"
+    205 => " Reset Content"
+    206 => " Partial Content"
+    207 => " Multi-Status"
+    208 => " Already Reported"
+    226 => " IM Used"
+    300 => " Multiple Choices"
+    301 => " Moved Permanently"
+    302 => " Found"
+    303 => " See Other"
+    304 => " Not Modified"
+    305 => " Use Proxy"
+    307 => " Temporary Redirect"
+    308 => " Permanent Redirect"
+    400 => " Bad Request"
+    401 => " Unauthorized"
+    402 => " Payment Required"
+    403 => " Forbidden"
+    404 => " Not Found"
+    405 => " Method Not Allowed"
+    406 => " Not Acceptable"
+    407 => " Proxy Authentication Required"
+    408 => " Request Timeout"
+    409 => " Conflict"
+    410 => " Gone"
+    411 => " Length Required"
+    412 => " Precondition Failed"
+    413 => " Content Too Large"
+    414 => " URI Too Long"
+    415 => " Unsupported Media Type"
+    416 => " Range Not Satisfiable"
+    417 => " Expectation Failed"
+    418 => " I'm a Teapot"
+    421 => " Misdirected Request"
+    422 => " Unprocessable Content"
+    423 => " Locked"
+    424 => " Failed Dependency"
+    425 => " Too Early"
+    426 => " Upgrade Required"
+    428 => " Precondition Required"
+    429 => " Too Many Requests"
+    431 => " Request Header Fields Too Large"
+    451 => " Unavailable For Legal Reasons"
+    500 => " Internal Server Error"
+    501 => " Not Implemented"
+    502 => " Bad Gateway"
+    503 => " Service Unavailable"
+    504 => " Gateway Timeout"
+    505 => " HTTP Version Not Supported"
+    506 => " Variant Also Negotiates"
+    507 => " Insufficient Storage"
+    508 => " Loop Detected"
+    510 => " Not Extended"
+    511 => " Network Authentication Required"
+    else => ""
+  }
+}
+
+## Download a bounded release response to the installer staging directory.
+export proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  match net.download({url: url, dest: dest, max_body_bytes: size, fail_status: true, timeout: 120s,
+                      headers: [{name: "User-Agent", value: "laputa-buildlib/0.1"}]}) {
+    Ok(_) => Ok()
+    Err(NetError.Status {status}) => {
+      guard let code = status else { return Err(tool_cache.CacheError.Unavailable("HTTP Error")) }
+      Err(tool_cache.CacheError.Unavailable(f"HTTP Error {code}{http_status_suffix(code)}"))
+    }
+    Err(failure) => Err(failure)
+  }
+}
 
 proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
   let candidate = if asset.bin == "" { payload } else { fp"{payload}/{asset.bin}" }
   if asset.flat_fallback and !(candidate.is_dir() ?? false) { payload } else { candidate }
-}
-
-proc published(directory: Path) -> Bool {
-  (directory.is_dir() ?? false) and !(directory.is_symlink() ?? false)
 }
 
 proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Path, Error] {
@@ -34,7 +113,15 @@ proc publish_binaries(directory: Path, tool: Str, asset: tool_cache.InstallAsset
   }
   let program = fp"{directory}/{tool}"
   source.rename(to: program, overwrite: true)?
-  program.chmod(493)
+  program.chmod(493)?
+  if tool == "shuck" {
+    let alias = fp"{directory}/shellcheck"
+    if alias.exists()? or (alias.is_symlink() ?? false) {
+      return Err(tool_cache.CacheError.Invalid(f"{asset.name}: archive already has shellcheck"))
+    }
+    alias.symlink(to: Path(tool))?
+  }
+  Ok()
 }
 
 proc walk_link(payload: Path, parts: List[Str], target: Str, depth: Int) -> Result[List[Str]?, Error] {
@@ -74,18 +161,24 @@ proc contain_links(payload: Path, directory: Path, parts: List[Str], tool: Str) 
   Ok()
 }
 
-proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
+proc normalize_payload(directory: Path, scratch: Path, directory_mode: Int) -> Result[Unit, Error] {
   let entries = fs.children(directory)? |> collect()
   for entry in entries {
     if entry.kind == "dir" {
-      separate_hardlinks(entry.path, scratch)?
+      entry.path.chmod(directory_mode)?
+      normalize_payload(entry.path, scratch, directory_mode)?
     } else if entry.kind == "file" {
       let stat = fs.stat(entry.path)?
+      let original_mode = stat.mode.bit_and(0o777)
+      let mode = if original_mode == 0 { 0o644 } else { original_mode }
       if stat.nlink > 1 {
+        if original_mode != mode { entry.path.chmod(mode)? }
         let copy = fp"{scratch}/copy"
-        let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: stat.mode.bit_and(511))?
-        copy.chmod(stat.mode.bit_and(511))?
+        let _ = fs.copy_file(entry.path, copy, reflink: "never", mode: mode)?
+        copy.chmod(mode)?
         copy.rename(to: entry.path, overwrite: true)?
+      } else if original_mode != mode {
+        entry.path.chmod(mode)?
       }
     }
   }
@@ -94,17 +187,32 @@ proc separate_hardlinks(directory: Path, scratch: Path) -> Result[Unit, Error] {
 
 proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch: Fetch) -> Result[Path, Error] {
   let source = fp"{staging}/{asset.name}"
-  fetch(asset.url, asset.size, source)?
+  let prefix = f"{asset.name}: no URL served the pinned bytes: {asset.name}: {asset.url}"
+  match fetch(asset.url, asset.size, source) {
+    Ok(_) => {}
+    Err(failure) => {
+      if let NetError.Other {message} = failure {
+        if message == f"response body exceeds {asset.size} bytes" {
+          return Err(tool_cache.CacheError.Invalid(f"{prefix} served more than the pinned {asset.size} bytes"))
+        }
+      }
+      return Err(tool_cache.CacheError.Invalid(f"{prefix}: {failure.message}"))
+    }
+  }
   let served = fs.stat(source)?
+  if served.size > asset.size {
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served more than the pinned {asset.size} bytes"))
+  }
   if served.kind != "file" or served.size != asset.size {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served {served.size} bytes, pinned {asset.size}"))
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served {served.size} bytes, pinned {asset.size}"))
   }
   let digest = hash.sha256(source)?.hex()
   if digest != asset.sha256 {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: served sha256 {digest}, pinned {asset.sha256}"))
+    return Err(tool_cache.CacheError.Invalid(f"{prefix} served sha256 {digest}, pinned {asset.sha256}"))
   }
   let tree = fp"{staging}/{tool}"
   tree.mkdir()?
+  let directory_mode = (fs.stat(tree)?).mode.bit_and(0o2777)
   if asset.name.ends_with(".tar.gz") {
     archive.extract(source, tree, .Tar, compression: .Gzip, collision: .Replace, links: .Contained, special: .Refuse)?
   } else {
@@ -114,10 +222,10 @@ proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch
   defer {
     separated.close()?
   }
-  separate_hardlinks(tree, separated.host_path()?)?
+  normalize_payload(tree, separated.host_path()?, directory_mode)?
   let payload = payload_root(tree, tool, asset)?
   let programs = program_dir(payload, asset)
-  if !published(programs) {
+  if !(programs.is_dir() ?? false) {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: archive has no {asset.bin} directory"))
   }
   publish_binaries(programs, tool, asset)?
@@ -136,68 +244,198 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   for name in plan.primary.programs {
     let executable = fp"{pair}/{name}"
     let stat = fs.stat(executable, follow_symlinks: false)?
-    if stat.kind != "file" or !(fs.access(executable, execute: true) ?? false) {
+    if stat.kind != "file" or stat.mode.bit_and(0o111) == 0 {
       return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: staged program {name} is not a regular executable"))
     }
   }
   Ok(pair)
 }
 
-proc install_one(lock: Path, cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
+proc installed_directory(tool: Str, root: Path) -> Result[Path?, Error] {
+  if (root.is_symlink() ?? false) or (root.exists()? and !(root.is_dir() ?? false)) {
+    return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {root} is not a directory"))
+  }
+  match tool_cache.validate_program_directory(tool, root) {
+    Ok(directory) => Ok(directory)
+    Err(tool_cache.CacheError.Unavailable) => Ok(null)
+    Err(failure) => Err(failure)
+  }
+}
+
+proc require_cache_directory(parent: Path, root: FsRoot) -> Result[Unit, Error] {
+  let opened = root.stat(p".")?
+  match fs.stat(parent, follow_symlinks: false) {
+    Ok(named) if named.kind == "dir" and named.dev == opened.dev and named.ino == opened.ino => Ok()
+    else => Err(tool_cache.CacheError.Invalid(f"cache directory {parent} changed during install"))
+  }
+}
+
+proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, to: RelPath) -> Result[Unit, Error] {
+  let entries = source.children(from)?
+  if !entries.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid("could not enumerate the staged cache payload"))
+  }
+  for child in entries.children {
+    let destination = fp"{to}/{child.name()}".require(RelPath)?
+    let info = source.stat(child, follow_symlinks: false)?
+    match info.kind {
+      "dir" => {
+        cache.mkdir(destination)?
+        copy_payload(source, cache, child, destination)?
+        cache.chmod(destination, info.mode.bit_and(0o7777))?
+      }
+      "symlink" => cache.symlink(target: source.readlink(child)?, path: destination)?
+      "file" => fs.root_install_file(source, child, cache, destination, mode: info.mode.bit_and(0o777))?
+      else => { return Err(tool_cache.CacheError.Invalid(f"unexpected staged entry {child}")) }
+    }
+  }
+  Ok()
+}
+
+proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
+  let named = root.stat(directory, follow_symlinks: false)?
+  if named.kind != "dir" {
+    return Err(tool_cache.CacheError.Invalid(f"cache stage directory {directory} was replaced"))
+  }
+  let opened = root.open_root(directory)?
+  defer { opened.close()? }
+  let info = opened.stat(p".")?
+  if info.dev != named.dev or info.ino != named.ino {
+    return Err(tool_cache.CacheError.Invalid(f"cache stage directory {directory} was replaced"))
+  }
+  let mode = info.mode.bit_and(0o7777)
+  if mode.bit_and(0o300) != 0o300 {
+    opened.chmod(p".", mode.bit_or(0o300))?
+  }
+  let children = opened.children(p".")?
+  if !children.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid(f"could not enumerate cache stage {directory}"))
+  }
+  for child in children.children {
+    if (opened.stat(child, follow_symlinks: false)?).kind == "dir" {
+      remove_tree(opened, child)?
+    } else {
+      opened.remove(child)?
+    }
+  }
+  root.remove(directory, dir: true)
+}
+
+proc warn_stage_cleanup(location: Path, failure: Error) {
+  eprint f"buildlib: could not clean cache staging at {location}: {failure.message}"
+}
+
+proc discard_stage(root: FsRoot, parent: Path, name: RelPath) {
+  match remove_tree(root, name) {
+    Err(failure) => warn_stage_cleanup(fp"{parent}/{name}", failure)
+    Ok(_) => {}
+  }
+}
+
+proc stage_owner_gone(name: Str, host: Str) -> Bool {
+  let owner = rx"^\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}$".captures(name)
+  if owner.len() != 3 or owner[1] != host { return false }
+  let parsed = json.decode(owner[2]) ?? null
+  let process_id = parsed.require(Int) ?? 0
+  if process_id < 1 or process_id > 2147483647 { return false }
+  match process.kill(process_id, signal: "0") {
+    Err(failure) => failure.errno == 3
+    Ok(_) => false
+  }
+}
+
+proc reap_stages(root: FsRoot, parent: Path, host: Str) -> Result[Unit, Error] {
+  let names = root.children(p".")?
+  if !names.enumeration_succeeded {
+    return Err(tool_cache.CacheError.Invalid("could not enumerate cache stages"))
+  }
+  let owner = (unix.id()?).euid
+  for name in names.children {
+    if !stage_owner_gone(name.name(), host) { continue }
+    match root.stat(name, follow_symlinks: false) {
+      Ok(info) if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner => {
+        discard_stage(root, parent, name)
+      }
+      Err(failure) if failure.errno != 2 => warn_stage_cleanup(fp"{parent}/{name}", failure)
+      else => {}
+    }
+  }
+  Ok()
+}
+
+proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Unit, Error] {
+  # net.download only takes ambient paths. Keep its scratch outside the cache until xsh#142.
+  let temporary = fs.tempdir()?
+  defer { temporary.close()? }
+  let payload = stage_install(temporary.host_path()?, plan, fetch)?
+  let source = fs.open_root(payload)?
+  defer { source.close()? }
+  stage.mkdir(p"payload")?
+  copy_payload(source, stage, p".", p"payload")?
+  stage.chmod(p"payload", (source.stat(p".")?).mode.bit_and(0o7777))
+}
+
+proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let tool = plan.tool
-  let asset = plan.primary
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
-  if (final.is_symlink() ?? false) or (final.exists()? and !(final.is_dir() ?? false)) {
-    return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory"))
-  }
-  let damaged = final.is_dir() ?? false
-  if damaged {
-    if plan.engine != null {
-      return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
-    }
-    return Ok(program_dir(final, asset)) when program_dir(final, asset).is_dir() ?? false
-  }
   parent.mkdir(parents: true)?
-  let temporary = fs.tempdir_in(parent)?
-  let staging = temporary.host_path()?
-  defer {
-    temporary.close()?
+  let owned = fs.open_root(parent)?
+  defer { owned.close()? }
+  require_cache_directory(parent, owned)?
+  # fs.lock only takes an ambient path. Verify the named directory before and after until xsh#143.
+  let publication = fs.lock(parent)?
+  defer fs.unlock(publication)
+  require_cache_directory(parent, owned)?
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  match reap_stages(owned, parent, host) {
+    Err(failure) => warn_stage_cleanup(parent, failure)
+    Ok(_) => {}
   }
-  if damaged {
-    let aside = fp"{staging}/damaged"
-    match final.rename(to: aside, overwrite: false) {
-      Ok(_) => {
-        if program_dir(aside, asset).is_dir() ?? false {
-          aside.rename(to: final, overwrite: false)?
-          return Ok(program_dir(final, asset))
-        }
-      }
-      Err(failure) => { return Err(failure) when failure.errno != 2 }
+  if let installed = installed_directory(tool, final)? {
+    require_cache_directory(parent, owned)?
+    return Ok(installed)
+  }
+  let nonce = hash.sha256(random.bytes(32)?).hex()[0..32]
+  let pid = process.current_pid()?
+  let name = fp".buildlib-stage-{host}-{pid}-{nonce}".require(RelPath)?
+  owned.mkdir(name, mode: 0o700)?
+  defer discard_stage(owned, parent, name)
+  let stage = owned.open_root(name)?
+  defer { stage.close()? }
+  prepare_cache_stage(stage, plan, fetch)?
+  require_cache_directory(parent, owned)?
+  if let installed = installed_directory(tool, final)? { return Ok(installed) }
+  match tool_cache.validate_program_directory(tool, fp"{parent}/{name}/payload") {
+    Ok(_) => {}
+    Err(tool_cache.CacheError.Unavailable) => {
+      return Err(tool_cache.CacheError.Invalid(f"{tool}: verified archive lacks a usable declared executable"))
     }
+    Err(failure) => { return Err(failure) }
   }
-  let payload = stage_install(staging, plan, fetch)?
-  match fs.rename_noreplace(payload, final) {
-    Ok(_) => Ok(program_dir(final, asset))
-    Err(failure) => {
-      if plan.engine != null and published(final) {
-        return tool_cache.cached_program_directory(lock, tool, cache, plan.key)
-      }
-      return Ok(program_dir(final, asset)) when published(final) and (program_dir(final, asset).is_dir() ?? false)
-      return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} appeared during install")) when (final.exists() ?? false) or (final.is_symlink() ?? false)
-      Err(failure)
+  require_cache_directory(parent, owned)?
+  let key = Path(plan.key).require(RelPath)?
+  match owned.stat(key, follow_symlinks: false) {
+    Ok(info) if info.kind == "dir" => {
+      owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)?
     }
+    Ok(_) => { return Err(tool_cache.CacheError.Invalid(f"{tool}: cache path {final} is not a directory")) }
+    Err(failure) if failure.errno != 2 => { return Err(failure) }
+    else => {}
   }
+  owned.rename(from: fp"{name}/payload".require(RelPath)?, to: key)?
+  require_cache_directory(parent, owned)?
+  Ok(program_dir(final, plan.primary))
 }
 
 ## Install one locked tool and return its program directory.
 export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
   let plans = tool_cache.installation_plans(lock, [tool], triple)?
-  install_one(lock, cache, plans[0]?, fetch)
+  install_one(cache, plans[0]?, fetch)
 }
 
-## Install and report each tool in input order, stopping at the first failure.
-export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
+## Parse the install command, preserving the runtime's usage exit status.
+export proc parse_install(arguments: List[Str]) -> Result[InstallOptions, Error] {
   if arguments.len() < 2 or arguments[0] != "tools" or arguments[1] != "install" {
     return Err(tool_cache.CacheError.Invalid("usage: tools install TOOL... --lock PATH [--cache PATH] [--target TRIPLE]"))
   }
@@ -207,15 +445,21 @@ export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, 
     target: {kind: "Str", required: false},
     tools: {kind: "Str", repeated: true, positional: true, required: true},
   }, "buildlib tools install")?
+  Ok(options)
+}
+
+## Install and report each tool in input order, stopping at the first failure.
+export proc install_selected(options: InstallOptions, fetch: Fetch) -> Result[Unit, Error] {
   let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
-  let target = if options.target != null { options.target } else { tool_cache.native_target()? }
-  guard let triple = target else {
-    return Err(tool_cache.CacheError.Invalid("no native tool target; pass --target TRIPLE"))
-  }
-  let plans = tool_cache.installation_plans(options.lock, options.tools, triple)?
+  let plans = tool_cache.installation_plans(options.lock, options.tools, options.target)?
   for plan in plans {
-    let directory = install_one(options.lock, cache, plan?, fetch)?
+    let directory = install_one(cache, plan?, fetch)?
     print $directory
   }
   Ok()
+}
+
+## Run install with an explicit fetcher from an embedded invocation.
+export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
+  install_selected(parse_install(arguments)?, fetch)
 }

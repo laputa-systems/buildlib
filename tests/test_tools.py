@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
 import tarfile
@@ -508,15 +509,17 @@ def test_cached_rejects_unusable_programs_with_recovery_diagnostics(tmp_path: Pa
 
     with pytest.raises(tools.ToolError) as raised:
         tools.cached(lock, name, cache)
-    if state in ("missing bin", "linked root"):
-        assert str(raised.value) == f"{name}: locked tool is not installed; run buildlib tools install"
-    else:
-        problem = (f"program directory {bindir} escapes {root}" if state == "escaped bin"
-                   else f"executable {program} is missing or not executable")
-        assert str(raised.value) == (
-            f"{name}: locked {problem}; remove '{root}' and run buildlib tools install {name} "
-            f"--lock {lock.path} --cache '{cache}'"
-        )
+    problems = {
+        "missing bin": f"locked program directory {bindir} is missing from {root}",
+        "linked root": f"locked tool is not installed at {root}",
+        "escaped bin": f"locked program directory {bindir} escapes {root}",
+    }
+    problem = problems.get(state, f"locked executable {program} is missing or not executable in {root}")
+    action = f"remove '{root}' and run" if state == "linked root" else "replace this entry with"
+    assert str(raised.value) == (
+        f"{name}: {problem}; {action} buildlib tools install {name} "
+        f"--lock {lock.path} --cache '{cache}' --target {triple}"
+    )
 
 
 def installed(lock: tools.ToolsLock, tool: str, cache: Path, triple: str) -> Path:
@@ -631,8 +634,30 @@ def test_record_selection_requires_an_installed_tool(tmp_path: Path) -> None:
     with pytest.raises(tools.ToolError) as raised:
         tools.record_selection(lock, ["rg"], tmp_path / "cache", receipt, target=triple, search_path="")
 
-    assert str(raised.value) == "rg: locked tool is not installed; run buildlib tools install"
+    assert str(raised.value) == (
+        f"rg: locked tool is not installed at {tmp_path / 'cache' / 'rg' / lock.entry('rg').asset_for(triple).sha256}; "
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {tmp_path / 'cache'} --target {triple}"
+    )
     assert not receipt.exists()
+
+
+def test_record_selection_reports_first_failure_by_tool_and_program_name(tmp_path: Path) -> None:
+    lock = selection_lock(tmp_path, foreign_triple())
+    receipt = tmp_path / "selected.json"
+    document = {"schema": 1, "tools": {
+        "rg": {"tag": "t", "version": "", "programs": {"rg": "/locked/rg"}},
+        "cpython": {"tag": "t", "version": "3.15", "programs": {
+            "python3.15": "/locked/python3.15", "python3": "/locked/python3",
+        }},
+    }}
+    original = json.dumps(document)
+    receipt.write_text(original)
+
+    with pytest.raises(tools.ToolError) as raised:
+        tools.record_selection(lock, [], tmp_path / "cache", receipt, search_path="")
+
+    assert str(raised.value) == "cpython: python3 is not on PATH; the locked program is /locked/python3"
+    assert receipt.read_text() == original
 
 
 @pytest.mark.parametrize(
@@ -1204,6 +1229,7 @@ def test_install_nested_and_out_of_order_members(github: FakeGitHub, tmp_path: P
     triple = "aarch64-apple-darwin"
     archive = tar_bytes(
         [
+            (f"rg-{triple}", b"#!/bin/sh\nexit 0\n"),
             ("deep/nested/dir/tool", b"data\n"),
             ("deep/nested/dir/tool2", b"more\n"),
             ("deep/nested/dir/", None),
@@ -1225,7 +1251,7 @@ def test_install_member_mode_defaults_and_preserves(github: FakeGitHub, tmp_path
     triple = "aarch64-apple-darwin"
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
-        for name, mode in (("plain", 0), ("exec", 0o755), ("odd", 0o640)):
+        for name, mode in ((f"rg-{triple}", 0o755), ("plain", 0), ("exec", 0o755), ("odd", 0o640)):
             data = b"x\n"
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -1671,7 +1697,11 @@ def test_cli_receipt_prints_and_records_the_selected_programs(
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setenv("PATH", os.pathsep.join([str(rg), str(gluon)]))
     assert cli.main(argv) == 1
-    assert capsys.readouterr().err == "buildlib: rg: locked tool is not installed; run buildlib tools install\n"
+    default_cache = tmp_path / "laputa-tools"
+    assert capsys.readouterr().err == (
+        f"buildlib: rg: locked tool is not installed at {default_cache / 'rg' / rg.name}; "
+        f"replace this entry with buildlib tools install rg --lock {lock.path} --cache {default_cache} --target {triple}\n"
+    )
 
 
 def test_cli_lock_uses_default_lock_path(
@@ -1956,6 +1986,42 @@ def test_load_lock_exact_top_level_errors(tmp_path: Path) -> None:
     assert str(raised.value).startswith(f"{missing}: cannot read:")
 
 
+def test_load_lock_reports_first_failure_by_tool_and_target_name(tmp_path: Path) -> None:
+    document = rg_document()
+    document["tools"]["rg"] = None
+    document["tools"]["cpython"] = {
+        "repository": tools.spec_for("cpython").repository,
+        "tag": "release", "product": "cpython", "version": "3.15",
+        "assets": {"x86_64-unknown-linux-musl": None, "aarch64-apple-darwin": None},
+    }
+    path = tmp_path / "tools.lock.json"
+    path.write_text(json.dumps(document))
+
+    with pytest.raises(locks.LockError) as raised:
+        tools.load_lock(path)
+
+    assert str(raised.value) == f"{path}: tools.cpython.assets.aarch64-apple-darwin: expected an object"
+
+
+def test_load_lock_keeps_entry_and_asset_order(tmp_path: Path) -> None:
+    document = rg_document()
+    rg = document["tools"]["rg"]
+    linux, macos = "x86_64-unknown-linux-musl", "aarch64-apple-darwin"
+    macos_pin = rg["assets"][macos]
+    rg["assets"] = {linux: {**macos_pin, "name": f"rg-{linux}.tar.xz"}, macos: macos_pin}
+    document["tools"]["cpython"] = {
+        "repository": tools.spec_for("cpython").repository,
+        "tag": "release", "product": "cpython", "version": "3.15",
+        "assets": {macos: {**macos_pin, "name": f"cpython-3.15-{macos}.tar.xz"}},
+    }
+    path = tmp_path / "tools.lock.json"
+    path.write_text(json.dumps(document))
+
+    loaded = tools.load_lock(path)
+    assert list(loaded.entries) == ["rg", "cpython"]
+    assert list(loaded.entry("rg").assets) == [linux, macos]
+
+
 def test_load_lock_unknown_tool_exact(tmp_path: Path) -> None:
     document = rg_document()
     document["tools"]["bogus"] = document["tools"].pop("rg")
@@ -2200,7 +2266,31 @@ def test_install_rejects_non_directory_cache_path(github: FakeGitHub, tmp_path: 
     assert str(raised.value) == f"rg: cache path {final} is not a directory"
 
 
-def test_install_replaces_partial_cache_dir(github: FakeGitHub, tmp_path: Path) -> None:
+def test_install_reports_non_directory_created_during_staging(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    path = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    final = cache / "rg" / entry.asset_for(triple).sha256
+    fetch = locks.fetch_staged_input
+
+    def appear(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        fetch(item, destination)
+        final.write_text("occupied")
+
+    monkeypatch.setattr(locks, "fetch_staged_input", appear)
+    with pytest.raises(tools.ToolError) as raised:
+        tools.install(path, "rg", cache, target=triple)
+    assert str(raised.value) == f"rg: cache path {final} is not a directory"
+    assert final.read_text() == "occupied"
+    assert list(final.parent.iterdir()) == [final]
+
+
+def test_install_repairs_partial_cache_without_program_directory(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = top_archive("cmake-4.4.5-x", triple, "cmake")
     spec = tools.spec_for("cmake")
@@ -2213,9 +2303,455 @@ def test_install_replaces_partial_cache_dir(github: FakeGitHub, tmp_path: Path) 
     stale = cache / "cmake" / pin.sha256
     stale.mkdir(parents=True)
     (stale / "junk").write_text("x")
-    bindir = tools.install(path, "cmake", cache, target=triple)
-    assert (bindir / "cmake").is_file()
-    assert not (bindir.parent / "junk").exists()
+    with pytest.raises(tools.ToolError, match=r"locked program directory .* is missing from"):
+        tools.cached(tools.load_lock(path), "cmake", cache, target=triple)
+    assert tools.install(path, "cmake", cache, target=triple) == stale / "bin"
+    assert (stale / "bin" / "cmake").is_file()
+    assert not (stale / "junk").exists()
+    assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
+
+
+@pytest.mark.parametrize("damage", ["missing", "non-executable", "escaping", "read-only directory"])
+def test_install_repairs_invalid_warm_cache(github: FakeGitHub, tmp_path: Path, damage: str) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    program = root / "rg"
+    if damage == "non-executable":
+        program.write_text("program")
+        program.chmod(0o644)
+    elif damage == "escaping":
+        outside = tmp_path / "outside"
+        outside.write_text("program")
+        outside.chmod(0o755)
+        program.symlink_to(outside)
+    elif damage == "read-only directory":
+        lib = root / "lib"
+        lib.mkdir()
+        (lib / "data").write_text("invalid")
+        lib.chmod(0o555)
+    with pytest.raises(tools.ToolError) as lookup_error:
+        tools.cached(lock, "rg", cache, target=triple)
+    assert f"locked executable {program} is missing or not executable" in str(lookup_error.value)
+    assert f"{root}; replace this entry with buildlib tools install rg" in str(lookup_error.value)
+    assert github.requests == []
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    inode = program.stat().st_ino
+    assert not program.is_symlink()
+    assert os.access(program, os.X_OK)
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert program.stat().st_ino == inode
+    assert list(root.parent.iterdir()) == [root]
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    if damage == "escaping":
+        assert outside.read_text() == "program"
+
+
+@pytest.mark.parametrize("mode", [0o755, 0o111])
+def test_install_reuses_absolute_program_link_inside_entry(tmp_path: Path, mode: int) -> None:
+    triple = "aarch64-apple-darwin"
+    entry = lock_for("rg", "t1", triple, flat_archive("rg", triple))
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    executable = root / "real-rg"
+    executable.write_text("program")
+    executable.chmod(mode)
+    target = executable.resolve()
+    program = root / "rg"
+    program.symlink_to(target)
+    inode = program.lstat().st_ino
+
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert program.readlink() == target
+    assert program.lstat().st_ino == inode
+
+
+def test_install_repairs_absolute_program_link_through_external_alias(
+    github: FakeGitHub, tmp_path: Path,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    executable = root / "real-rg"
+    executable.write_text("program")
+    executable.chmod(0o755)
+    named_alias = tmp_path / "alias"
+    named_alias.symlink_to(cache, target_is_directory=True)
+    program = root / "rg"
+    program.symlink_to(named_alias / executable.relative_to(cache))
+
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert not program.is_symlink()
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+
+
+def test_install_publishes_execute_only_bare_archive(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    buffer = io.BytesIO()
+    data = b"#!/bin/sh\necho hi\n"
+    with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+        info = tarfile.TarInfo(f"rg-{triple}")
+        info.size = len(data)
+        info.mode = 0o111
+        tar.addfile(info, io.BytesIO(data))
+    archive = buffer.getvalue()
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+
+    program_dir = tools.install(lock, "rg", cache, target=triple)
+    assert stat.S_IMODE((program_dir / "rg").stat().st_mode) == 0o755
+    assert tools.cached(lock, "rg", cache, target=triple) == program_dir
+
+
+@pytest.mark.parametrize("target", ["missing/../real", "real/"])
+@pytest.mark.parametrize("absolute", [False, True])
+def test_install_repairs_untraversable_cached_links(
+    github: FakeGitHub, tmp_path: Path, target: str, absolute: bool,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    real = root / "real"
+    real.write_text("program")
+    real.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to(f"{root}/{target}" if absolute else target)
+
+    with pytest.raises(tools.ToolError, match="missing or not executable"):
+        tools.cached(lock, "rg", cache, target=triple)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert not program.is_symlink()
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+
+
+def test_install_rechecks_cached_executable_identity(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    for name in ("first", "second"):
+        candidate = root / name
+        candidate.write_text("program")
+        candidate.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to("first")
+    original = os.open
+    switched = False
+
+    def switch(file: Path | str, flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
+        nonlocal switched
+        if file == Path("rg") and dir_fd is not None and not switched:
+            assert os.path.samestat(os.fstat(dir_fd), root.stat())
+            program.unlink()
+            program.symlink_to("second")
+            switched = True
+        return original(file, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "open", switch)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert switched
+    assert program.readlink() == Path("second")
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+
+
+def test_install_checks_execute_permission_on_the_opened_inode(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+    inside = root / "real"
+    outside = tmp_path / "outside"
+    for executable in (inside, outside):
+        executable.write_text("program")
+        executable.chmod(0o755)
+    program = root / "rg"
+    program.symlink_to("real")
+    original_fstat = os.fstat
+    original_samestat = os.path.samestat
+    identity = inside.stat()
+    switched = False
+
+    def revoke_execute(descriptor: int) -> os.stat_result:
+        opened = original_fstat(descriptor)
+        if original_samestat(identity, opened) and not switched:
+            inside.chmod(0o644)
+            return original_fstat(descriptor)
+        return opened
+
+    def switch_after_identity_check(expected: os.stat_result, opened: os.stat_result) -> bool:
+        nonlocal switched
+        matched = original_samestat(expected, opened)
+        if matched and original_samestat(identity, opened) and not switched:
+            program.unlink()
+            program.symlink_to(outside)
+            switched = True
+        return matched
+
+    monkeypatch.setattr(os, "fstat", revoke_execute)
+    monkeypatch.setattr(os.path, "samestat", switch_after_identity_check)
+    assert tools.install(lock, "rg", cache, target=triple) == root
+    assert switched
+    assert not program.is_symlink()
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert outside.read_text() == "program"
+
+
+def test_failed_stage_cleanup_reports_path_and_preserves_warm_hit(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, lock_for("rg", "t1", triple, archive)))
+    cache = tmp_path / "cache"
+    selected = tools.install(lock, "rg", cache, target=triple)
+    stranded = selected.parent / f".buildlib-stage-{tools._stage_hostname()}-2147483647-{'0' * 32}"
+    stranded.mkdir(mode=0o700)
+    github.requests.clear()
+
+    def deny(parent: int, name: str) -> None:
+        assert name == stranded.name
+        raise PermissionError(13, "Permission denied", name)
+
+    monkeypatch.setattr(tools, "_remove_stage_tree", deny)
+    assert tools.install(lock, "rg", cache, target=triple) == selected
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {stranded}: Permission denied\n"
+    assert tools.cached(lock, "rg", cache, target=triple) == selected
+    assert stranded.is_dir()
+    assert github.requests == []
+
+
+@pytest.mark.parametrize(("pid", "probed"), [(0, False), (1, True), (2**31 - 1, True), (2**31, False)])
+def test_stage_owner_probe_only_checks_valid_pids(
+    monkeypatch: pytest.MonkeyPatch, pid: int, probed: bool,
+) -> None:
+    calls = []
+
+    def live(owner: int, signal: int) -> None:
+        calls.append((owner, signal))
+
+    monkeypatch.setattr(os, "kill", live)
+    assert tools._stage_owner_gone(pid) is False
+    assert calls == ([(pid, 0)] if probed else [])
+
+
+def test_quarantine_cleanup_only_restores_readonly_subdirectory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stage = tmp_path / "stage"
+    readonly = stage / "readonly"
+    writable = stage / "writable"
+    readonly.mkdir(parents=True)
+    writable.mkdir()
+    for path in (readonly, writable):
+        (path / "data").write_text("old")
+    readonly.chmod(0o550)
+    writable.chmod(0o755)
+    stage.chmod(0o700)
+    original = tools._restore_directory_permissions
+    readonly_inode = readonly.stat().st_ino
+    restored = []
+
+    def restore(fd: int, mode: int) -> None:
+        restored.append((os.fstat(fd).st_ino, mode))
+        original(fd, mode)
+
+    monkeypatch.setattr(tools, "_restore_directory_permissions", restore)
+    fd = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        tools._remove_stage_tree(fd, stage.name)
+    finally:
+        os.close(fd)
+    assert restored == [(readonly_inode, 0o750)]
+    assert not stage.exists()
+
+
+@pytest.mark.parametrize(("dir_fd", "nofollow", "reject"), [
+    (False, False, False), (True, False, False), (False, True, False),
+    (True, True, False), (True, True, True),
+])
+def test_restore_directory_permissions_only_uses_supported_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dir_fd: bool, nofollow: bool, reject: bool,
+) -> None:
+    path = tmp_path / "quarantine"
+    path.mkdir()
+    path.chmod(0o555)
+    descriptor = os.open(path, tools.DIRECTORY_FLAGS)
+    original_fchmod = os.fchmod
+    attempted = []
+    fallback = []
+
+    def chmod(name: str, mode: int, *, dir_fd: int, follow_symlinks: bool) -> None:
+        assert (name, dir_fd, follow_symlinks) == (".", descriptor, False)
+        attempted.append(mode)
+        if reject:
+            raise NotImplementedError
+        original_fchmod(dir_fd, mode)
+
+    def fchmod(fd: int, mode: int) -> None:
+        fallback.append((fd, mode))
+        original_fchmod(fd, mode)
+
+    monkeypatch.setattr(os, "chmod", chmod)
+    monkeypatch.setattr(os, "fchmod", fchmod)
+    monkeypatch.setattr(os, "supports_dir_fd", {chmod} if dir_fd else set())
+    monkeypatch.setattr(os, "supports_follow_symlinks", {chmod} if nofollow else set())
+    try:
+        tools._restore_directory_permissions(descriptor, 0o755)
+    finally:
+        os.close(descriptor)
+    assert attempted == ([0o755] if dir_fd and nofollow else [])
+    assert fallback == ([(descriptor, 0o755)] if reject or not (dir_fd and nofollow) else [])
+    assert path.stat().st_mode & 0o777 == 0o755
+
+
+def test_stage_hostname_replaces_non_utf8_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    host = os.uname()
+    name = os.fsdecode(b"worker-\xff")
+    monkeypatch.setattr(os, "uname", lambda: os.uname_result((host.sysname, name, host.release, host.version, host.machine)))
+    assert tools._stage_hostname() == hashlib.sha256("worker-�".encode()).hexdigest()
+
+
+def test_reap_stages_checks_owner_kind_mode_and_liveness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    host = tools._stage_hostname()
+    foreign = hashlib.sha256(b"another host").hexdigest()
+
+    def stage(pid: int, suffix: str, hostname: str = host) -> Path:
+        return tmp_path / f".buildlib-stage-{hostname}-{pid}-{suffix * 32}"
+
+    gone = stage(123, "a")
+    live = stage(321, "b")
+    remote = stage(123, "c", foreign)
+    public = stage(123, "d")
+    linked = stage(123, "e")
+    other_user = stage(123, "f")
+    lost = stage(123, "1")
+    inaccessible = stage(123, "2")
+    unrelated = tmp_path / "preserve"
+    file = stage(123, "3")
+    for path in (gone, live, remote, public, other_user, lost, inaccessible, unrelated):
+        path.mkdir(mode=0o700)
+    public.chmod(0o755)
+    linked.symlink_to(unrelated, target_is_directory=True)
+    file.write_text("file")
+    probes = []
+
+    def kill(pid: int, sig: int) -> None:
+        probes.append((pid, sig))
+        if pid == 123:
+            raise ProcessLookupError(3, "No such process")
+        assert pid == 321
+
+    original_stat = os.stat
+    original_listdir = os.listdir
+
+    def stat_owner(name: str | Path | int, *, dir_fd: int | None = None, follow_symlinks: bool = True) -> os.stat_result:
+        if dir_fd == descriptor:
+            if name == lost.name:
+                lost.rmdir()
+                raise FileNotFoundError(2, "No such file or directory")
+            if name == inaccessible.name:
+                raise PermissionError(13, "Permission denied")
+        info = original_stat(name, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+        if dir_fd == descriptor and name == other_user.name:
+            return os.stat_result((*info[:4], info.st_uid + 1, *info[5:]))
+        return info
+
+    descriptor = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "kill", kill)
+            patch.setattr(os, "stat", stat_owner)
+            entries = [unrelated, live, remote, lost, inaccessible, file, linked, public, other_user, gone]
+            patch.setattr(os, "listdir", lambda fd: [path.name for path in entries] if fd == descriptor else original_listdir(fd))
+            tools._reap_stages(tmp_path, descriptor)
+        assert set(probes) == {(123, 0), (321, 0)}
+    finally:
+        os.close(descriptor)
+    assert set(tmp_path.iterdir()) == {live, remote, public, linked, other_user, inaccessible, unrelated, file}
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {inaccessible}: Permission denied\n"
+
+
+def test_reap_reports_directory_listing_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    def deny(_fd: int) -> list[str]:
+        raise OSError("directory listing failed")
+
+    descriptor = os.open(tmp_path, tools.DIRECTORY_FLAGS)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "listdir", deny)
+            tools._reap_stages(tmp_path, descriptor)
+    finally:
+        os.close(descriptor)
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {tmp_path}: directory listing failed\n"
+
+
+def test_stage_owner_probe_keeps_permission_denied_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny(pid: int, signal: int) -> None:
+        assert (pid, signal) == (123, 0)
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(tools.os, "kill", deny)
+    assert not tools._stage_owner_gone(123)
+
+
+def test_cached_recovery_command_repairs_a_foreign_target(github: FakeGitHub, tmp_path: Path) -> None:
+    import shlex
+
+    triple = foreign_triple()
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache dir"
+    root = cache / "rg" / entry.asset_for(triple).sha256
+    root.mkdir(parents=True)
+
+    with pytest.raises(tools.ToolError) as refused:
+        tools.cached(lock, "rg", cache, target=triple)
+    command = shlex.split(str(refused.value).split("replace this entry with ", 1)[1])
+    assert command[-2:] == ["--target", triple]
+    assert cli.main(command[1:]) == 0
+    assert tools.cached(lock, "rg", cache, target=triple) == root
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
 def test_install_staging_uses_cache_dir(
@@ -2226,18 +2762,95 @@ def test_install_staging_uses_cache_dir(
     serve(github, "rg", "t1", triple, archive)
     entry = lock_for("rg", "t1", triple, archive)
     path = write_lock(tmp_path, entry)
-    calls: list[dict[str, Any]] = []
-    real_mkdtemp = __import__("tempfile").mkdtemp
+    cache = tmp_path / "cache"
+    parent = cache / "rg"
+    fetch = locks.fetch_staged_input
 
-    def spy(**kwargs: Any) -> str:
-        calls.append(kwargs)
-        result = real_mkdtemp(**kwargs)
-        assert isinstance(result, str)
-        return result
+    def observe(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        assert os.path.samestat(os.fstat(destination.fd), parent.stat())
+        assert destination.parent.name.startswith(".buildlib-stage-")
+        assert (parent / destination.parent.name).is_dir()
+        fetch(item, destination)
 
-    monkeypatch.setattr("tempfile.mkdtemp", spy)
-    tools.install(path, "rg", tmp_path / "cache", target=triple)
-    assert calls == [{"dir": tmp_path / "cache" / "rg"}]
+    monkeypatch.setattr(locks, "fetch_staged_input", observe)
+    assert tools.install(path, "rg", cache, target=triple).parent == parent
+
+
+def test_install_reaps_its_private_stage_after_cleanup_failure(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    final = cache / "rg" / entry.asset_for(triple).sha256
+    final.mkdir(parents=True)
+    (final / "marker").write_text("old entry")
+
+    def deny_cleanup(_parent: int, _name: str) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tools, "_remove_stage_tree", deny_cleanup)
+        mask = os.umask(0o022)
+        try:
+            assert tools.install(lock, "rg", cache, target=triple) == final
+        finally:
+            os.umask(mask)
+
+    stage, = set(final.parent.iterdir()) - {final}
+    assert stat.S_IMODE(stage.stat().st_mode) == 0o700
+    assert "invalid" in {child.name for child in stage.iterdir()}
+    assert (stage / "invalid" / "marker").read_text() == "old entry"
+    assert capsys.readouterr().err == f"buildlib: could not clean cache staging at {stage}: Permission denied\n"
+
+    def owner_gone(pid: int, signal: int) -> None:
+        assert (pid, signal) == (os.getpid(), 0)
+        raise ProcessLookupError(3, "No such process")
+
+    github.requests.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "kill", owner_gone)
+        assert tools.install(lock, "rg", cache, target=triple) == final
+    assert list(final.parent.iterdir()) == [final]
+    assert github.requests == []
+
+
+@pytest.mark.parametrize("replace_parent", [False, True])
+def test_install_cleanup_does_not_follow_a_replaced_cache_parent(
+    github: FakeGitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replace_parent: bool,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    path = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    parent = cache / "rg"
+    moved = cache / "moved"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    created = []
+    fetch = locks.fetch_staged_input
+
+    def swap_parent(item: locks.Input, destination: tools.DirectoryPath) -> None:
+        parent.rename(moved)
+        unrelated = outside / destination.parent.name
+        unrelated.mkdir()
+        marker = unrelated / "sentinel"
+        marker.write_text("outside")
+        created.append(marker)
+        if replace_parent:
+            parent.symlink_to(outside, target_is_directory=True)
+        fetch(item, destination)
+
+    monkeypatch.setattr(locks, "fetch_staged_input", swap_parent)
+    with pytest.raises(tools.ToolError, match="changed during install"):
+        tools.install(path, "rg", cache, target=triple)
+    assert created[0].read_text() == "outside"
+    assert list(created[0].parent.iterdir()) == created
+    assert list(moved.iterdir()) == []
 
 
 def test_install_fetch_input_fields(
@@ -2251,12 +2864,12 @@ def test_install_fetch_input_fields(
     pin = entry.asset_for(triple)
     seen: list[locks.Input] = []
 
-    def fake_fetch(item: locks.Input, destination: Path, **kwargs: Any) -> Path:
+    def fake_fetch(item: locks.Input, destination: tools.DirectoryPath) -> None:
         seen.append(item)
-        Path(destination).write_bytes(archive)
-        return Path(destination)
+        with destination.open("wb") as handle:
+            handle.write(archive)
 
-    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_staged_input", fake_fetch)
     tools.install(path, "rg", tmp_path / "cache", target=triple)
     spec = tools.spec_for("rg")
     assert len(seen) == 1
@@ -2282,12 +2895,12 @@ def test_install_versioned_entry_uses_version(
     path = write_lock(tmp_path, entry)
     seen: list[locks.Input] = []
 
-    def fake_fetch(item: locks.Input, destination: Path, **kwargs: Any) -> Path:
+    def fake_fetch(item: locks.Input, destination: tools.DirectoryPath) -> None:
         seen.append(item)
-        Path(destination).write_bytes(archive)
-        return Path(destination)
+        with destination.open("wb") as handle:
+            handle.write(archive)
 
-    monkeypatch.setattr(locks, "fetch_input", fake_fetch)
+    monkeypatch.setattr(locks, "fetch_staged_input", fake_fetch)
     tools.install(path, "cmake", tmp_path / "cache", target=triple)
     assert seen[0].version == "4.4.5"
 
@@ -2306,9 +2919,10 @@ def test_install_cache_appears_during_install(
     cache = tmp_path / "cache"
     final = cache / "cmake" / pin.sha256
 
-    def appear(binaries: Path, tool_spec: tools.ToolSpec, target_triple: str) -> None:
+    def appear(binaries: tools.DirectoryPath, tool_spec: tools.ToolSpec, pin: tools.AssetPin) -> None:
         (final / "bin").mkdir(parents=True)
         (final / "bin" / "cmake").write_text("stale")
+        (final / "bin" / "cmake").chmod(0o755)
 
     monkeypatch.setattr(tools, "_publish_binaries", appear)
     bindir = tools.install(path, "cmake", cache, target=triple)
@@ -2330,24 +2944,53 @@ def test_install_cache_appears_invalid_during_install(
     cache = tmp_path / "cache"
     final = cache / "cmake" / pin.sha256
 
-    def appear(binaries: Path, tool_spec: tools.ToolSpec, target_triple: str) -> None:
-        final.mkdir(parents=True)
-        (final / "partial").write_text("x")
+    def appear(binaries: tools.DirectoryPath, tool_spec: tools.ToolSpec, pin: tools.AssetPin) -> None:
+        (final / "bin").mkdir(parents=True)
 
     monkeypatch.setattr(tools, "_publish_binaries", appear)
-    with pytest.raises(tools.ToolError) as raised:
-        tools.install(path, "cmake", cache, target=triple)
-    assert str(raised.value) == f"cmake: cache path {final} appeared during install"
+    assert tools.install(path, "cmake", cache, target=triple) == final / "bin"
+    assert tools.cached(tools.load_lock(path), "cmake", cache, target=triple) == final / "bin"
+    assert list(final.parent.iterdir()) == [final]
+    assert github.requests == [f"/{spec.repository}/releases/download/t1/{name}"]
+
+
+def test_install_rejects_verified_archive_without_declared_program(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("NOTICE", b"license notice")])
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    with pytest.raises(tools.ToolError, match="rg: verified archive lacks a usable declared executable"):
+        tools.install(lock, "rg", cache, target=triple)
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert list((cache / "rg").iterdir()) == []
+
+
+@pytest.mark.parametrize("target", ["missing/../real", "real/"])
+def test_install_rejects_verified_archive_with_untraversable_program_link(
+    github: FakeGitHub, tmp_path: Path, target: str,
+) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = tar_bytes([("real", b"#!/bin/sh\nexit 0\n"), ("rg", f"link:{target}")])
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, entry)
+    cache = tmp_path / "cache"
+    with pytest.raises(tools.ToolError, match="rg: verified archive lacks a usable declared executable"):
+        tools.install(lock, "rg", cache, target=triple)
+    assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
+    assert list((cache / "rg").iterdir()) == []
 
 
 def test_install_bare_symlink_payload_not_renamed(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
-    archive = tar_bytes([("rg-aarch64-apple-darwin", "link:payload")])
+    archive = tar_bytes([(f"rg-{triple}", "link:rg"), ("rg", b"#!/bin/sh\nexit 0\n")])
     serve(github, "rg", "t1", triple, archive)
     entry = lock_for("rg", "t1", triple, archive)
     path = write_lock(tmp_path, entry)
     bindir = tools.install(path, "rg", tmp_path / "cache", target=triple)
-    assert not (bindir / "rg").exists()
+    assert (bindir / "rg").is_file()
     assert not (bindir / "rg").is_symlink()
     assert (bindir / f"rg-{triple}").is_symlink()
 
