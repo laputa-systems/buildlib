@@ -49,12 +49,17 @@ def test_paths_must_start_beneath_open_directory(directory: _dirpath.DirectoryPa
 
 def test_resolve_preserves_uncreated_descendants(directory: _dirpath.DirectoryPath) -> None:
     assert (directory / "absent" / "future" / "file").resolve() == Path("absent/future/file")
+    with (directory / "regular").open("wb"):
+        pass
+    assert (directory / "regular" / "child").resolve() == Path("regular/child")
 
 
 def test_resolve_contained_parent_step(directory: _dirpath.DirectoryPath) -> None:
     (directory / "subdir").mkdir()
+    (directory / "subdir" / "real").symlink_to("wrong")
+    (directory / "real").symlink_to("right")
     (directory / "shortcut").symlink_to("subdir/../real")
-    assert (directory / "shortcut").resolve() == Path("real")
+    assert (directory / "shortcut").resolve() == Path("right")
     (directory / "escape").symlink_to("../outside")
     with pytest.raises(ValueError, match=r"^path leaves the opened directory$"):
         (directory / "escape").resolve()
