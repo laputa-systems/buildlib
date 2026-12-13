@@ -17,10 +17,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from . import hashing, targets
-from ._dirpath import DIRECTORY_FLAGS, DirectoryPath
+from ._dirpath import DIRECTORY_FLAGS, DirectoryPath, _open_parent
 from ._lock_support import USER_AGENT as USER_AGENT
 from ._lock_support import lock_error, request_error_text
 
@@ -28,6 +28,14 @@ LOCK_SCHEMA = 1
 _USER_AGENT_HEADERS = {"User-Agent": USER_AGENT}
 _DOWNLOAD_TIMEOUT = 120.0
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  (.+)\Z")
+_READ_CHUNK = 1 << 20
+MANIFEST_NAME = ".buildlib-manifest"
+_MANIFEST_HEADER = "buildlib-manifest 1"
+_MANIFEST_LIMIT = 16 << 20
+_REGULAR_READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+_MANIFEST_FILE = re.compile(r"f ([0-7]{4}) (0|[1-9][0-9]*) ([0-9a-f]{64}) ([^ \n]+)")
+_MANIFEST_LINK = re.compile(r"l - - ([^ \n]+) ([^ \n]+)")
+_MANIFEST_ESCAPED = re.compile(r"(?:[^%\x00-\x20\x7f]|%(?:[01][0-9A-F]|20|25|7F))+")
 _STAGING_NAME = re.compile(r"\.buildlib-stage-([0-9a-f]{64})-([1-9][0-9]{0,9})-[0-9a-f]{32}")
 _VERSION = r"[0-9][A-Za-z0-9._+-]*"
 _LOCK_KEYS = frozenset({"repository", "tag", "product", "version", "assets"})
@@ -569,13 +577,19 @@ def _publish_binaries(directory: DirectoryPath, spec: ToolSpec, pin: AssetPin) -
             raise ToolError(f"{pin.name}: archive already has {alias}") from None
 
 
-def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targets.Target | None = None) -> Path:
-    """Return a previously installed locked tool without modifying the cache."""
+def _entry_root(
+    lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targets.Target | None,
+) -> tuple[Path, str]:
     selected = _install_entries(lock, tool)
     triple = _resolve_target(target)
     pins = [entry.asset_for(triple) for entry in selected]
     digest = pins[0].sha256 if len(pins) == 1 else cache_key(lock, [tool], target=triple)
-    root = Path(cache_dir) / tool / digest
+    return Path(cache_dir) / tool / digest, triple
+
+
+def cached(lock: ToolsLock, tool: str, cache_dir: Path | str, target: str | targets.Target | None = None) -> Path:
+    """Return a previously installed locked tool without modifying the cache."""
+    root, triple = _entry_root(lock, tool, cache_dir, target)
     try:
         return _program_directory(tool, root)
     except ToolError as error:
@@ -625,6 +639,284 @@ def _installed_directory(tool: str, root: DirectoryPath, cache: Path) -> Directo
         return _program_directory(tool, root)
     except ToolError:
         return None
+
+
+@dataclass(frozen=True)
+class Verification:
+    """The outcome of checking or repairing one installed cache entry.
+
+    `status` is "verified" when every recorded file matches its manifest,
+    "unverifiable" when the entry has no manifest (it was published before
+    manifests existed, or by an interrupted publication), "failed" when the entry
+    is unusable or differs from its manifest, and "repaired" after `repair`
+    replaced the entry. `detail` names the first problem when there is one.
+    """
+
+    tool: str
+    status: Literal["verified", "unverifiable", "failed", "repaired"]
+    entry: Path
+    detail: str = ""
+
+
+class _ManifestError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class _Recorded:
+    kind: Literal["f", "l"]
+    path: str
+    mode: str
+    size: str
+    digest: str
+    target: str
+
+
+def _escape_path(text: str) -> str:
+    return "".join(f"%{ord(char):02X}" if ord(char) <= 0x20 or char in "\x7f%" else char for char in text)
+
+
+def _unescape_path(text: str) -> str:
+    if _MANIFEST_ESCAPED.fullmatch(text) is None:
+        raise _ManifestError
+    return re.sub(r"%([0-9A-F]{2})", lambda found: chr(int(found[1], 16)), text)
+
+
+def _sort_key(name: str) -> bytes:
+    try:
+        return name.encode()
+    except UnicodeEncodeError:
+        raise ToolError(f"cannot record the non-UTF-8 name {name!r} in the manifest") from None
+
+
+def _digest_descriptor(descriptor: int) -> tuple[str, int]:
+    import hashlib
+
+    digest = hashlib.sha256()
+    size = 0
+    while chunk := os.read(descriptor, _READ_CHUNK):
+        digest.update(chunk)
+        size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def _manifest_lines(directory: int, prefix: str, lines: list[str]) -> None:
+    import stat
+
+    for name in sorted(os.listdir(directory), key=_sort_key):
+        path = prefix + name
+        if not prefix and name == MANIFEST_NAME:
+            raise ToolError(f"archive already has {MANIFEST_NAME}")
+        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if stat.S_ISDIR(info.st_mode):
+            child = os.open(name, DIRECTORY_FLAGS, dir_fd=directory)
+            try:
+                _manifest_lines(child, path + "/", lines)
+            finally:
+                os.close(child)
+        elif stat.S_ISLNK(info.st_mode):
+            target = os.readlink(name, dir_fd=directory)
+            _sort_key(target)
+            lines.append(f"l - - {_escape_path(target)} {_escape_path(path)}")
+        elif stat.S_ISREG(info.st_mode):
+            descriptor = os.open(name, _REGULAR_READ_FLAGS, dir_fd=directory)
+            try:
+                digest, size = _digest_descriptor(descriptor)
+                mode = stat.S_IMODE(os.fstat(descriptor).st_mode)
+            finally:
+                os.close(descriptor)
+            lines.append(f"f {mode:04o} {size} {digest} {_escape_path(path)}")
+        else:
+            raise ToolError(f"{path}: not a regular file, directory or link")
+
+
+def _open_entry(root: Path | DirectoryPath) -> int:
+    if isinstance(root, DirectoryPath):
+        with _open_parent(root.fd, root.path) as (parent, name):
+            return os.open(name, DIRECTORY_FLAGS, dir_fd=parent)
+    return os.open(root, DIRECTORY_FLAGS)
+
+
+def _write_manifest(payload: DirectoryPath) -> None:
+    import stat
+
+    entry = _open_entry(payload)
+    try:
+        lines: list[str] = []
+        _manifest_lines(entry, "", lines)
+        data = "".join(f"{line}\n" for line in [_MANIFEST_HEADER, *lines, f"end {len(lines)}"]).encode()
+        if len(data) > _MANIFEST_LIMIT:
+            raise ToolError(f"{MANIFEST_NAME}: manifest too large")
+        mode = stat.S_IMODE(os.fstat(entry).st_mode)
+        if mode & 0o300 != 0o300:
+            os.fchmod(entry, mode | 0o300)
+        try:
+            descriptor = os.open(MANIFEST_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=entry)
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(data)
+                os.fchmod(handle.fileno(), 0o644)
+        finally:
+            if mode & 0o300 != 0o300:
+                os.fchmod(entry, mode)
+    finally:
+        os.close(entry)
+
+
+def _read_manifest(entry: int) -> list[_Recorded] | None:
+    import stat
+
+    try:
+        if not stat.S_ISREG(os.stat(MANIFEST_NAME, dir_fd=entry, follow_symlinks=False).st_mode):
+            raise _ManifestError
+        descriptor = os.open(MANIFEST_NAME, _REGULAR_READ_FLAGS, dir_fd=entry)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise _ManifestError from None
+    try:
+        with os.fdopen(descriptor, "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise _ManifestError
+            data = handle.read(_MANIFEST_LIMIT + 1)
+        if len(data) > _MANIFEST_LIMIT:
+            raise _ManifestError
+        lines = data.decode().split("\n")
+    except (OSError, UnicodeDecodeError):
+        raise _ManifestError from None
+    count = len(lines) - 3
+    if count < 1 or lines[0] != _MANIFEST_HEADER or lines[-2:] != [f"end {count}", ""]:
+        raise _ManifestError
+    records = []
+    paths: set[str] = set()
+    for line in lines[1:-2]:
+        if file := _MANIFEST_FILE.fullmatch(line):
+            mode, size, digest, path = file.groups()
+            record = _Recorded("f", _unescape_path(path), mode, size, digest, "")
+        elif link := _MANIFEST_LINK.fullmatch(line):
+            target, path = link.groups()
+            record = _Recorded("l", _unescape_path(path), "", "", "", _unescape_path(target))
+        else:
+            raise _ManifestError
+        if (record.path == MANIFEST_NAME or record.path in paths or "\0" in record.path
+                or any(part in ("", ".", "..") for part in record.path.split("/"))):
+            raise _ManifestError
+        paths.add(record.path)
+        records.append(record)
+    return records
+
+
+def _record_problem(directory: int, name: Path, record: _Recorded) -> str | None:
+    import stat
+
+    try:
+        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+    except OSError:
+        return f"{record.path}: missing"
+    if record.kind == "l":
+        if not stat.S_ISLNK(info.st_mode):
+            return f"{record.path}: not a symlink"
+        try:
+            target = os.readlink(name, dir_fd=directory)
+        except OSError:
+            return f"{record.path}: unreadable"
+        return None if target == record.target else f"{record.path}: link target changed"
+    if not stat.S_ISREG(info.st_mode):
+        return f"{record.path}: not a regular file"
+    mode = f"{stat.S_IMODE(info.st_mode):04o}"
+    if mode != record.mode:
+        return f"{record.path}: mode {mode}, expected {record.mode}"
+    if str(info.st_size) != record.size:
+        return f"{record.path}: size {info.st_size}, expected {record.size}"
+    try:
+        descriptor = os.open(name, _REGULAR_READ_FLAGS, dir_fd=directory)
+        try:
+            if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                return f"{record.path}: not a regular file"
+            digest, _ = _digest_descriptor(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError:
+        return f"{record.path}: unreadable"
+    return None if digest == record.digest else f"{record.path}: sha256 mismatch"
+
+
+def _manifest_problems(root: Path | DirectoryPath) -> list[str] | None:
+    """The entry's differences from its manifest, or None when it has no manifest."""
+    entry = _open_entry(root)
+    try:
+        try:
+            records = _read_manifest(entry)
+        except _ManifestError:
+            return [f"{MANIFEST_NAME}: not a buildlib manifest"]
+        if records is None:
+            return None
+        problems = []
+        for record in records:
+            try:
+                with _open_parent(entry, Path(record.path)) as (parent, name):
+                    problem = _record_problem(parent, name, record)
+            except OSError:
+                problem = f"{record.path}: missing"
+            if problem is not None:
+                problems.append(problem)
+        return problems
+    finally:
+        os.close(entry)
+
+
+def _verification[Entry: (Path, DirectoryPath)](tool: str, root: Entry, location: Path) -> Verification:
+    try:
+        _program_directory(tool, root)
+    except ToolError as error:
+        return Verification(tool, "failed", location, str(error))
+    try:
+        problems = _manifest_problems(root)
+    except OSError as error:
+        return Verification(tool, "failed", location, str(error))
+    if problems is None:
+        return Verification(tool, "unverifiable", location, f"no {MANIFEST_NAME}")
+    if not problems:
+        return Verification(tool, "verified", location)
+    more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+    return Verification(tool, "failed", location, problems[0] + more)
+
+
+def verify(
+    lock: ToolsLock | Path | str,
+    tool: str,
+    cache_dir: Path | str,
+    target: str | targets.Target | None = None,
+) -> Verification:
+    """Check an installed entry against the manifest written when it was published.
+
+    The check validates the declared executables as `cached` does, then compares
+    the mode, size and SHA-256 of every file the manifest records and the target of
+    every recorded link. Files the manifest does not record are ignored. An entry
+    published before manifests existed is "unverifiable", never "verified". The
+    cache is not modified and no lock is taken, so a concurrent install can make
+    the result transient.
+    """
+    root, _ = _entry_root(_resolve_lock(lock), tool, cache_dir, target)
+    return _verification(tool, root, root)
+
+
+def repair(
+    lock: ToolsLock | Path | str,
+    tool: str,
+    cache_dir: Path | str,
+    target: str | targets.Target | None = None,
+) -> Verification:
+    """Replace an entry that does not verify through the staged install.
+
+    An entry that verifies is left untouched and makes no network request. A
+    failed or unverifiable entry is replaced from the locked release under the
+    cache lock, which also publishes its manifest. The result is "verified" or
+    "repaired".
+    """
+    resolved = _resolve_lock(lock)
+    root, _ = _entry_root(resolved, tool, cache_dir, target)
+    _, replaced = _install(resolved, tool, cache_dir, target, repair=True)
+    return Verification(tool, "repaired" if replaced else "verified", root)
 
 
 RECEIPT_SCHEMA = 1
@@ -714,10 +1006,25 @@ def install(
 
     The cache lives at `<cache_dir>/<tool>/<digest>/`. A hit validates the declared
     executables without network access. A miss or invalid entry stages a verified
-    replacement, then publishes it under the cache directory lock. Kache installs
-    both binaries from the same release.
+    replacement, then publishes it, with its `.buildlib-manifest`, under the cache
+    directory lock. Kache installs both binaries from the same release.
     """
-    resolved = _resolve_lock(lock)
+    return _install(_resolve_lock(lock), tool, cache_dir, target, repair=False)[0]
+
+
+def _install(
+    resolved: ToolsLock,
+    tool: str,
+    cache_dir: Path | str,
+    target: str | targets.Target | None,
+    *,
+    repair: bool,
+) -> tuple[Path, bool]:
+    """Install under the cache lock; return the bin directory and whether an entry was published.
+
+    `repair` first verifies a valid entry against its manifest and publishes a
+    replacement unless it verifies, without rechecking for a concurrent winner.
+    """
     selected = _install_entries(resolved, tool)
     spec = spec_for(tool)
     triple = _resolve_target(target)
@@ -737,9 +1044,9 @@ def install(
         destination = DirectoryPath(directory, Path(digest), cache.resolve())
         _reap_stages(cache, directory)
         installed = _installed_directory(tool, destination, cache)
-        if installed is not None:
+        if installed is not None and (not repair or _verification(tool, destination, cache / digest).status == "verified"):
             _check_cache_directory(cache, directory)
-            return cache / installed.path
+            return cache / installed.path, False
 
         import secrets
 
@@ -749,13 +1056,15 @@ def install(
             payload = _stage_install(staging, tool, digest, entries)
             _check_cache_directory(cache, directory)
             installed = _installed_directory(tool, destination, cache)
-            if installed is None:
+            replaced = repair or installed is None
+            if replaced:
                 if destination.is_dir():
                     destination.rename(staging / "invalid")
                 payload.rename(destination)
                 installed = _program_path(destination, spec)
+            assert installed is not None
             _check_cache_directory(cache, directory)
-            return cache / installed.path
+            return cache / installed.path, replaced
         finally:
             _discard_stage(cache, directory, staging.name)
     finally:
@@ -896,11 +1205,13 @@ def _stage_install(
         _program_directory(tool, payload)
     except ToolError as error:
         raise ToolError(f"{tool}: verified archive lacks a usable declared executable") from error
+    _write_manifest(payload)
     return payload
 
 
 __all__ = [
     "LOCK_SCHEMA",
+    "MANIFEST_NAME",
     "RECEIPT_SCHEMA",
     "TOOLS",
     "AssetPin",
@@ -908,12 +1219,15 @@ __all__ = [
     "ToolError",
     "ToolSpec",
     "ToolsLock",
+    "Verification",
     "cache_key",
     "cached",
     "install",
     "load_lock",
     "lock_entry",
     "record_selection",
+    "repair",
     "spec_for",
+    "verify",
     "write_lock",
 ]

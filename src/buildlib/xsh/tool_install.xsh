@@ -2,6 +2,154 @@
 
 use tool_cache
 
+let MANIFEST: RelPath = p".buildlib-manifest"
+let HEADER = "buildlib-manifest 1"
+let HEX = "0123456789ABCDEF"
+let LIMIT = 16777216
+
+enum ManifestCheck { Verified, Unverifiable, Failed(Str), Repaired }
+
+pure mode_text(mode: Int) -> Str {
+  let bits = mode.bit_and(0o7777)
+  f"{bits / 512}{bits / 64 % 8}{bits / 8 % 8}{bits % 8}"
+}
+
+proc escape(value: Str) -> Result[Str, Error] {
+  let data = bytes.from_text(value)
+  var result = ""
+  var start = 0
+  for offset in range(data.len()) {
+    let byte = bytes.unpack_be(data.slice(offset, 1), 1)?
+    if byte <= 32 or byte == 37 or byte == 127 {
+      let high = byte / 16
+      let low = byte % 16
+      result += data.slice(start, offset - start).utf8()? + "%" + HEX[high..high + 1] + HEX[low..low + 1]
+      start = offset + 1
+    }
+  }
+  Ok(result + data.slice(start, data.len() - start).utf8()?)
+}
+
+proc unescape(value: Str) -> Result[Str, Error] {
+  if !rx"^(?:[^%\x00-\x20\x7f]|%(?:[01][0-9A-F]|20|25|7F))+$".matches(value) {
+    return Err(invalid_manifest())
+  }
+  let parts = value.split("%")
+  var result = parts[0]
+  for index in range(1, parts.len()) {
+    let part = parts[index]
+    let high = HEX.find(part[0..1]) ?? 0
+    let low = HEX.find(part[1..2]) ?? 0
+    result += bytes.pack_be(high * 16 + low, 1)?.utf8()? + part[2..]
+  }
+  Ok(result)
+}
+
+proc write_manifest(root: FsRoot, rows: List[Str]) -> Result[Unit, Error] {
+  let text = ([HEADER] + rows + [f"end {rows.len()}", ""]).join(separator: "\n")
+  if text.byte_len() > LIMIT {
+    return Err(tool_cache.CacheError.Invalid(f"{MANIFEST}: manifest too large"))
+  }
+  root.write(MANIFEST, text)?
+  root.chmod(MANIFEST, 0o644)
+}
+
+proc invalid_manifest() -> Error {
+  tool_cache.CacheError.Invalid(f"{MANIFEST}: not a buildlib manifest")
+}
+
+proc check_row(root: FsRoot, scratch: FsRoot, location: RelPath, parts: List[Str], row: List[Str]) -> Result[Str?, Error] {
+  for length in range(1, parts.len()) {
+    let parent = Path(parts[0..length].join(separator: "/")).require(RelPath)?
+    let kind = match root.stat(parent, follow_symlinks: false) {
+      Ok(info) => info.kind
+      Err(_) => ""
+    }
+    return Ok(f"{location}: missing") when kind != "dir"
+  }
+  let info = match root.stat(location, follow_symlinks: false) {
+    Ok(value) => value
+    Err(_) => { return Ok(f"{location}: missing") }
+  }
+  if row[0] == "l" {
+    return Ok(f"{location}: not a symlink") when info.kind != "symlink"
+    let expected = unescape(row[3])?
+    match root.readlink(location) {
+      Ok(target) => Ok(if target.bytes() == bytes.from_text(expected) { null } else { f"{location}: link target changed" })
+      Err(_) => Ok(f"{location}: unreadable")
+    }
+  } else {
+    return Ok(f"{location}: not a regular file") when info.kind != "file"
+    let mode = mode_text(info.mode)
+    return Ok(f"{location}: mode {mode}, expected {row[1]}") when mode != row[1]
+    return Ok(f"{location}: size {info.size}, expected {row[2]}") when f"{info.size}" != row[2]
+    # The bootstrap runtime hashes rooted files through the copy API.
+    match fs.root_install_file_sha256(root, location, scratch, p"file", mode: 0o600) {
+      Ok(digest) => {
+        scratch.remove(p"file")?
+        Ok(if digest.hex() == row[3] { null } else { f"{location}: sha256 mismatch" })
+      }
+      Err(_) => Ok(f"{location}: unreadable")
+    }
+  }
+}
+
+proc check_rows(root: FsRoot, text: Str) -> Result[ManifestCheck, Error] {
+  let lines = text.split("\n")
+  let count = lines.len() - 3
+  if count < 1 or lines[0] != HEADER or lines[count + 1] != f"end {count}" or lines[count + 2] != "" {
+    return Err(invalid_manifest())
+  }
+  let scratch = fs.tempdir()?
+  defer { scratch.close()? }
+  var paths: Map[Bool] = {}
+  var first: Str? = null
+  var problems = 0
+  for line in lines[1..count + 1] {
+    if !rx"^(?:f [0-7]{4} (?:0|[1-9][0-9]*) [0-9a-f]{64}|l - - [^ \n]+) [^ \n]+$".matches(line) {
+      return Err(invalid_manifest())
+    }
+    let row = line.split(" ")
+    let name = unescape(row[4])?
+    let parts = name.split("/")
+    if "" in parts or "." in parts or ".." in parts or name == MANIFEST.display() or name in paths or "\0" in name {
+      return Err(invalid_manifest())
+    }
+    paths = paths.set(name, true)
+    if let problem = check_row(root, scratch, Path(name).require(RelPath)?, parts, row)? {
+      if problems == 0 { first = problem }
+      problems += 1
+    }
+  }
+  if let detail = first {
+    let suffix = if problems > 1 { f" (and {problems - 1} more)" } else { "" }
+    return Ok(Failed(detail + suffix))
+  }
+  Ok(Verified)
+}
+
+proc read_manifest(root: FsRoot) -> ManifestCheck {
+  match root.stat(MANIFEST, follow_symlinks: false) {
+    Err(failure) if failure.errno == 2 => {
+      return Unverifiable
+    }
+    else => {}
+  }
+  let result = match root.read_regular(MANIFEST, max_bytes: LIMIT) {
+    Ok(snapshot) => {
+      match snapshot.data.utf8() {
+        Ok(text) => check_rows(root, text)
+        Err(_) => Err(invalid_manifest())
+      }
+    }
+    Err(_) => Err(invalid_manifest())
+  }
+  match result {
+    Ok(report) => report
+    Err(_) => Failed(invalid_manifest().message)
+  }
+}
+
 ## Write a validated release request's response body to `dest`, a new file, reading at most `size + 1` bytes.
 export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
 ## Arguments accepted by `tools install`.
@@ -270,26 +418,38 @@ proc require_cache_directory(parent: Path, root: FsRoot) -> Result[Unit, Error] 
   }
 }
 
-proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, to: RelPath) -> Result[Unit, Error] {
+proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath) -> Result[List[Str], Error] {
   let entries = source.children(from)?
   if !entries.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid("could not enumerate the staged cache payload"))
   }
+  var rows: List[Str] = []
   for child in entries.children {
-    let destination = fp"{to}/{child.name()}".require(RelPath)?
+    if child == MANIFEST {
+      return Err(tool_cache.CacheError.Invalid(f"archive already has {MANIFEST}"))
+    }
     let info = source.stat(child, follow_symlinks: false)?
+    let name = escape(child.bytes().utf8()?)?
     match info.kind {
       "dir" => {
-        cache.mkdir(destination)?
-        copy_payload(source, cache, child, destination)?
-        cache.chmod(destination, info.mode.bit_and(0o7777))?
+        cache.mkdir(child)?
+        rows += copy_payload(source, cache, child)?
+        cache.chmod(child, info.mode.bit_and(0o7777))?
       }
-      "symlink" => cache.symlink(target: source.readlink(child)?, path: destination)?
-      "file" => fs.root_install_file(source, child, cache, destination, mode: info.mode.bit_and(0o777))?
-      else => { return Err(tool_cache.CacheError.Invalid(f"unexpected staged entry {child}")) }
+      "symlink" => {
+        let target = source.readlink(child)?
+        cache.symlink(target: target, path: child)?
+        rows += [f"l - - {escape(target.bytes().utf8()?)?} {name}"]
+      }
+      "file" => {
+        let mode = info.mode.bit_and(0o777)
+        let digest = fs.root_install_file_sha256(source, child, cache, child, mode: mode)?
+        rows += [f"f {mode_text(mode)} {info.size} {digest.hex()} {name}"]
+      }
+      else => { return Err(tool_cache.CacheError.Invalid(f"{child}: not a regular file, directory or link")) }
     }
   }
-  Ok()
+  Ok(rows)
 }
 
 proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
@@ -371,14 +531,39 @@ proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fet
   let source = fs.open_root(payload)?
   defer { source.close()? }
   stage.mkdir(p"payload")?
-  copy_payload(source, stage, p".", p"payload")?
-  stage.chmod(p"payload", (source.stat(p".")?).mode.bit_and(0o7777))
+  let destination = stage.open_root(p"payload")?
+  defer { destination.close()? }
+  let rows = copy_payload(source, destination, p".")?
+  write_manifest(destination, rows)?
+  destination.chmod(p".", (source.stat(p".")?).mode.bit_and(0o7777))
 }
 
-proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
+type Installation = {directory: Path, published: Bool}
+
+proc check_manifest(parent: FsRoot, key: RelPath) -> Result[ManifestCheck, Error] {
+  let entry = parent.open_root(key)?
+  defer { entry.close()? }
+  Ok(read_manifest(entry))
+}
+
+proc verify_one(final: Path, tool: Str) -> Result[ManifestCheck, Error] {
+  if let Err(failure) = tool_cache.validate_program_directory(tool, final) {
+    return Ok(Failed(failure.message))
+  }
+  match fs.open_root(final) {
+    Ok(entry) => {
+      defer { entry.close()? }
+      Ok(read_manifest(entry))
+    }
+    Err(failure) => Ok(Failed(failure.message))
+  }
+}
+
+proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair: Bool) -> Result[Installation, Error] {
   let tool = plan.tool
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
+  let key = Path(plan.key).require(RelPath)?
   parent.mkdir(parents: true)?
   let owned = fs.open_root(parent)?
   defer { owned.close()? }
@@ -393,8 +578,10 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
     Ok(_) => {}
   }
   if let installed = installed_directory(tool, final)? {
-    require_cache_directory(parent, owned)?
-    return Ok(installed)
+    if !repair or check_manifest(owned, key)? == Verified {
+      require_cache_directory(parent, owned)?
+      return Ok(Installation(directory: installed, published: false))
+    }
   }
   let nonce = hash.sha256(random.bytes(32)?).hex()[0..32]
   let pid = process.current_pid()?
@@ -405,7 +592,9 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
   defer { stage.close()? }
   prepare_cache_stage(stage, plan, fetch)?
   require_cache_directory(parent, owned)?
-  if let installed = installed_directory(tool, final)? { return Ok(installed) }
+  if let installed = installed_directory(tool, final)? {
+    return Ok(Installation(directory: installed, published: false)) when !repair
+  }
   match tool_cache.validate_program_directory(tool, fp"{parent}/{name}/payload") {
     Ok(_) => {}
     Err(tool_cache.CacheError.Unavailable) => {
@@ -414,7 +603,6 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
     Err(failure) => { return Err(failure) }
   }
   require_cache_directory(parent, owned)?
-  let key = Path(plan.key).require(RelPath)?
   match owned.stat(key, follow_symlinks: false) {
     Ok(info) if info.kind == "dir" => {
       owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)?
@@ -425,13 +613,24 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Res
   }
   owned.rename(from: fp"{name}/payload".require(RelPath)?, to: key)?
   require_cache_directory(parent, owned)?
-  Ok(program_dir(final, plan.primary))
+  Ok(Installation(directory: program_dir(final, plan.primary), published: true))
 }
 
 ## Install one locked tool and return its program directory.
 export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
   let plans = tool_cache.installation_plans(lock, [tool], triple)?
-  install_one(cache, plans[0]?, fetch)
+  Ok(install_one(cache, plans[0]?, fetch, false)?.directory)
+}
+
+## Parse install, verify or repair operands, preserving the runtime's usage exit status.
+export proc parse_options(arguments: List[Str], action: Str) -> Result[InstallOptions, Error] {
+  let options: InstallOptions = cli.parse(arguments, {
+    lock: {kind: "Path", required: true},
+    cache: {kind: "Path", required: false},
+    target: {kind: "Str", required: false},
+    tools: {kind: "Str", repeated: true, positional: true, required: true},
+  }, f"buildlib tools {action}")?
+  Ok(options)
 }
 
 ## Parse the install command, preserving the runtime's usage exit status.
@@ -439,13 +638,7 @@ export proc parse_install(arguments: List[Str]) -> Result[InstallOptions, Error]
   if arguments.len() < 2 or arguments[0] != "tools" or arguments[1] != "install" {
     return Err(tool_cache.CacheError.Invalid("usage: tools install TOOL... --lock PATH [--cache PATH] [--target TRIPLE]"))
   }
-  let options: InstallOptions = cli.parse(arguments[2..], {
-    lock: {kind: "Path", required: true},
-    cache: {kind: "Path", required: false},
-    target: {kind: "Str", required: false},
-    tools: {kind: "Str", repeated: true, positional: true, required: true},
-  }, "buildlib tools install")?
-  Ok(options)
+  parse_options(arguments[2..], "install")
 }
 
 ## Install and report each tool in input order, stopping at the first failure.
@@ -453,10 +646,36 @@ export proc install_selected(options: InstallOptions, fetch: Fetch) -> Result[Un
   let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
   let plans = tool_cache.installation_plans(options.lock, options.tools, options.target)?
   for plan in plans {
-    let directory = install_one(cache, plan?, fetch)?
+    let directory = install_one(cache, plan?, fetch, false)?.directory
     print $directory
   }
   Ok()
+}
+
+## Report each selected entry's integrity, repairing it first when requested.
+export proc check_selected(options: InstallOptions, fetch: Fetch, repair: Bool) -> Result[Bool, Error] {
+  let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
+  let plans = tool_cache.installation_plans(options.lock, options.tools, options.target)?
+  var healthy = true
+  for selected in plans {
+    let plan = selected?
+    let final = fp"{cache}/{plan.tool}/{plan.key}"
+    let report = if repair {
+      let result = install_one(cache, plan, fetch, true)?
+      if result.published { Repaired } else { Verified }
+    } else {
+      verify_one(final, plan.tool)?
+    }
+    let status = match report {
+      Verified => f"verified {final}"
+      Repaired => f"repaired {final}"
+      Unverifiable => f"unverifiable {final}: no {MANIFEST}"
+      Failed(detail) => f"failed {final}: {detail}"
+    }
+    print f"{plan.tool} {status}"
+    healthy = healthy and report in [Verified, Repaired]
+  }
+  Ok(healthy)
 }
 
 ## Run install with an explicit fetcher from an embedded invocation.

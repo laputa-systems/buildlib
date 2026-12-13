@@ -52,6 +52,18 @@ proc receipt(options: ReceiptOptions) -> Result[Unit, Error] {
   Ok()
 }
 
+if args.len() >= 2 and args[0] == "tools" and args[1] in ["verify", "repair"] {
+  let options = tool_install.parse_options(args[2..], args[1])?
+  match tool_install.check_selected(options, fetch_release, args[1] == "repair") {
+    Ok(healthy) => { exit 1 unless healthy }
+    Err(failure) => {
+      eprint f"buildlib: {failure.message}"
+      exit 1
+    }
+  }
+  exit 0
+}
+
 let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key" {
   let options: CacheKeyOptions = cli.parse(args[2..], {
     lock: {kind: "Path", required: true},
@@ -72,7 +84,7 @@ let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "install" {
   tool_install.install_selected(tool_install.parse_install(args)?, fetch_release)
 } else {
-  eprint "usage: tools install|cached|receipt|cache-key ..."
+  eprint "usage: tools install|cached|receipt|cache-key|verify|repair ..."
   exit 2
 }
 match result {

@@ -44,6 +44,8 @@ python -m buildlib tools lock gluon --tag release-<sha> [--lock tools.lock.json]
 python -m buildlib tools install gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
 python -m buildlib tools cache-key gluon ffmpeg-runtime --lock tools.lock.json [--target TRIPLE]
 python -m buildlib tools receipt gluon ffmpeg-runtime --lock tools.lock.json --receipt selected.json [--cache DIR] [--target TRIPLE]
+python -m buildlib tools verify gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
+python -m buildlib tools repair gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
 ```
 
 `lock` fetches the release's checksum file and the GitHub release API (for asset
@@ -56,6 +58,15 @@ tool's cache directory. It then records the tools in a JSON receipt and prints o
 and are checked again, so a later install that shadows one of them fails. A missing
 program or another copy ahead of the locked one exits 1 and leaves the receipt
 unchanged. Bare invocation prints help; usage errors exit 2.
+
+`verify` checks installed entries offline. It prints `TOOL STATUS ENTRY` in
+request order, appending `: DETAIL` for a problem. Status is `verified`,
+`failed`, or `unverifiable`. An existing usable entry without a manifest is
+`unverifiable`. Either problem status makes `verify` exit 1.
+`repair` checks under the per-tool cache lock and uses the staged installer to
+replace a failing or unverifiable entry or install a missing entry. It prints
+`repaired` after publication and `verified` when the existing entry passes
+without a download. A fetch or installation error exits 1.
 
 Diagnostics over JSON objects visit member names in sorted order. This covers
 tool lock entries and their target assets, as well as receipt tools and their
@@ -97,7 +108,17 @@ entry, both on cache hits and before publication. A per-tool lock covers cache s
 cleanup, the recheck of any concurrent winner, and publication. Install
 refuses a symlink or non-directory at the entry root.
 
-Repair moves the old entry out of the way before publishing the complete
+Every new entry includes a `.buildlib-manifest` at its root. Both installers
+write the same versioned UTF-8 format with relative paths, octal modes, byte
+sizes, and SHA-256 digests for shipped files, plus the targets of shipped
+symlinks. The format supports up to 16 MiB, the limit of XSH's rooted
+regular-file reader. Verification checks the recorded paths and permits
+additional files created by tools at runtime. Ordinary cache hits still check
+the declared executables without reading the manifest or hashing the payload.
+XSH verifies file hashes through a rooted copy, using temporary space for one
+file at a time. The integrity of the manifest depends on the local cache.
+
+Replacement moves the old entry out of the way before publishing the complete
 staged directory. An interruption can leave the old entry, the complete new
 entry, or a cache miss. The next install removes abandoned cache staging and
 quarantine directories under the same lock, even when the entry already
@@ -149,9 +170,11 @@ programs are present, executable, and contained in the cache payload.
 
 ```sh
 xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
+xsh src/buildlib/xsh/install.xsh -- tools verify rg --lock .github/tools.lock.json
+xsh src/buildlib/xsh/install.xsh -- tools repair rg --lock .github/tools.lock.json
 ```
 
-`tools cached` accepts `--cache` and `--target` and uses the same defaults as
+All three commands accept `--cache` and `--target` and use the same defaults as
 `tools install`. Run the consumer CLI differential gate with the XSH and `xsht`
 products and provenance for the revision in `src/buildlib/xsh/runtime.lock`.
 

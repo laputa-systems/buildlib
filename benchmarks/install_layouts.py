@@ -12,7 +12,7 @@ from pathlib import Path
 
 from input_fixtures import Identity, publication, rejection
 from prepare_contract import TOOL_NAMES, write_json
-from prepare_fixtures import Asset, File, create_tool_asset
+from prepare_fixtures import Asset, File, create_tool_asset, expected_manifest
 from workloads import HERE, Graph, Project, readiness_report, sha256
 
 from buildlib import targets, tools
@@ -104,7 +104,8 @@ def inventory(root: Path) -> dict[str, File | str | None]:
 def expected_inventory(items: tuple[Installation, ...]) -> dict[str, File | str | None]:
     expected: dict[str, File | str | None] = {}
     for item in items:
-        for relative, value in (item.files | item.links).items():
+        manifest = {tools.MANIFEST_NAME: expected_manifest(item.files, item.links)}
+        for relative, value in (item.files | item.links | manifest).items():
             path = item.relative / relative
             expected[path.as_posix()] = value
             expected.update(dict.fromkeys(parent.as_posix() for parent in path.parents if parent != Path(".")))

@@ -45,6 +45,21 @@ class File:
     mode: int
 
 
+def expected_manifest(files: dict[str, File], links: dict[str, str]) -> File:
+    escapes = str.maketrans({code: f"%{code:02X}" for code in (*range(33), 37, 127)})
+    rows = ["buildlib-manifest 1"]
+    for name in sorted(files.keys() | links.keys(), key=lambda name: name.encode().split(b"/")):
+        encoded = name.translate(escapes)
+        if name in files:
+            file = files[name]
+            rows.append(f"f {file.mode:04o} {file.size} {file.digest} {encoded}")
+        else:
+            rows.append(f"l - - {links[name].translate(escapes)} {encoded}")
+    rows.extend((f"end {len(rows) - 1}", ""))
+    data = "\n".join(rows).encode()
+    return File(hashlib.sha256(data).hexdigest(), len(data), 0o644)
+
+
 @dataclass(frozen=True)
 class Asset:
     name: str
