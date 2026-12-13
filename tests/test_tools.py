@@ -3026,3 +3026,97 @@ def test_install_git_flat_bundle_still_returns_its_root(github: FakeGitHub, tmp_
 
 def test_flat_fallback_is_limited_to_git() -> None:
     assert [spec.tool for spec in tools.TOOLS.values() if spec.flat_fallback] == ["git"]
+
+
+KILLED_INSTALL = """
+import pathlib
+import sys
+import time
+
+from buildlib import locks, tools
+
+lock, cache, triple, marker, gate = sys.argv[1:]
+
+
+def block(item, destination):
+    pathlib.Path(marker).write_text(destination.parent.name)
+    while not pathlib.Path(gate).exists():
+        time.sleep(0.01)
+    raise locks.FetchError("released")
+
+
+locks.fetch_staged_input = block
+tools.install(tools.load_lock(lock), "rg", cache, target=triple)
+"""
+
+
+def blocked_install(tmp_path: Path, lock: Path, cache: Path, triple: str) -> tuple[subprocess.Popen[bytes], Path, Path]:
+    import time
+
+    script = tmp_path / "blocked_install.py"
+    script.write_text(KILLED_INSTALL)
+    marker, gate = tmp_path / "marker", tmp_path / "gate"
+    env = {**os.environ, "PYTHONPATH": str(Path(tools.__file__).parents[1])}
+    child = subprocess.Popen([sys.executable, str(script), str(lock), str(cache), triple, str(marker), str(gate)], env=env)
+    deadline = time.monotonic() + 30
+    while not marker.exists() or not marker.read_text():
+        assert child.poll() is None, "the install exited before its download"
+        assert time.monotonic() < deadline, "the install did not reach its download"
+        time.sleep(0.01)
+    return child, cache / "rg" / marker.read_text(), gate
+
+
+def test_install_reclaims_staging_left_by_a_killed_install(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    child, stranded, _ = blocked_install(tmp_path, lock, cache, triple)
+    child.kill()
+    child.wait()
+    assert stranded.is_dir()
+    assert tools._STAGING_NAME.fullmatch(stranded.name)
+
+    selected = tools.install(lock, "rg", cache, target=triple)
+
+    assert not stranded.exists()
+    assert sorted(path.name for path in selected.parent.iterdir()) == [selected.name]
+
+
+def test_install_never_reclaims_the_staging_of_a_live_install(github: FakeGitHub, tmp_path: Path) -> None:
+    import threading
+    import time
+
+    triple = "aarch64-apple-darwin"
+    archive = flat_archive("rg", triple)
+    serve(github, "rg", "t1", triple, archive)
+    lock = write_lock(tmp_path, lock_for("rg", "t1", triple, archive))
+    cache = tmp_path / "cache"
+    child, live, gate = blocked_install(tmp_path, lock, cache, triple)
+    (live / "partial").write_text("download in progress")
+    outcome: list[Path | BaseException] = []
+
+    def concurrent() -> None:
+        try:
+            outcome.append(tools.install(lock, "rg", cache, target=triple))
+        except BaseException as error:
+            outcome.append(error)
+
+    waiter = threading.Thread(target=concurrent)
+    try:
+        waiter.start()
+        time.sleep(0.5)
+        assert waiter.is_alive()
+        assert (live / "partial").read_text() == "download in progress"
+        assert not outcome
+    finally:
+        gate.write_text("")
+        child.wait(timeout=30)
+        waiter.join(timeout=30)
+
+    assert child.returncode != 0
+    resolved = tools.load_lock(lock)
+    assert outcome == [tools.cached(resolved, "rg", cache, target=triple)]
+    assert not live.exists()
+    assert sorted(path.name for path in (cache / "rg").iterdir()) == [resolved.entry("rg").asset_for(triple).sha256]
