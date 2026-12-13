@@ -3414,3 +3414,48 @@ def test_cli_verify_and_repair_report_each_tool_and_exit_by_the_worst(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == f"buildlib: {lock.path}: no entry for tool 'gluon'\n"
+
+
+def test_cli_verify_and_repair_check_every_tool_for_the_requested_target_and_cache(
+    github: FakeGitHub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    triple = foreign_triple()
+    rg_archive = flat_archive("rg", triple)
+    cmake_archive = tar_bytes(
+        [("cmake/", None), ("cmake/bin/", None), ("cmake/bin/cmake", b"#!/bin/sh\necho cmake\n")]
+    )
+    serve(github, "rg", "t1", triple, rg_archive)
+    serve(github, "cmake", "t1", triple, cmake_archive, version="3.0")
+    lock = tools.load_lock(
+        write_lock(
+            tmp_path,
+            lock_for("rg", "t1", triple, rg_archive),
+            lock_for("cmake", "t1", triple, cmake_archive, version="3.0"),
+        )
+    )
+    cache = tmp_path / "cache"
+    rg, cmake = (tools.install(lock, tool, cache, target=triple) for tool in ("rg", "cmake"))
+    rg_entry, cmake_entry = (cache / tool / lock.entry(tool).asset_for(triple).sha256 for tool in ("rg", "cmake"))
+    options = ["--lock", str(lock.path), "--cache", str(cache), "--target", triple]
+
+    assert cli.main(["tools", "verify", "rg", "cmake", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {rg_entry}\ncmake verified {cmake_entry}\n"
+
+    (rg / "rg").write_bytes(b"#!/bin/sh\necho ho\n")
+    for order in (["rg", "cmake"], ["cmake", "rg"]):
+        assert cli.main(["tools", "verify", *order, *options]) == 1
+        lines = {"rg": f"rg failed {rg_entry}: rg: sha256 mismatch\n", "cmake": f"cmake verified {cmake_entry}\n"}
+        captured = capsys.readouterr()
+        assert captured.out == "".join(lines[tool] for tool in order)
+        assert captured.err == ""
+
+    (cmake / "cmake").write_bytes(b"#!/bin/sh\necho ho\n")
+    assert cli.main(["tools", "repair", "rg", "cmake", *options]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"rg repaired {rg_entry}\ncmake repaired {cmake_entry}\n"
+    assert captured.err == ""
+    assert (rg / "rg").read_bytes() == b"#!/bin/sh\necho hi\n"
+    assert (cmake / "cmake").read_bytes() == b"#!/bin/sh\necho cmake\n"
+
+    assert cli.main(["tools", "repair", "rg", "cmake", *options]) == 0
+    assert capsys.readouterr().out == f"rg verified {rg_entry}\ncmake verified {cmake_entry}\n"
