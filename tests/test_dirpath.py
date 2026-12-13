@@ -452,3 +452,59 @@ def test_chmod_handles_execute_only_file_and_opath_fallbacks(
         if target.exists():
             target.chmod(0o644)
         os.close(fd)
+
+
+def test_close_descriptors_attempts_every_close_and_propagates_first_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    (root / "a" / "b").mkdir(parents=True)
+    (root / "real").write_text("ok")
+    (root / "a" / "b" / "jump").symlink_to(root.resolve() / "real")
+
+    fd1 = os.open(root / "a", _dirpath.DIRECTORY_FLAGS)
+    fd2 = os.open(root / "a" / "b", _dirpath.DIRECTORY_FLAGS)
+    fd3 = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    real_close = os.close
+    attempted: list[int] = []
+
+    def failing_close(descriptor: int) -> None:
+        attempted.append(descriptor)
+        real_close(descriptor)
+        if len(attempted) == 1:
+            raise InterruptedError("first close failed")
+        if len(attempted) == 2:
+            raise OSError("second close failed")
+
+    descriptors: list[int | None] = [fd1, None, fd2, fd3]
+    monkeypatch.setattr(os, "close", failing_close)
+    try:
+        with pytest.raises(InterruptedError, match="first close failed"):
+            _dirpath._close_descriptors(descriptors)
+        assert set(attempted) == {fd1, fd2, fd3}
+        assert len(attempted) == 3
+        assert descriptors == []
+    finally:
+        monkeypatch.undo()
+        for remaining in {fd1, fd2, fd3} - set(attempted):
+            real_close(remaining)
+
+    root_fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    resolve_attempts: list[int] = []
+
+    def resolve_failing_close(descriptor: int) -> None:
+        resolve_attempts.append(descriptor)
+        real_close(descriptor)
+        if len(resolve_attempts) == 1:
+            raise InterruptedError("interrupted during reset")
+
+    monkeypatch.setattr(os, "close", resolve_failing_close)
+    try:
+        directory = _dirpath.DirectoryPath(root_fd, Path("."), root.resolve())
+        with pytest.raises(InterruptedError, match="interrupted during reset"):
+            (directory / "a/b/jump").resolve()
+        assert len(resolve_attempts) == 2
+        assert len(set(resolve_attempts)) == 2
+    finally:
+        monkeypatch.undo()
+        real_close(root_fd)

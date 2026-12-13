@@ -64,9 +64,19 @@ def _open_for_chmod(parent: int, name: Path) -> int:
 
 
 def _close_descriptors(descriptors: list[int | None]) -> None:
-    for descriptor in descriptors:
-        if descriptor is not None:
+    first_error: BaseException | None = None
+    pending = list(reversed(descriptors))
+    descriptors.clear()
+    for descriptor in pending:
+        if descriptor is None:
+            continue
+        try:
             os.close(descriptor)
+        except BaseException as error:
+            if first_error is None:
+                first_error = error
+    if first_error is not None:
+        raise first_error
 
 
 @dataclass(frozen=True)
@@ -130,7 +140,6 @@ class DirectoryPath:
                             raise ValueError("absolute link beneath a private staging directory")
                         target = target.relative_to(self.absolute_root)
                         _close_descriptors(fds)
-                        fds.clear()
                         parts.clear()
                     rest.extendleft(reversed(target.parts))
                     continue
