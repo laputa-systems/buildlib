@@ -2399,6 +2399,26 @@ def test_install_repairs_absolute_program_link_through_external_alias(
     assert github.requests == [f"/{entry.repository}/releases/download/t1/{entry.asset_for(triple).name}"]
 
 
+def test_install_publishes_execute_only_bare_archive(github: FakeGitHub, tmp_path: Path) -> None:
+    triple = "aarch64-apple-darwin"
+    buffer = io.BytesIO()
+    data = b"#!/bin/sh\necho hi\n"
+    with tarfile.open(fileobj=buffer, mode="w:xz") as tar:
+        info = tarfile.TarInfo(f"rg-{triple}")
+        info.size = len(data)
+        info.mode = 0o111
+        tar.addfile(info, io.BytesIO(data))
+    archive = buffer.getvalue()
+    serve(github, "rg", "t1", triple, archive)
+    entry = lock_for("rg", "t1", triple, archive)
+    lock = tools.load_lock(write_lock(tmp_path, entry))
+    cache = tmp_path / "cache"
+
+    program_dir = tools.install(lock, "rg", cache, target=triple)
+    assert stat.S_IMODE((program_dir / "rg").stat().st_mode) == 0o755
+    assert tools.cached(lock, "rg", cache, target=triple) == program_dir
+
+
 @pytest.mark.parametrize("target", ["missing/../real", "real/"])
 @pytest.mark.parametrize("absolute", [False, True])
 def test_install_repairs_untraversable_cached_links(

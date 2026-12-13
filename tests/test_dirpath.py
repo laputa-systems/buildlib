@@ -371,3 +371,84 @@ def test_resolve_rejects_absolute_link_through_external_symlink(tmp_path: Path) 
             (directory / "bounce").resolve()
     finally:
         os.close(fd)
+
+
+def test_chmod_handles_execute_only_file_and_opath_fallbacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    target = root / "tool"
+    target.write_text("binary")
+    target.chmod(0o111)
+
+    fd = os.open(root, _dirpath.DIRECTORY_FLAGS)
+    try:
+        directory = _dirpath.DirectoryPath(fd, Path("."))
+        (directory / "tool").chmod(0o755)
+        assert stat.S_IMODE(target.stat().st_mode) == 0o755
+
+        real_open = os.open
+        real_fstat = os.fstat
+        real_close = os.close
+        opened_fallback: list[int] = []
+        closed: list[int] = []
+
+        def open_then_symlink(
+            path: Path | str, flags: int, mode: int = 0o777, *, dir_fd: int | None = None,
+        ) -> int:
+            if flags == _dirpath._CHMOD_FLAGS:
+                raise PermissionError("unreadable")
+            assert flags == (_dirpath._EXECUTABLE_FLAGS | os.O_NOFOLLOW)
+            descriptor = real_open(path, _dirpath._CHMOD_FLAGS, mode, dir_fd=dir_fd)
+            opened_fallback.append(descriptor)
+            return descriptor
+
+        def fstat_as_symlink(descriptor: int) -> os.stat_result:
+            info = real_fstat(descriptor)
+            if descriptor in opened_fallback:
+                return os.stat_result((stat.S_IFLNK | 0o777, *info[1:]))
+            return info
+
+        def track_close(descriptor: int) -> None:
+            closed.append(descriptor)
+            real_close(descriptor)
+
+        monkeypatch.setattr(os, "open", open_then_symlink)
+        monkeypatch.setattr(os, "fstat", fstat_as_symlink)
+        monkeypatch.setattr(os, "close", track_close)
+        with pytest.raises(OSError, match="tool") as loop_error:
+            (directory / "tool").chmod(0o700)
+        assert loop_error.value.errno == errno.ELOOP
+        assert loop_error.value.strerror == os.strerror(errno.ELOOP)
+        assert opened_fallback
+        assert opened_fallback[0] in closed
+
+        monkeypatch.undo()
+        seen_fd: list[int] = []
+        proc_calls: list[tuple[str, int]] = []
+
+        def ebadf_fchmod(descriptor: int, mode: int) -> None:
+            seen_fd.append(descriptor)
+            raise OSError(errno.EBADF, "bad fd")
+
+        def fake_chmod(path: Path | str, mode: int) -> None:
+            proc_calls.append((str(path), mode))
+
+        monkeypatch.setattr(os, "fchmod", ebadf_fchmod)
+        monkeypatch.setattr(os, "chmod", fake_chmod)
+        (directory / "tool").chmod(0o750)
+        assert proc_calls == [(f"/proc/self/fd/{seen_fd[0]}", 0o750)]
+
+        def eperm_fchmod(descriptor: int, mode: int) -> None:
+            raise OSError(errno.EPERM, "not permitted")
+
+        monkeypatch.setattr(os, "fchmod", eperm_fchmod)
+        with pytest.raises(OSError, match="not permitted") as perm_error:
+            (directory / "tool").chmod(0o750)
+        assert perm_error.value.errno == errno.EPERM
+    finally:
+        monkeypatch.undo()
+        if target.exists():
+            target.chmod(0o644)
+        os.close(fd)

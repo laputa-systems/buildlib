@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 from collections import deque
@@ -46,6 +47,20 @@ def _open_parent(directory: int, path: Path) -> Generator[tuple[int, Path]]:
 def _stat_without_links(directory: int, path: Path) -> os.stat_result:
     with _open_parent(directory, path) as (parent, name):
         return os.stat(name, dir_fd=parent, follow_symlinks=False)
+
+
+def _open_for_chmod(parent: int, name: Path) -> int:
+    try:
+        return os.open(name, _CHMOD_FLAGS, dir_fd=parent)
+    except PermissionError:
+        descriptor = os.open(name, _EXECUTABLE_FLAGS | os.O_NOFOLLOW, dir_fd=parent)
+        try:
+            if stat.S_ISLNK(os.fstat(descriptor).st_mode):
+                raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(name))
+        except BaseException:
+            os.close(descriptor)
+            raise
+        return descriptor
 
 
 def _close_descriptors(descriptors: list[int | None]) -> None:
@@ -204,9 +219,14 @@ class DirectoryPath:
 
     def chmod(self, mode: int) -> None:
         with _open_parent(self.fd, self.resolve()) as (parent, name):
-            descriptor = os.open(name, _CHMOD_FLAGS, dir_fd=parent)
+            descriptor = _open_for_chmod(parent, name)
             try:
-                os.fchmod(descriptor, mode)
+                try:
+                    os.fchmod(descriptor, mode)
+                except OSError as error:
+                    if error.errno != errno.EBADF:
+                        raise
+                    os.chmod(f"/proc/self/fd/{descriptor}", mode)
             finally:
                 os.close(descriptor)
 
