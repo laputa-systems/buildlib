@@ -15,6 +15,7 @@ import tarfile
 import threading
 import urllib.request
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -282,6 +283,41 @@ def check_interrupted_repairs(
                     raise ValueError(f"{lane} {boundary} cleanup changed protected stages or left abandoned stages")
 
 
+def check_live_stage(xsh: Path, cache: Path, lock: Path, route: str, data: bytes, key: str) -> None:
+    fetching = threading.Event()
+    release = threading.Event()
+
+    def hold_download() -> None:
+        fetching.set()
+        if not release.wait(10):
+            raise TimeoutError("live installer was not released")
+
+    parent = cache / "rg"
+    argv = ["tools", "install", "rg", "--lock", str(lock), "--cache", str(cache)]
+    with release_server({route: data}, before_send=hold_download) as (origin, seen), ThreadPoolExecutor(2) as pool:
+        owner = pool.submit(xsh_cli, xsh, argv, origin, "")
+        try:
+            if not fetching.wait(5):
+                raise ValueError("XSH installer did not reach its download")
+            stages = set(parent.glob(".buildlib-stage-*"))
+            if len(stages) != 1:
+                raise ValueError(f"XSH did not create one live stage: {stages!r}")
+            contender = pool.submit(xsh_cli, xsh, argv, origin, "")
+            try:
+                early = contender.result(timeout=0.25)
+            except FutureTimeout:
+                pass
+            else:
+                raise ValueError(f"concurrent XSH installer finished before publication: {early!r}")
+            if set(parent.glob(".buildlib-stage-*")) != stages or seen != [route]:
+                raise ValueError("concurrent XSH installer did not preserve the live stage")
+        finally:
+            release.set()
+        expected = (0, f"{parent / key}\n".encode(), b"")
+        if owner.result() != expected or contender.result() != expected or seen != [route] or set(parent.iterdir()) != {parent / key}:
+            raise ValueError("concurrent XSH installers failed to share the published entry")
+
+
 def compare(xsh: Path, root: Path) -> str:
     triple = targets.native_target().triple
     lock = root / "tools.lock.json"
@@ -365,6 +401,8 @@ def compare(xsh: Path, root: Path) -> str:
         raise ValueError("offline operations changed the tool cache or fetched an asset")
 
     rg_cache = Path(python[1].splitlines()[0].decode())
+    rg_route = expected_requests[0]
+    check_live_stage(xsh, root / "live-stage", lock, rg_route, responses[rg_route], rg_cache.name)
     bare_program = rg_cache / "rg"
     real_program = rg_cache / "rg-real"
     bare_program.rename(real_program)
@@ -601,7 +639,7 @@ def compare(xsh: Path, root: Path) -> str:
     lock.unlink()
     check(["tools", "install", "rg", *options], 1)
     return ("XSH consumer CLI matched Python (1 cold install, 11 offline successes, 11 repairs, "
-            f"1 valid concurrent winner, 8 interruption recoveries, {refusals} refusals)")
+            f"1 valid concurrent winner, 1 live-stage check, 8 interruption recoveries, {refusals} refusals)")
 
 
 if __name__ == "__main__":

@@ -105,7 +105,8 @@ validates. Cleanup adds owner write and search permissions as needed. It is
 relative to the open cache directory and never follows links. A cleanup failure
 is reported on stderr with the affected path. A valid installed entry can still
 be used. It only reaps private directories owned by the caller whose names have
-the form `.buildlib-stage-<hostname SHA-256>-<PID>-<32 lowercase hex digits>`.
+the form `.buildlib-stage-<hostname SHA-256>-<PID>-<32 lowercase hex digits>`
+and mode `0700`.
 Staging from another hostname, an unparseable owner, or a PID whose absence
 cannot be confirmed stays in place. This protects a live stage even if the
 pathname was swapped and restored during XSH lock acquisition. The cache path
