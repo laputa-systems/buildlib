@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import platform
+import signal
 import statistics
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import tempfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from resources import ci95
 from shootout import MISE_DIGESTS, MISE_TAG
@@ -29,7 +31,7 @@ STATE = ROOT / ".work" / "campaign"
 class Gate:
     target: str
     rows: tuple[str, ...]
-    reference: str | None
+    reference: Literal["mise", "buildlib"] | None
     limit: float
     requirement: str
 
@@ -72,12 +74,42 @@ def download(url: str, destination: Path, digest: str) -> Path:
     actual = hashlib.sha256(data).hexdigest()
     if actual != digest:
         raise ValueError(f"{url}: sha256 {actual}, expected {digest}")
-    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as stream:
-        pending = Path(stream.name)
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete_on_close=False) as stream:
         stream.write(data)
-    pending.chmod(0o755)
-    pending.replace(destination)
+        stream.close()
+        pending = Path(stream.name)
+        pending.chmod(0o755)
+        pending.replace(destination)
     return destination
+
+
+def supervise(argv: list[str], env: dict[str, str]) -> int:
+    """Run a child that cleans up after itself, and outlive it before dying by a received signal.
+
+    `subprocess.run` would kill it 0.25 s after Ctrl-C. A terminal delivers SIGINT to the whole group, so
+    only SIGTERM is passed on.
+    """
+    received: list[int] = []
+    children: list[subprocess.Popen[bytes]] = []
+
+    def note(signum: int, _frame: object) -> None:
+        received.append(signum)
+        if signum == signal.SIGTERM:
+            for child in children:
+                child.terminate()
+
+    previous = {signum: signal.signal(signum, note) for signum in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        with subprocess.Popen(argv, env=env) as child:
+            children.append(child)
+            status = child.wait()
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+    if received:
+        signal.signal(received[0], signal.SIG_DFL)
+        os.kill(os.getpid(), received[0])
+    return status
 
 
 def runtime() -> tuple[Path, Path]:
@@ -129,7 +161,7 @@ def measure(tier: str, workloads: str) -> int:
         "--tier", tier, "--workloads", workloads,
     ]
     before = set((ROOT / ".work").glob("shootout-*"))
-    status = subprocess.run(arguments, env={**os.environ, "PYTHONPATH": str(ROOT / "src")}, check=False).returncode
+    status = supervise(arguments, {**os.environ, "PYTHONPATH": str(ROOT / "src")})
     runs = [path for path in set((ROOT / ".work").glob("shootout-*")) - before if (path / "summary.json").is_file()]
     if status or len(runs) != 1:
         emit(f"shootout failed with exit {status}")
@@ -140,8 +172,8 @@ def measure(tier: str, workloads: str) -> int:
         return 0
     emit("7 warm offline setup trace:")
     sys.stdout.flush()
-    return subprocess.run([sys.executable, str(ROOT / "benchmarks/offline_setup.py"), "--xsh", str(xsh)],
-                          env={**os.environ, "PYTHONPATH": str(ROOT / "src")}, check=False).returncode
+    return supervise([sys.executable, str(ROOT / "benchmarks/offline_setup.py"), "--xsh", str(xsh)],
+                     {**os.environ, "PYTHONPATH": str(ROOT / "src")})
 
 
 def paired_cpu(samples: list[dict], workload: str, reference: str) -> float | None:
@@ -153,7 +185,7 @@ def paired_cpu(samples: list[dict], workload: str, reference: str) -> float | No
     return statistics.median(ratios) if ratios else None
 
 
-def verdict(low: float, high: float, limit: float) -> str:
+def verdict(low: float, high: float, limit: float) -> Literal["met", "unmet", "inconclusive"]:
     return "met" if high <= limit else "unmet" if low > limit else "inconclusive"
 
 
@@ -194,8 +226,13 @@ def report(run: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tier", choices=("edit", "change", "scenario"), default="scenario")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Example: make campaign PYTHON=/path/to/python3.15\n"
+               "Ctrl-C lets the running shootout stop its lane and keep what it measured, then exits by SIGINT.",
+    )
+    parser.add_argument("--tier", choices=("edit", "change", "scenario"), default="scenario",
+                        help="shootout sampling tier (default: scenario)")
     parser.add_argument("--workloads", default=",".join(WORKLOADS), help="subset of the campaign rows")
     parser.add_argument("--report", type=Path, metavar="RUN", help="print the gate table of a finished run")
     args = parser.parse_args()
