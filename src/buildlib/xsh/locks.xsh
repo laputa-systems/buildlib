@@ -421,6 +421,7 @@ proc publish(item: Input, url: Str, destination: Path, timeout: Duration, fetch:
   let scratch = fp"{parent}/.{destination.name()}.{nonce}.part"
   defer scratch.remove(missing_ok: true)
   attempt(item, url, scratch, timeout, fetch)?
+  fs.fsync(scratch)?
   scratch.chmod(0o644)?
   scratch.rename(to: destination, overwrite: true)?
   Ok()
