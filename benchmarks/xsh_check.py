@@ -365,13 +365,16 @@ def compare_scheduling(xsh: Path, directory: Path) -> str:
     return "XSH rolling dispatch matches Python (freed slot runs the next ready task)"
 
 
-AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools")
+AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools", "library")
+LIBRARY_MODULES = ("hashing.xsh", "lock_text.xsh", "targets.xsh")
+LIBRARY_TESTS = ("test_xsh_hashing.py", "test_xsh_targets.py")
 PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)
 GRAPH_TESTS = (
     "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
     "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
 )
-STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling", "consumer-tools")
+STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling", "consumer-tools",
+         "library")
 
 
 @dataclass(frozen=True)
@@ -398,6 +401,8 @@ def area_plan(area: str) -> Plan:
         raise ValueError(f"unknown XSH area {area!r}")
     if area == "consumer-tools":
         return Plan((), (), ("install.xsh", "../../../benchmarks/xsh/http_install.xsh"), (area,))
+    if area == "library":
+        return Plan((), LIBRARY_MODULES, (), (area,))
     graph = area in ("readiness", "reconcile")
     steps = ["pilot", "lifecycle"]
     if graph:
@@ -412,6 +417,14 @@ def area_plan(area: str) -> Plan:
         install_entries=("install.xsh", "../../../benchmarks/xsh/local_install.xsh") if area == "install" else (),
         steps=tuple(step for step in STEPS if step in steps),
     )
+
+
+def compare_library(xsh: Path, env: dict[str, str]) -> str:
+    """Run the Python library's behavior tests against the XSH library modules."""
+    tests = [str(xsh_product.ROOT / "tests" / name) for name in LIBRARY_TESTS]
+    subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests],
+                   cwd=xsh_product.ROOT, env={**env, "XSH_LIBRARY": str(xsh)}, timeout=600, check=True)
+    return f"XSH library behavior tests passed ({len(tests)} files)"
 
 
 def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
@@ -438,6 +451,8 @@ def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
         return compare_scheduling(xsh, directory)
     if step == "consumer-tools":
         return compare_consumer_tools(xsh, directory)
+    if step == "library":
+        return compare_library(xsh, env)
     raise ValueError(f"unknown XSH check step {step!r}")
 
 
