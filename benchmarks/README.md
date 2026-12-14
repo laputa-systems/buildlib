@@ -144,6 +144,79 @@ memory claims about small processes.
 The launcher's runtime digest check is not inside a timed lane. It costs about
 0.34 s per call with BusyBox `sha256sum` on a host without SHA instructions.
 
+### Results on Linux x86-64 musl, 2026-12-14
+
+Both runs are `make campaign` with the shipped XSH runtime `439ecf3d`, on a
+32-thread host with other work on it, restricted to eight CPUs. The
+[baseline](results/blib-campaign-baseline-linux-musl/) is before any
+optimization; the [final run](results/blib-campaign-final-linux-musl/) is after
+the launcher's narrow entries. Ratios are paired medians. Absolute times moved
+by about 3x with host load between runs, so compare ratios.
+
+| Gate | Row | Required | Baseline ratio | Final ratio [95% CI] | Verdict |
+| --- | --- | --- | ---: | --- | --- |
+| 1 | `toolset-resolve` | XSH/mise 0.5 | 1.880 | 0.763 [0.733, 0.817] | unmet |
+| 1 | `toolset-install-warm` | XSH/mise 0.5 | 0.853 | 0.627 [0.588, 0.659] | unmet |
+| 1 | `installed-cache-hit` | XSH/mise 0.5 | 0.980 | 0.998 [0.916, 1.046] | unmet |
+| 2 | `ready-one` | XSH/mise 0.5 | 2.233 | 2.174 [2.098, 2.240] | unmet |
+| 3 | `cache-key` | XSH under 5 ms | 57.6 ms | 11.8 ms [11.4, 12.0] | unmet |
+| 4 | `reconcile-noop-j1` | XSH/Python 0.5 | 0.421 | 0.466 [0.424, 0.508] | inconclusive |
+| 4 | `reconcile-noop-j4` | XSH/Python 0.5 | 0.349 | 0.390 [0.380, 0.410] | met |
+| 5 | `ready-chain-16` | XSH/mise 1.0 | 2.443 | 2.691 [2.593, 2.743] | unmet |
+| 5 | `ready-independent-16-j1` | XSH/mise 1.0 | 2.422 | 2.632 [2.453, 2.704] | unmet |
+| 5 | `ready-layered-j1` | XSH/mise 1.0 | 2.541 | 3.154 [2.858, 3.562] | unmet |
+| 5 | `ready-independent-16-j4` | XSH/mise 0.8 | 2.464 | 2.373 [2.264, 2.478] | unmet |
+| 5 | `ready-diamond` | XSH/mise 0.8 | 2.307 | 2.365 [2.317, 2.486] | unmet |
+| 5 | `ready-layered-j4` | XSH/mise 0.8 | 3.346 | 2.257 [2.117, 2.483] | unmet |
+| 6 | `large-install` | XSH/Python 1.0 | 1.210 | 0.833 [0.807, 0.860] | met |
+| 6 | `local-fixture-install-1mib` | XSH/Python 1.0 | 0.170 | 0.212 [0.191, 0.224] | met |
+
+Peak RSS on `large-install` in the final run: XSH 42.3 MiB, Python 33.3 MiB,
+mise 57.6 MiB. Gate 7 is met: the warm offline setup made 40 `execve` calls,
+none of them Python or a downloader, and no internet connection.
+
+The two `cache-key` times were taken under different load. Against Python in the
+same run, XSH went from 0.344 to 0.150.
+
+The readiness rows, the reconciliation rows, `installed-cache-hit` and
+`large-install` run code this work did not change, so their movement between the
+two runs is host noise. `installed-cache-hit` runs the test adapter, not the
+launcher's `tools_install.xsh`.
+
+### What the open XSH changes add
+
+[xsh#250](https://github.com/laputa-systems/xsh/pull/250) stops preparing
+imported functions a run cannot reach.
+[xsh#257](https://github.com/laputa-systems/xsh/pull/257) wakes a process wait
+when the child exits instead of polling each millisecond. Neither is merged, so
+no table above includes them.
+
+The check below replays the final run's XSH and mise commands on a local build
+holding both changes, against unpatched XSH `master` (`9058b60fc`) built the
+same way. It takes 20 interleaved wall-time samples per lane. It is not a
+retained bundle and does not decide a gate.
+
+| Row | `master` ms | Both changes ms | `master`/mise | Both/mise |
+| --- | ---: | ---: | ---: | ---: |
+| `toolset-resolve` | 8.5 | 7.7 | 0.87 | 0.78 |
+| `toolset-install-warm` | 17.3 | 16.5 | 0.72 | 0.70 |
+| `installed-cache-hit` | 12.7 | 11.7 | 1.14 | 1.05 |
+| `ready-one` | 18.2 | 13.3 | 2.47 | 1.77 |
+| `cache-key` | 10.5 | 9.3 | — | — |
+| `ready-chain-16` | 45.1 | 25.3 | 3.37 | 1.92 |
+| `ready-independent-16-j1` | 44.3 | 23.9 | 3.48 | 1.87 |
+| `ready-layered-j1` | 102.7 | 53.8 | 4.21 | 2.17 |
+| `ready-independent-16-j4` | 27.9 | 22.9 | 2.59 | 2.12 |
+| `ready-diamond` | 25.5 | 18.1 | 2.66 | 1.90 |
+| `ready-layered-j4` | 37.1 | 34.1 | 3.42 | 3.18 |
+
+The two changes are not enough for gates 1, 2, 3 or 5. An empty script starts in
+under 2 ms, so the remaining cost is loading the program. XSH verifies a cached
+prepared program again on every launch: a sampled self-time profile of a warm
+hit put about 60% of CPU in IR verification and the allocations it causes.
+Skipping the verifier is not a one-line change, because execution reads a table
+the verifier builds. Trusting a cached image is an XSH design decision.
+
 ## XSH spike
 
 The experimental X0 mode runs only the single-command `ready-one` pilot.

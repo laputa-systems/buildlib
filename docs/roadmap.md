@@ -4,6 +4,19 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Offline mise campaign (2026-12-14, branch `perf/beat-mise`): targets not met.**
+  On Linux x86-64 musl with the shipped XSH `439ecf3d`, large installs (XSH at least
+  Python's throughput) and the Python-free warm offline setup pass. No warm resolution,
+  single-check, cache-key or readiness-graph target passes; reconciliation passes at
+  four jobs and is inconclusive at one. The launcher now gives `tools cache-key`,
+  `cached` and `install` entries of their own, which took `cache-key` from 0.344 to
+  0.150 of Python's time; it measured 11.8 ms against a 5 ms target. The [result tables](../benchmarks/README.md#results-on-linux-x86-64-musl-2026-12-14)
+  have every row. Next: XSH [#250](https://github.com/laputa-systems/xsh/pull/250) and
+  [#257](https://github.com/laputa-systems/xsh/pull/257), a pin move and a rerun; then
+  the XSH owner's decision on re-verifying cached programs, which is most of the
+  remaining load cost. `make campaign PYTHON=/path/to/python3.15` reproduces the run on
+  another host; arm64 musl and macOS arm64 are unmeasured, so the default executor
+  stays `python`.
 - **Python library ported to XSH (2026-12-14, branch `port/buildlib-xsh`):** every
   public buildlib operation has an XSH module or command, and the Python tests' behavior
   assertions run against them (`make test-xsh XSH_AREA=all`). Library tests pass on

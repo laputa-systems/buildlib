@@ -44,6 +44,9 @@ The [baseline bundle](blib-campaign-baseline-linux-musl/) is `make campaign` at
 `2db7d65` plus the harness that adds the campaign rows, before any XSH
 optimization, on a busy 32-thread host restricted to eight CPUs. Paired ratios
 are diagnostic; absolute times are not comparable with another run.
+The [final bundle](blib-campaign-final-linux-musl/) repeats it at `8d1c273`, after
+the launcher's narrow entries. The [campaign notes](../README.md#offline-mise-campaign)
+hold both tables.
 
 ## Release, fetch and binary resources on macOS arm64
 
