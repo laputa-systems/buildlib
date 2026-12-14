@@ -53,7 +53,7 @@ mkdir -p "$cache"
 uid=$(id -u)
 private() {
     listing=$(LC_ALL=C ls -lnd -- "$1") || return 1
-    read -r mode links owner rest <<EOF
+    read -r mode _ owner _ <<EOF
 $listing
 EOF
     case "$mode" in ?????w*|????????w*) return 1 ;; esac
@@ -95,8 +95,9 @@ if [ ! -e "$product" ] && [ ! -L "$product" ]; then
     rm -rf "$stage"
     trap - 0 HUP INT QUIT TERM
 fi
-[ ! -L "$product" ] && [ -f "$product" ] && [ -x "$product" ] && private "$product" && verify "$product" ||
+if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! private "$product" || ! verify "$product"; then
     fail "invalid cached runtime: remove $product and retry"
+fi
 
 umask "$saved_umask"
 XSH_MODULE_PATH=${here%/*}/src/buildlib/xsh

@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -15,16 +16,8 @@ MODULES = ROOT / "src/buildlib/xsh"
 TRIPLE = "x86_64-unknown-linux-musl"
 
 
-@pytest.mark.parametrize(("arguments", "entry", "separators"), [
-    (["tools", "cache-key", "rg"], "tools_cache_key.xsh", ["--", "--"]),
-    (["tools", "cached", "rg"], "tools_cached.xsh", ["--", "--"]),
-    (["tools", "install", "rg", "--lock", "a b"], "tools_install.xsh", ["--", "--"]),
-    (["tools", "receipt", "rg"], "install.xsh", ["--"]),
-    (["tools", "--help"], "install.xsh", ["--"]),
-    ([], "install.xsh", ["--"]),
-])
-def test_launcher_runs_each_command_through_its_entry(tmp_path: Path, arguments: list[str], entry: str,
-                                                      separators: list[str]) -> None:
+def seeded_launcher(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
+    """A launcher copy whose pinned runtime is a cached shell script that echoes its arguments."""
     runtime = b'#!/bin/sh\nprintf "%s\\n" "$@"\n'
     digest = hashlib.sha256(runtime).hexdigest()
     launcher = tmp_path / "bootstrap/buildlib-xsh"
@@ -38,12 +31,49 @@ def test_launcher_runs_each_command_through_its_entry(tmp_path: Path, arguments:
     cached.chmod(0o700)
     (cached / digest).write_bytes(runtime)
     (cached / digest).chmod(0o700)
-    env = {"PATH": os.environ["PATH"], "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    return launcher, cached / digest, {"PATH": os.environ["PATH"], "XDG_CACHE_HOME": str(tmp_path / "cache")}
+
+
+@pytest.mark.parametrize(("arguments", "entry", "separators"), [
+    (["tools", "cache-key", "rg"], "tools_cache_key.xsh", ["--", "--"]),
+    (["tools", "cached", "rg"], "tools_cached.xsh", ["--", "--"]),
+    (["tools", "install", "rg", "--lock", "a b"], "tools_install.xsh", ["--", "--"]),
+    (["tools", "receipt", "rg"], "install.xsh", ["--"]),
+    (["tools", "--help"], "install.xsh", ["--"]),
+    ([], "install.xsh", ["--"]),
+])
+def test_launcher_runs_each_command_through_its_entry(tmp_path: Path, arguments: list[str], entry: str,
+                                                      separators: list[str]) -> None:
+    launcher, _, env = seeded_launcher(tmp_path)
 
     ran = subprocess.run([launcher, *arguments], env=env, capture_output=True, text=True, check=True)
 
     assert ran.stdout.splitlines() == [str(tmp_path / "src/buildlib/xsh" / entry), *separators, *arguments]
     assert (MODULES / entry).is_file()
+
+
+def replace_with_link(product: Path) -> None:
+    moved = product.with_name("moved")
+    product.rename(moved)
+    product.symlink_to(moved)
+
+
+@pytest.mark.parametrize("tamper", [
+    replace_with_link,
+    lambda product: product.chmod(0o600),
+    lambda product: product.chmod(0o720),
+    lambda product: product.write_bytes(product.read_bytes().replace(b"printf", b"PRINTF")),
+    lambda product: product.parent.chmod(0o770),
+], ids=["symlink", "not-executable", "group-writable", "changed-bytes", "writable-cache"])
+def test_launcher_refuses_a_tampered_runtime_cache(tmp_path: Path, tamper: Callable[[Path], object]) -> None:
+    launcher, product, env = seeded_launcher(tmp_path)
+    tamper(product)
+
+    ran = subprocess.run(["sh", str(launcher), "tools", "cached", "rg"], env=env, capture_output=True, text=True,
+                         check=False)
+
+    assert ran.returncode != 0
+    assert ran.stdout == ""
 
 
 @needs_xsh
