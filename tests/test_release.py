@@ -459,3 +459,22 @@ print("verified")
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == "verified\n"
+
+
+@pytest.mark.parametrize("source", ["tree", "./tree", "tree/", "."])
+def test_archive_sources_may_be_relative(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str) -> None:
+    (tmp_path / "tree/d").mkdir(parents=True)
+    (tmp_path / "tree/d/f").write_bytes(b"x")
+    monkeypatch.chdir(tmp_path / "tree" if source == "." else tmp_path)
+    archive = release.create_archive(source, tmp_path / "a.tar.xz", mtime=0)
+    with tarfile.open(archive) as bundle:
+        assert bundle.getnames() == ["d", "d/f"]
+
+
+def test_checksums_cover_the_current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "asset").write_bytes(b"x")
+    monkeypatch.chdir(tmp_path)
+    release.write_sha256sums(Path("."))
+    release.verify_sha256sums(Path("."))
+    assert (tmp_path / "SHA256SUMS").read_text() == f"{hashlib.sha256(b'x').hexdigest()}  asset\n"
+

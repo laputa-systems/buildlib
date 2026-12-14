@@ -20,8 +20,36 @@ const BLOCK = 512
 const RECORD = 10240
 const XZ_LEVEL = 6
 
-type Entry = {name: Str, location: Path, kind: Str, mode: Int, size: Int}
-type Header = {name: Str, mode: Int, size: Int, mtime: Int, typeflag: Str, linkname: Str}
+enum Node { Folder, Alias, Blob, Special }
+enum Flag { Reg, Sym, Dir, Pax }
+type Entry = {name: Str, location: Path, kind: Node, mode: Int, size: Int}
+type Header = {name: Str, mode: Int, size: Int, mtime: Int, typeflag: Flag, linkname: Str}
+
+pure node(kind: Str) -> Node {
+  match kind {
+    "dir" => Folder
+    "symlink" => Alias
+    "file" => Blob
+    else => Special
+  }
+}
+
+pure flag_text(flag: Flag) -> Str {
+  match flag {
+    Reg => "0"
+    Sym => "2"
+    Dir => "5"
+    Pax => "x"
+  }
+}
+
+# `Path.name()` is lossy, so a name that is not UTF-8 no longer matches the path's own bytes.
+pure spelled(location: Path, name: Str) -> Bool {
+  let full = location.bytes()
+  let leaf = bytes.from_text(name)
+  let tail = bytes.concat([bytes.from_text("/"), leaf])
+  full == leaf or (full.len() >= tail.len() and full.slice(full.len() - tail.len()) == tail)
+}
 
 proc refuse(message: Str) -> Error {
   ReleaseError.Invalid(message)
@@ -136,20 +164,18 @@ export proc write_manifest(directory: Path, manifest: Map[Any]) -> Result[Path, 
   Ok(destination)
 }
 
-proc portable_name(text: Str, original: Path) -> Result[Str, Error] {
-  if Path.parse_bytes(bytes.from_text(text))?.bytes() != original.bytes() {
-    return Err(refuse(f"archive entry name is not UTF-8: {text}"))
-  }
-  Ok(text)
+proc not_utf8(text: Str) -> Error {
+  refuse(f"archive entry name is not UTF-8: {text}")
 }
 
 proc tree(root: Path, prefix: Str) -> Result[List[Entry], Error] {
   var found: List[Entry] = []
   for child in fs.children(root)? {
-    let leaf = portable_name(child.path.name(), Path(child.path.bytes().slice(root.bytes().len() + 1).utf8()?))?
+    let leaf = child.path.name()
+    if !spelled(child.path, leaf) { return Err(not_utf8(leaf)) }
     let name = if prefix == "" { leaf } else { f"{prefix}/{leaf}" }
     let status = fs.stat(child.path, follow_symlinks: false)?
-    found += [Entry(name:, location: child.path, kind: status.kind, mode: status.mode, size: status.size)]
+    found += [Entry(name:, location: child.path, kind: node(status.kind), mode: status.mode, size: status.size)]
     if status.kind == "dir" {
       found += tree(child.path, name)?
     }
@@ -198,7 +224,7 @@ proc ustar_block(header: Header) -> Result[Bytes, Error] {
     octal_field(header.mtime, 12)?,
   ])
   let after = bytes.concat([
-    bytes.from_text(header.typeflag),
+    bytes.from_text(flag_text(header.typeflag)),
     ascii_field(header.linkname, 100)?,
     bytes.from_text("ustar"),
     bytes.zero(1)?,
@@ -259,7 +285,7 @@ proc member_header(header: Header) -> Result[Bytes, Error] {
     return ustar_block(plain)
   }
   let payload = bytes.from_text(records)
-  let extended = Header(name: "././@PaxHeader", mode: 0, size: payload.len(), mtime: 0, typeflag: "x", linkname: "")
+  let extended = Header(name: "././@PaxHeader", mode: 0, size: payload.len(), mtime: 0, typeflag: Pax, linkname: "")
   Ok(bytes.concat([
     ustar_block(extended)?,
     payload,
@@ -270,17 +296,20 @@ proc member_header(header: Header) -> Result[Bytes, Error] {
 
 proc member(entry: Entry, mtime: Int) -> Result[Header, Error] {
   match entry.kind {
-    "dir" => Ok(Header(name: entry.name + "/", mode: 0o755, size: 0, mtime:, typeflag: "5", linkname: ""))
-    "symlink" => {
+    Folder => Ok(Header(name: entry.name + "/", mode: 0o755, size: 0, mtime:, typeflag: Dir, linkname: ""))
+    Alias => {
       let target = entry.location.readlink()?
-      let linkname = portable_name(target.display(), target)?
-      Ok(Header(name: entry.name, mode: 0o777, size: 0, mtime:, typeflag: "2", linkname:))
+      let linkname = match target.bytes().utf8() {
+        Ok(text) => text
+        Err(_) => { return Err(not_utf8(target.display())) }
+      }
+      Ok(Header(name: entry.name, mode: 0o777, size: 0, mtime:, typeflag: Sym, linkname:))
     }
-    "file" => {
+    Blob => {
       let mode = if entry.mode.bit_and(0o111) != 0 { 0o755 } else { 0o644 }
-      Ok(Header(name: entry.name, mode:, size: entry.size, mtime:, typeflag: "0", linkname: ""))
+      Ok(Header(name: entry.name, mode:, size: entry.size, mtime:, typeflag: Reg, linkname: ""))
     }
-    else => Err(refuse(f"unsupported file type in archive tree: {entry.location}"))
+    Special => Err(refuse(f"unsupported file type in archive tree: {entry.location}"))
   }
 }
 
@@ -294,7 +323,7 @@ proc write_tar(entries: List[Entry], mtime: Int, destination: Path) -> Result[Un
     let blocks = member_header(header)?
     let _ = bytes.write_at(destination, offset, blocks)?
     offset += blocks.len()
-    if header.typeflag == "0" and header.size > 0 {
+    if header.typeflag == Reg and header.size > 0 {
       let copied = bytes.copy_file(entry.location, destination, dest_offset: offset, length: header.size)?
       if copied.bytes != header.size {
         return Err(refuse(f"file changed while being archived: {entry.location}"))
@@ -333,7 +362,7 @@ export proc create_archive(source: Path, destination: Path, mtime: Int, prefix: 
     }
     top = name
   }
-  let root = if top == "" { [] } else { [Entry(name: top, location: source, kind: "dir", mode: 0o755, size: 0)] }
+  let root = if top == "" { [] } else { [Entry(name: top, location: source, kind: Folder, mode: 0o755, size: 0)] }
   let found = tree(source, "")? |> sort-by { |entry| entry.name } |> collect()
   let members = if top == "" {
     found
@@ -361,8 +390,7 @@ proc checksum_assets(directory: Path, name: Str) -> Result[List[Str], Error] {
     if child.kind != "file" {
       return Err(refuse(f"release asset is not a regular file: {directory}/{asset}"))
     }
-    let listable = fp"{child.path.parent()}/{asset}".bytes() == child.path.bytes()
-    if !listable or "\n" in asset or "\\" in asset {
+    if !spelled(child.path, asset) or "\n" in asset or "\\" in asset {
       return Err(refuse(f"release asset name cannot be listed in {name}: {targets.quoted(asset)}"))
     }
     found += [asset]
