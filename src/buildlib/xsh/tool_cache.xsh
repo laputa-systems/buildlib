@@ -3,7 +3,11 @@
 use lock_text
 use targets
 
-type Spec = {repository: Str, layout: Str, prefix: Str, bin: Str, programs: List[Str], flat_fallback: Bool}
+## How a tool names its release assets: unversioned, unversioned with a `-static` Linux suffix,
+## versioned, or mold's own scheme.
+export enum Layout { Bare, BareStatic, Std, Mold }
+
+type Spec = {repository: Str, layout: Layout, prefix: Str, bin: Str, programs: List[Str], flat_fallback: Bool}
 type Pin = {name: Str, size: Int, sha256: Str}
 type Entry = {repository: Str, product: Str, tag: Str, version: Str, assets: Map[Pin]}
 type Lock = {schema: Int, tools: Map[Entry]}
@@ -14,38 +18,38 @@ type CachedSelection = {tag: Str, version: Str, directory: Path, programs: List[
 export error CacheError = Invalid | Unavailable
 
 ## Validated inputs to the single-asset installer and the payload layout it publishes.
-export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout: Str, prefix: Str, bin: Str,
+export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout: Layout, prefix: Str, bin: Str,
                             flat_fallback: Bool, programs: List[Str]}
 
 ## Validated assets and the key of the directory they publish together.
 export type InstallPlan = {tool: Str, key: Str, primary: InstallAsset, engine: InstallAsset?}
 
 const TOOLS: Map[Spec] = {
-  gluon: Spec(repository: "laputa-systems/gluon", layout: "bare", prefix: "flat", bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
-  rg: Spec(repository: "laputa-systems/rg", layout: "bare", prefix: "flat", bin: "", programs: ["rg"], flat_fallback: false),
-  fd: Spec(repository: "laputa-systems/fd", layout: "bare", prefix: "flat", bin: "", programs: ["fd"], flat_fallback: false),
-  jaq: Spec(repository: "laputa-systems/jaq", layout: "bare", prefix: "flat", bin: "", programs: ["jaq"], flat_fallback: false),
-  "ast-grep": Spec(repository: "laputa-systems/ast-grep", layout: "bare", prefix: "flat", bin: "", programs: ["ast-grep"], flat_fallback: false),
-  gh: Spec(repository: "joshuarli/gh", layout: "bare", prefix: "flat", bin: "", programs: ["gh"], flat_fallback: false),
-  shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: ["shuck", "shellcheck"], flat_fallback: false),
-  bun: Spec(repository: "laputa-systems/bun-build", layout: "std", prefix: "top", bin: "bin", programs: ["bun"], flat_fallback: false),
-  kache: Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache", "kache-engine"], flat_fallback: false),
-  "kache-engine": Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache-engine"], flat_fallback: false),
-  git: Spec(repository: "laputa-systems/git-build", layout: "std", prefix: "flat", bin: "bin", programs: ["git"], flat_fallback: true),
-  ssh: Spec(repository: "laputa-systems/ssh-build", layout: "std", prefix: "flat", bin: "", programs: ["ssh"], flat_fallback: false),
-  oxish: Spec(repository: "laputa-systems/ssh-build", layout: "std", prefix: "flat", bin: "bin", programs: ["oxish"], flat_fallback: false),
-  cmake: Spec(repository: "laputa-systems/cmake-build", layout: "std", prefix: "top", bin: "bin", programs: ["cmake"], flat_fallback: false),
-  node: Spec(repository: "laputa-systems/node-build", layout: "std", prefix: "top", bin: "bin", programs: ["node"], flat_fallback: false),
-  cpython: Spec(repository: "laputa-systems/python-build", layout: "std", prefix: "top", bin: "bin", programs: ["python3"], flat_fallback: false),
-  llvm: Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: "std", prefix: "top", bin: "bin", programs: ["clang"], flat_fallback: false),
-  "llvm-dev": Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: "std", prefix: "top", bin: "bin", programs: ["llvm-config"], flat_fallback: false),
-  zig: Spec(repository: "laputa-systems/zig-build", layout: "std", prefix: "top", bin: "bin", programs: ["zig"], flat_fallback: false),
-  forge: Spec(repository: "laputa-systems/forge", layout: "std", prefix: "top", bin: "bin", programs: ["forge"], flat_fallback: false),
-  "ffmpeg-runtime": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  "ffmpeg-tools": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "", programs: [], flat_fallback: false),
-  "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  mold: Spec(repository: "joshuarli/mold", layout: "mold", prefix: "top", bin: "bin", programs: ["mold"], flat_fallback: false),
+  gluon: Spec(repository: "laputa-systems/gluon", layout: Bare, prefix: "flat", bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
+  rg: Spec(repository: "laputa-systems/rg", layout: Bare, prefix: "flat", bin: "", programs: ["rg"], flat_fallback: false),
+  fd: Spec(repository: "laputa-systems/fd", layout: Bare, prefix: "flat", bin: "", programs: ["fd"], flat_fallback: false),
+  jaq: Spec(repository: "laputa-systems/jaq", layout: Bare, prefix: "flat", bin: "", programs: ["jaq"], flat_fallback: false),
+  "ast-grep": Spec(repository: "laputa-systems/ast-grep", layout: Bare, prefix: "flat", bin: "", programs: ["ast-grep"], flat_fallback: false),
+  gh: Spec(repository: "joshuarli/gh", layout: Bare, prefix: "flat", bin: "", programs: ["gh"], flat_fallback: false),
+  shuck: Spec(repository: "joshuarli/shck", layout: BareStatic, prefix: "flat", bin: "", programs: ["shuck", "shellcheck"], flat_fallback: false),
+  bun: Spec(repository: "laputa-systems/bun-build", layout: Std, prefix: "top", bin: "bin", programs: ["bun"], flat_fallback: false),
+  kache: Spec(repository: "joshuarli/kache", layout: BareStatic, prefix: "flat", bin: "", programs: ["kache", "kache-engine"], flat_fallback: false),
+  "kache-engine": Spec(repository: "joshuarli/kache", layout: BareStatic, prefix: "flat", bin: "", programs: ["kache-engine"], flat_fallback: false),
+  git: Spec(repository: "laputa-systems/git-build", layout: Std, prefix: "flat", bin: "bin", programs: ["git"], flat_fallback: true),
+  ssh: Spec(repository: "laputa-systems/ssh-build", layout: Std, prefix: "flat", bin: "", programs: ["ssh"], flat_fallback: false),
+  oxish: Spec(repository: "laputa-systems/ssh-build", layout: Std, prefix: "flat", bin: "bin", programs: ["oxish"], flat_fallback: false),
+  cmake: Spec(repository: "laputa-systems/cmake-build", layout: Std, prefix: "top", bin: "bin", programs: ["cmake"], flat_fallback: false),
+  node: Spec(repository: "laputa-systems/node-build", layout: Std, prefix: "top", bin: "bin", programs: ["node"], flat_fallback: false),
+  cpython: Spec(repository: "laputa-systems/python-build", layout: Std, prefix: "top", bin: "bin", programs: ["python3"], flat_fallback: false),
+  llvm: Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: Std, prefix: "top", bin: "bin", programs: ["clang"], flat_fallback: false),
+  "llvm-dev": Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: Std, prefix: "top", bin: "bin", programs: ["llvm-config"], flat_fallback: false),
+  zig: Spec(repository: "laputa-systems/zig-build", layout: Std, prefix: "top", bin: "bin", programs: ["zig"], flat_fallback: false),
+  forge: Spec(repository: "laputa-systems/forge", layout: Std, prefix: "top", bin: "bin", programs: ["forge"], flat_fallback: false),
+  "ffmpeg-runtime": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  "ffmpeg-tools": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: "top", bin: "", programs: [], flat_fallback: false),
+  "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  mold: Spec(repository: "joshuarli/mold", layout: Mold, prefix: "top", bin: "bin", programs: ["mold"], flat_fallback: false),
 }
 
 ## List the programs selected by an installed tool.
@@ -73,17 +77,17 @@ export proc command_target(target: Str?) -> Result[Str, Error] {
 }
 
 proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
-  let suffix = if spec.layout == "bare-static" and triple.ends_with("-linux-musl") { "-static" } else { "" }
+  let suffix = if spec.layout == BareStatic and triple.ends_with("-linux-musl") { "-static" } else { "" }
   let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
   match spec.layout {
-    "bare" | "bare-static" => f"{tool}-{triple}{suffix}.tar.xz"
-    "mold" => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
-    else => f"{tool}-{version}-{triple}.tar.xz"
+    Bare | BareStatic => f"{tool}-{triple}{suffix}.tar.xz"
+    Mold => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
+    Std => f"{tool}-{version}-{triple}.tar.xz"
   }
 }
 
 ## Where a tool's releases live and how their assets are named.
-export type ReleaseRules = {repository: Str, layout: Str}
+export type ReleaseRules = {repository: Str, layout: Layout}
 
 ## Resolve the release rules of a known tool.
 export proc release_rules(tool: Str) -> Result[ReleaseRules, Error] {
@@ -166,7 +170,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
     Ok(value) => value
     Err(_) => { return Err(invalid(source, f"{where}: version must be a string")) }
   }
-  let bare = spec.layout.starts_with("bare")
+  let bare = spec.layout == Bare or spec.layout == BareStatic
   if bare and version != "" {
     return Err(invalid(source, f"{where}: {tool} is unversioned; version must be empty"))
   }

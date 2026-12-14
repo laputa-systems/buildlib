@@ -75,13 +75,13 @@ proc checksums(text: Str, source: Str) -> Result[Map[Str], Error] {
 }
 
 # The version `name` carries when it is this tool's asset for `triple`, or null.
-proc asset_version(tool: Str, layout: Str, name: Str, triple: Str) -> Result[Str?, Error] {
-  if layout.starts_with("bare") {
+proc asset_version(tool: Str, layout: tool_cache.Layout, name: Str, triple: Str) -> Result[Str?, Error] {
+  if layout == tool_cache.Bare or layout == tool_cache.BareStatic {
     return Ok(if name == tool_cache.expected_asset(tool, "", triple)? { "" } else { null })
   }
   let pattern = tool_cache.expected_asset(tool, "\n", triple)?.split("\n")
   let head = pattern[0]
-  let tails = if layout == "mold" { [pattern[1], pattern[1].replace(".tar.xz", with: ".tar.gz")] } else { [pattern[1]] }
+  let tails = if layout == tool_cache.Mold { [pattern[1], pattern[1].replace(".tar.xz", with: ".tar.gz")] } else { [pattern[1]] }
   for tail in tails {
     if name.starts_with(head) and name.ends_with(tail) and name.byte_len() > head.byte_len() + tail.byte_len() {
       let version = name.byte_slice(head.byte_len(), name.byte_len() - head.byte_len() - tail.byte_len())
@@ -117,7 +117,7 @@ export proc lock_entry(tool: Str, tag: Str, fetch: Fetch) -> Result[LockedEntry,
   if tag == "" {
     return Err(tool_cache.CacheError.Unavailable(f"{tool}: tag must be nonempty"))
   }
-  let checksum_name = if rules.layout == "mold" { "checksums" } else { "SHA256SUMS" }
+  let checksum_name = if rules.layout == tool_cache.Mold { "checksums" } else { "SHA256SUMS" }
   let base = quoted_path(f"{rules.repository}/releases/download/{tag}")?
   let sums_url = f"https://github.com/{base}/{quoted_path(checksum_name)?}"
   let sums_text = match fetch(sums_url) {

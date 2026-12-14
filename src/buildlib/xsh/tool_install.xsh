@@ -185,11 +185,11 @@ proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Resu
 }
 
 proc publish_binaries(directory: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Unit, Error] {
-  return Ok() when asset.layout != "bare" and asset.layout != "bare-static"
+  return Ok() when asset.layout != tool_cache.Bare and asset.layout != tool_cache.BareStatic
   let stem = if asset.name.ends_with(".tar.xz") { asset.name[0..asset.name.count_chars() - 7] } else { asset.name }
   let source = fp"{directory}/{stem}"
   if !(source.is_file() ?? false) or (source.is_symlink() ?? false) {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: missing executable {stem}")) when asset.layout == "bare-static"
+    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: missing executable {stem}")) when asset.layout == tool_cache.BareStatic
     return Ok()
   }
   let program = fp"{directory}/{tool}"
