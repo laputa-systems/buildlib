@@ -230,8 +230,18 @@ proc admit(graph: Graph, tasks: Map[Task], state: Admission, running: Int, jobs:
   Ok(Admission(pending: pending, done: done, failed: failed, busy: busy, finished: finished, start: start))
 }
 
+## Ordered outcomes, and the error behind each task that failed by raising one.
+export type Settlement = {outcomes: List[Outcome], causes: Map[Error]}
+
+type Settled = {outcome: Outcome, cause: Error?}
+
 ## Run typed callbacks on a work list, starting each ready task as soon as a slot and its resources are free.
 export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[Outcome], Error] {
+  Ok(settle(graph, tasks, jobs)?.outcomes)
+}
+
+## Reconcile and keep each failure's error, for callers that decide by its type.
+export proc settle(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[Settlement, Error] {
   if jobs < 1 {
     return Err(InvalidGraph.Invalid("jobs must be positive"))
   }
@@ -240,12 +250,17 @@ export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[
   var state = admit(graph, tasks, initial, 0, jobs)?
   var running = state.start.len()
   let work = state.start.to_queue()
-  for item in work |> par-map(jobs: jobs) { |name|
+  var causes: Map[Error] = {}
+  for settled in work |> par-map(jobs: jobs) { |name|
     match execute(name, tasks.get(name)?) {
-      Ok(outcome) => outcome
-      Err(failure) => Outcome(name: name, state: "failed", detail: failure.message)
+      Ok(outcome) => Settled(outcome:, cause: null)
+      Err(failure) => Settled(outcome: Outcome(name: name, state: "failed", detail: failure.message), cause: failure)
     }
   } {
+    let item = settled.outcome
+    if let failure = settled.cause {
+      causes = causes.set(item.name, failure)
+    }
     running -= 1
     var busy = state.busy
     for resource in tasks.get(item.name)?.resources {
@@ -259,5 +274,5 @@ export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[
       work.push(name)
     }
   }
-  Ok([state.finished.get(name)? for name in graph.order])
+  Ok(Settlement(outcomes: [state.finished.get(name)? for name in graph.order], causes:))
 }

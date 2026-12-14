@@ -21,7 +21,7 @@ fetch_input(source, ".work/downloads/Python.tar.xz")
 | [buildlib.targets](src/buildlib/targets.py) | Supported release triples and their platform, architecture, and loader mappings. |
 | [buildlib.tools](src/buildlib/tools.py) | Pinned installs of owned released tools: `tools.lock.json` validation, release-to-lock entries, and a verified content-addressed cache. `python -m buildlib tools …` manages the tool cache; see [docs/tools.md](docs/tools.md). |
 | [buildlib.hashing](src/buildlib/hashing.py) | SHA-256 and byte size of files. |
-| [buildlib/xsh](src/buildlib/xsh) | XSH ports of the modules above: `locks`, `safe_extract` (archive extraction), `release_assets`, `macho_file`, `elf_file`, `targets`, `tool_cache`, `tool_install`, `tool_selection`, `tool_lock`, `hashing` and `check_graph`. Entry points are `install.xsh` (`tools lock\|install\|cached\|receipt\|cache-key\|verify\|repair`) and `buildlib.xsh` (`check`, `exec --require`). The launcher runs `cache-key`, `cached` and `install` through `tools_cache_key.xsh`, `tools_cached.xsh` and `tools_install.xsh`, which load less and answer the same. The wheel ships them under `buildlib/xsh/`. Python remains the default; see the [roadmap](docs/roadmap.md#status) for runtime requirements. |
+| [buildlib/xsh](src/buildlib/xsh) | XSH ports of the modules above: `locks`, `safe_extract` (archive extraction), `release_assets`, `macho_file`, `elf_file`, `targets`, `tool_cache`, `tool_install`, `tool_selection`, `tool_lock`, `hashing`, `check_graph` and `task_runner`. Entry points are `install.xsh` (`tools lock\|install\|cached\|receipt\|cache-key\|verify\|repair`) and `buildlib.xsh` (`check`, `exec --require`). The launcher runs `cache-key`, `cached` and `install` through `tools_cache_key.xsh`, `tools_cached.xsh` and `tools_install.xsh`, which load less and answer the same. The wheel ships them under `buildlib/xsh/`. Python remains the default; see the [roadmap](docs/roadmap.md#status) for runtime requirements. |
 
 `fetch_input` tries an input's `urls` in order. When every URL of a pinned Alpine APK fails, it then
 fetches `https://mirror.17166969.xyz/current/sha256-<hex>.apk`, the stuff artifact mirror's copy of the
@@ -33,6 +33,11 @@ Bootstrap validation checks the object and schema version. Repository-specific f
 ## Project readiness
 
 From a repository with a `buildlib.toml`, run `python -m buildlib check dev --json` to inspect the prerequisites for development. Use `python -m buildlib exec --require dev -- make test` to run the tests after those checks pass. Both commands use the project directory and the selected locked tools. See [Project readiness](docs/project.md) for the configuration and report format.
+
+## Tasks
+
+A repository can declare its own tasks in XSH and run them with validated dependencies, exclusive
+resources and guarded removal. See [Tasks](docs/tasks.md) for Buildlib's `lint` and `clean`.
 
 ## Pinning
 

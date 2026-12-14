@@ -112,6 +112,19 @@ unavailable/deferred. See [closeout](#closed-campaign-python-performance).
 
 No buildlib release or consumer pin was changed.
 
+**TASK1, XSH tasks for `lint` and `clean` (2026-12-14, branch `feat/task-runner-pilot`):**
+`bootstrap/buildlib-xsh tasks`, `plan` and `run` run two pilot tasks on `check_graph`'s
+scheduler ([tasks](tasks.md)). `make lint` and `make clean` keep their recipes: with an empty
+runtime cache the launcher first downloads XSH, which writes to stderr, and offline it fails
+where `make clean` succeeds. `tests/test_tasks.py` needs `XSH_LIBRARY` and is outside
+`make test-xsh`, so CI skips it. The tracked Make targets:
+
+| Class | Targets | Called from |
+| --- | --- | --- |
+| Orchestration | `test`, `lint`, `coverage`, `mutants-diff`, `test-xsh`, `shootout`, `shootout-list`, `shootout-check` | `ci.yml` (`test`, `shootout-check`, `mutants-diff`), `lint.yml` (`lint`); the rest by hand |
+| Real file dependencies | none: every target is `.PHONY` | |
+| Deletes, downloads or release files | `clean` removes four root paths; `campaign` downloads pinned XSH and mise; `stage-xsh-release` writes release files and publishes nothing | `release.yml` (`stage-xsh-release`); `clean` and `campaign` by hand |
+
 ## Charter
 
 - Decide and keep going within the requested repository-local work. Record a
