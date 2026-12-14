@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 17
+Next: 18
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -26,3 +26,12 @@ Next: 17
 - **Recommendation:** When regenerating TOOL, do not validate TOOL's existing entry (validate every other entry as now), or validate the result instead of the input. Add a test that relocks a tool whose current entry is invalid.
 - **Fix with:** none
 - **Effort:** S
+
+### BLIB-17 · P3 · An archive can redirect a symlink that was already in the destination
+
+- **Area:** archive extraction, XSH safe_extract
+- **Where:** `_remove_escaping_links` in `src/buildlib/archive.py` and `remove_escaping` in `src/buildlib/xsh/safe_extract.xsh`, which judge only the links the archive wrote
+- **Problem:** Extracting into a non-empty destination can change where an existing link leads. With `keep -> q/..` already there and dangling, an archive that adds `q -> .` makes `keep` resolve to the destination's parent. `extract` succeeds, and every link the archive wrote is inside the destination.
+- **Recommendation:** Decide whether `extract` promises anything about existing links. Either require an empty or new destination, or judge existing links that resolve through a written one; test both implementations.
+- **Fix with:** none
+- **Effort:** M
