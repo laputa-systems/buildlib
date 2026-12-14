@@ -13,6 +13,9 @@ inputs:
   executor:
     description: Tool installer and selection executor (python or xsh)
     default: python
+  install-musl-loader:
+    description: Install the distro musl loader when missing on Linux. Set 'false' for static-only jobs or images that already provide it.
+    default: 'true'
 outputs:
   cache-hit:
     description: Whether the tool cache was restored for exactly this lock
@@ -20,10 +23,17 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Provide the musl loader on glibc Linux
+    - name: Configure the Linux musl loader
       if: runner.os == 'Linux'
       shell: bash
+      env:
+        BUILDLIB_INSTALL_MUSL_LOADER: ${{ inputs.install-musl-loader }}
       run: |
+        case "$BUILDLIB_INSTALL_MUSL_LOADER" in
+          false) exit 0 ;;
+          true) ;;
+          *) echo '::error::install-musl-loader must be true or false'; exit 2 ;;
+        esac
         loader="/lib/ld-musl-$(uname -m).so.1"
         [ -e "$loader" ] && exit 0
         command -v apt-get >/dev/null || { echo "::error::$loader is missing and apt-get is unavailable"; exit 1; }

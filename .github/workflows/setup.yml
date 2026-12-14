@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   install:
-    name: install (${{ matrix.container && 'alpine' || matrix.os }})
+    name: install (${{ matrix.static && format('{0}, static XSH', matrix.os) || (matrix.container && 'alpine' || matrix.os) }})
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 10
@@ -40,6 +40,14 @@ jobs:
             container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            tools: kache
+            static: true
+            check: sh tests/fixtures/setup-static-smoke.sh check
+          - os: ubuntu-26.04-arm
+            tools: kache
+            static: true
+            check: sh tests/fixtures/setup-static-smoke.sh check
     steps:
       - name: Install the container's job tools
         if: matrix.container
@@ -48,21 +56,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Forbid package installation in the static pilot
+        if: matrix.static
+        run: sh tests/fixtures/setup-static-smoke.sh guard
       - uses: ./setup
         with:
           tools: ${{ matrix.tools }}
-          lock: .github/setup-smoke.lock.json
+          lock: ${{ matrix.static && '.github/setup-static-smoke.lock.json' || '.github/setup-smoke.lock.json' }}
+          executor: ${{ matrix.static && 'xsh' || 'python' }}
+          install-musl-loader: ${{ matrix.static && 'false' || 'true' }}
       - run: ${{ matrix.check }}
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: ${{ !matrix.static }}
         env:
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
         run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
       - name: Leave a receipt entry that the tool cache must not carry to the cached job
+        if: ${{ !matrix.static }}
         run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py plant-stale
 
   cached:
-    name: cached (${{ matrix.container && 'alpine' || matrix.os }})
+    name: cached (${{ matrix.static && format('{0}, static XSH', matrix.os) || (matrix.container && 'alpine' || matrix.os) }})
     needs: install
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -86,6 +101,14 @@ jobs:
             container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            tools: kache
+            static: true
+            check: sh tests/fixtures/setup-static-smoke.sh check
+          - os: ubuntu-26.04-arm
+            tools: kache
+            static: true
+            check: sh tests/fixtures/setup-static-smoke.sh check
     steps:
       - name: Install the container's job tools
         if: matrix.container
@@ -94,16 +117,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Forbid package installation in the static pilot
+        if: matrix.static
+        run: sh tests/fixtures/setup-static-smoke.sh guard
       - id: setup
         uses: ./setup
         with:
           tools: ${{ matrix.tools }}
-          lock: .github/setup-smoke.lock.json
+          lock: ${{ matrix.static && '.github/setup-static-smoke.lock.json' || '.github/setup-smoke.lock.json' }}
+          executor: ${{ matrix.static && 'xsh' || 'python' }}
+          install-musl-loader: ${{ matrix.static && 'false' || 'true' }}
       - env:
           CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
         run: test "$CACHE_HIT" = true
-      - run: ninja --version
+      - run: ${{ matrix.static && matrix.check || 'ninja --version' }}
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: ${{ !matrix.static }}
         env:
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
