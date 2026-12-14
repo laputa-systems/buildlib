@@ -64,7 +64,9 @@ proc exec_command(profile: Str, rest: List[Str]) -> Result[Unit, Error] {
   Ok()
 }
 
-if args.len() == 3 and args[0] == "check" and args[2] == "--json" {
+if args in [[], ["-h"], ["--help"]] {
+  print $USAGE
+} else if args.len() == 3 and args[0] == "check" and args[2] == "--json" {
   check_command(args[1])
 } else if args.len() == 3 and args[0] == "check" and args[1] == "--json" {
   check_command(args[2])

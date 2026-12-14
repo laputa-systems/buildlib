@@ -127,4 +127,18 @@ def test_xsh_native_reporter_leaving_a_writer_is_not_ready(tmp_path: Path) -> No
     assert json.loads(result.stdout)["results"][0]["evidence"] == "output remained open"
 
 
+@pytest.mark.parametrize(("entry", "arguments"), [
+    ("buildlib.xsh", []), ("buildlib.xsh", ["--help"]),
+    ("install.xsh", []), ("install.xsh", ["--help"]), ("install.xsh", ["tools"]), ("install.xsh", ["tools", "--help"]),
+    *(("install.xsh", ["tools", action, "--help"])
+      for action in ("lock", "install", "cached", "receipt", "cache-key", "verify", "repair")),
+])
+def test_xsh_help_exits_zero_on_stdout(entry: str, arguments: list[str]) -> None:
+    assert XSH is not None
+    result = subprocess.run([XSH, str(MODULES / entry), "--", *arguments], capture_output=True, text=True, check=False,
+                            env={"XSH_MODULE_PATH": str(MODULES), "PATH": "/usr/bin:/bin"})
+    assert (result.returncode, result.stderr) == (0, ""), result.stdout
+    assert result.stdout.startswith("usage: ")
+
+
 PYTHON_NATIVE_RESULT = project.native_result

@@ -17,12 +17,16 @@ proc fetch_https(url: Str) -> Result[Bytes, Error] {
   tool_lock.fetch_https(url)
 }
 
-proc lock(arguments: List[Str]) -> Result[Unit, Error] {
+proc lock_options(arguments: List[Str]) -> Result[LockOptions, Error] {
   let options: LockOptions = cli.parse(arguments, {
     lock: {kind: "Str", required: false, default: "tools.lock.json"},
     tag: {kind: "Str", required: true},
     tool: {kind: "Str", positional: true, required: true},
   }, "buildlib tools lock")?
+  Ok(options)
+}
+
+proc lock(options: LockOptions) -> Result[Unit, Error] {
   let entry = tool_lock.lock_entry(options.tool, options.tag, fetch_https)?
   tool_lock.write_lock(Path(options.lock), options.tool, entry)?
   print f"locked {options.tool} {entry.tag} -> {options.lock}"
@@ -70,6 +74,13 @@ proc receipt(options: ReceiptOptions) -> Result[Unit, Error] {
   Ok()
 }
 
+const USAGE = "usage: tools lock|install|cached|receipt|cache-key|verify|repair ..."
+
+if args in [[], ["-h"], ["--help"], ["tools"], ["tools", "-h"], ["tools", "--help"]] {
+  print $USAGE
+  exit 0
+}
+
 if args.len() >= 2 and args[0] == "tools" and args[1] in ["verify", "repair"] {
   let options = tool_install.parse_options(args[2..], args[1])?
   match tool_install.check_selected(options, fetch_release, args[1] == "repair") {
@@ -96,7 +107,7 @@ let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key
     Err(failure) => Err(failure)
   }
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "lock" {
-  lock(args[2..])
+  lock(lock_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "receipt" {
   receipt(receipt_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "cached" {
@@ -104,7 +115,7 @@ let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "install" {
   tool_install.install_selected(tool_install.parse_install(args)?, fetch_release)
 } else {
-  eprint "usage: tools lock|install|cached|receipt|cache-key|verify|repair ..."
+  eprint $USAGE
   exit 2
 }
 match result {
