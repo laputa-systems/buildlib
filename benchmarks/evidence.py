@@ -169,19 +169,23 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         for name, lanes in commands.items():
             if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
                 raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
+            recorded = lanes["xsh"]["argv"]
             if name in reconcile_rows:
                 prefix = [*reconcile_workload.SESSION_PREFIX, identity["executable"], str(checkout / place(reconcile_workload.ENTRY)), "--"]
+            elif name in toolset_workloads.ROWS and name != toolset_workloads.LARGE_ROW and "tools" in recorded:
+                # Bundles recorded before the launcher had narrow entries ran everything through install.xsh.
+                narrow = toolset_workloads.xsh_argv(identity["executable"], checkout / place(XSH), tuple(recorded[recorded.index("tools"):]))
+                legacy = [identity["executable"], str(checkout / place(XSH / "install.xsh")), "--"]
+                prefix = legacy if recorded[:3] == legacy else list(narrow)
             else:
                 if name in reconcile_workload.NOOP_ROWS:
                     entry = checkout / place(reconcile_workload.ENTRY)
                 elif name in install_rows or name == toolset_workloads.LARGE_ROW:
                     entry = checkout / INSTALL_ADAPTER
-                elif name in toolset_workloads.ROWS:
-                    entry = checkout / place(XSH / "install.xsh")
                 else:
                     entry = checkout / place(ENTRY)
                 prefix = [identity["executable"], str(entry), "--"]
-            if lanes["xsh"]["argv"][:len(prefix)] != prefix:
+            if recorded[:len(prefix)] != prefix:
                 raise ValueError(f"wrong XSH source or executable: {name}")
     failed: set[str] = set()
     admitted = set()

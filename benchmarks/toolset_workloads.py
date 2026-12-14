@@ -31,6 +31,8 @@ TAG = "release-shootout"
 RESOLVE_ROW, SETUP_ROW, KEY_ROW, LARGE_ROW = "toolset-resolve", "toolset-install-warm", "cache-key", "large-install"
 MATCHED_ROWS = (RESOLVE_ROW, SETUP_ROW, LARGE_ROW)
 ROWS = (RESOLVE_ROW, SETUP_ROW, KEY_ROW, LARGE_ROW)
+# The commands `bootstrap/buildlib-xsh` runs through an entry of their own; the rest use `install.xsh`.
+XSH_ENTRIES = {"cache-key": "tools_cache_key.xsh", "cached": "tools_cached.xsh", "install": "tools_install.xsh"}
 # mise takes over ten seconds per large install on a loaded host and has exceeded the default hang bound.
 LARGE_TIMEOUT = 180.0
 
@@ -134,7 +136,7 @@ class ToolSetProject:
         if self.project.lane == "xsh":
             xsh = self.shootout.xsh
             assert xsh is not None
-            return str(xsh.binary), str(xsh.source / XSH / "install.xsh"), "--", *arguments
+            return xsh_argv(str(xsh.binary), xsh.source / XSH, arguments)
         return *PYTHON, *arguments
 
     def install_arguments(self, names: tuple[str, ...]) -> tuple[str, ...]:
@@ -169,6 +171,13 @@ class ToolSetProject:
         return [(info.st_ino, info.st_mtime_ns) for item in self.archives if item.tool in names
                 for info in (self.directory(item).stat(),
                              *((self.directory(item) / member).stat() for member in item.files))]
+
+
+def xsh_argv(binary: str, modules: Path, arguments: tuple[str, ...]) -> tuple[str, ...]:
+    """The command the launcher runs for `tools …` arguments."""
+    if entry := XSH_ENTRIES.get(arguments[1]):
+        return binary, str(modules / entry), "--", "--", *arguments
+    return binary, str(modules / "install.xsh"), "--", *arguments
 
 
 def asdict_pin(item: ToolArchive) -> dict[str, object]:

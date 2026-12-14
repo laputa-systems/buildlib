@@ -164,6 +164,11 @@ pins. The installer handles every release layout in the tool table, including th
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
 executor, explicitly select it on the next run.
 
+XSH verifies everything a script loads on each launch, so the launcher gives
+`tools cache-key`, `tools cached` and `tools install` entries of their own.
+Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
+arguments unparsed after a second `--`. `install.xsh` still answers every command.
+
 The pinned runtime is XSH `439ecf3d`. No workflow runs `executor: xsh`; the last check
 replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
 and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
