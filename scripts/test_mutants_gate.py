@@ -34,6 +34,12 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(classify(path, 'A'), 'configuration')
                 self.assertEqual(select({path: 'A'}), CRITICAL)
 
+    def test_task_catalog_keeps_critical_shards_selected(self):
+        for path in ('scripts/tasks.xsh', 'scripts/xsht-config.ini'):
+            with self.subTest(path=path):
+                self.assertEqual(classify(path, 'A'), 'configuration')
+                self.assertEqual(select({path: 'A'}), CRITICAL)
+
     def test_kache_actions_and_smoke_keep_critical_shards_selected(self):
         for path in ('kache-restore/action.yml', 'kache-save/action.yml', 'tests/fixtures/kache_smoke.py'):
             with self.subTest(path=path):
