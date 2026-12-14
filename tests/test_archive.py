@@ -470,6 +470,16 @@ def test_a_failed_removal_does_not_stop_the_others(tmp_path: Path, monkeypatch: 
     assert [(destination / name).is_symlink() for name in "efw"] == [True, True, False]
 
 
+def test_removes_an_escaping_link_from_a_destination_that_is_a_symlink(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link(name, target) for name, target in CHAIN.items()])
+    real = fresh(tmp_path)
+    destination = tmp_path / "spelled"
+    destination.symlink_to(real)
+    with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'b'"):
+        archive.extract(source, destination)
+    assert not (real / "b").is_symlink()
+
+
 def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "y"), tar_link("y", "x")])
     destination = fresh(tmp_path)
