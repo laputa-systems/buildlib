@@ -350,6 +350,60 @@ def test_a_symlink_that_cannot_be_resolved_is_refused(tmp_path: Path) -> None:
     assert not (destination / "x").is_symlink()
 
 
+def test_a_link_written_under_another_name_is_still_judged(tmp_path: Path) -> None:
+    destination = fresh(tmp_path)
+    (destination / "p").symlink_to(".")
+    (destination / "x").symlink_to("p")
+    # The second member redirects `x`, which the first was written through.
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("x/l", ".."), tar_link("p", "q")])
+    with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'l'"):
+        archive.extract(source, destination)
+    assert not (destination / "l").is_symlink()
+
+
+def test_removing_an_escaping_link_touches_nothing_outside(tmp_path: Path) -> None:
+    destination = fresh(tmp_path)
+    (destination / "sub").mkdir()
+    (destination / "z").symlink_to("sub")
+    (destination / "b").symlink_to("z")
+    (tmp_path / "l").symlink_to("kept")
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("b/l", "t"), tar_link("a", "."), tar_link("z", "a/..")])
+    with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'z'"):
+        archive.extract(source, destination)
+    assert os.readlink(tmp_path / "l") == "kept"
+    assert not (destination / "z").is_symlink()
+
+
+def test_a_hardlink_cannot_read_from_outside_the_destination(tmp_path: Path) -> None:
+    (tmp_path / "secret").write_bytes(b"secret")
+    destination = fresh(tmp_path)
+    (destination / "x").symlink_to(".")
+    entries = [tar_link("a", "."), tar_link("b", "a/.."), tar_link("c", "x/b/secret", tarfile.LNKTYPE)]
+    source = write_tar(tmp_path / "a.tar.gz", entries)
+    with pytest.raises(ArchiveError, match="names no earlier file"):
+        archive.extract(source, destination)
+    assert not (destination / "c").exists()
+    assert not (destination / "b").is_symlink()
+
+
+def test_a_path_too_long_to_resolve_cannot_hide_where_a_link_leads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A relative destination keeps every path written short enough while its absolute form is not.
+    monkeypatch.chdir(tmp_path)
+    names = ["d" * 247] * 16
+    hop = "/".join(names) + "/" + "s" * 110
+    entries: list[tarfile.TarInfo | tuple[str, bytes, int]] = [
+        directory("/".join(names[:depth])) for depth in range(1, len(names) + 1)
+    ]
+    entries += [tar_link(hop, "../" * len(names)), tar_link("escape", f"{hop}/../escaped"), ("escape", b"x", 0o644)]
+    source = write_tar(tmp_path / "a.tar.gz", entries)
+    fresh(tmp_path)
+    with pytest.raises((ArchiveError, OSError), match=r"escapes the root|name too long|Errno 36"):
+        archive.extract(source, "out")
+    assert not (tmp_path / "escaped").exists()
+
+
 def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "y"), tar_link("y", "x")])
     destination = fresh(tmp_path)

@@ -332,25 +332,25 @@ proc resolved(location: Path) -> Result[Path, Error] {
   }
 }
 
-# Unlink every symlink in `links` that does not resolve beneath `root`, returning their names.
-proc remove_escaping(destination: Path, root: Path, links: Set[Str]) -> Result[List[Str], Error] {
+# Unlink every created symlink that does not resolve beneath `root`, returning their names
+# below it. `created` holds real locations, so removing one cannot reach outside.
+proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] {
   var escaping: List[Str] = []
   # Judge them all first: removing one changes where another leads.
-  for name in (links.to_list() |> sort |> collect()) {
-    let link = fp"{destination}/{name}"
-    if !(link.is_symlink() ?? false) { continue }
-    let inside = match resolved(link) {
+  for location in (created.to_list() |> sort |> collect()) {
+    let inside = match resolved(Path(location)) {
       Ok(found) => found.starts_with(root)
       # Nothing can follow a cycle anywhere.
       Err(Resolution.Cycle) => true
       Err(_) => false
     }
-    if !inside { escaping += [name] }
+    if !inside { escaping += [location] }
   }
-  for name in escaping {
-    fp"{destination}/{name}".unlink()?
+  for location in escaping {
+    Path(location).remove(missing_ok: true)?
   }
-  Ok(escaping)
+  let prefix = root.display().byte_len() + 1
+  Ok([location.byte_slice(prefix) for location in escaping])
 }
 
 proc exists_following(location: Path, kind: Str) -> Bool {
@@ -394,7 +394,8 @@ proc write_member(source: Source, staging: Path, destination: Path, root: Path, 
     }
     Hardlink(link) => {
       let origin = fp"{destination}/{link}"
-      if below_link(link, links) or (origin.is_symlink() ?? false) or !exists_following(origin, "file") {
+      if below_link(link, links) or (origin.is_symlink() ?? false) or !exists_following(origin, "file")
+         or !(resolved(origin) ?? p"/").starts_with(root) {
         return Err(unsafe_archive(
           f"{source.label}: hardlink {quoted(member.name)} names no earlier file: {quoted(link)}"))
       }
@@ -440,18 +441,26 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
   let root = resolved(destination)?
   let last = last_indexes(members)
   var links: Set[Str] = set.empty()
+  var created: Set[Str] = set.empty()
   errdefer {
-    let _ = remove_escaping(destination, root, links)?
+    let _ = remove_escaping(root, created)?
   }
   for index in range(members.len()) {
     let member = members[index]
+    let target = fp"{destination}/{member.name}"
+    # Resolved before writing: a new link can change where its own parent leads.
+    let parent = resolved(target.parent())
     write_member(source, staging, destination, root, links, member, last.get(member.name)? == index)?
     match member.kind {
-      Symlink(_) => { links = links.add(member.name) }
+      Symlink(_) => {
+        let directory = parent?
+        links = links.add(member.name)
+        created = created.add(fp"{directory}/{target.name()}".display())
+      }
       else => {}
     }
   }
-  let escaping = remove_escaping(destination, root, links)?
+  let escaping = remove_escaping(root, created)?
   if escaping.len() > 0 {
     return Err(unsafe_archive(
       f"{source.label}: archive link escapes the root through another link: {quoted(escaping[0])}"))

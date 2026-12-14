@@ -71,11 +71,11 @@ def extract(
     archive = archive if isinstance(archive, DirectoryPath) else Path(archive)
     destination = destination if isinstance(destination, DirectoryPath) else Path(destination)
     root = destination.resolve()
-    links: set[str] = set()
+    created: set[Path] = set()
     try:
-        _extract_members(archive, destination, root, links, accept)
+        _extract_members(archive, destination, root, set(), accept, created)
     finally:
-        escaping = _remove_escaping_links(destination, root, links)
+        escaping = _remove_escaping_links(destination, root, created)
     if escaping:
         raise ArchiveError(f"{archive.name}: archive link escapes the root through another link: {escaping[0]!r}")
 
@@ -86,13 +86,18 @@ def _extract_members(
     root: Path,
     links: set[str],
     accept: Callable[[Sequence[Member]], None] | None = None,
+    created: set[Path] | None = None,
 ) -> None:
-    """Write every member, checking each link on its own. The caller checks where chains of links lead."""
+    """Write every member, checking each link on its own. The caller checks where chains of links lead.
+
+    `created` collects the real location of every symlink written.
+    """
+    created = set() if created is None else created
     with archive.open("rb") as handle:
         is_zip = handle.read(len(_ZIP_MAGIC)) == _ZIP_MAGIC
     reader = _zip_entries if is_zip else _tar_entries
     for member, read in reader(archive, accept):
-        _write(archive, destination, root, links, member, read)
+        _write(archive, destination, root, links, created, member, read)
 
 
 type _Reader = Callable[[], IO[bytes]]
@@ -188,29 +193,39 @@ def _inside(root: Path, candidate: Path) -> bool:
     return True
 
 
+def _real(path: Path | DirectoryPath) -> Path:
+    """Where `path` leads. Raises OSError or ValueError when that cannot be established."""
+    if isinstance(path, DirectoryPath):
+        return path.resolve()
+    try:
+        # Non-strict resolution silently stops following links, for one past PATH_MAX.
+        return Path(os.path.realpath(path, strict=os.path.ALLOW_MISSING))
+    except NotADirectoryError:
+        return path.resolve()  # Nothing can be written or followed below a file.
+
+
 def _resolves_inside(root: Path, link: Path | DirectoryPath) -> bool:
     try:
-        if isinstance(link, DirectoryPath):
-            resolved = link.resolve()
-        else:
-            resolved = Path(os.path.realpath(link, strict=os.path.ALLOW_MISSING))
+        resolved = _real(link)
     except OSError as error:
-        return error.errno in (errno.ELOOP, errno.ENOTDIR)  # Nothing can follow these anywhere.
+        return error.errno == errno.ELOOP  # Nothing can follow a cycle anywhere.
     except ValueError:
         return False
     return _inside(root, resolved)
 
 
-def _remove_escaping_links(destination: Path | DirectoryPath, root: Path, links: set[str]) -> list[str]:
-    """Unlink every symlink in `links` that does not resolve beneath `root`, returning their names."""
-    # Judge them all first: removing one changes where another leads.
-    escaping = [
-        name for name in sorted(links)
-        if (destination / name).is_symlink() and not _resolves_inside(root, destination / name)
+def _remove_escaping_links(destination: Path | DirectoryPath, root: Path, created: set[Path]) -> list[str]:
+    """Unlink every created symlink that does not resolve beneath `root`, returning their names below it."""
+    links = [
+        (location, DirectoryPath(destination.fd, location, destination.absolute_root)
+         if isinstance(destination, DirectoryPath) else location)
+        for location in sorted(created)
     ]
-    for name in escaping:
-        (destination / name).unlink()
-    return escaping
+    # Judge them all first: removing one changes where another leads.
+    escaping = [(location, link) for location, link in links if not _resolves_inside(root, link)]
+    for _, link in escaping:
+        link.unlink(missing_ok=True)
+    return [str(location.relative_to(root)) for location, _ in escaping]
 
 
 def _below_link(name: str, links: set[str]) -> bool:
@@ -223,6 +238,7 @@ def _write(
     destination: Path | DirectoryPath,
     root: Path,
     links: set[str],
+    created: set[Path],
     member: Member,
     read: _Reader,
 ) -> None:
@@ -231,8 +247,8 @@ def _write(
     target = destination / member.name
     replaces_link = member.kind != "symlink" and target.is_symlink()
     try:
-        contained = _inside(root, target.parent.resolve()) and (not replaces_link or _inside(root, target.resolve()))
-    except ValueError:
+        contained = _inside(root, _real(target.parent)) and (not replaces_link or _inside(root, _real(target)))
+    except (OSError, ValueError):
         contained = False
     if not contained:
         raise ArchiveError(f"{archive.name}: member path escapes the root: {member.name!r}")
@@ -243,14 +259,18 @@ def _write(
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     if member.kind == "symlink":
+        # Resolved before writing: the new link can change where its own parent leads.
+        location = _real(target.parent) / target.name
         if target.is_symlink() or target.exists():
             target.unlink()
         target.symlink_to(member.link)
         links.add(member.name)
+        created.add(location)
         return
     if member.kind == "hardlink":
         source = destination / member.link
-        if _below_link(member.link, links) or source.is_symlink() or not source.is_file():
+        if (_below_link(member.link, links) or source.is_symlink() or not source.is_file()
+                or not _resolves_inside(root, source)):
             raise ArchiveError(f"{archive.name}: hardlink {member.name!r} names no earlier file: {member.link!r}")
         if source.resolve() != target.resolve():
             with source.open("rb") as stream, target.open("wb") as output:
