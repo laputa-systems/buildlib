@@ -10,6 +10,9 @@ type Row = {name: Str, state: Str, root: List[Str], prerequisites: List[Str], hi
 type Report = {profile: Str, operation: Str, observed_at: Str, target: Target, ready: Bool, results: List[Row]}
 type ReportError = {cause: Str, hint: Str}
 type ErrorReport = {profile: Str, operation: Str, observed_at: Str, target: Target, ready: Bool, results: List[Row], error: ReportError}
+## What the checks were run for: a report, or the gate before a command.
+export enum Operation { Check, Exec }
+
 type Active = {name: Str, handle: ProcessHandle, started: Int, deadline: Int, capture: Path?}
 type Native = {ready: Bool, report: Any}
 
@@ -141,12 +144,20 @@ proc group_survives(leader: Int) -> Result[Bool, Error] {
   }
 }
 
-# A private, empty file for one native reporter's stdout.
-proc new_capture() -> Result[Path, Error] {
-  let capture = fs.temp_sibling(fp"{env.get_or("TMPDIR", "/tmp")?}/buildlib-check")?
+proc capture_in(directory: Str) -> Result[Path, Error] {
+  let capture = fs.temp_sibling(fp"{directory}/buildlib-check")?
   bytes.resize(capture, 0, create: true, exclusive: true)?
   capture.chmod(0o600)?
   Ok(capture)
+}
+
+# A private, empty file for one native reporter's stdout. An unusable TMPDIR falls back to
+# /tmp, as Python's temporary files do.
+proc new_capture() -> Result[Path, Error] {
+  match capture_in(env.get_or("TMPDIR", "/tmp")?) {
+    Ok(capture) => Ok(capture)
+    Err(_) => capture_in("/tmp")
+  }
 }
 
 proc discard(items: List[Active]) -> Result[Unit, Error] {
@@ -158,17 +169,30 @@ proc discard(items: List[Active]) -> Result[Unit, Error] {
   Ok()
 }
 
+# A failed run must not leave its checks running or their captures behind.
+proc stop(items: List[Active]) -> Result[Unit, Error] {
+  for item in items {
+    # The group may already be gone; the remaining checks still have to be stopped.
+    let _ = unix.kill_process_group(item.handle.pid, "KILL")
+    let _ = wait item.handle
+  }
+  discard(items)
+}
+
 proc run_checks(config: check_config.Config, cwd: Path, capture_interrupts: Bool) -> Result[List[Row], Error] {
   let graph = config.graph
   var pending = graph.order.to_set()
   var active: List[Active] = []
+  errdefer stop(active)
   var finished: Map[Row] = {}
   while pending.len() > 0 or active.len() > 0 {
     if capture_interrupts {
       let signals = unix.take_signals()?
       if signals.len() > 0 {
+        let running = [item.handle for item in active]
         discard(active)?
-        lifecycle.interrupt([item.handle for item in active], signals)
+        active = []
+        lifecycle.interrupt(running, signals)
       }
     }
     let choices = check_graph.ready(graph, pending, finished.keys().to_set())?
@@ -267,7 +291,7 @@ proc run_checks(config: check_config.Config, cwd: Path, capture_interrupts: Bool
 
 ## Run selected checks and also return the environment they ran in, for a command to follow.
 export proc prepare(profile: Str, cwd: Path, capture_interrupts: Bool = false,
-                    operation: Str = "check") -> Result[Prepared, Error] {
+                    operation: Operation = Check) -> Result[Prepared, Error] {
   let config = check_config.load(profile, cwd)?
   let host = target(cwd)?
   let triple = host.tool_target
@@ -282,7 +306,8 @@ export proc prepare(profile: Str, cwd: Path, capture_interrupts: Bool = false,
     additions = additions.set("PATH", search)
   }
   let rows = env (additions) { run_checks(config, cwd, capture_interrupts)? }?
-  let report = Report(profile:, operation:, observed_at: observed_at()?, target: host,
+  let verb = if operation == Exec { "exec" } else { "check" }
+  let report = Report(profile:, operation: verb, observed_at: observed_at()?, target: host,
     ready: [row for row in rows if row.state != "passed"].len() == 0, results: rows)
   Ok(Prepared(report:, additions:))
 }

@@ -45,7 +45,7 @@ proc exec_command(profile: Str, rest: List[Str]) -> Result[Unit, Error] {
   let argv = rest[1..]
   unix.signal_setup(["INT", "TERM"])?
   let cwd = fs.cwd()?.resolve()?
-  let result = readiness.prepare(profile, cwd, capture_interrupts: true, operation: "exec")
+  let result = readiness.prepare(profile, cwd, capture_interrupts: true, operation: readiness.Exec)
   take_interrupt()
   match result {
     Ok(prepared) => {

@@ -89,6 +89,36 @@ def test_xsh_native_judgement_matches_python(change: dict[str, Any]) -> None:
     assert native_result(output, "public_read", "read") == PYTHON_NATIVE_RESULT(output, "public_read", "read")
 
 
+NATIVE_CHECK = ('kind = "native"\nnative_operation = "read"\nlevel = "public_read"\n')
+
+
+def test_xsh_native_checks_run_without_a_usable_tmpdir(tmp_path: Path) -> None:
+    (tmp_path / "native.json").write_text(json.dumps(NATIVE_REPORT))
+    test_project.config(tmp_path, '[checks.first]\ncommand = ["/bin/cat", "native.json"]\n' + NATIVE_CHECK)
+    result = run_translated([sys.executable, "-m", "buildlib", "check", "test", "--json"], cwd=tmp_path,
+                            env={**test_project.os.environ, "TMPDIR": str(tmp_path / "missing")},
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_xsh_a_failed_run_stops_the_checks_still_running(tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    test_project.config(
+        tmp_path,
+        '[checks.first]\ncommand = ["/bin/sh", "-c", "echo $$ > sleeper.pid; exec sleep 30"]\n'
+        # Removing the reporter's own capture makes the runner fail while the sleeper runs.
+        '[checks.second]\ncommand = ["/bin/sh", "-c", "sleep 1; rm -f scratch/* scratch/.[!.]*; sleep 2"]\n'
+        + NATIVE_CHECK,
+        '"first", "second"',
+    )
+    result = run_translated([sys.executable, "-m", "buildlib", "check", "test", "--json"], cwd=tmp_path,
+                            env={**test_project.os.environ, "TMPDIR": str(scratch)}, capture_output=True, text=True)
+    assert result.returncode != 0
+    with pytest.raises(ProcessLookupError):
+        test_project.os.kill(int((tmp_path / "sleeper.pid").read_text()), 0)
+
+
 @pytest.mark.parametrize(("command", "message"), [
     (["exec", "--require", "test"], "exec requires -- followed by a command"),
     (["exec", "--require", "test", "--"], "exec requires -- followed by a command"),
