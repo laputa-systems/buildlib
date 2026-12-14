@@ -42,7 +42,7 @@
     "reference": ["tests/test_tools.py::test_install_bare_archive_publishes_command_name", "tests/test_tools.py::test_install_cache_hit_makes_no_network_request", "tests/test_tools.py::test_install_rejects_digest_and_size_mismatch", "tests/test_tools.py::test_install_rejects_unsafe_archives"],
     "xsh": ["benchmarks/xsh_check.py::compare_install", "benchmarks/xsh_layouts.py::compare_layouts", "benchmarks/shootout.py::xsh_install_variations", "installed-cache-hit", "local-fixture-install-tiny", "local-fixture-install-1mib"],
     "status": "partial",
-    "reason": "Fixture output order and cache trees match Python for the supported layouts and paired Kache assets. Kache exercises overlapping writers, corrupt warm state, and second-asset failures. The native installer still excludes gh and shuck."
+    "reason": "Fixture output order and cache trees match Python for the supported layouts and paired Kache assets. Kache exercises overlapping writers, corrupt warm state, and second-asset failures. gh, shuck and its shellcheck link match too."
   },
   {
     "behavior": "Typed probe/apply/verify callbacks: selection before mutation, reconcile=True, conflicts, postconditions, blocked prerequisites, resource exclusion",
