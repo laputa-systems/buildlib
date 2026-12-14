@@ -367,8 +367,9 @@ def compare_scheduling(xsh: Path, directory: Path) -> str:
 
 AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools", "library")
 LIBRARY_MODULES = ("elf_file.xsh", "hashing.xsh", "http_status.xsh", "image_bytes.xsh", "lock_text.xsh", "locks.xsh",
-                   "macho_file.xsh", "targets.xsh")
-LIBRARY_TESTS = ("test_xsh_elf.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
+                   "macho_file.xsh", "safe_extract.xsh",
+                   "targets.xsh")
+LIBRARY_TESTS = ("test_xsh_archive.py", "test_xsh_elf.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
                  "test_xsh_targets.py")
 PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)
 GRAPH_TESTS = (

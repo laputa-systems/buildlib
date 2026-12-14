@@ -1,0 +1,333 @@
+##! Extraction of tar and zip archives that cannot write outside the destination.
+##!
+##! Members apply in archive order and a later member replaces an earlier one, as tar does.
+##! Paths must be relative without `..`, links must stay inside the destination, and no member
+##! is written below an earlier symlink member. Regular files, directories, symlinks, and
+##! hardlinks to earlier files are supported.
+
+use targets
+
+## An archive is unreadable, holds an unsafe member, or would escape the destination.
+export error ExtractError = Unsafe
+
+## What a member extracts to. `Symlink` carries its target text and `Hardlink` the name of
+## the earlier member it copies.
+export enum Kind { File, Directory, Symlink(Str), Hardlink(Str) }
+
+## One archive member as it will be extracted. `name` is the normalized relative path, `size`
+## the byte count of a file and 0 otherwise, and `mode` the permission bits a file receives.
+export type Member = {name: Str, kind: Kind, size: Int, mode: Int}
+
+## Inspect every member before anything is written; return an error to refuse the archive.
+export type Accept = proc(members: List[Member]) -> Result[Unit, Error]
+
+proc accept_all(members: List[Member]) -> Result[Unit, Error] {
+  Ok()
+}
+
+type Source = {path: Path, label: Str, format: archive.Format, wrapper: archive.Compression}
+
+proc unsafe_archive(message: Str) -> Error {
+  ExtractError.Unsafe(message)
+}
+
+pure quoted(value: Str) -> Str {
+  targets.quoted(value).replace("\u{0}", with: "\\x00")
+}
+
+proc identify(location: Path) -> Result[Source, Error] {
+  let magic = location.read_prefix(6)?
+  let label = location.name()
+  if magic.starts_with(bytes.from_ints([80, 75, 3, 4])?) {
+    return Ok(Source(path: location, label:, format: .Zip, wrapper: .Plain))
+  }
+  let wrapper: archive.Compression = if magic.starts_with(bytes.from_ints([31, 139])?) {
+    .Gzip
+  } else if magic.starts_with(bytes.from_ints([253, 55, 122, 88, 90, 0])?) {
+    .Xz
+  } else if magic.starts_with(bytes.from_text("BZh")) {
+    .Bzip2
+  } else if magic.starts_with(bytes.from_ints([40, 181, 47, 253])?) {
+    .Zstd
+  } else {
+    .Plain
+  }
+  Ok(Source(path: location, label:, format: .Tar, wrapper:))
+}
+
+proc unreadable(source: Source, detail: Str) -> Error {
+  let shape = if source.format == .Zip { "zip" } else { "tar" }
+  unsafe_archive(f"{source.label}: not a readable {shape} archive: {detail}")
+}
+
+proc normalize(name: Str) -> Result[Str, Error] {
+  if name.starts_with("/") or "\u{0}" in name {
+    return Err(unsafe_archive(f"unsafe archive member path: {quoted(name)}"))
+  }
+  let parts = [part for part in name.split("/") if part != "" and part != "."]
+  if parts.len() == 0 or ".." in parts {
+    return Err(unsafe_archive(f"unsafe archive member path: {quoted(name)}"))
+  }
+  Ok(parts.join(separator: "/"))
+}
+
+pure escapes(name: Str, linkname: Str) -> Bool {
+  var parts = name.split("/")
+  parts = parts[0..parts.len() - 1]
+  for component in linkname.split("/") {
+    if component == "" or component == "." { continue }
+    if component == ".." {
+      if parts.len() == 0 { return true }
+      parts = parts[0..parts.len() - 1]
+    } else {
+      parts += [component]
+    }
+  }
+  false
+}
+
+proc symlink_target(name: Str, linkname: Str) -> Result[Str, Error] {
+  if linkname == "" or linkname.starts_with("/") or "\u{0}" in linkname {
+    return Err(unsafe_archive(f"unsafe archive link target: {quoted(linkname)}"))
+  }
+  if escapes(name, linkname) {
+    return Err(unsafe_archive(f"archive link escapes the root: {quoted(linkname)}"))
+  }
+  Ok(linkname)
+}
+
+pure file_mode(mode: Int) -> Int {
+  let bits = mode.bit_and(0o777)
+  if bits == 0 { 0o644 } else { bits }
+}
+
+# Python names a zip member by its `S_IFMT` bits and a tar member by its type byte.
+pure unsupported_type(source: Source, kind: archive.EntryKind) -> Str {
+  let zipped = source.format == .Zip
+  match kind {
+    archive.EntryKind.CharDevice => if zipped { "'0o20000'" } else { "b'3'" }
+    archive.EntryKind.BlockDevice => if zipped { "'0o60000'" } else { "b'4'" }
+    archive.EntryKind.Fifo => if zipped { "'0o10000'" } else { "b'6'" }
+    else => if zipped { "'0o140000'" } else { "b'?'" }
+  }
+}
+
+# Listing is lazy, so a damaged archive fails while its entries are collected.
+proc entries_of(source: Source) -> Result[List[ArchiveEntry], Error] {
+  let entries = archive.list(source.path, source.format, compression: source.wrapper)? |> collect()
+  Ok(entries)
+}
+
+proc read_members(source: Source) -> Result[List[Member], Error] {
+  let listed = match entries_of(source) {
+    Ok(entries) => entries
+    Err(failure) => { return Err(unreadable(source, failure.message)) }
+  }
+  var members: List[Member] = []
+  for entry in listed {
+    let raw = entry.path.display()
+    let name = normalize(raw)?
+    let mode = entry.mode ?? 0
+    let link = if let target = entry.link_name { target.display() } else { "" }
+    let member = match entry.kind {
+      archive.EntryKind.File => Member(name:, kind: File, size: entry.size ?? 0, mode: file_mode(mode))
+      archive.EntryKind.Directory => Member(name:, kind: Directory, size: 0, mode: 0)
+      archive.EntryKind.Symlink => Member(name:, kind: Symlink(symlink_target(name, link)?), size: 0, mode: 0)
+      archive.EntryKind.Hardlink => Member(name:, kind: Hardlink(normalize(link)?), size: 0, mode: 0)
+      else => {
+        return Err(unsafe_archive(
+          f"{source.label}: unsupported member type {unsupported_type(source, entry.kind)} in {quoted(raw)}"))
+      }
+    }
+    members += [member]
+  }
+  Ok(members)
+}
+
+pure below_link(name: Str, links: Set[Str]) -> Bool {
+  let parts = name.split("/")
+  for depth in range(1, parts.len()) {
+    if parts[0..depth].join(separator: "/") in links { return true }
+  }
+  false
+}
+
+# The archive's own link structure, checked before anything is written so a refusal
+# leaves the destination untouched.
+proc check_links(source: Source, members: List[Member]) -> Result[Unit, Error] {
+  var links: Set[Str] = set.empty()
+  var files: Set[Str] = set.empty()
+  for member in members {
+    if below_link(member.name, links) or (member.kind == Directory and member.name in links) {
+      return Err(unsafe_archive(f"{source.label}: member is written through a symlink: {quoted(member.name)}"))
+    }
+    match member.kind {
+      Directory => {}
+      Symlink(_) => {
+        links = links.add(member.name)
+        files = files.remove(member.name)
+      }
+      Hardlink(link) => {
+        if below_link(link, links) or link in links or !(link in files) {
+          return Err(unsafe_archive(
+            f"{source.label}: hardlink {quoted(member.name)} names no earlier file: {quoted(link)}"))
+        }
+        files = files.add(member.name)
+      }
+      File => { files = files.add(member.name) }
+    }
+  }
+  Ok()
+}
+
+# Resolve like Python's non-strict `Path.resolve`: missing components are kept as written.
+proc resolve_loose(start: Path, parts: List[Str], depth: Int) -> Result[Path, Error] {
+  if depth > 40 {
+    return Err(unsafe_archive("path has cyclic links"))
+  }
+  var current = start
+  for part in parts {
+    if part == "" or part == "." { continue }
+    if part == ".." {
+      current = current.parent()
+      continue
+    }
+    let candidate = fp"{current}/{part}"
+    if candidate.is_symlink() ?? false {
+      let target = candidate.readlink()?.display()
+      let from = if target.starts_with("/") { p"/" } else { current }
+      current = resolve_loose(from, target.split("/"), depth + 1)?
+    } else {
+      current = candidate
+    }
+  }
+  Ok(current)
+}
+
+proc resolved(location: Path) -> Result[Path, Error] {
+  let absolute = path.absolute(location)?
+  resolve_loose(p"/", absolute.display().split("/"), 0)
+}
+
+proc exists_following(location: Path, kind: Str) -> Bool {
+  match fs.stat(location, follow_symlinks: true) {
+    Ok(info) => info.kind == kind
+    Err(_) => false
+  }
+}
+
+proc write_member(source: Source, staging: Path, destination: Path, root: Path, links: Set[Str],
+                  member: Member, final: Bool) -> Result[Unit, Error] {
+  let target = fp"{destination}/{member.name}"
+  let is_link = match member.kind {
+    Symlink(_) => true
+    else => false
+  }
+  let replaces_link = !is_link and (target.is_symlink() ?? false)
+  let contained = match resolved(target.parent()) {
+    Ok(parent) => parent.starts_with(root) and
+      (!replaces_link or (resolved(target) ?? p"/").starts_with(root))
+    Err(_) => false
+  }
+  if !contained {
+    return Err(unsafe_archive(f"{source.label}: member path escapes the root: {quoted(member.name)}"))
+  }
+  let directory_over_link = member.kind == Directory and member.name in links
+  if below_link(member.name, links) or directory_over_link {
+    return Err(unsafe_archive(f"{source.label}: member is written through a symlink: {quoted(member.name)}"))
+  }
+  if member.kind == Directory {
+    target.mkdir(parents: true)?
+    return Ok()
+  }
+  target.parent().mkdir(parents: true)?
+  match member.kind {
+    Symlink(linkname) => {
+      if (target.is_symlink() ?? false) or (target.exists() ?? false) {
+        target.unlink()?
+      }
+      fs.symlink(Path(linkname), target)?
+    }
+    Hardlink(link) => {
+      let origin = fp"{destination}/{link}"
+      if below_link(link, links) or (origin.is_symlink() ?? false) or !exists_following(origin, "file") {
+        return Err(unsafe_archive(
+          f"{source.label}: hardlink {quoted(member.name)} names no earlier file: {quoted(link)}"))
+      }
+      let real = resolved(target)?
+      if resolved(origin)? != real {
+        origin.copy(to: real, overwrite: true)?
+      }
+      real.chmod(fs.stat(origin, follow_symlinks: true)?.mode.bit_and(0o777))?
+    }
+    else => {
+      let staged = fp"{staging}/{member.name}"
+      # A later member of the same name replaces this one; only its last bytes were staged.
+      if !exists_following(staged, "file") or (staged.is_symlink() ?? false) { return Ok() }
+      let real = resolved(target)?
+      staged.chmod(member.mode.bit_or(0o400))?
+      if final and !(real.exists() ?? false) {
+        staged.rename(to: real)?
+      } else {
+        staged.copy(to: real, overwrite: true)?
+      }
+      real.chmod(member.mode)?
+    }
+  }
+  Ok()
+}
+
+proc replay(source: Source, staging: Path, destination: Path, members: List[Member]) -> Result[Unit, Error] {
+  let root = resolved(destination)?
+  var last: Map[Int] = {}
+  for index in range(members.len()) {
+    last = last.set(members[index].name, index)
+  }
+  var links: Set[Str] = set.empty()
+  for index in range(members.len()) {
+    let member = members[index]
+    write_member(source, staging, destination, root, links, member, last.get(member.name)? == index)?
+    match member.kind {
+      Symlink(_) => { links = links.add(member.name) }
+      else => {}
+    }
+  }
+  Ok()
+}
+
+# A directory mode in the archive must not stop the staging tree from being removed.
+proc discard(staging: Path) -> Result[Unit, Error] {
+  for entry in fs.walk(staging, gitignore: false, hidden: true)? {
+    if entry.kind == "dir" { entry.path.chmod(0o700)? }
+  }
+  staging.remove(missing_ok: true)
+}
+
+## Extract a tar (uncompressed, gzip, xz, bzip2 or zstd) or zip archive into `destination`.
+##
+## Every member is read and validated before anything is written; `accept` then sees the whole
+## list and refuses the archive by returning an error, which propagates unchanged. A failure
+## while writing can leave a partial tree; extract into a staging directory the caller discards
+## on error.
+##
+## The archive is read more than once, so it must not change during the call. Files are first
+## unpacked beside `destination`, whose parent therefore has to be writable. A hardlink must
+## name an earlier member of the archive, not a file that was already in `destination`.
+export proc extract(location: Path, destination: Path, accept: Accept = accept_all) -> Result[Unit, Error] {
+  let source = identify(location)?
+  let members = read_members(source)?
+  accept(members)?
+  check_links(source, members)?
+  let nonce = hash.sha256(random.bytes(32)?).hex()[0..16]
+  let absolute = path.absolute(destination)?
+  absolute.parent().mkdir(parents: true)?
+  let staging = fp"{absolute.parent()}/.extract-{nonce}"
+  staging.mkdir()?
+  defer discard(staging)
+  match archive.extract(source.path, staging, source.format, compression: source.wrapper,
+                        collision: .Replace, links: .Contained, modes: .Plain) {
+    Ok(_) => {}
+    Err(failure) => { return Err(unreadable(source, failure.message)) }
+  }
+  replay(source, staging, absolute, members)
+}
