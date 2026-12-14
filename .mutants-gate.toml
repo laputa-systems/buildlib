@@ -140,12 +140,12 @@ survivors = [
 ]
 
 [qualified.archive]
-source_sha256 = "b3b4946ccf74532887139e845e940575dd7509713fd52eecfee0d6c3766e02a2"
+source_sha256 = "45cd4f651fb0d6c9116660a7e299bf94c3bef7136df22a5db77634938d13b58b"
 survivors = [
   "buildlib.archive.x__below_link__mutmut_10=53a9320458f6a81c611e4e61bc8cc82de3fa08d61a14f79ec59f0cb576ea7dfc",
   "buildlib.archive.x__tar_entries__mutmut_4=247127d60331cfbebc20d9cc97333b1cbff41850faf4cc93ee1ceef8e9d96efa",
   "buildlib.archive.x__tar_entries__mutmut_6=9ba20b14748e3965474ff40f4f52db3709cd1cea79b99a36ca26991cb87096ee",
-  "buildlib.archive.x__write__mutmut_20=1b187f621db956db8ab7f79bc9507c863ba2d9fad68e36da33ff579f6df55dc7",
+  "buildlib.archive.x__write__mutmut_22=0f15a9ac4b5c14ce1629cbdf4c57bc76353e1c8e413eb5b73c8c191193503f4c",
 ]
 
 [qualified._dirpath]
@@ -157,7 +157,7 @@ survivors = [
 ]
 
 [qualified.tools]
-source_sha256 = "0e02b5364b99b4f0d5f15ec5b7918ef694f6b3cad626847cb8e6f15df899988f"
+source_sha256 = "bd0593cdea33435517aede9cb8c305a7eff4f425aba0df0ab1857e653b1aa16d"
 survivors = [
   "buildlib.tools.x__check_cache_directory__mutmut_7=82334bbbf7b2e2963f1014dbe5b5d22ac2bc53ffa1e6dd7e5c93a831c7d526b3",
   "buildlib.tools.x__remove_stage_tree__mutmut_25=4505ee5976d8bf81104645ec29299619e94ba3d0084f8b70f4a48dc966335dc7",

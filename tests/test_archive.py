@@ -492,6 +492,21 @@ def test_descriptor_extraction_refuses_chained_symlinks(tmp_path: Path) -> None:
     assert not (destination / "b").is_symlink()
 
 
+def test_descriptor_extraction_keeps_a_link_through_an_absolute_link_it_may_follow(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "here/file")])
+    destination = fresh(tmp_path)
+    (destination / "here").symlink_to(destination / "real")
+    fd = os.open(destination, _dirpath.DIRECTORY_FLAGS)
+    parent = os.open(tmp_path, _dirpath.DIRECTORY_FLAGS)
+    try:
+        archive.extract(_dirpath.DirectoryPath(parent, Path(source.name)),
+                        _dirpath.DirectoryPath(fd, Path("."), destination))
+    finally:
+        os.close(parent)
+        os.close(fd)
+    assert os.readlink(destination / "x") == "here/file"
+
+
 def test_extract_accepts_string_paths(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "input.tar.gz", [("program", b"data", 0o755)])
     destination = fresh(tmp_path)

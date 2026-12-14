@@ -161,7 +161,7 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.archive.x__below_link__mutmut_10` | Equivalent: depth 0 joins to the empty string, and normalized member names are never empty, so it is never a recorded symlink. |
 | `buildlib.archive.x__tar_entries__mutmut_4` | Equivalent. With an open file object, tarfile reads that object and detects compression from its bytes. The optional name only labels tarfile's internal archive object. buildlib uses its own path for diagnostics. |
 | `buildlib.archive.x__tar_entries__mutmut_6` | Equivalent. Omitting the optional tarfile name defaults to `None`, as in mutant 4. |
-| `buildlib.archive.x__write__mutmut_20` | Equivalent. A containment lookup failure stores a falsy value and the guard immediately rejects it for both `False` and `None`. |
+| `buildlib.archive.x__write__mutmut_22` | Equivalent. A containment lookup failure stores a falsy value and the guard immediately rejects it for both `False` and `None`. |
 
 ## _dirpath
 

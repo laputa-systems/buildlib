@@ -20,6 +20,8 @@ from xsh_library import ROOT, XSH, call, needs_xsh
 pytestmark = [needs_xsh, pytest.mark.usefixtures("xsh_extract")]
 
 PYTHON_ONLY = {
+    "test_descriptor_extraction_keeps_a_link_through_an_absolute_link_it_may_follow":
+        "extracts into a Python directory descriptor",
     "test_a_failed_removal_does_not_stop_the_others": "fails a removal inside the Python process",
     "test_descriptor_extraction_refuses_existing_absolute_parent_link": "extracts into a Python directory descriptor",
     "test_descriptor_extraction_refuses_chained_symlinks": "extracts into a Python directory descriptor",
