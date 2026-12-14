@@ -25,6 +25,7 @@ def call(driver: str, *args: str) -> dict[str, Any]:
     )
     assert result.returncode == 0, result.stderr
     reply = json.loads(result.stdout)
+    reply["stderr"] = result.stderr
     if "errno" in reply:
         if reply["errno"] is not None:
             raise OSError(reply["errno"], reply["message"])
