@@ -332,6 +332,24 @@ proc resolved(location: Path) -> Result[Path, Error] {
   }
 }
 
+# A link's own path can pass the system limit although its directory's does not, so it is
+# removed relative to an open directory, reached a few components at a time.
+proc remove_below(directory: FsRoot, parts: List[Str]) -> Result[Unit, Error] {
+  if parts.len() == 1 {
+    return directory.remove(Path(parts[0]).require(RelPath)?)
+  }
+  var taken = 1
+  var length = parts[0].byte_len()
+  # 700 bytes stays under the shortest system limit, 1024 on macOS.
+  while taken < parts.len() - 1 and length + parts[taken].byte_len() < 700 {
+    length += parts[taken].byte_len() + 1
+    taken += 1
+  }
+  let child = directory.open_root(Path(parts[0..taken].join(separator: "/")).require(RelPath)?)?
+  defer { child.close()? }
+  remove_below(child, parts[taken..parts.len()])
+}
+
 # Unlink every created symlink that does not resolve beneath `root`, returning their names
 # below it. `created` holds real locations, so removing one cannot reach outside.
 proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] {
@@ -346,11 +364,23 @@ proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] 
     }
     if !inside { escaping += [location] }
   }
-  for location in escaping {
-    Path(location).remove(missing_ok: true)?
-  }
   let prefix = root.display().byte_len() + 1
-  Ok([location.byte_slice(prefix) for location in escaping])
+  let names = [location.byte_slice(prefix) for location in escaping]
+  if names.len() > 0 {
+    let top = fs.open_root(root)?
+    defer { top.close()? }
+    # Try every removal before reporting the first that failed.
+    var failed: Error? = null
+    for name in names {
+      match remove_below(top, name.split("/")) {
+        Ok(_) => {}
+        Err(failure) if failure.errno == 2 => {}
+        Err(failure) => { failed = failed ?? failure }
+      }
+    }
+    if let failure = failed { return Err(failure) }
+  }
+  Ok(names)
 }
 
 proc exists_following(location: Path, kind: Str) -> Bool {

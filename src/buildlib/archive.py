@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import IO, TYPE_CHECKING, Literal
 
-from ._dirpath import DirectoryPath
+from ._dirpath import _SEARCH_FLAGS, DirectoryPath
 
 if TYPE_CHECKING:
     import tarfile
@@ -216,16 +216,36 @@ def _resolves_inside(root: Path, link: Path | DirectoryPath) -> bool:
 
 def _remove_escaping_links(destination: Path | DirectoryPath, root: Path, created: set[Path]) -> list[str]:
     """Unlink every created symlink that does not resolve beneath `root`, returning their names below it."""
-    links = [
-        (location, DirectoryPath(destination.fd, location, destination.absolute_root)
-         if isinstance(destination, DirectoryPath) else location)
-        for location in sorted(created)
-    ]
+    def held(location: Path) -> Path | DirectoryPath:
+        if isinstance(destination, DirectoryPath):
+            return DirectoryPath(destination.fd, location, destination.absolute_root)
+        return location
+
     # Judge them all first: removing one changes where another leads.
-    escaping = [(location, link) for location, link in links if not _resolves_inside(root, link)]
-    for _, link in escaping:
-        link.unlink(missing_ok=True)
-    return [str(location.relative_to(root)) for location, _ in escaping]
+    escaping = [location for location in sorted(created) if not _resolves_inside(root, held(location))]
+    names = [location.relative_to(root) for location in escaping]
+    if isinstance(destination, DirectoryPath):
+        _unlink_all([DirectoryPath(destination.fd, location, destination.absolute_root) for location in escaping])
+    elif escaping:
+        # A link's own path can pass the system limit although its directory's does not.
+        fd = os.open(destination, _SEARCH_FLAGS & ~os.O_NOFOLLOW)
+        try:
+            _unlink_all([DirectoryPath(fd, name) for name in names])
+        finally:
+            os.close(fd)
+    return [str(name) for name in names]
+
+
+def _unlink_all(links: list[DirectoryPath]) -> None:
+    """Try every removal before reporting the first that failed."""
+    failure = None
+    for link in links:
+        try:
+            link.unlink(missing_ok=True)
+        except OSError as error:
+            failure = failure or error
+    if failure is not None:
+        raise failure
 
 
 def _below_link(name: str, links: set[str]) -> bool:

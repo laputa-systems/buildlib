@@ -404,6 +404,35 @@ def test_a_path_too_long_to_resolve_cannot_hide_where_a_link_leads(
     assert not (tmp_path / "escaped").exists()
 
 
+@pytest.mark.parametrize("spelling", ["relative", "symlinked"])
+def test_removes_every_escaping_link_when_one_is_past_the_system_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spelling: str,
+) -> None:
+    limit = os.pathconf(tmp_path, "PC_PATH_MAX")
+    monkeypatch.chdir(tmp_path)
+    if spelling == "relative":
+        destination = Path("out")
+        real = tmp_path / "out"
+        real.mkdir()
+    else:
+        real = tmp_path / ("p" * 200) / "out"
+        real.mkdir(parents=True)
+        destination = tmp_path / "out"
+        destination.symlink_to(real)
+    # The link's directory fits under the limit and the link itself does not.
+    depth, spare = divmod(limit - 1 - len(str(real)) - 1, 248)
+    names = ["d" * 247] * depth
+    long_link = "/".join([*names, "a" * (spare + 1)])
+    entries: list[tarfile.TarInfo | tuple[str, bytes, int]] = [
+        directory("/".join(names[:count])) for count in range(1, depth + 1)
+    ]
+    entries += [tar_link(long_link, "t"), tar_link("q", "."), tar_link("w", "q/..")]
+    source = write_tar(tmp_path / "a.tar.gz", entries)
+    with pytest.raises((ArchiveError, OSError), match=r"escapes the root|name too long|Errno 36"):
+        archive.extract(source, destination)
+    assert not (real / "w").is_symlink()
+
+
 def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "y"), tar_link("y", "x")])
     destination = fresh(tmp_path)
