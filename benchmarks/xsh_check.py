@@ -117,15 +117,53 @@ def compare_readiness(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
             raise ValueError(f"readiness case {index}: Python={expected!r}, XSH={actual!r}")
         if (cwd / "ran-outside").exists():
             raise ValueError(f"readiness case {index}: unselected check ran")
-    config.write_text(base + graph + 'kind="native"\nnative_operation="sample"\n')
-    status, report = readiness_report(contender, cwd, env)
-    if status != 1 or "outside the XSH readiness subset" not in report["error"]["hint"]:
-        raise ValueError(f"unexpected native-evidence rejection: {status}, {report!r}")
-    exec_request = subprocess.run([*contender[:-3], "exec", "--require", "dev", "--", str(TRUE)],
-                                  cwd=cwd, env=env, capture_output=True, timeout=15, check=False)
-    if exec_request.returncode != 2 or b"outside the XSH readiness subset" not in exec_request.stderr:
-        raise ValueError("exec --require was not explicitly rejected")
-    return len(cases) + 2
+    return len(cases) + compare_native(python, contender, cwd, env) + compare_exec(python, contender, cwd, env)
+
+
+def compare_native(python: list[str], contender: list[str], cwd: Path, env: dict[str, str]) -> int:
+    report = {"operation": "sample", "target": {"registry": "cargo", "bucket": None},
+              "checks": [{"name": "auth", "status": "pass", "target": "", "hint": ""}],
+              "evidence": {"local": "pass"}, "ready": True, "observed_at": 1}
+    reports = [report, {**report, "ready": False}, {**report, "operation": "other"},
+               {**report, "checks": [{**report["checks"][0], "status": "skipped"}]}]
+    config = cwd / "buildlib.toml"
+    config.write_text('[project]\n[profiles.dev]\nchecks=["native"]\n[checks.native]\n'
+                      'command=["/bin/cat","native.json"]\nkind="native"\nnative_operation="sample"\n')
+    for index, document in enumerate(reports):
+        (cwd / "native.json").write_text(json.dumps(document))
+        expected = readiness_report(python, cwd, env)
+        actual = readiness_report(contender, cwd, env)
+        if expected != actual:
+            raise ValueError(f"native case {index}: Python={expected!r}, XSH={actual!r}")
+    (cwd / "native.json").unlink()
+    return len(reports)
+
+
+def compare_exec(python: list[str], contender: list[str], cwd: Path, env: dict[str, str]) -> int:
+    config = cwd / "buildlib.toml"
+    ready = f'[project]\n[project.env]\nPROBE="seen"\n[profiles.dev]\nchecks=["one"]\n[checks.one]\ncommand=["{TRUE}"]\n'
+    cases = [(ready, ["--", "/bin/sh", "-c", 'printf "%s %s" "$PROBE" "$PWD"; exit 7']),
+             (ready, []),
+             (ready, ["--", "/nonexistent-buildlib-command"]),
+             (ready.replace(str(TRUE), str(FALSE)), ["--", "/bin/sh", "-c", "touch ran-anyway"])]
+    for index, (source, command) in enumerate(cases):
+        config.write_text(source)
+        outcomes = []
+        for entry in (python[:-3], contender[:-3]):
+            result = subprocess.run([*entry, "exec", "--require", "dev", *command], cwd=cwd, env=env,
+                                    capture_output=True, timeout=15, check=False)
+            output: Any = result.stdout
+            if output.startswith(b"{"):
+                output = json.loads(output)
+                drop_observed_at(output)
+                for row in output["results"]:
+                    del row["duration_seconds"]
+            outcomes.append((result.returncode, output, result.stderr.startswith(b"buildlib: ")))
+        if outcomes[0] != outcomes[1]:
+            raise ValueError(f"exec case {index}: Python={outcomes[0]!r}, XSH={outcomes[1]!r}")
+        if (cwd / "ran-anyway").exists():
+            raise ValueError("exec ran its command after a failed check")
+    return len(cases)
 
 
 def compare_cached(xsh: Path, cwd: Path, env: dict[str, str]) -> int:
@@ -370,6 +408,7 @@ LIBRARY_MODULES = ("elf_file.xsh", "hashing.xsh", "http_status.xsh", "image_byte
                    "macho_file.xsh", "python_json.xsh", "release_assets.xsh",
                    "safe_extract.xsh", "targets.xsh", "tool_lock.xsh")
 LIBRARY_TESTS = ("test_xsh_archive.py", "test_xsh_elf.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
+                 "test_xsh_project.py",
                  "test_xsh_release.py", "test_xsh_targets.py",
                  "test_xsh_tool_lock.py")
 PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)

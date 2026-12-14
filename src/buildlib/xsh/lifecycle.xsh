@@ -18,8 +18,8 @@ export proc interrupt(children: List[ProcessHandle], signals: List[Str]) [proces
   finish_interrupt(signals + later)
 }
 
-## Start a quiet command in an owned process group.
-export proc start_check(argv: List[Str], cwd: Path) -> Result[ProcessHandle, Error] {
-  let command = process.command_argv(argv[0], argv, cwd: cwd, stdin: p"/dev/null", stdout: p"/dev/null", stderr: p"/dev/null", new_session: true)
+## Start a quiet command in an owned process group, sending its stdout to `output`.
+export proc start_check(argv: List[Str], cwd: Path, output: Path = p"/dev/null") -> Result[ProcessHandle, Error] {
+  let command = process.command_argv(argv[0], argv, cwd: cwd, stdin: p"/dev/null", stdout: output, stderr: p"/dev/null", new_session: true)
   Ok(spawn command?)
 }

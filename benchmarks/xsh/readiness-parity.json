@@ -33,9 +33,9 @@
   {
     "behavior": "Native evidence and exec --require",
     "reference": ["tests/test_project.py::test_native_skipped_checks_cannot_pass", "tests/test_project.py::test_exec_requires_success_in_same_directory_and_environment"],
-    "xsh": ["benchmarks/xsh_check.py::compare_readiness"],
-    "status": "excluded",
-    "reason": "X1 admits ordinary command readiness only; both operations reject before launching checks."
+    "xsh": ["benchmarks/xsh_check.py::compare_native", "benchmarks/xsh_check.py::compare_exec", "tests/test_xsh_project.py"],
+    "status": "covered",
+    "reason": "A native reporter's stdout goes to a private file rather than a pipe, so any process that outlives the reporter in its group is reported as holding the output open."
   },
   {
     "behavior": "Ordered install: digest and size checks, safe extraction, staged publication, restored cache hit",
