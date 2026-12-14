@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from buildlib import targets
+from buildlib.tools import MANIFEST_NAME
 
 HERE = Path(__file__).resolve().parent
 PYTHON = (sys.executable, "-m", "buildlib")
@@ -238,6 +239,8 @@ class Project:
             if path.is_dir() and not path.is_symlink() and relative in directories:
                 continue
             if self.is_mise and relative.as_posix() in {".mise.backend", ".mise.toml"} and not path.is_symlink() and path.is_file():
+                continue
+            if not self.is_mise and relative.as_posix() == MANIFEST_NAME and not path.is_symlink() and path.is_file():
                 continue
             actual.add(relative.as_posix())
         if actual != fixture.files.keys():

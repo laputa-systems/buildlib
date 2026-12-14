@@ -302,7 +302,7 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
     pair = cache / "kache" / key
     names = ["kache", "kache-engine"]
     if (cold.returncode != 0 or relative_output(cold.stdout, cache) != expected or
-            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != names or
+            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != [tools.MANIFEST_NAME, *names] or
             located(xsh, "xsh", lock, "kache", cache, triple) != str(expected[1])):
         raise ValueError(f"ordered install differs from Python: {cold!r}")
     for name in names:
