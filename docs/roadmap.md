@@ -48,18 +48,17 @@ exactly. The separate [work-list adoption](../benchmarks/results/xsh-worklist-ma
 measures current reconciliation. Earlier VM bundles stay as exploratory
 history. Nothing in this campaign remains to resume.
 
-**Python-free bootstrap, producer slice (2026-12-12): release-ready, not published.**
+**Python-free bootstrap, producer slice (2026-12-12): published.**
 The standalone module archive is reproducible: staging one commit yields identical
 bytes on Linux x86-64 with Python 3.14.8 and 3.15.1 and on macOS arm64 with 3.15.1,
 and the `release` workflow stages twice and requires identical output. The branch's
 modules stage to a 54,694-byte `buildlib-xsh.zip` (SHA-256
 `ae3d003eb54448688dbf60f475f71356e45625d4d829d45d1ee144e71d1d9e8f`); the earlier
 54,700-byte candidate (`62666c4c`) predates the lint fix below, and the published
-bytes will be those of the approved main commit. The `release` workflow
-(dispatch-only, default branch, green CI, `release-<sha>`, assets attached at creation,
-read-back of the immutable flag, tag commit and bytes) has not been dispatched.
-Immutable releases are not enabled on this repository, so the owner must enable them
-before dispatch. The buildlib XSH pin moved to `e60163ca`.
+bytes will be those of the approved main commit. The `release` workflow published it
+on 2026-12-12 as the immutable pre-release
+`release-aaf451d01ff8573a6e2d8c468299a827bdbb4986`: `buildlib-xsh.zip`, those 54,694
+bytes and that digest, plus `SHA256SUMS`. The buildlib XSH pin moved to `e60163ca`.
 `make test-xsh XSH_AREA=all` passed on Alpine Linux x86-64 (musl, static-pie XSH
 `e60163ca`, unpatched, built on the host by another session). Two things came out of it: the harness
 hardcoded `/usr/bin/true`, which Alpine lacks (it now falls back to `/bin`); and
@@ -68,8 +67,11 @@ hardcoded `/usr/bin/true`, which Alpine lacks (it now falls back to `/bin`); and
 `xsht check` over every module in `src/buildlib/xsh` now exits 0. Not done: Linux arm64
 (no arm64 XSH build at the pin exists, and none was built), macOS requalification on the
 new pin (deferred to the owner's laptop), usr's cold/offline/rollback controls on the new
-pin and archive, the setup action default, and usr's lock. The next slice is the owner's
-publication, then the usr lock move.
+pin and archive, the setup action default, and usr's lock. The next slice is the usr
+lock move. usr's `main` accepts only `wheel` library rows; `archive` rows are on usr's
+`feat/standalone-xsh-library` branch, which `main` has left far behind. usr pins the
+0.13.0 wheel's modules, and five published modules differ from them, so the move changes
+behavior as well as transport and needs usr's own sync checks.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.
