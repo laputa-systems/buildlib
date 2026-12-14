@@ -18,17 +18,7 @@ from xsh_product import INSTALL_ADAPTER, ROOT, XSH
 FORBIDDEN_PROGRAM = re.compile(r"^(python[0-9.]*|uvx?|curl|wget)$")
 EXEC = re.compile(r'\bexecve(?:at)?\((?:[^,"]*, )?"([^"]+)".*\) = 0$')
 INTERNET = re.compile(r"\bconnect\(.*sa_family=AF_INET6?\b")
-# The setup action's steps after the runner inputs are resolved (setup/action.yml).
-STEPS = """
-set -eu
-run=$1 lock=$2 cache=$3 receipt=$4
-shift 4
-"$run" tools cache-key --lock "$lock" "$@" >/dev/null
-directories=$("$run" tools install "$@" --lock "$lock" --cache "$cache")
-for directory in $directories; do PATH=$directory:$PATH; done
-export PATH
-"$run" tools receipt "$@" --lock "$lock" --cache "$cache" --receipt "$receipt"
-"""
+STEPS = Path(__file__).with_name("offline_setup_steps.sh")
 
 
 def run(runtime: Path, workspace: Path) -> tuple[list[str], list[str]]:
@@ -55,7 +45,7 @@ def run(runtime: Path, workspace: Path) -> tuple[list[str], list[str]]:
     trace = workspace / "trace.txt"
     subprocess.run(
         ["unshare", "--user", "--map-root-user", "--net", "--", "strace", "-f", "-qq", "-s", "512",
-         "-e", "trace=execve,execveat,connect", "-o", str(trace), "/bin/sh", "-c", STEPS, "setup",
+         "-e", "trace=execve,execveat,connect", "-o", str(trace), "/bin/sh", str(STEPS),
          str(ROOT / "setup/run"), str(lock), str(cache), str(runner / "selected.json"), *TOOL_SET],
         env=env, check=True, stdout=subprocess.DEVNULL,
     )
