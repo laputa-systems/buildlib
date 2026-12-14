@@ -4,6 +4,27 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Python library ported to XSH (2026-12-14, branch `port/buildlib-xsh`):** every
+  public buildlib operation has an XSH module or command, and the Python tests' behavior
+  assertions run against them (`make test-xsh XSH_AREA=all`). Library tests pass on
+  `e60163ca` and on the released `439ecf3d`, Linux x86-64 only; `5cafd2c0b` cannot load
+  several modules. Python stays, and stays the default, for two reasons: sibling
+  repositories import it or run `python -m buildlib`, and it is the parity oracle and
+  rollback. `benchmarks/` stays in Python: it measures the Python lanes, is imported by
+  Python tests and replays retained evidence. The setup action default is unchanged
+  because `executor: xsh` cannot install on its pinned runtime (see
+  [tool setup](tools.md)). Known differences from Python:
+  - ELF 64-bit fields above the signed range read as negative integers with the same bits.
+  - A JSON float with no fraction decodes as an integer, so lock `extra` values and
+    manifest values read back through XSH lose the `.0`.
+  - Lock URL validation does not repeat Python's NFKC host check.
+  - Extraction validates every member before writing, stages beside the destination, and
+    requires a hardlink to name an earlier member.
+  - Release archives have the same tar bytes as Python's; the xz container differs.
+    Member names must be UTF-8.
+  - A failing graph probe reports its message without the exception type name.
+  - There is no single `buildlib` command: use `install.xsh` and `buildlib.xsh`, whose
+    help text is shorter than Python's.
 - **Standalone XSH module archive (2026-12-11):** [the review branch](https://github.com/laputa-systems/buildlib/tree/feat/standalone-xsh-modules) at `9d6167a` stages an immutable-release candidate with `make stage-xsh-release`, without publishing. Two clean exports matched byte-for-byte. The 54,700-byte ZIP has SHA-256 `62666c4cbc2d8dad32c4571f2f03fa6e9d344a760de6d36e5699c56efe627151`; Linux Alpine x86-64 cold, corrupt, offline warm, and Python rollback controls passed through usr. Next: review the producer, use the accepted revision, verify an immutable owned release and its bytes before changing the usr lock, then qualify each required platform. The setup action's existing XSH opt-in is separate; no consumer default or public Python entry point has changed.
 
 **XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity, including

@@ -8,6 +8,16 @@ the command in the same directory and environment. A failed, blocked, missing,
 or empty selection prevents execution. Checks execute their commands and must be
 safe to run whenever readiness is requested.
 
+The XSH entry point accepts the same configuration, commands and report format:
+
+```sh
+xsh /path/to/buildlib/src/buildlib/xsh/buildlib.xsh -- check dev --json
+xsh /path/to/buildlib/src/buildlib/xsh/buildlib.xsh -- exec --require dev -- make test
+```
+
+It sends a native reporter's standard output to a private temporary file, so any process
+left in the reporter's group after it exits counts as holding the output open.
+
 ```toml
 [project]
 tools = []

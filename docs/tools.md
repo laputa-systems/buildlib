@@ -164,11 +164,17 @@ pins. The installer supports the bare `gh` and `shuck` releases, including the
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
 executor, explicitly select it on the next run.
 
+**`executor: xsh` currently fails to install.** The runtime in `bootstrap/xsh-runtime.lock`
+(`5cafd2c0b`) computes the cache key, then stops with `buildlib: Is a directory (os error 21)`
+because it cannot lock a directory. The released XSH `439ecf3d` runs the cache-key, install,
+verify and receipt steps on Linux x86-64. Keep the default executor until the pin moves.
+
 The XSH entry point also supports an offline lookup of an installed tool. It
 prints the same directory as `buildlib.tools.cached` and checks that the locked
 programs are present, executable, and contained in the cache payload.
 
 ```sh
+xsh src/buildlib/xsh/install.xsh -- tools lock rg --tag release-<sha> --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools verify rg --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools repair rg --lock .github/tools.lock.json
