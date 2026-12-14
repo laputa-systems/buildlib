@@ -182,7 +182,9 @@ jobs:
           cache-hit: ${{ steps.warm.outputs.cache-hit }}
 
   forge:
-    name: forge store
+    name: forge store (save)
+    outputs:
+      key: ${{ steps.cold.outputs.key }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -191,7 +193,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No Forge release exists yet, so a stand-in payload has the published layout.
+      # This tests cache transport, not a compiler build. Use the published layout.
       - name: Put a stand-in Forge payload on PATH
         run: |
           payload="$RUNNER_TEMP/forge-payload"
@@ -217,21 +219,27 @@ jobs:
         with:
           key: ${{ steps.cold.outputs.key }}
           cache-hit: ${{ steps.cold.outputs.cache-hit }}
-      - name: Remove the store
-        run: rm -rf "$FORGE_STORE"
+
+  forge-cached:
+    name: forge store (exact restore)
+    needs: forge
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Restoring immediately after save in the producing job can return an
+      # older prefix entry before the write is visible. Verify the fresh job
+      # sees precisely the key from forge-save, with no prefix fallback.
       - id: warm
-        uses: ./forge-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          target: x86_64-unknown-linux-musl
-          env-file: tests/fixtures/forge.env
+          path: ${{ runner.temp }}/forge-store
+          key: ${{ needs.forge.outputs.key }}
+          fail-on-cache-miss: true
       - name: Verify the exact store came back
         env:
           CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
-          STORE: ${{ steps.warm.outputs.store }}
         run: |
           test "$CACHE_HIT" = true
-          test "$(cat "$STORE/units/probe")" = "$GITHUB_SHA"
-      - uses: ./forge-save
-        with:
-          key: ${{ steps.warm.outputs.key }}
-          cache-hit: ${{ steps.warm.outputs.cache-hit }}
+          test "$(cat "$RUNNER_TEMP/forge-store/units/probe")" = "$GITHUB_SHA"
