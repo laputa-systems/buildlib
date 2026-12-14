@@ -1,8 +1,8 @@
 ##! Release assets: the per-target manifest, a reproducible `.tar.xz`, and `SHA256SUMS`.
 
 use hashing
-use image_bytes
 use lock_text
+use python_json
 use targets
 
 ## The schema version written to manifests.
@@ -74,89 +74,6 @@ export proc build_manifest(product: Str, version: Str, target: Str, source_revis
   Ok(manifest)
 }
 
-pure escaped_unit(unit: Int) -> Str {
-  let digits = image_bytes.hex_digits(unit)
-  "\\u" + "0000"[0..4 - digits.byte_len()] + digits
-}
-
-# Escape as Python's `json.dumps` does with its default `ensure_ascii`.
-proc json_string(text: Str) -> Result[Str, Error] {
-  let data = bytes.from_text(text)
-  var pieces: List[Str] = ["\""]
-  var index = 0
-  while index < data.len() {
-    let lead = data.byte_at(index) ?? 0
-    let width = if lead < 128 { 1 } else if lead < 224 { 2 } else if lead < 240 { 3 } else { 4 }
-    var point = if width == 1 { lead } else if width == 2 { lead % 32 } else if width == 3 { lead % 16 } else { lead % 8 }
-    for step in range(1, width) {
-      point = point * 64 + (data.byte_at(index + step) ?? 0) % 64
-    }
-    pieces += [match point {
-      34 => "\\\""
-      92 => "\\\\"
-      8 => "\\b"
-      9 => "\\t"
-      10 => "\\n"
-      12 => "\\f"
-      13 => "\\r"
-      else => if point >= 32 and point < 127 {
-        data.slice(index, 1).utf8()?
-      } else if point < 65536 {
-        escaped_unit(point)
-      } else {
-        escaped_unit(55296 + (point - 65536) / 1024) + escaped_unit(56320 + (point - 65536) % 1024)
-      }
-    }]
-    index += width
-  }
-  pieces += ["\""]
-  Ok(pieces.join(separator: ""))
-}
-
-pure indentation(depth: Int) -> Str {
-  var text = ""
-  for _ in range(depth) {
-    text = text + "  "
-  }
-  text
-}
-
-proc render(value: Any, depth: Int) -> Result[Str, Error] {
-  match value {
-    null => Ok("null")
-    flag is Bool => Ok(if flag { "true" } else { "false" })
-    number is Int => Ok(f"{number}")
-    number is Float => Ok(rx"e([+-])([0-9])$".replace(json.encode(number)?, with: r"""e${1}0${2}"""))
-    text is Str => json_string(text)
-    items is List[Any] => {
-      return Ok("[]") when items.len() == 0
-      let inner = indentation(depth + 1)
-      var lines: List[Str] = []
-      for item in items {
-        lines += [inner + render(item, depth + 1)?]
-      }
-      Ok("[\n" + lines.join(separator: ",\n") + "\n" + indentation(depth) + "]")
-    }
-    fields is Map[Any] => {
-      let table = value.require(Map[Any])?
-      render_object(table, table.keys(), depth)
-    }
-    else => Err(refuse("manifest values must be JSON values"))
-  }
-}
-
-proc render_object(fields: Map[Any], order: List[Str], depth: Int) -> Result[Str, Error] {
-  return Ok("{}") when order.len() == 0
-  let inner = indentation(depth + 1)
-  var lines: List[Str] = []
-  for key in order {
-    let name = json_string(key)?
-    let value = render(fields.get(key)?, depth + 1)?
-    lines += [f"{inner}{name}: {value}"]
-  }
-  Ok("{\n" + lines.join(separator: ",\n") + "\n" + indentation(depth) + "}")
-}
-
 proc required_text(manifest: Map[Any], key: Str) -> Result[Str, Error] {
   match manifest.get(key)? {
     text is Str => Ok(text)
@@ -190,7 +107,7 @@ proc checked(manifest: Map[Any]) -> Result[Map[Any], Error] {
 export proc manifest_text(manifest: Map[Any]) -> Result[Str, Error] {
   let rebuilt = checked(manifest)?
   let order = REQUIRED_MANIFEST_FIELDS + [key for key in rebuilt.keys() if key not in REQUIRED_MANIFEST_FIELDS]
-  Ok(render_object(rebuilt, order, 0)? + "\n")
+  Ok(python_json.render_object(rebuilt, order)? + "\n")
 }
 
 # Publish `data` under `destination` only once it is complete and on stable storage.

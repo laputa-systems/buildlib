@@ -82,6 +82,23 @@ proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   }
 }
 
+## Where a tool's releases live and how their assets are named.
+export type ReleaseRules = {repository: Str, layout: Str}
+
+## Resolve the release rules of a known tool.
+export proc release_rules(tool: Str) -> Result[ReleaseRules, Error] {
+  if tool not in TOOLS {
+    return Err(CacheError.Unavailable(f"unknown tool {targets.quoted(tool)} (known: {lock_text.listed(TOOLS.keys())})"))
+  }
+  let spec = TOOLS.get(tool)?
+  Ok(ReleaseRules(repository: spec.repository, layout: spec.layout))
+}
+
+## The asset name a lock entry must carry for `tool` at `version` on `triple`.
+export proc expected_asset(tool: Str, version: Str, triple: Str) -> Result[Str, Error] {
+  Ok(asset_name(tool, TOOLS.get(tool)?, version, triple))
+}
+
 proc read_lock(source: Path) -> Result[Any, Error] {
   let text = match lock_text.read_document(source) {
     Ok(value) => value
@@ -218,6 +235,15 @@ proc load(source: Path) -> Result[Lock, Error] {
     tools = tools.set(item.key, read_entry(source, item.key, item.value)?)
   }
   Ok(Lock(schema: 1, tools:))
+}
+
+## Validate the lock at `source` and return its entries by tool name.
+export proc validated_entries(source: Path) -> Result[Map[Any], Error] {
+  var entries: Map[Any] = {}
+  for item in load(source)?.tools {
+    entries = entries.set(item.key, item.value)
+  }
+  Ok(entries)
 }
 
 proc shell_quote(value: Str) -> Result[Str, Error] {

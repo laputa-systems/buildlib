@@ -367,10 +367,11 @@ def compare_scheduling(xsh: Path, directory: Path) -> str:
 
 AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools", "library")
 LIBRARY_MODULES = ("elf_file.xsh", "hashing.xsh", "http_status.xsh", "image_bytes.xsh", "lock_text.xsh", "locks.xsh",
-                   "macho_file.xsh", "release_assets.xsh",
-                   "safe_extract.xsh", "targets.xsh")
+                   "macho_file.xsh", "python_json.xsh", "release_assets.xsh",
+                   "safe_extract.xsh", "targets.xsh", "tool_lock.xsh")
 LIBRARY_TESTS = ("test_xsh_archive.py", "test_xsh_elf.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
-                 "test_xsh_release.py", "test_xsh_targets.py")
+                 "test_xsh_release.py", "test_xsh_targets.py",
+                 "test_xsh_tool_lock.py")
 PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_configuration",)
 GRAPH_TESTS = (
     "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
