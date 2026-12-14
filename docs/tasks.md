@@ -70,6 +70,29 @@ step, and the signal hooks, which XSH allows only in an entry script. Copy
 [`scripts/tasks.xsh`](../scripts/tasks.xsh), with an `xsht-config.ini` beside it that puts
 the library on the module path.
 
+## Consuming the pinned entry from another repository
+
+Copy [`bootstrap/buildlib-tasks`](../bootstrap/buildlib-tasks) into the consumer's
+`bootstrap/` and save the release lock rows as `bootstrap/buildlib-tasks.lock`. The lock
+names the pinned XSH runtime records (the rows of
+[`bootstrap/xsh-runtime.lock`](../bootstrap/xsh-runtime.lock)) and the release ZIP's
+`archive` and `module` records. Pass the repository's own catalog first:
+
+```sh
+bootstrap/buildlib-tasks tasks/tasks.xsh tasks --json
+bootstrap/buildlib-tasks tasks/tasks.xsh plan lint --json
+bootstrap/buildlib-tasks tasks/tasks.xsh run lint
+```
+
+The entry verifies the runtime and the ZIP's byte count and SHA-256, extracts the modules
+with the pinned XSH runtime without Python, verifies every module digest, and publishes
+the module directory atomically under `${XDG_CACHE_HOME:-$HOME/.cache}/buildlib-xsh` (or
+`$RUNNER_TEMP/buildlib-xsh` when set). Warm runs verify and run offline; a corrupt or
+partial cache is rejected and reacquired. Set `BUILDLIB_XSH_LIBRARY_ASSET` to an absolute
+local `buildlib-xsh.zip` (and `BUILDLIB_XSH_RUNTIME_ASSET` to a local runtime) to install
+without the network. A release's notes carry these combined lock rows, so updating a
+consumer copies the entry and the lock.
+
 ## Tests
 
 `tests/test_tasks.py` runs the runner on copies of this layout. It needs the pinned runtime:

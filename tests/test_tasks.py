@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
 import os
 import shutil
@@ -12,6 +14,7 @@ import signal
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -365,3 +368,218 @@ def test_launcher_runs_the_repository_task_script(tmp_path: Path, command: str) 
     ran = subprocess.run([launcher, command, "lint"], env=env, capture_output=True, text=True, check=True)
 
     assert ran.stdout.splitlines() == [str(tmp_path / "scripts/tasks.xsh"), "--", command, "lint"]
+
+
+CONSUMER_FIXTURE = ROOT / "tests/fixtures/tasks-consumer"
+CONSUMER_ARCHIVE_URL = "https://example.invalid/release-consumer/buildlib-xsh.zip"
+CONSUMER_RUNTIME_URL = "https://example.invalid/xsh"
+RUNTIME_TARGETS = ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "aarch64-apple-darwin")
+
+
+@functools.lru_cache(maxsize=1)
+def runtime_asset() -> tuple[int, str]:
+    assert XSH is not None
+    path = Path(XSH)
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(1 << 20):
+            digest.update(chunk)
+    return path.stat().st_size, digest.hexdigest()
+
+
+class Consumer:
+    def __init__(self, base: Path) -> None:
+        self.base = base
+        self.root = base / "consumer"
+        shutil.copytree(CONSUMER_FIXTURE, self.root)
+        (self.root / "bootstrap").mkdir()
+        shutil.copy2(ROOT / "bootstrap/buildlib-tasks", self.root / "bootstrap/buildlib-tasks")
+        self.archive = base / "assets/buildlib-xsh.zip"
+        self.archive.parent.mkdir()
+        rows = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/package_xsh.py"), str(self.archive), "--url", CONSUMER_ARCHIVE_URL],
+            check=True, capture_output=True, text=True, timeout=60).stdout
+        archive_row = rows.splitlines()[0].split()
+        assert archive_row[:2] == ["archive", CONSUMER_ARCHIVE_URL]
+        self.archive_digest = archive_row[3]
+        self.module_digests: dict[str, str] = {}
+        for line in rows.splitlines():
+            parts = line.split()
+            if parts and parts[0] == "module":
+                self.module_digests[parts[1]] = parts[2]
+        runtime_size, self.runtime_digest = runtime_asset()
+        runtime_rows = "".join(
+            f"{target} {CONSUMER_RUNTIME_URL} {runtime_size} {self.runtime_digest} {'0' * 40}\n"
+            for target in RUNTIME_TARGETS)
+        (self.root / "bootstrap/buildlib-tasks.lock").write_text(runtime_rows + rows)
+        self.cache = base / "cache"
+        self.fakebin = base / "bin"
+        self.fakebin.mkdir()
+        self.log = base / "shim.log"
+        self.install_shim("curl", '#!/bin/sh\necho "curl $*" >> "$BUILDLIB_TEST_LOG"\nexit 97\n')
+        self.install_shim("python", '#!/bin/sh\necho "python $*" >> "$BUILDLIB_TEST_LOG"\nexit 98\n')
+        self.install_shim("python3", '#!/bin/sh\necho "python3 $*" >> "$BUILDLIB_TEST_LOG"\nexit 98\n')
+        self.home = base / "home"
+        self.home.mkdir()
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in {"RUNNER_TEMP", "XSH_MODULE_PATH", "BUILDLIB_XSH_LIBRARY_ASSET",
+                                      "BUILDLIB_XSH_RUNTIME_ASSET"}}
+        environment.update({
+            "PATH": f"{self.fakebin}:{os.environ['PATH']}",
+            "XDG_CACHE_HOME": str(self.cache),
+            "HOME": str(self.home),
+            "TMPDIR": str(base),
+            "BUILDLIB_TEST_LOG": str(self.log),
+        })
+        self.env = environment
+
+    def install_shim(self, name: str, script: str) -> None:
+        path = self.fakebin / name
+        path.write_text(script)
+        path.chmod(0o755)
+
+    def command(self, *arguments: str) -> list[str]:
+        return [str(self.root / "bootstrap/buildlib-tasks"), "tasks.xsh", *arguments]
+
+    def run(self, *arguments: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(self.command(*arguments), cwd=self.root, env={**self.env, **(env or {})},
+                              capture_output=True, text=True, check=False, timeout=120)
+
+    def cold_env(self) -> dict[str, str]:
+        assert XSH is not None
+        return {"BUILDLIB_XSH_LIBRARY_ASSET": str(self.archive), "BUILDLIB_XSH_RUNTIME_ASSET": str(XSH)}
+
+    def cache_directory(self) -> Path:
+        return self.cache / "buildlib-xsh"
+
+    def library_directory(self) -> Path:
+        return self.cache_directory() / f"buildlib-{self.archive_digest}"
+
+    def seed_cache(self) -> None:
+        assert XSH is not None
+        self.cache.mkdir(mode=0o700)
+        runtime_directory = self.cache_directory()
+        runtime_directory.mkdir(mode=0o700)
+        runtime = runtime_directory / self.runtime_digest
+        shutil.copyfile(XSH, runtime)
+        runtime.chmod(0o700)
+        library = self.library_directory()
+        library.mkdir(mode=0o700)
+        with zipfile.ZipFile(self.archive) as archive:
+            archive.extractall(library)
+        for member in library.iterdir():
+            member.chmod(0o644)
+
+
+def assert_consumer_commands(consumer: Consumer, environment: dict[str, str]) -> None:
+    listed = consumer.run("tasks", "--json", env=environment)
+    assert (listed.returncode, listed.stderr) == (0, "")
+    tasks = json.loads(listed.stdout)["tasks"]
+    assert [(task["name"], task["summary"]) for task in tasks] == [
+        ("hello", "write a call marker"), ("broken", "exit 7")]
+    assert tasks[0]["effects"] == ["write"]
+    assert tasks[0]["resources"] == ["work"]
+    assert tasks[1]["effects"] == []
+    assert tasks[1]["resources"] == []
+
+    planned = consumer.run("plan", "hello", "--json", env=environment)
+    assert (planned.returncode, planned.stderr) == (0, "")
+    assert json.loads(planned.stdout) == {
+        "task": "hello",
+        "arguments": {"jobs": 1},
+        "steps": [{"name": "mark", "needs": [], "resources": ["work"], "effects": ["write"],
+                   "argv": ["/bin/sh", "-c", "echo ran >> calls"], "removes": []}],
+    }
+
+    ran = consumer.run("run", "hello", env=environment)
+    assert (ran.returncode, ran.stderr) == (0, "")
+    assert ran.stdout == "/bin/sh -c echo ran >> calls\n"
+    assert (consumer.root / "calls").read_text() == "ran\n"
+
+    failed = consumer.run("run", "broken", env=environment)
+    assert (failed.returncode, failed.stderr) == (7, "")
+    assert failed.stdout == "/bin/sh -c exit 7\n"
+
+    unknown = consumer.run("run", "nope", env=environment)
+    assert unknown.returncode == 2
+    assert unknown.stdout == ""
+    assert "unknown task 'nope'" in unknown.stderr
+
+
+@needs_xsh
+def test_consumer_entry_installs_from_a_local_archive_cold_and_runs_its_catalog(tmp_path: Path) -> None:
+    consumer = Consumer(tmp_path)
+
+    assert_consumer_commands(consumer, consumer.cold_env())
+
+    library = consumer.library_directory()
+    assert sorted(path.name for path in library.iterdir()) == sorted(consumer.module_digests)
+    for name, digest in consumer.module_digests.items():
+        assert hashlib.sha256((library / name).read_bytes()).hexdigest() == digest
+    assert sorted(path.name for path in consumer.cache_directory().iterdir()) == sorted(
+        [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"])
+    assert not consumer.log.exists()
+
+
+@needs_xsh
+def test_consumer_entry_refuses_an_archive_that_does_not_match_the_lock(tmp_path: Path) -> None:
+    consumer = Consumer(tmp_path)
+    damaged = tmp_path / "damaged.zip"
+    body = bytearray(consumer.archive.read_bytes())
+    body[-1] ^= 0xff
+    damaged.write_bytes(bytes(body))
+
+    refused = consumer.run("tasks", "--json", env={**consumer.cold_env(), "BUILDLIB_XSH_LIBRARY_ASSET": str(damaged)})
+
+    assert refused.returncode != 0
+    assert refused.stdout == ""
+    assert "archive size or SHA-256 mismatch" in refused.stderr
+    assert not consumer.library_directory().exists()
+    assert not consumer.log.exists()
+
+
+@needs_xsh
+def test_consumer_entry_warms_a_preseeded_cache_offline(tmp_path: Path) -> None:
+    consumer = Consumer(tmp_path)
+    consumer.seed_cache()
+
+    assert_consumer_commands(consumer, {})
+
+    assert not consumer.log.exists()
+
+
+@needs_xsh
+@pytest.mark.parametrize("damage", ["changed", "missing", "runtime"], ids=["corrupt-module", "partial-cache", "corrupt-runtime"])
+def test_consumer_entry_rejects_and_reacquires_a_damaged_cache(tmp_path: Path, damage: str) -> None:
+    consumer = Consumer(tmp_path)
+    consumer.seed_cache()
+    library = consumer.library_directory()
+    runtime = consumer.cache_directory() / consumer.runtime_digest
+    if damage == "changed":
+        module = library / "task_runner.xsh"
+        module.write_text(module.read_text() + "\n# tampered\n")
+    elif damage == "missing":
+        (library / "task_runner.xsh").unlink()
+    else:
+        runtime.write_bytes(b"#!/bin/sh\nexit 0\n")
+        runtime.chmod(0o700)
+
+    refused = consumer.run("run", "hello", env={})
+    assert refused.returncode != 0
+    assert refused.stdout == ""
+    assert "rejecting corrupt or partial cached" in refused.stderr
+    assert not (consumer.root / "calls").exists()
+    if damage == "runtime":
+        assert not runtime.exists()
+    else:
+        assert not library.exists()
+
+    log_before = consumer.log.read_text() if consumer.log.exists() else ""
+    repaired = consumer.run("run", "hello", env=consumer.cold_env())
+    assert (repaired.returncode, repaired.stderr) == (0, "")
+    assert (consumer.root / "calls").read_text() == "ran\n"
+    assert hashlib.sha256((library / "task_runner.xsh").read_bytes()).hexdigest() == consumer.module_digests["task_runner.xsh"]
+    assert runtime.stat().st_mode & 0o777 == 0o700
+    assert (consumer.log.read_text() if consumer.log.exists() else "") == log_before
+    if consumer.log.exists():
+        assert not any(line.startswith(("python ", "python3 ")) for line in consumer.log.read_text().splitlines())

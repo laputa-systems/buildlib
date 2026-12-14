@@ -125,6 +125,19 @@ where `make clean` succeeds. `tests/test_tasks.py` needs `XSH_LIBRARY` and is ou
 | Real file dependencies | none: every target is `.PHONY` | |
 | Deletes, downloads or release files | `clean` removes four root paths; `campaign` downloads pinned XSH and mise; `stage-xsh-release` writes release files and publishes nothing | `release.yml` (`stage-xsh-release`); `clean` and `campaign` by hand |
 
+**TASK2b, pinned XSH task consumer entry (2026-12-14, branch `feat/task-consumer-entry`):**
+[`bootstrap/buildlib-tasks`](../bootstrap/buildlib-tasks) is the vendored consumer entry;
+`bootstrap/buildlib-tasks.lock` combines the `bootstrap/xsh-runtime.lock` target records
+with the release ZIP's `archive` and `module` rows. It verifies the runtime and the ZIP's
+byte count and SHA-256, extracts the modules with the pinned XSH runtime without Python,
+verifies every module digest, publishes the module directory atomically in the shared
+XSH cache, and reacquires a corrupt or partial cache. `bootstrap/buildlib-xsh` keeps its
+in-repo routes and shares the acquisition code. `scripts/stage_xsh_release.sh` puts the
+combined consumer lock rows in the release notes. `tests/test_tasks.py` covers a consumer
+fixture cold from a local archive, warm offline, corrupt and partial cache reacquisition,
+a failing step status and an unknown task (2). Next: move Stuff's pilot to the entry and
+re-run TASK2 Make parity.
+
 ## Charter
 
 - Decide and keep going within the requested repository-local work. Record a
@@ -160,7 +173,7 @@ baseline-XSH flags are optional future work in X4.
 | Slice | Outcome and ownership | Prerequisites | Local acceptance |
 | --- | --- | --- | --- |
 | TASK1 | XSH task vertical slice and Buildlib pilot | Existing XSH graph and pinned bootstrap | Read-only validated plan; ordered lint; guarded cleanup through the old targets. |
-| TASK2 | Make parity and Stuff pilot | TASK1 | Old Make, new Make and direct runner agree for the selected targets and callsite modes. |
+| TASK2 | Pinned consumer entry, Make parity and Stuff pilot | TASK1 | Consumer fixture runs the task CLI cold and warm offline without Python; old Make, new Make and direct runner agree for the selected targets and callsite modes. |
 | TASK3 | Reuse and measured rollout | TASK2 | Two consumers justify any common factory; matched performance and rollback evidence before fleet adoption. |
 | X0 · M | Freeze references, add XSH contender admission and raw-score replay, and deliver one real `ready-one` pilot. Owns `benchmarks/shootout.py`, `selection.py`, `workloads.py`, `evidence.py`, shared tests/Make targets, and initial `xsh/` entry/library skeleton. | Existing Python harness and prepared XSH product. | Existing harness tests; `make test-xsh XSH_AREA=pilot`; `shootout-check` and three-block Change for `ready-one`; old and new bundles replay exactly. |
 | X1 · M | Config-driven readiness library and CLI, installed-tool lookup, graph/scaling parity. Owns `xsh/` readiness/config/graph modules, their native tests, and readiness differential cases. | X0. | `make test-xsh XSH_AREA=readiness`; `shootout-check` then selected Change/Scenario for `readiness,ready-layered,ready-closure`; all ten rows and required controls represented. |
