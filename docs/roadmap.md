@@ -11,9 +11,10 @@ This is the single plan for this repository: all current and future work, and th
   several modules. Python stays, and stays the default, for two reasons: sibling
   repositories import it or run `python -m buildlib`, and it is the parity oracle and
   rollback. `benchmarks/` stays in Python: it measures the Python lanes, is imported by
-  Python tests and replays retained evidence. The setup action default is unchanged
-  because `executor: xsh` cannot install on its pinned runtime (see
-  [tool setup](tools.md)). Known differences from Python:
+  Python tests and replays retained evidence. The setup action default is unchanged:
+  its pin moved to `439ecf3d`, on which `executor: xsh` installs, but it is unchecked on
+  arm64 and macOS and no workflow runs it (see [tool setup](tools.md)). Known differences
+  from Python:
   - ELF 64-bit fields above the signed range read as negative integers with the same bits.
   - A JSON float with no fraction decodes as an integer, so lock `extra` values and
     manifest values read back through XSH lose the `.0`.
