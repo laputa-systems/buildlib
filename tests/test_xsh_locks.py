@@ -140,3 +140,11 @@ def test_xsh_only_alpine_cdn_apks_fall_back_and_the_mirror_is_tried_once(
     assert failure is not None
     assert sum(url.startswith("https://mirror.test/") for url in attempted) == expected_mirror_attempts
     assert attempted[: len(urls)] == list(urls)
+
+
+@pytest.mark.parametrize("member", ['"a": 1, "a": 2', '"a": 18446744073709551616'])
+def test_xsh_documents_the_decoder_refuses_name_the_file(tmp_path: Path, member: str) -> None:
+    path = tmp_path / "sources.lock.json"
+    path.write_text("{" + member + "}")
+    with pytest.raises(locks.LockError, match=r"sources\.lock\.json: invalid JSON: "):
+        load_sources(path)

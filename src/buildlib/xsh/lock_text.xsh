@@ -100,7 +100,10 @@ export proc decode_json(source: Path, text: Str) -> Result[Any, Error] {
       let detail = if let location = offset { syntax_detail(text, message, location) ?? message } else { message }
       Err(LockDocumentError.Invalid(message: f"{source}: invalid JSON: {detail}", path: source, reason: f"invalid JSON: {detail}"))
     }
-    Err(failure) => Err(failure)
+    Err(failure) => {
+      let reason = f"invalid JSON: {failure.message}"
+      Err(LockDocumentError.Invalid(message: f"{source}: {reason}", path: source, reason:))
+    }
   }
 }
 

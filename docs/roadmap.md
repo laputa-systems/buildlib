@@ -18,6 +18,8 @@ This is the single plan for this repository: all current and future work, and th
   - A JSON float with no fraction decodes as an integer, so lock `extra` values and
     manifest values read back through XSH lose the `.0`.
   - Lock URL validation does not repeat Python's NFKC host check.
+  - A lock document with a duplicate key or an integer beyond 64 bits is refused; Python
+    reads it.
   - Extraction validates every member before writing, stages beside the destination, and
     requires a hardlink to name an earlier member.
   - Extraction refuses, before writing anything, what the native unpacker cannot reproduce:

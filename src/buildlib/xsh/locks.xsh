@@ -371,6 +371,12 @@ export proc download(url: Str, limit: Int?, dest: Path, timeout: Duration) -> Re
   }
 }
 
+# XSH reports a body over `max_body_bytes` only as `NetError.Other` with this wording; a
+# changed wording falls through to the generic download failure and fails the fetch test.
+pure over_limit(message: Str) -> Bool {
+  message.starts_with("response body exceeds")
+}
+
 proc attempt(item: Input, url: Str, scratch: Path, timeout: Duration, fetch: Download) -> Result[Unit, Error] {
   let limit = if let size = item.size { size + 1 } else { null }
   match fetch(url, limit, scratch, timeout) {
@@ -383,14 +389,10 @@ proc attempt(item: Input, url: Str, scratch: Path, timeout: Duration, fetch: Dow
       return Err(FetchError.Unserved(f"{item.name}: {url}: invalid URL or redirect: {message}"))
     }
     Err(FetchError.Unserved {message}) => { return Err(FetchError.Unserved(message)) }
-    Err(failure) => {
-      if failure.message.starts_with("response body exceeds") {
-        if let size = item.size {
-          return Err(FetchError.Unserved(f"{item.name}: {url} served more than the pinned {size} bytes"))
-        }
-      }
-      return Err(FetchError.Unserved(f"{item.name}: {url}: {failure.message}"))
+    Err(NetError.Other {message}) if over_limit(message) and item.size != null => {
+      return Err(FetchError.Unserved(f"{item.name}: {url} served more than the pinned {item.size ?? 0} bytes"))
     }
+    Err(failure) => { return Err(FetchError.Unserved(f"{item.name}: {url}: {failure.message}")) }
   }
   let found = hashing.digest_file(scratch)?
   if let size = item.size {
