@@ -376,6 +376,15 @@ PILOT_TESTS = ("readiness_test.xsh::test_buildlib_pilot_reads_and_executes_confi
 GRAPH_TESTS = (
     "check_graph_test.xsh::test_validation_sees_unselected_missing_prerequisites_and_cycles",
     "check_graph_test.xsh::test_selection_preserves_first_discovery_and_topological_waves",
+    "check_graph_test.xsh::test_graph_diagnostics_match_buildlib_dag",
+    "check_graph_test.xsh::test_inspection_probes_without_applying",
+    "check_graph_test.xsh::test_outcomes_keep_states_and_details",
+    "check_graph_test.xsh::test_failures_block_dependents_with_ordered_prerequisites",
+    "check_graph_test.xsh::test_selection_excludes_unrelated_tasks_and_applies_nothing_past_a_failure",
+    "check_graph_test.xsh::test_reconciling_tasks_apply_even_when_current",
+    "check_graph_test.xsh::test_one_worker_starts_the_most_depended_on_task_first",
+    "check_graph_test.xsh::test_a_waiting_task_does_not_delay_independent_ready_work",
+    "check_graph_test.xsh::test_shared_resources_exclude_each_other_while_others_run",
 )
 STEPS = ("pilot", "lifecycle", "readiness", "cached", "parallel-interrupt", "install", "layouts", "reconcile", "scheduling", "consumer-tools",
          "library")
