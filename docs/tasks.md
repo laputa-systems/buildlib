@@ -39,7 +39,11 @@ not still run.
 | 2 | An unknown task or a bad argument |
 
 On `SIGHUP`, `SIGINT`, `SIGQUIT` or `SIGTERM`, XSH stops the running steps, no further step
-starts, and the runner ends by the signal it received. A second signal kills the steps.
+starts, and the runner ends by the signal it received. A second signal kills the steps. If two
+signals arrive before the first is handled, the run can exit 3 with no message instead.
+
+A hook replaces a signal the caller ignored, so `nohup` does not keep `SIGHUP` from stopping a
+run ([XSH issue](https://github.com/laputa-systems/xsh/issues/268)).
 
 ## Removal steps
 
