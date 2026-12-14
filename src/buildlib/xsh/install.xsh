@@ -1,11 +1,10 @@
 use tool_cache
 use tool_install
 use tool_lock
+use tool_query
 use tool_selection
 
 type LockOptions = {lock: Str, tag: Str, tool: Str}
-type CacheKeyOptions = {lock: Path, target: Str?, tools: List[Str]}
-type CachedOptions = {lock: Path, cache: Path?, target: Str?, tool: Str}
 type ReceiptOptions = {lock: Path, cache: Path?, receipt: Path, target: Str?, tools: List[Str]}
 
 # XSH #136 rejects the imported downloader when passed directly as a callback.
@@ -30,23 +29,6 @@ proc lock(options: LockOptions) -> Result[Unit, Error] {
   let entry = tool_lock.lock_entry(options.tool, options.tag, fetch_https)?
   tool_lock.write_lock(Path(options.lock), options.tool, entry)?
   print f"locked {options.tool} {entry.tag} -> {options.lock}"
-  Ok()
-}
-
-proc cached_options(arguments: List[Str]) -> Result[CachedOptions, Error] {
-  let options: CachedOptions = cli.parse(arguments, {
-    lock: {kind: "Path", required: true},
-    cache: {kind: "Path", required: false},
-    target: {kind: "Str", required: false},
-    tool: {kind: "Str", positional: true, required: true},
-  }, "buildlib tools cached")?
-  Ok(options)
-}
-
-proc cached(options: CachedOptions) -> Result[Unit, Error] {
-  let cache = if options.cache != null { options.cache } else { tool_cache.default_cache_directory()? }
-  let directory = tool_cache.cached_directory(options.lock, options.tool, cache, tool_cache.command_target(options.target)?)?
-  print $directory
   Ok()
 }
 
@@ -94,24 +76,13 @@ if args.len() >= 2 and args[0] == "tools" and args[1] in ["verify", "repair"] {
 }
 
 let result = if args.len() >= 2 and args[0] == "tools" and args[1] == "cache-key" {
-  let options: CacheKeyOptions = cli.parse(args[2..], {
-    lock: {kind: "Path", required: true},
-    target: {kind: "Str", required: false},
-    tools: {kind: "Str", repeated: true, positional: true, required: true},
-  }, "buildlib tools cache-key")?
-  match tool_cache.cache_key(options.lock, options.tools, options.target) {
-    Ok(key) => {
-      print $key
-      Ok()
-    }
-    Err(failure) => Err(failure)
-  }
+  tool_query.cache_key(tool_query.cache_key_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "lock" {
   lock(lock_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "receipt" {
   receipt(receipt_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "cached" {
-  cached(cached_options(args[2..])?)
+  tool_query.cached(tool_query.cached_options(args[2..])?)
 } else if args.len() >= 2 and args[0] == "tools" and args[1] == "install" {
   tool_install.install_selected(tool_install.parse_install(args)?, fetch_release)
 } else {

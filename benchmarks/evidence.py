@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 
 import reconcile_workload
 import resources
+import toolset_workloads
 from lane_process import Usage
 from selection import INSTALLS, XSH_SUPPORTED, xsh_lanes
 from xsh_product import DARWIN_UNOBSERVED, ENTRY, INSTALL_ADAPTER, INSTALL_CLOSURE, XSH
@@ -27,6 +28,8 @@ STATE_FILES = {"buildlib.toml", "mise.toml", "mise.lock", "tools.lock.json", "so
 
 
 LEGACY_XSH = Path("xsh")
+# Version 4 bundles predate the lock reader and target table becoming separate modules.
+V4_INSTALL_CLOSURE = (INSTALL_ADAPTER, XSH / "tool_install.xsh", XSH / "tool_cache.xsh")
 
 
 def module_layout(closure: Mapping[str, object]) -> Callable[[Path], Path]:
@@ -138,9 +141,9 @@ def replay(root: Path, score: Score) -> dict[str, object]:
     provenance = json.loads((root / "provenance.json").read_bytes())
     historical = "comparison_kind" not in provenance
     version = provenance.get("summary_version", 1)
-    if version not in (1, 2, 3, 4):
+    if version not in (1, 2, 3, 4, 5):
         raise ValueError("unsupported summary format")
-    xsh = version in (3, 4)
+    xsh = version >= 3
     commands: dict[str, dict[str, object]] = provenance["commands"]
     selection = provenance.get("selection", commands)
     if commands.keys() != selection.keys():
@@ -153,11 +156,12 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         place = module_layout(application["closure"])
         install_rows = commands.keys() & INSTALLS.keys()
         if install_rows and (
-            version != 4 or application.get("install_closure", {}).keys() != {place(path).as_posix() for path in INSTALL_CLOSURE}
+            version < 4 or application.get("install_closure", {}).keys()
+            != {place(path).as_posix() for path in (V4_INSTALL_CLOSURE if version == 4 else INSTALL_CLOSURE)}
         ):
             raise ValueError("missing raw XSH installation source closure")
         if reconcile_rows and (
-            version != 4 or application.get("reconcile_closure", {}).keys() != {place(path).as_posix() for path in reconcile_workload.CLOSURE}
+            version < 4 or application.get("reconcile_closure", {}).keys() != {place(path).as_posix() for path in reconcile_workload.CLOSURE}
         ):
             raise ValueError("missing raw XSH reconciliation source closure")
         if provenance.get("comparison_kind") != "xsh-raw" or not commands:
@@ -165,12 +169,23 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         for name, lanes in commands.items():
             if name not in XSH_SUPPORTED or lanes.keys() != set(xsh_lanes(name)):
                 raise ValueError(f"unsupported raw XSH selection or wrong lane set: {name}")
+            recorded = lanes["xsh"]["argv"]
             if name in reconcile_rows:
                 prefix = [*reconcile_workload.SESSION_PREFIX, identity["executable"], str(checkout / place(reconcile_workload.ENTRY)), "--"]
+            elif name in toolset_workloads.ROWS and name != toolset_workloads.LARGE_ROW and "tools" in recorded:
+                # Bundles recorded before the launcher had narrow entries ran everything through install.xsh.
+                narrow = toolset_workloads.xsh_argv(identity["executable"], checkout / place(XSH), tuple(recorded[recorded.index("tools"):]))
+                legacy = [identity["executable"], str(checkout / place(XSH / "install.xsh")), "--"]
+                prefix = legacy if recorded[:3] == legacy else list(narrow)
             else:
-                entry = checkout / (INSTALL_ADAPTER if name in install_rows else place(ENTRY))
+                if name in reconcile_workload.NOOP_ROWS:
+                    entry = checkout / place(reconcile_workload.ENTRY)
+                elif name in install_rows or name == toolset_workloads.LARGE_ROW:
+                    entry = checkout / INSTALL_ADAPTER
+                else:
+                    entry = checkout / place(ENTRY)
                 prefix = [identity["executable"], str(entry), "--"]
-            if lanes["xsh"]["argv"][:len(prefix)] != prefix:
+            if recorded[:len(prefix)] != prefix:
                 raise ValueError(f"wrong XSH source or executable: {name}")
     failed: set[str] = set()
     admitted = set()
@@ -183,7 +198,7 @@ def replay(root: Path, score: Score) -> dict[str, object]:
         elif xsh and row.get("lane") == "xsh":
             control = row["control"]
             outcome = row["outcome"]
-            if version == 4 and not (isinstance(outcome, dict) and "launch" in outcome):
+            if version >= 4 and not (isinstance(outcome, dict) and "launch" in outcome):
                 continue
             allowed = commands.keys() if version == 3 else {"ready-one", "xsh-source-admission"}
             if install_rows:
@@ -208,7 +223,7 @@ def replay(root: Path, score: Score) -> dict[str, object]:
                     or outcome.get("launch") != expected_launch):
                 raise ValueError("raw XSH admission disagrees with the recorded source or executable")
             admitted.add(control)
-    required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version == 4 else commands.keys()
+    required_admission = {"ready-one" if "ready-one" in commands else "xsh-source-admission"} if version >= 4 else commands.keys()
     if xsh and install_rows:
         required_admission |= {"xsh-install-admission"}
     if xsh and reconcile_rows:

@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check test-xsh stage-xsh-release
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release
 
 test:
 	uv run --locked pytest -q
@@ -49,3 +49,7 @@ shootout-list:
 
 shootout-check:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --controls-only $(SHOOTOUT_ARGS)
+
+# Acquires the pinned xsh and mise, then measures every beat-mise gate on this host.
+campaign:
+	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/campaign.py $(CAMPAIGN_ARGS)

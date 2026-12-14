@@ -16,11 +16,13 @@ ROOT = HERE.parent
 XSH = Path("src/buildlib/xsh")
 ENTRY = XSH / "buildlib.xsh"
 INSTALL_ADAPTER = Path("benchmarks/xsh/local_install.xsh")
-INSTALL_CLOSURE = (INSTALL_ADAPTER, XSH / "tool_install.xsh", XSH / "tool_cache.xsh")
-SOURCES = (ENTRY, *(XSH / f"{name}.xsh" for name in (
-    "check_config", "check_graph", "lifecycle", "readiness", "tool_cache",
+INSTALL_CLOSURE = (INSTALL_ADAPTER, *(XSH / f"{name}.xsh" for name in (
+    "http_status", "lock_text", "targets", "tool_cache", "tool_install",
 )))
-PYTHON_REFERENCE = "497ea4481d365510de1bd2afb0a09fa47d203877"
+SOURCES = (ENTRY, *(XSH / f"{name}.xsh" for name in (
+    "check_config", "check_graph", "lifecycle", "lock_text", "readiness", "targets", "tool_cache",
+)))
+PYTHON_REFERENCE = "2db7d65efa996b344dad979ce2369d3c52dc724b"
 QUOTED = r'"(?:[^"\\]|\\.)*"'
 EXEC = re.compile(rf'\bexecve\(({QUOTED}),')
 OPEN = re.compile(rf'\bopen(?:at2?)?\((?:(?:AT_FDCWD|-?\d+)(?:<([^>]+)>)?, )?({QUOTED}),')
@@ -30,9 +32,14 @@ def pinned_source() -> str:
     return (ROOT / XSH / "runtime.lock").read_text().strip()
 
 
+def shipped_sources() -> frozenset[str]:
+    rows = (ROOT / "bootstrap/xsh-runtime.lock").read_text().splitlines()
+    return frozenset(row.split()[-1] for row in rows if row.strip())
+
+
 def runtime_identity(binary: Path, provenance: Path, *, tool: str = "xsh") -> dict[str, object]:
     record = json.loads(provenance.read_text())
-    if not isinstance(record, dict) or record.get("source") != pinned_source():
+    if not isinstance(record, dict) or record.get("source") not in {pinned_source(), *shipped_sources()}:
         raise ValueError("XSH provenance does not identify the pinned runtime source")
     if any(not isinstance(record.get(key), str) or not record[key].strip()
            for key in ("build", "target", "linkage")) or "patch" not in record:
