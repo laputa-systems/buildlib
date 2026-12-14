@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import IO, TYPE_CHECKING, Literal
 
-from ._dirpath import _SEARCH_FLAGS, DirectoryPath
+from ._dirpath import _SEARCH_FLAGS, DirectoryPath, _open_parent
 
 if TYPE_CHECKING:
     import tarfile
@@ -225,23 +225,29 @@ def _remove_escaping_links(destination: Path | DirectoryPath, root: Path, create
     escaping = [location for location in sorted(created) if not _resolves_inside(root, held(location))]
     names = [location.relative_to(root) for location in escaping]
     if isinstance(destination, DirectoryPath):
-        _unlink_all([DirectoryPath(destination.fd, location, destination.absolute_root) for location in escaping])
+        _unlink_all(destination.fd, escaping)
     elif escaping:
-        # A link's own path can pass the system limit although its directory's does not.
         fd = os.open(destination, _SEARCH_FLAGS & ~os.O_NOFOLLOW)
         try:
-            _unlink_all([DirectoryPath(fd, name) for name in names])
+            _unlink_all(fd, names)
         finally:
             os.close(fd)
     return [str(name) for name in names]
 
 
-def _unlink_all(links: list[DirectoryPath]) -> None:
-    """Try every removal before reporting the first that failed."""
+def _unlink_all(directory: int, locations: list[Path]) -> None:
+    """Unlink each location beneath `directory`, trying every one before reporting the first failure.
+
+    A location holds no links. Its path can pass the system limit, and its depth the
+    open file limit, so the walk to it holds one directory at a time.
+    """
     failure = None
-    for link in links:
+    for location in locations:
         try:
-            link.unlink(missing_ok=True)
+            with _open_parent(directory, location) as (parent, name):
+                os.unlink(name, dir_fd=parent)
+        except FileNotFoundError:
+            pass
         except OSError as error:
             failure = failure or error
     if failure is not None:

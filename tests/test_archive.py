@@ -3,6 +3,7 @@ from __future__ import annotations
 import errno
 import io
 import os
+import resource
 import stat
 import tarfile
 import zipfile
@@ -431,6 +432,42 @@ def test_removes_every_escaping_link_when_one_is_past_the_system_limit(
     with pytest.raises((ArchiveError, OSError), match=r"escapes the root|name too long|Errno 36"):
         archive.extract(source, destination)
     assert not (real / "w").is_symlink()
+
+
+def test_removes_an_escaping_link_deeper_than_the_open_file_limit(tmp_path: Path) -> None:
+    names = ["a"] * 200
+    deep = "/".join(names)
+    entries: list[tarfile.TarInfo | tuple[str, bytes, int]] = [
+        directory("/".join(names[:count])) for count in range(1, len(names) + 1)
+    ]
+    entries += [tar_link(f"{deep}/q", "."), tar_link(f"{deep}/w", "q" + "/.." * (len(names) + 1))]
+    source = write_tar(tmp_path / "a.tar.gz", entries)
+    destination = fresh(tmp_path)
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (128, hard))
+    try:
+        with pytest.raises(ArchiveError, match="escapes the root through another link"):
+            archive.extract(source, destination)
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+    assert not (destination / deep / "w").is_symlink()
+
+
+def test_a_failed_removal_does_not_stop_the_others(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link(name, "q/..") for name in "efw"] + [tar_link("q", ".")])
+    destination = fresh(tmp_path)
+    unlink = os.unlink
+
+    def refuse(name: str | Path, *, dir_fd: int | None = None) -> None:
+        if str(name) in ("e", "f"):
+            raise PermissionError(errno.EPERM, "refused", str(name))
+        unlink(name, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "unlink", refuse)
+    with pytest.raises(PermissionError) as caught:
+        archive.extract(source, destination)
+    assert caught.value.filename == "e"
+    assert [(destination / name).is_symlink() for name in "efw"] == [True, True, False]
 
 
 def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:

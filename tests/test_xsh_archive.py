@@ -20,6 +20,7 @@ from xsh_library import ROOT, XSH, call, needs_xsh
 pytestmark = [needs_xsh, pytest.mark.usefixtures("xsh_extract")]
 
 PYTHON_ONLY = {
+    "test_a_failed_removal_does_not_stop_the_others": "fails a removal inside the Python process",
     "test_descriptor_extraction_refuses_existing_absolute_parent_link": "extracts into a Python directory descriptor",
     "test_descriptor_extraction_refuses_chained_symlinks": "extracts into a Python directory descriptor",
     "test_rejects_nul_bytes_that_pax_headers_can_carry": "XSH paths cannot hold NUL; see the XSH variant below",

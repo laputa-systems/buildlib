@@ -350,6 +350,12 @@ proc remove_below(directory: FsRoot, parts: List[Str]) -> Result[Unit, Error] {
   remove_below(child, parts[taken..parts.len()])
 }
 
+proc remove_long(root: Path, name: Str) -> Result[Unit, Error] {
+  let top = fs.open_root(root)?
+  defer { top.close()? }
+  remove_below(top, name.split("/"))
+}
+
 # Unlink every created symlink that does not resolve beneath `root`, returning their names
 # below it. `created` holds real locations, so removing one cannot reach outside.
 proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] {
@@ -366,20 +372,15 @@ proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] 
   }
   let prefix = root.display().byte_len() + 1
   let names = [location.byte_slice(prefix) for location in escaping]
-  if names.len() > 0 {
-    let top = fs.open_root(root)?
-    defer { top.close()? }
-    # Try every removal before reporting the first that failed.
-    var failed: Error? = null
-    for name in names {
-      match remove_below(top, name.split("/")) {
-        Ok(_) => {}
-        Err(failure) if failure.errno == 2 => {}
-        Err(failure) => { failed = failed ?? failure }
-      }
+  # Try every removal before reporting the first that failed.
+  var failed: Error? = null
+  for name in names {
+    # Opening directories needs more permission than removing by path, so it is the fallback.
+    if let Err(_) = fp"{root}/{name}".remove(missing_ok: true) {
+      if let Err(failure) = remove_long(root, name) { failed = failed ?? failure }
     }
-    if let failure = failed { return Err(failure) }
   }
+  if let failure = failed { return Err(failure) }
   Ok(names)
 }
 
