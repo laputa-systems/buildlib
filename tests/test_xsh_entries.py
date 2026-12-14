@@ -23,6 +23,7 @@ def seeded_launcher(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
     launcher = tmp_path / "bootstrap/buildlib-xsh"
     launcher.parent.mkdir()
     shutil.copy2(ROOT / "bootstrap/buildlib-xsh", launcher)
+    shutil.copy2(ROOT / "bootstrap/buildlib-tasks", launcher.parent / "buildlib-tasks")
     rows = (f"{target} https://example.invalid/xsh {len(runtime)} {digest} {'0' * 40}\n" for target in (
         "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "aarch64-apple-darwin"))
     (launcher.parent / "xsh-runtime.lock").write_text("".join(rows))
