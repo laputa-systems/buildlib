@@ -20,6 +20,10 @@ This is the single plan for this repository: all current and future work, and th
   - Lock URL validation does not repeat Python's NFKC host check.
   - Extraction validates every member before writing, stages beside the destination, and
     requires a hardlink to name an earlier member.
+  - Extraction refuses, before writing anything, what the native unpacker cannot reproduce:
+    member names or link targets that are not UTF-8; a hardlink to, or a write through a
+    symlink of, a file that a later member replaces; bzip2- and LZMA-compressed zip
+    members; and GNU sparse tar members. Python extracts all of these.
   - Release archives have the same tar bytes as Python's; the xz container differs.
     Member names must be UTF-8.
   - A failing graph probe reports its message without the exception type name.

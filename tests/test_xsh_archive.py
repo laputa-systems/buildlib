@@ -12,7 +12,7 @@ import pytest
 
 from buildlib import archive
 from test_archive import *  # noqa: F403
-from test_archive import fresh, pax_symlink, write_tar
+from test_archive import fresh, pax_symlink, tar_link, write_tar, write_zip
 from xsh_library import call, needs_xsh
 
 pytestmark = [needs_xsh, pytest.mark.usefixtures("xsh_extract")]
@@ -74,3 +74,41 @@ def test_xsh_creates_a_destination_whose_parents_are_missing(tmp_path: Path) -> 
     assert (destination / "dir/file").read_bytes() == b"x"
     assert stat.S_IMODE((destination / "dir/file").stat().st_mode) == 0o755
     assert sorted(path.name for path in destination.parent.iterdir()) == ["deeper"]
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [("a", b"first", 0o644), tar_link("b", "a", tarfile.LNKTYPE), ("a", b"second", 0o644)],
+        [("a", b"first", 0o644), tar_link("b", "a", tarfile.LNKTYPE), tar_link("a", "c")],
+        [tar_link("a", "t"), ("a", b"through", 0o644), tar_link("a", "u")],
+    ],
+)
+def test_xsh_refuses_to_read_a_member_that_is_later_replaced(
+    tmp_path: Path, entries: list[tarfile.TarInfo | tuple[str, bytes, int]]
+) -> None:
+    source = write_tar(tmp_path / "a.tar", entries)
+    destination = fresh(tmp_path)
+    with pytest.raises(archive.ArchiveError, match=r"a\.tar: a replaced member is read before its replacement"):
+        extract(source, destination)
+    assert list(destination.iterdir()) == []
+
+
+@pytest.mark.parametrize("entry", [("caf\udce9", b"x", 0o644), tar_link("link", "caf\udce9")])
+def test_xsh_refuses_tar_names_that_are_not_utf8(
+    tmp_path: Path, entry: tarfile.TarInfo | tuple[str, bytes, int]
+) -> None:
+    source = write_tar(tmp_path / "a.tar", [entry])
+    destination = fresh(tmp_path)
+    with pytest.raises(archive.ArchiveError, match=r"a\.tar: member name is not UTF-8"):
+        extract(source, destination)
+    assert list(destination.iterdir()) == []
+
+
+def test_xsh_refuses_zip_names_that_are_not_utf8(tmp_path: Path) -> None:
+    source = write_zip(tmp_path / "a.zip", [("cafX", b"x", 0)])
+    source.write_bytes(source.read_bytes().replace(b"cafX", b"caf\x82"))
+    destination = fresh(tmp_path)
+    with pytest.raises(archive.ArchiveError, match=r"a\.zip: member name is not UTF-8"):
+        extract(source, destination)
+    assert list(destination.iterdir()) == []

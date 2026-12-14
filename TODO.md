@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 16
+Next: 17
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -24,6 +24,15 @@ Next: 16
 - **Where:** the lock writer in `src/buildlib/tools.py` (around line 410), which calls `load_lock(path)` on the existing file before writing the regenerated entry
 - **Problem:** `buildlib tools lock TOOL --tag TAG --lock FILE` validates the whole existing lock before replacing TOOL's entry. When the entry to be replaced is the one the new buildlib version rejects, the command fails with that entry's validation error and cannot perform the migration it exists for. Observed on 2026-12-05 moving usr's mold pin to the `.tar.xz` release under 0.13.0: the entry had to be generated into a scratch lock and spliced in by hand.
 - **Recommendation:** When regenerating TOOL, do not validate TOOL's existing entry (validate every other entry as now), or validate the result instead of the input. Add a test that relocks a tool whose current entry is invalid.
+- **Fix with:** none
+- **Effort:** S
+
+### BLIB-16 · P2 · Chained symlinks can leave an extracted link pointing outside the destination
+
+- **Area:** archive extraction, security
+- **Where:** `_symlink_target` in `src/buildlib/archive.py`; `escapes` in `src/buildlib/xsh/safe_extract.xsh`
+- **Problem:** Both check a link target lexically, without following earlier links in the same archive. A tar holding the symlinks `a -> .` and then `b -> a/..` extracts in both, and `b` resolves to the destination's parent. Later members written through `b` are refused, but the link stays in the extracted tree for whatever reads it next.
+- **Recommendation:** After the last member, require every symlink the archive created to resolve inside the destination, in both implementations, with the two-link archive as the regression test. It changes what Python accepts, so it ships with a release.
 - **Fix with:** none
 - **Effort:** S
 

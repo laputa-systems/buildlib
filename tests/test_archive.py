@@ -249,6 +249,42 @@ def test_descriptor_extraction_refuses_existing_absolute_parent_link(tmp_path: P
         os.close(fd)
     assert list(outside.iterdir()) == []
 
+@pytest.mark.parametrize("mode", [0o644, 0o555, 0o000])
+def test_directory_modes_in_the_archive_do_not_hide_members(tmp_path: Path, mode: int) -> None:
+    outer, inner = directory("d"), directory("d/e")
+    outer.mode = inner.mode = mode
+    source = write_tar(tmp_path / "a.tar.gz", [outer, inner, ("d/e/f", b"x", 0o644)])
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert (destination / "d/e/f").read_bytes() == b"x"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a.tar.gz", "out"]
+
+
+def test_a_later_member_replaces_an_earlier_one(tmp_path: Path) -> None:
+    source = write_tar(
+        tmp_path / "a.tar.gz",
+        [
+            ("a", b"first", 0o644),
+            ("a", b"second", 0o755),
+            tar_link("b", "a", tarfile.LNKTYPE),
+            tar_link("c", "a", tarfile.LNKTYPE),
+            ("c", b"third", 0o644),
+        ],
+    )
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert [(destination / name).read_bytes() for name in "abc"] == [b"second", b"second", b"third"]
+
+
+def test_a_tar_whose_first_name_looks_like_bzip2_is_a_tar(tmp_path: Path) -> None:
+    source = tmp_path / "a.tar"
+    with tarfile.open(source, "w") as tar:
+        tar.addfile(directory("BZhello"))
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert (destination / "BZhello").is_dir()
+
+
 def test_extract_accepts_string_paths(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "input.tar.gz", [("program", b"data", 0o755)])
     destination = fresh(tmp_path)

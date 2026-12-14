@@ -4,6 +4,9 @@
 ##! Paths must be relative without `..`, links must stay inside the destination, and no member
 ##! is written below an earlier symlink member. Regular files, directories, symlinks, and
 ##! hardlinks to earlier files are supported.
+##!
+##! Member names and link targets must be UTF-8. An archive that hardlinks to, or writes through
+##! a symlink, a file that a later member of the same name replaces is refused.
 
 use targets
 
@@ -35,8 +38,16 @@ pure quoted(value: Str) -> Str {
   targets.quoted(value).replace("\u{0}", with: "\\x00")
 }
 
+# `BZh`, a block size digit, then a block or end-of-stream marker. The prefix alone would
+# also match a tar whose first member name starts with it.
+pure bzip2_magic(magic: Bytes) -> Bool {
+  let level = magic.byte_at(3) ?? 0
+  let marker = magic.byte_at(4) ?? 0
+  magic.starts_with(bytes.from_text("BZh")) and level >= 49 and level <= 57 and (marker == 49 or marker == 23)
+}
+
 proc identify(location: Path) -> Result[Source, Error] {
-  let magic = location.read_prefix(6)?
+  let magic = location.read_prefix(10)?
   let label = location.name()
   if magic.starts_with(bytes.from_ints([80, 75, 3, 4])?) {
     return Ok(Source(path: location, label:, format: .Zip, wrapper: .Plain))
@@ -45,7 +56,7 @@ proc identify(location: Path) -> Result[Source, Error] {
     .Gzip
   } else if magic.starts_with(bytes.from_ints([253, 55, 122, 88, 90, 0])?) {
     .Xz
-  } else if magic.starts_with(bytes.from_text("BZh")) {
+  } else if bzip2_magic(magic) {
     .Bzip2
   } else if magic.starts_with(bytes.from_ints([40, 181, 47, 253])?) {
     .Zstd
@@ -118,6 +129,13 @@ proc entries_of(source: Source) -> Result[List[ArchiveEntry], Error] {
   Ok(entries)
 }
 
+proc member_text(source: Source, name: Path) -> Result[Str, Error] {
+  match name.bytes().utf8() {
+    Ok(text) => Ok(text)
+    Err(_) => Err(unsafe_archive(f"{source.label}: member name is not UTF-8: {quoted(name.display())}"))
+  }
+}
+
 proc read_members(source: Source) -> Result[List[Member], Error] {
   let listed = match entries_of(source) {
     Ok(entries) => entries
@@ -125,10 +143,10 @@ proc read_members(source: Source) -> Result[List[Member], Error] {
   }
   var members: List[Member] = []
   for entry in listed {
-    let raw = entry.path.display()
+    let raw = member_text(source, entry.path)?
     let name = normalize(raw)?
     let mode = entry.mode ?? 0
-    let link = if let target = entry.link_name { target.display() } else { "" }
+    let link = if let target = entry.link_name { member_text(source, target)? } else { "" }
     let member = match entry.kind {
       archive.EntryKind.File => Member(name:, kind: File, size: entry.size ?? 0, mode: file_mode(mode))
       archive.EntryKind.Directory => Member(name:, kind: Directory, size: 0, mode: 0)
@@ -176,6 +194,42 @@ proc check_links(source: Source, members: List[Member]) -> Result[Unit, Error] {
       }
       File => { files = files.add(member.name) }
     }
+  }
+  Ok()
+}
+
+pure last_indexes(members: List[Member]) -> Map[Int] {
+  var last: Map[Int] = {}
+  for index in range(members.len()) {
+    last = last.set(members[index].name, index)
+  }
+  last
+}
+
+# The staging tree keeps only the last bytes unpacked under a name, so an archive that would
+# observe an earlier file's bytes is refused before anything is written.
+proc check_repeats(source: Source, members: List[Member]) -> Result[Unit, Error] {
+  let last = last_indexes(members)
+  var links: Set[Str] = set.empty()
+  var stale: Set[Str] = set.empty()
+  for index in range(members.len()) {
+    let member = members[index]
+    var superseded = false
+    var observed = false
+    match member.kind {
+      File => {
+        superseded = last.get(member.name)? != index
+        observed = superseded and member.name in links
+      }
+      Hardlink(link) => { observed = link in stale }
+      Symlink(_) => { links = links.add(member.name) }
+      Directory => {}
+    }
+    if observed {
+      return Err(unsafe_archive(
+        f"{source.label}: a replaced member is read before its replacement: {quoted(member.name)}"))
+    }
+    stale = if superseded { stale.add(member.name) } else { stale.remove(member.name) }
   }
   Ok()
 }
@@ -262,12 +316,20 @@ proc write_member(source: Source, staging: Path, destination: Path, root: Path, 
     }
     else => {
       let staged = fp"{staging}/{member.name}"
-      # A later member of the same name replaces this one; only its last bytes were staged.
-      if !exists_following(staged, "file") or (staged.is_symlink() ?? false) { return Ok() }
+      if (staged.is_symlink() ?? false) or !exists_following(staged, "file") {
+        # A later member of the same name replaces this one, so its bytes are never observed.
+        if !final { return Ok() }
+        return Err(unsafe_archive(f"{source.label}: member was not unpacked: {quoted(member.name)}"))
+      }
       let real = resolved(target)?
       staged.chmod(member.mode.bit_or(0o400))?
       if final and !(real.exists() ?? false) {
-        staged.rename(to: real)?
+        match staged.rename(to: real) {
+          Ok(_) => {}
+          # A destination that is a mount point is on another file system than the staging tree.
+          Err(failure) if failure.errno == 18 => { staged.copy(to: real)? }
+          Err(failure) => { return Err(failure) }
+        }
       } else {
         staged.copy(to: real, overwrite: true)?
       }
@@ -279,10 +341,7 @@ proc write_member(source: Source, staging: Path, destination: Path, root: Path, 
 
 proc replay(source: Source, staging: Path, destination: Path, members: List[Member]) -> Result[Unit, Error] {
   let root = resolved(destination)?
-  var last: Map[Int] = {}
-  for index in range(members.len()) {
-    last = last.set(members[index].name, index)
-  }
+  let last = last_indexes(members)
   var links: Set[Str] = set.empty()
   for index in range(members.len()) {
     let member = members[index]
@@ -295,11 +354,19 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
   Ok()
 }
 
-# A directory mode in the archive must not stop the staging tree from being removed.
-proc discard(staging: Path) -> Result[Unit, Error] {
-  for entry in fs.walk(staging, gitignore: false, hidden: true)? {
-    if entry.kind == "dir" { entry.path.chmod(0o700)? }
+# A directory mode in the archive must not hide what was unpacked beneath it, or stop the
+# staging tree from being removed.
+proc unlock(directory: Path) -> Result[Unit, Error] {
+  directory.chmod(0o700)?
+  for child in fs.children(directory)? {
+    if child.kind == "dir" { unlock(child.path)? }
   }
+  Ok()
+}
+
+proc discard(staging: Path) -> Result[Unit, Error] {
+  if !staging.exists()? { return Ok() }
+  unlock(staging)?
   staging.remove(missing_ok: true)
 }
 
@@ -318,16 +385,19 @@ export proc extract(location: Path, destination: Path, accept: Accept = accept_a
   let members = read_members(source)?
   accept(members)?
   check_links(source, members)?
+  check_repeats(source, members)?
   let nonce = hash.sha256(random.bytes(32)?).hex()[0..16]
   let absolute = path.absolute(destination)?
   absolute.parent().mkdir(parents: true)?
   let staging = fp"{absolute.parent()}/.extract-{nonce}"
-  staging.mkdir()?
+  # The extractor publishes a destination that does not exist yet by renaming its whole tree,
+  # which works for every directory mode; merging into an existing directory does not.
   defer discard(staging)
   match archive.extract(source.path, staging, source.format, compression: source.wrapper,
                         collision: .Replace, links: .Contained, modes: .Plain) {
     Ok(_) => {}
     Err(failure) => { return Err(unreadable(source, failure.message)) }
   }
+  unlock(staging)?
   replay(source, staging, absolute, members)
 }
