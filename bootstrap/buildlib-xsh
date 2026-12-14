@@ -100,6 +100,11 @@ if [ -L "$product" ] || [ ! -f "$product" ] || [ ! -x "$product" ] || ! private 
 fi
 
 umask "$saved_umask"
+# A task's commands inherit the caller's environment, so their entry finds the library through
+# its own `xsht-config.ini`, not XSH_MODULE_PATH.
+case "${1-}" in
+    tasks|plan|run) exec "$product" "${here%/*}/scripts/tasks.xsh" -- "$@" ;;
+esac
 XSH_MODULE_PATH=${here%/*}/src/buildlib/xsh
 export XSH_MODULE_PATH
 # The hot commands have entries of their own, which XSH prunes to what they reach. Such a `cli`

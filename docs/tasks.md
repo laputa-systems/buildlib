@@ -1,0 +1,75 @@
+# Tasks
+
+A task is a named selection of declared steps, run by XSH. Buildlib declares two in
+[`scripts/tasks.xsh`](../scripts/tasks.xsh):
+
+```sh
+bootstrap/buildlib-xsh tasks --json
+bootstrap/buildlib-xsh plan lint --json
+bootstrap/buildlib-xsh run lint
+bootstrap/buildlib-xsh run clean
+```
+
+`lint` runs `uv run --locked ruff check`, then `uv run --locked ty check`. `clean` removes
+`build`, `dist`, `.pytest_cache` and `.ruff_cache`. Both act on the checkout that holds the
+script, from any working directory.
+
+The launcher downloads the pinned XSH runtime on first use, so the first run needs network
+access, and it supports the hosts listed in [`bootstrap/xsh-runtime.lock`](../bootstrap/xsh-runtime.lock).
+For that reason `make lint` and `make clean` keep their own recipes.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `tasks --json` | Lists tasks with their arguments, declared effects and resources |
+| `plan TASK --json [--jobs N]` | Validates the catalog and prints the selected steps in dependency order. Runs no step |
+| `run TASK [--jobs N]` | Runs the steps, at most `N` at a time (1 to 64, default 1) |
+
+`run` echoes each step's command, then runs it from the repository root with the caller's
+environment and standard streams. A failed step blocks the steps that need it; steps that do
+not still run.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Every step succeeded |
+| the step's status | The first failed step in plan order; 128 plus the signal if one killed it |
+| 127 | That step's program could not start |
+| 1 | An invalid declaration, or a removal path that is not safe |
+| 2 | An unknown task or a bad argument |
+
+On `SIGHUP`, `SIGINT`, `SIGQUIT` or `SIGTERM`, XSH stops the running steps, no further step
+starts, and the runner ends by the signal it received. A second signal kills the steps.
+
+## Removal steps
+
+A removal step runs `rm -rf --` on its paths. Before any step of the task starts, every
+removal path it declares must:
+
+- be relative, contain no `..`, and name something other than the root itself;
+- reach its target without passing through a symlink;
+- be a directory or absent. A symlink at the path is refused, as `make clean` refuses it.
+
+A violation deletes nothing. A removal step checks its paths again just before it deletes them,
+and refuses one that an earlier step turned into a link; what ran before it stays done. Links
+inside a removed directory are removed as links; their targets stay.
+
+## Declaring tasks
+
+[`task_runner`](../src/buildlib/xsh/task_runner.xsh) holds the types and the CLI. A catalog
+lists steps (an argument vector or removal paths, with `needs`, exclusive `resources` and
+declared `effects`) and tasks (the steps they target). Every declaration is validated, not
+only the selected ones. Effects describe a step; nothing enforces them.
+
+An entry script declares the catalog, an `apply` proc that calls `task_runner.execute` for one
+step, and the signal hooks, which XSH allows only in an entry script. Copy
+[`scripts/tasks.xsh`](../scripts/tasks.xsh), with an `xsht-config.ini` beside it that puts
+the library on the module path.
+
+## Tests
+
+`tests/test_tasks.py` runs the runner on copies of this layout. It needs the pinned runtime:
+
+```sh
+XSH_LIBRARY=/path/to/xsh make test
+```
