@@ -176,7 +176,7 @@ proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
 }
 
 proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Path, Error] {
-  return Ok(tree) when asset.prefix == "flat"
+  return Ok(tree) when asset.prefix == tool_cache.Flat
   let entries = fs.children(tree)? |> collect()
   if entries.len() != 1 or entries[0].kind != "dir" {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: archive lacks a single top-level directory"))

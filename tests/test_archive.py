@@ -276,6 +276,27 @@ def test_a_later_member_replaces_an_earlier_one(tmp_path: Path) -> None:
     assert [(destination / name).read_bytes() for name in "abc"] == [b"second", b"second", b"third"]
 
 
+def test_replacing_a_member_does_not_change_the_mode_of_another(tmp_path: Path) -> None:
+    source = write_tar(
+        tmp_path / "a.tar.gz", [("a", b"A", 0o755), ("b", b"B", 0o600), tar_link("b", "a", tarfile.LNKTYPE)]
+    )
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert [stat.S_IMODE((destination / name).stat().st_mode) for name in "ab"] == [0o755, 0o755]
+
+
+def test_a_destination_link_through_a_name_that_is_not_utf8_is_refused(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    destination = fresh(tmp_path)
+    (destination / "out").symlink_to("hop\udcff")
+    (destination / "hop\udcff").symlink_to(outside)
+    source = write_tar(tmp_path / "a.tar.gz", [("out/file", b"x", 0o644)])
+    with pytest.raises(ArchiveError, match="member path escapes the root: 'out/file'"):
+        archive.extract(source, destination)
+    assert list(outside.iterdir()) == []
+
+
 def test_a_tar_whose_first_name_looks_like_bzip2_is_a_tar(tmp_path: Path) -> None:
     source = tmp_path / "a.tar"
     with tarfile.open(source, "w") as tar:

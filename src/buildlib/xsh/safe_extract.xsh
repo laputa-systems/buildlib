@@ -5,8 +5,10 @@
 ##! is written below an earlier symlink member. Regular files, directories, symlinks, and
 ##! hardlinks to earlier files are supported.
 ##!
-##! Member names and link targets must be UTF-8. An archive that hardlinks to, or writes through
-##! a symlink, a file that a later member of the same name replaces is refused.
+##! Member names, link targets and the destination must be UTF-8. An archive is refused when it
+##! hardlinks to, or writes through a symlink, a file that a later member of the same name
+##! replaces, hardlinks a name to itself, names one path as both a directory and something
+##! else, or gives data to a tar header that is not a file's.
 
 use targets
 
@@ -136,6 +138,14 @@ proc member_text(source: Source, name: Path) -> Result[Str, Error] {
   }
 }
 
+# The native reader and tarfile disagree on where the next header starts after such a member.
+proc bare_header(source: Source, size: Int, name: Str) -> Result[Unit, Error] {
+  if source.format == .Tar and size != 0 {
+    return Err(unsafe_archive(f"{source.label}: a header that is not a file carries data: {quoted(name)}"))
+  }
+  Ok()
+}
+
 proc read_members(source: Source) -> Result[List[Member], Error] {
   let listed = match entries_of(source) {
     Ok(entries) => entries
@@ -147,11 +157,21 @@ proc read_members(source: Source) -> Result[List[Member], Error] {
     let name = normalize(raw)?
     let mode = entry.mode ?? 0
     let link = if let target = entry.link_name { member_text(source, target)? } else { "" }
+    let size = entry.size ?? 0
     let member = match entry.kind {
-      archive.EntryKind.File => Member(name:, kind: File, size: entry.size ?? 0, mode: file_mode(mode))
-      archive.EntryKind.Directory => Member(name:, kind: Directory, size: 0, mode: 0)
-      archive.EntryKind.Symlink => Member(name:, kind: Symlink(symlink_target(name, link)?), size: 0, mode: 0)
-      archive.EntryKind.Hardlink => Member(name:, kind: Hardlink(normalize(link)?), size: 0, mode: 0)
+      archive.EntryKind.File => Member(name:, kind: File, size:, mode: file_mode(mode))
+      archive.EntryKind.Directory => {
+        bare_header(source, size, raw)?
+        Member(name:, kind: Directory, size: 0, mode: 0)
+      }
+      archive.EntryKind.Symlink => {
+        bare_header(source, size, raw)?
+        Member(name:, kind: Symlink(symlink_target(name, link)?), size: 0, mode: 0)
+      }
+      archive.EntryKind.Hardlink => {
+        bare_header(source, size, raw)?
+        Member(name:, kind: Hardlink(normalize(link)?), size: 0, mode: 0)
+      }
       else => {
         return Err(unsafe_archive(
           f"{source.label}: unsupported member type {unsupported_type(source, entry.kind)} in {quoted(raw)}"))
@@ -210,10 +230,22 @@ pure last_indexes(members: List[Member]) -> Map[Int] {
 # observe an earlier file's bytes is refused before anything is written.
 proc check_repeats(source: Source, members: List[Member]) -> Result[Unit, Error] {
   let last = last_indexes(members)
+  var directories: Set[Str] = set.empty()
+  var others: Set[Str] = set.empty()
   var links: Set[Str] = set.empty()
   var stale: Set[Str] = set.empty()
   for index in range(members.len()) {
     let member = members[index]
+    let directory = member.kind == Directory
+    if (directory and member.name in others) or (!directory and member.name in directories) {
+      return Err(unsafe_archive(
+        f"{source.label}: a member is both a directory and not: {quoted(member.name)}"))
+    }
+    if directory {
+      directories = directories.add(member.name)
+    } else {
+      others = others.add(member.name)
+    }
     var superseded = false
     var observed = false
     match member.kind {
@@ -221,7 +253,13 @@ proc check_repeats(source: Source, members: List[Member]) -> Result[Unit, Error]
         superseded = last.get(member.name)? != index
         observed = superseded and member.name in links
       }
-      Hardlink(link) => { observed = link in stale }
+      Hardlink(link) => {
+        # The native extractor removes the name before it links to it, and fails.
+        if link == member.name {
+          return Err(unsafe_archive(f"{source.label}: a hardlink names itself: {quoted(member.name)}"))
+        }
+        observed = link in stale
+      }
       Symlink(_) => { links = links.add(member.name) }
       Directory => {}
     }
@@ -248,7 +286,11 @@ proc resolve_loose(start: Path, parts: List[Str], depth: Int) -> Result[Path, Er
     }
     let candidate = fp"{current}/{part}"
     if candidate.is_symlink() ?? false {
-      let target = candidate.readlink()?.display()
+      let link = candidate.readlink()?
+      let target = match link.bytes().utf8() {
+        Ok(text) => text
+        Err(_) => { return Err(unsafe_archive("path holds a link whose target is not UTF-8")) }
+      }
       let from = if target.starts_with("/") { p"/" } else { current }
       current = resolve_loose(from, target.split("/"), depth + 1)?
     } else {
@@ -260,7 +302,10 @@ proc resolve_loose(start: Path, parts: List[Str], depth: Int) -> Result[Path, Er
 
 proc resolved(location: Path) -> Result[Path, Error] {
   let absolute = path.absolute(location)?
-  resolve_loose(p"/", absolute.display().split("/"), 0)
+  match absolute.bytes().utf8() {
+    Ok(text) => resolve_loose(p"/", text.split("/"), 0)
+    Err(_) => Err(unsafe_archive("path is not UTF-8"))
+  }
 }
 
 proc exists_following(location: Path, kind: Str) -> Bool {
@@ -315,15 +360,22 @@ proc write_member(source: Source, staging: Path, destination: Path, root: Path, 
       real.chmod(fs.stat(origin, follow_symlinks: true)?.mode.bit_and(0o777))?
     }
     else => {
+      if !final {
+        # A later member replaces this one and check_repeats refused any archive that reads it
+        # first. Its staged node may share an inode with another name, so it is left alone.
+        if target.is_symlink() ?? false {
+          return Err(unsafe_archive(
+            f"{source.label}: a replaced member would be written through a link: {quoted(member.name)}"))
+        }
+        return Ok()
+      }
       let staged = fp"{staging}/{member.name}"
       if (staged.is_symlink() ?? false) or !exists_following(staged, "file") {
-        # A later member of the same name replaces this one, so its bytes are never observed.
-        if !final { return Ok() }
         return Err(unsafe_archive(f"{source.label}: member was not unpacked: {quoted(member.name)}"))
       }
       let real = resolved(target)?
       staged.chmod(member.mode.bit_or(0o400))?
-      if final and !(real.exists() ?? false) {
+      if !(real.exists() ?? false) {
         match staged.rename(to: real) {
           Ok(_) => {}
           # A destination that is a mount point is on another file system than the staging tree.
@@ -366,8 +418,15 @@ proc unlock(directory: Path) -> Result[Unit, Error] {
 
 proc discard(staging: Path) -> Result[Unit, Error] {
   if !staging.exists()? { return Ok() }
-  unlock(staging)?
-  staging.remove(missing_ok: true)
+  # Unlocking walks full paths, which a deep member can push past the system limit, so it
+  # runs only when the plain removal cannot.
+  match staging.remove(missing_ok: true) {
+    Ok(_) => Ok()
+    Err(_) => {
+      unlock(staging)?
+      staging.remove(missing_ok: true)
+    }
+  }
 }
 
 ## Extract a tar (uncompressed, gzip, xz, bzip2 or zstd) or zip archive into `destination`.

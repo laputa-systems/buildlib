@@ -22,10 +22,18 @@ This is the single plan for this repository: all current and future work, and th
     reads it.
   - Extraction validates every member before writing, stages beside the destination, and
     requires a hardlink to name an earlier member.
-  - Extraction refuses, before writing anything, what the native unpacker cannot reproduce:
-    member names or link targets that are not UTF-8; a hardlink to, or a write through a
-    symlink of, a file that a later member replaces; bzip2- and LZMA-compressed zip
-    members; and GNU sparse tar members. Python extracts all of these.
+  - Extraction refuses what the native unpacker cannot reproduce: member names, link
+    targets or destinations that are not UTF-8; a hardlink to, or a write through a symlink
+    of, a file that a later member replaces; a hardlink to its own name (`tar -cf x a a`
+    writes one); a tar header that is not a file's but carries data; bzip2- and
+    LZMA-compressed zip members; and GNU sparse tar members. Python extracts these. A path
+    used as both a directory and something else is refused by both.
+  - XSH's archive reader parses some unusual headers differently from `tarfile` and
+    `zipfile`, and the port cannot detect it: a global PAX `path` and a GNU header's prefix
+    field are ignored; a zip entry not marked as made on Unix loses its mode and symlink
+    type; a zip name without the UTF-8 flag is read as UTF-8 rather than CP437; and a zip
+    entry with a directory mode but no trailing slash, or with different local and central
+    names, is accepted.
   - Release archives have the same tar bytes as Python's; the xz container differs.
     Member names must be UTF-8.
   - A failing graph probe reports its message without the exception type name.

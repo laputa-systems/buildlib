@@ -306,7 +306,10 @@ export proc prepare(profile: Str, cwd: Path, capture_interrupts: Bool = false,
     additions = additions.set("PATH", search)
   }
   let rows = env (additions) { run_checks(config, cwd, capture_interrupts)? }?
-  let verb = if operation == Exec { "exec" } else { "check" }
+  let verb = match operation {
+    Check => "check"
+    Exec => "exec"
+  }
   let report = Report(profile:, operation: verb, observed_at: observed_at()?, target: host,
     ready: [row for row in rows if row.state != "passed"].len() == 0, results: rows)
   Ok(Prepared(report:, additions:))

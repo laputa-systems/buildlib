@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
+import subprocess
 import tarfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -12,8 +14,8 @@ import pytest
 
 from buildlib import archive
 from test_archive import *  # noqa: F403
-from test_archive import fresh, pax_symlink, tar_link, write_tar, write_zip
-from xsh_library import call, needs_xsh
+from test_archive import directory, fresh, pax_symlink, tar_link, write_tar, write_zip
+from xsh_library import ROOT, XSH, call, needs_xsh
 
 pytestmark = [needs_xsh, pytest.mark.usefixtures("xsh_extract")]
 
@@ -112,3 +114,77 @@ def test_xsh_refuses_zip_names_that_are_not_utf8(tmp_path: Path) -> None:
     with pytest.raises(archive.ArchiveError, match=r"a\.zip: member name is not UTF-8"):
         extract(source, destination)
     assert list(destination.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("entries", "message"),
+    [
+        ([("a", b"A", 0o644), tar_link("a", "a", tarfile.LNKTYPE)], "a hardlink names itself: 'a'"),
+        ([("a", b"A", 0o644), directory("a")], "a member is both a directory and not: 'a'"),
+        ([directory("a"), ("a", b"A", 0o644)], "a member is both a directory and not: 'a'"),
+    ],
+)
+def test_xsh_refuses_names_it_cannot_reproduce(
+    tmp_path: Path, entries: list[tarfile.TarInfo | tuple[str, bytes, int]], message: str
+) -> None:
+    source = write_tar(tmp_path / "a.tar", entries)
+    destination = fresh(tmp_path)
+    with pytest.raises(archive.ArchiveError, match=message):
+        extract(source, destination)
+    assert list(destination.iterdir()) == []
+
+
+@pytest.mark.parametrize(("name", "kind"), [("l", tarfile.SYMTYPE), ("d", tarfile.DIRTYPE), ("x/", tarfile.REGTYPE)])
+def test_xsh_refuses_a_header_that_would_hide_data(tmp_path: Path, name: str, kind: bytes) -> None:
+    info = tarfile.TarInfo(name)
+    info.type, info.linkname = kind, "t" if kind == tarfile.SYMTYPE else ""
+    hidden = tarfile.TarInfo("hidden")
+    hidden.size = 5
+    payload = hidden.tobuf(format=tarfile.USTAR_FORMAT) + b"HIDDN".ljust(512, b"\0")
+    info.size = len(payload)
+    source = tmp_path / "a.tar"
+    source.write_bytes(info.tobuf(format=tarfile.USTAR_FORMAT) + payload + bytes(1024))
+    destination = fresh(tmp_path)
+    with pytest.raises(archive.ArchiveError, match="a header that is not a file carries data"):
+        extract(source, destination)
+    assert list(destination.iterdir()) == []
+
+
+def test_xsh_refuses_to_write_a_replaced_member_through_a_destination_link(tmp_path: Path) -> None:
+    destination = fresh(tmp_path)
+    (destination / "other").write_bytes(b"old")
+    (destination / "f").symlink_to("other")
+    source = write_tar(tmp_path / "a.tar", [("f", b"new", 0o644), tar_link("f", "keep")])
+    with pytest.raises(archive.ArchiveError, match="a replaced member would be written through a link: 'f'"):
+        extract(source, destination)
+    assert (destination / "other").read_bytes() == b"old"
+
+
+def test_xsh_removes_its_staging_tree_when_a_path_is_too_long(tmp_path: Path) -> None:
+    destination = fresh(tmp_path)
+    # Fits under the destination and not under the longer name of the staging tree.
+    room = os.pathconf(tmp_path, "PC_PATH_MAX") - 6 - len(os.fsencode(destination))
+    parts = ["d" * 99] * (room // 100)
+    parts[-1] += "d" * (room % 100)
+    source = write_tar(tmp_path / "a.tar", [("/".join(parts), b"x", 0o644)])
+    with pytest.raises(OSError, match="Errno 36"):
+        extract(source, destination)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["a.tar", "out"]
+
+
+def test_xsh_extracts_into_a_mount_point(tmp_path: Path) -> None:
+    mounted = ["unshare", "-rm", "sh", "-c", 'mount -t tmpfs tmpfs "$1" && shift && exec "$@"', "sh"]
+    destination = fresh(tmp_path)
+    probe = subprocess.run([*mounted, str(destination), "true"], capture_output=True, check=False)
+    if probe.returncode != 0:
+        pytest.skip("needs an unprivileged mount namespace")
+    source = write_tar(tmp_path / "a.tar", [("f", b"payload", 0o644)])
+    assert XSH is not None
+    script = 'mount -t tmpfs tmpfs "$1" && "$2" "$3" -- extract "$4" "$1" >/dev/null && cat "$1/f"'
+    result = subprocess.run(
+        ["unshare", "-rm", "sh", "-c", script, "sh", str(destination), XSH,
+         str(ROOT / "tests/xsh_drivers/extract_driver.xsh"), str(source)],
+        env={**os.environ, "XSH_MODULE_PATH": str(ROOT / "src/buildlib/xsh")},
+        capture_output=True, check=False, timeout=60,
+    )
+    assert result.stdout == b"payload", result.stderr

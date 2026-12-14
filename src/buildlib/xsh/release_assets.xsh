@@ -176,7 +176,7 @@ proc tree(root: Path, prefix: Str) -> Result[List[Entry], Error] {
     let name = if prefix == "" { leaf } else { f"{prefix}/{leaf}" }
     let status = fs.stat(child.path, follow_symlinks: false)?
     found += [Entry(name:, location: child.path, kind: node(status.kind), mode: status.mode, size: status.size)]
-    if status.kind == "dir" {
+    if node(status.kind) == Folder {
       found += tree(child.path, name)?
     }
   }
@@ -345,7 +345,7 @@ proc write_tar(entries: List[Entry], mtime: Int, destination: Path) -> Result[Un
 ## trees and arguments give identical bytes. File names must be UTF-8.
 export proc create_archive(source: Path, destination: Path, mtime: Int, prefix: Str? = null) -> Result[Path, Error] {
   let directory = match fs.stat(source, follow_symlinks: false) {
-    Ok(status) => status.kind == "dir"
+    Ok(status) => node(status.kind) == Folder
     Err(is NotFound) => false
     Err(failure) => { return Err(failure) }
   }
