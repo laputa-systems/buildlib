@@ -9,6 +9,10 @@
 ##! hardlinks to, or writes through a symlink, a file that a later member of the same name
 ##! replaces, hardlinks a name to itself, names one path as both a directory and something
 ##! else, or gives data to a tar header that is not a file's.
+##!
+##! After the last member, or a failure, a symlink from the archive that leads outside the
+##! destination through other links, or takes more than 40 links to resolve, is removed and the
+##! archive refused.
 
 use targets
 
@@ -272,12 +276,16 @@ proc check_repeats(source: Source, members: List[Member]) -> Result[Unit, Error]
   Ok()
 }
 
-# Resolve like Python's non-strict `Path.resolve`: missing components are kept as written.
-proc resolve_loose(start: Path, parts: List[Str], depth: Int) -> Result[Path, Error] {
-  if depth > 40 {
-    return Err(unsafe_archive("path has cyclic links"))
-  }
+type Reached = {location: Path, followed: Int}
+
+error Resolution = Cycle
+
+# Resolve like Python's `realpath` with missing names allowed: they are kept as written. No
+# more links are followed than the kernel would follow, however they nest.
+proc resolve_loose(start: Path, parts: List[Str], followed: Int,
+                   expanding: Set[Str] = set.empty()) -> Result[Reached, Error] {
   var current = start
+  var count = followed
   for part in parts {
     if part == "" or part == "." { continue }
     if part == ".." {
@@ -285,27 +293,64 @@ proc resolve_loose(start: Path, parts: List[Str], depth: Int) -> Result[Path, Er
       continue
     }
     let candidate = fp"{current}/{part}"
-    if candidate.is_symlink() ?? false {
-      let link = candidate.readlink()?
-      let target = match link.bytes().utf8() {
-        Ok(text) => text
-        Err(_) => { return Err(unsafe_archive("path holds a link whose target is not UTF-8")) }
-      }
-      let from = if target.starts_with("/") { p"/" } else { current }
-      current = resolve_loose(from, target.split("/"), depth + 1)?
-    } else {
-      current = candidate
+    let linked = match candidate.is_symlink() {
+      Ok(flag) => flag
+      # Nothing can be followed below a missing name or a file. Any other failure could hide
+      # a link, so it is not resolved.
+      Err(failure) if failure.errno == 2 or failure.errno == 20 => false
+      Err(failure) => { return Err(failure) }
     }
+    if !linked {
+      current = candidate
+      continue
+    }
+    let key = candidate.display()
+    if key in expanding {
+      return Err(Resolution.Cycle("path has cyclic links"))
+    }
+    if count >= 40 {
+      return Err(unsafe_archive("path follows too many links"))
+    }
+    let link = candidate.readlink()?
+    let target = match link.bytes().utf8() {
+      Ok(text) => text
+      Err(_) => { return Err(unsafe_archive("path holds a link whose target is not UTF-8")) }
+    }
+    let from = if target.starts_with("/") { p"/" } else { current }
+    let reached = resolve_loose(from, target.split("/"), count + 1, expanding.add(key))?
+    current = reached.location
+    count = reached.followed
   }
-  Ok(current)
+  Ok(Reached(location: current, followed: count))
 }
 
 proc resolved(location: Path) -> Result[Path, Error] {
   let absolute = path.absolute(location)?
   match absolute.bytes().utf8() {
-    Ok(text) => resolve_loose(p"/", text.split("/"), 0)
+    Ok(text) => Ok((resolve_loose(p"/", text.split("/"), 0)?).location)
     Err(_) => Err(unsafe_archive("path is not UTF-8"))
   }
+}
+
+# Unlink every symlink in `links` that does not resolve beneath `root`, returning their names.
+proc remove_escaping(destination: Path, root: Path, links: Set[Str]) -> Result[List[Str], Error] {
+  var escaping: List[Str] = []
+  # Judge them all first: removing one changes where another leads.
+  for name in (links.to_list() |> sort |> collect()) {
+    let link = fp"{destination}/{name}"
+    if !(link.is_symlink() ?? false) { continue }
+    let inside = match resolved(link) {
+      Ok(found) => found.starts_with(root)
+      # Nothing can follow a cycle anywhere.
+      Err(Resolution.Cycle) => true
+      Err(_) => false
+    }
+    if !inside { escaping += [name] }
+  }
+  for name in escaping {
+    fp"{destination}/{name}".unlink()?
+  }
+  Ok(escaping)
 }
 
 proc exists_following(location: Path, kind: Str) -> Bool {
@@ -363,7 +408,7 @@ proc write_member(source: Source, staging: Path, destination: Path, root: Path, 
       if !final {
         # A later member replaces this one and check_repeats refused any archive that reads it
         # first. Its staged node may share an inode with another name, so it is left alone.
-        if target.is_symlink() ?? false {
+        if resolved(target)? != fp"{root}/{member.name}" {
           return Err(unsafe_archive(
             f"{source.label}: a replaced member would be written through a link: {quoted(member.name)}"))
         }
@@ -395,6 +440,9 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
   let root = resolved(destination)?
   let last = last_indexes(members)
   var links: Set[Str] = set.empty()
+  errdefer {
+    let _ = remove_escaping(destination, root, links)?
+  }
   for index in range(members.len()) {
     let member = members[index]
     write_member(source, staging, destination, root, links, member, last.get(member.name)? == index)?
@@ -402,6 +450,11 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
       Symlink(_) => { links = links.add(member.name) }
       else => {}
     }
+  }
+  let escaping = remove_escaping(destination, root, links)?
+  if escaping.len() > 0 {
+    return Err(unsafe_archive(
+      f"{source.label}: archive link escapes the root through another link: {quoted(escaping[0])}"))
   }
   Ok()
 }
@@ -416,6 +469,18 @@ proc unlock(directory: Path) -> Result[Unit, Error] {
   Ok()
 }
 
+# Unlock whatever can be reached: a directory whose path is too long keeps its mode, and the
+# removal that follows reports it.
+proc loosen(directory: Path) -> Result[Unit, Error] {
+  let _ = directory.chmod(0o700)
+  if let Ok(children) = fs.children(directory) {
+    for child in children {
+      if child.kind == "dir" { loosen(child.path)? }
+    }
+  }
+  Ok()
+}
+
 proc discard(staging: Path) -> Result[Unit, Error] {
   if !staging.exists()? { return Ok() }
   # Unlocking walks full paths, which a deep member can push past the system limit, so it
@@ -423,7 +488,7 @@ proc discard(staging: Path) -> Result[Unit, Error] {
   match staging.remove(missing_ok: true) {
     Ok(_) => Ok()
     Err(_) => {
-      unlock(staging)?
+      loosen(staging)?
       staging.remove(missing_ok: true)
     }
   }

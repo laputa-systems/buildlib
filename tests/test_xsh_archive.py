@@ -21,6 +21,7 @@ pytestmark = [needs_xsh, pytest.mark.usefixtures("xsh_extract")]
 
 PYTHON_ONLY = {
     "test_descriptor_extraction_refuses_existing_absolute_parent_link": "extracts into a Python directory descriptor",
+    "test_descriptor_extraction_refuses_chained_symlinks": "extracts into a Python directory descriptor",
     "test_rejects_nul_bytes_that_pax_headers_can_carry": "XSH paths cannot hold NUL; see the XSH variant below",
 }
 
@@ -166,7 +167,12 @@ def test_xsh_removes_its_staging_tree_when_a_path_is_too_long(tmp_path: Path) ->
     room = os.pathconf(tmp_path, "PC_PATH_MAX") - 6 - len(os.fsencode(destination))
     parts = ["d" * 99] * (room // 100)
     parts[-1] += "d" * (room % 100)
-    source = write_tar(tmp_path / "a.tar", [("/".join(parts), b"x", 0o644)])
+    # Read-only directories on both sides of the long path must still be removed.
+    locked = [directory(name) for name in ("a", "b", "y", "z")]
+    for info in locked:
+        info.mode = 0o500
+    held = [(f"{info.name}/f", b"x", 0o644) for info in locked]
+    source = write_tar(tmp_path / "a.tar", [*locked, *held, ("/".join(parts), b"x", 0o644)])
     with pytest.raises(OSError, match="Errno 36"):
         extract(source, destination)
     assert sorted(path.name for path in tmp_path.iterdir()) == ["a.tar", "out"]
@@ -188,3 +194,21 @@ def test_xsh_extracts_into_a_mount_point(tmp_path: Path) -> None:
         capture_output=True, check=False, timeout=60,
     )
     assert result.stdout == b"payload", result.stderr
+
+
+def test_xsh_judges_links_that_fan_out_without_following_each_path(tmp_path: Path) -> None:
+    # Following every branch would take 2**45 steps.
+    links = [tar_link("l0", ".")] + [tar_link(f"l{n}", f"l{n - 1}/l{n - 1}") for n in range(1, 46)]
+    source = write_tar(tmp_path / "a.tar", links)
+    with pytest.raises(archive.ArchiveError, match="archive link escapes the root through another link"):
+        extract(source, fresh(tmp_path))
+
+
+def test_xsh_refuses_a_replaced_member_reached_by_another_name(tmp_path: Path) -> None:
+    destination = fresh(tmp_path)
+    (destination / "d2").mkdir()
+    (destination / "d1").symlink_to("d2")
+    entries = [("d2/f", b"A", 0o644), ("d1/f", b"B", 0o644), tar_link("d1/f", "d2/f", tarfile.LNKTYPE)]
+    source = write_tar(tmp_path / "a.tar", entries)
+    with pytest.raises(archive.ArchiveError, match="a replaced member would be written through a link: 'd1/f'"):
+        extract(source, destination)

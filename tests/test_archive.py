@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import io
 import os
 import stat
@@ -289,8 +290,13 @@ def test_a_destination_link_through_a_name_that_is_not_utf8_is_refused(tmp_path:
     outside = tmp_path / "outside"
     outside.mkdir()
     destination = fresh(tmp_path)
+    try:
+        (destination / "hop\udcff").symlink_to(outside)
+    except OSError as error:
+        if error.errno != errno.EILSEQ:
+            raise
+        pytest.skip("the filesystem holds only UTF-8 names")
     (destination / "out").symlink_to("hop\udcff")
-    (destination / "hop\udcff").symlink_to(outside)
     source = write_tar(tmp_path / "a.tar.gz", [("out/file", b"x", 0o644)])
     with pytest.raises(ArchiveError, match="member path escapes the root: 'out/file'"):
         archive.extract(source, destination)
@@ -304,6 +310,54 @@ def test_a_tar_whose_first_name_looks_like_bzip2_is_a_tar(tmp_path: Path) -> Non
     destination = fresh(tmp_path)
     archive.extract(source, destination)
     assert (destination / "BZhello").is_dir()
+
+
+CHAIN = {"a": ".", "b": "a/.."}
+
+
+@pytest.mark.parametrize("order", ["ab", "ba"])
+def test_chained_symlinks_cannot_leave_the_destination(tmp_path: Path, order: str) -> None:
+    for source in (
+        write_tar(tmp_path / "a.tar.gz", [tar_link(name, CHAIN[name]) for name in order]),
+        write_zip(tmp_path / "a.zip", [(name, CHAIN[name].encode(), stat.S_IFLNK | 0o777) for name in order]),
+    ):
+        destination = fresh(tmp_path / source.suffix)
+        with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'b'"):
+            archive.extract(source, destination)
+        assert os.readlink(destination / "a") == "."
+        assert not (destination / "b").is_symlink()
+
+
+def test_a_refused_archive_leaves_no_chained_link_out_of_the_destination(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    destination = fresh(tmp_path)
+    (destination / "out").symlink_to(outside, target_is_directory=True)
+    # Both links are written before the last member is refused.
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("a", "."), tar_link("b", "a/.."), ("out/file", b"x", 0o644)])
+    with pytest.raises(ArchiveError, match="member path escapes the root: 'out/file'"):
+        archive.extract(source, destination)
+    assert not (destination / "b").is_symlink()
+    assert list(outside.iterdir()) == []
+
+
+def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "y"), tar_link("y", "x")])
+    destination = fresh(tmp_path)
+    archive.extract(source, destination)
+    assert [os.readlink(destination / name) for name in "xy"] == ["y", "x"]
+
+
+def test_descriptor_extraction_refuses_chained_symlinks(tmp_path: Path) -> None:
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link(name, target) for name, target in CHAIN.items()])
+    destination = fresh(tmp_path)
+    fd = os.open(destination, _dirpath.DIRECTORY_FLAGS)
+    try:
+        with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'b'"):
+            archive.extract(source, _dirpath.DirectoryPath(fd, Path(".")))
+    finally:
+        os.close(fd)
+    assert not (destination / "b").is_symlink()
 
 
 def test_extract_accepts_string_paths(tmp_path: Path) -> None:

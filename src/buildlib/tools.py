@@ -489,7 +489,8 @@ def _extract(archive: DirectoryPath, destination: DirectoryPath) -> None:
     from . import archive as archives
 
     try:
-        archives.extract(archive, destination)
+        # `_contain_links` judges chains of links against the payload, which is stricter.
+        archives._extract_members(archive, destination, destination.resolve(), set())
     except archives.ArchiveError as error:
         raise ToolError(str(error)) from error
 

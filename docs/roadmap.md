@@ -26,8 +26,9 @@ This is the single plan for this repository: all current and future work, and th
     targets or destinations that are not UTF-8; a hardlink to, or a write through a symlink
     of, a file that a later member replaces; a hardlink to its own name (`tar -cf x a a`
     writes one); a tar header that is not a file's but carries data; bzip2- and
-    LZMA-compressed zip members; and GNU sparse tar members. Python extracts these. A path
-    used as both a directory and something else is refused by both.
+    LZMA-compressed zip members; GNU sparse tar members; and a symlink that takes more than
+    40 links to resolve. Python extracts these. A path used as both a directory and
+    something else is refused by both.
   - XSH's archive reader parses some unusual headers differently from `tarfile` and
     `zipfile`, and the port cannot detect it: a global PAX `path` and a GNU header's prefix
     field are ignored; a zip entry not marked as made on Unix loses its mode and symlink

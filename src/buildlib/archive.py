@@ -4,10 +4,16 @@ Members apply in archive order and a later member replaces an earlier one, as
 tar does. Paths must be relative without `..`, links must stay inside the
 destination, and no member is written below an earlier symlink member. Regular
 files, directories, symlinks, and hardlinks to earlier files are supported.
+
+After the last member, or a failure, `extract` removes any symlink from the
+archive that leads outside the destination through other links, or that cannot
+be resolved, and refuses the archive.
 """
 
 from __future__ import annotations
 
+import errno
+import os
 import posixpath
 import stat
 from collections.abc import Callable, Iterator, Sequence
@@ -64,11 +70,27 @@ def extract(
     """
     archive = archive if isinstance(archive, DirectoryPath) else Path(archive)
     destination = destination if isinstance(destination, DirectoryPath) else Path(destination)
+    root = destination.resolve()
+    links: set[str] = set()
+    try:
+        _extract_members(archive, destination, root, links, accept)
+    finally:
+        escaping = _remove_escaping_links(destination, root, links)
+    if escaping:
+        raise ArchiveError(f"{archive.name}: archive link escapes the root through another link: {escaping[0]!r}")
+
+
+def _extract_members(
+    archive: Path | DirectoryPath,
+    destination: Path | DirectoryPath,
+    root: Path,
+    links: set[str],
+    accept: Callable[[Sequence[Member]], None] | None = None,
+) -> None:
+    """Write every member, checking each link on its own. The caller checks where chains of links lead."""
     with archive.open("rb") as handle:
         is_zip = handle.read(len(_ZIP_MAGIC)) == _ZIP_MAGIC
     reader = _zip_entries if is_zip else _tar_entries
-    root = destination.resolve()
-    links: set[str] = set()
     for member, read in reader(archive, accept):
         _write(archive, destination, root, links, member, read)
 
@@ -164,6 +186,31 @@ def _inside(root: Path, candidate: Path) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _resolves_inside(root: Path, link: Path | DirectoryPath) -> bool:
+    try:
+        if isinstance(link, DirectoryPath):
+            resolved = link.resolve()
+        else:
+            resolved = Path(os.path.realpath(link, strict=os.path.ALLOW_MISSING))
+    except OSError as error:
+        return error.errno in (errno.ELOOP, errno.ENOTDIR)  # Nothing can follow these anywhere.
+    except ValueError:
+        return False
+    return _inside(root, resolved)
+
+
+def _remove_escaping_links(destination: Path | DirectoryPath, root: Path, links: set[str]) -> list[str]:
+    """Unlink every symlink in `links` that does not resolve beneath `root`, returning their names."""
+    # Judge them all first: removing one changes where another leads.
+    escaping = [
+        name for name in sorted(links)
+        if (destination / name).is_symlink() and not _resolves_inside(root, destination / name)
+    ]
+    for name in escaping:
+        (destination / name).unlink()
+    return escaping
 
 
 def _below_link(name: str, links: set[str]) -> bool:
