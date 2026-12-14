@@ -84,7 +84,10 @@ def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pyt
     previous = registry["REGISTRY"]
     expanded = registry["XSH_REGISTRY"]
     assert len(previous) == 50
-    assert expanded.keys() - previous.keys() == {"reconcile-library-j1", "reconcile-library-j4"}
+    assert expanded.keys() - previous.keys() == {
+        "reconcile-library-j1", "reconcile-library-j4", "reconcile-noop-j1", "reconcile-noop-j4",
+        "toolset-resolve", "toolset-install-warm", "cache-key", "large-install",
+    }
     rows = registry["describe"](tuple(expanded), xsh=True)
     assert rows["ready-one"]["required_lanes"] == ("buildlib", "xsh", "mise")
     assert rows["ready-one"]["contenders"]["xsh"] == "supported"
@@ -93,6 +96,8 @@ def test_xsh_registry_preserves_historical_rows_and_marks_scope(monkeypatch: pyt
     assert rows["reconcile-library-j4"]["contenders"]["buildlib"] == "supported"
     assert rows["ready-closure-j4"]["contenders"]["xsh"] == "supported"
     assert rows["ready-closure-j4"]["required_lanes"] == ("buildlib", "xsh")
+    assert rows["toolset-resolve"]["required_lanes"] == ("buildlib", "xsh", "mise")
+    assert rows["cache-key"]["required_lanes"] == ("buildlib", "xsh")
     assert rows["installed-cache-hit"]["contenders"]["xsh"] == "supported"
     assert rows["installed-cache-hit"]["required_lanes"] == ("buildlib", "xsh", "mise")
     assert sum(row["contenders"]["xsh"] == "outside the scoped port" for row in rows.values()) == 37
@@ -122,6 +127,10 @@ def test_xsh_admission_rejects_wrong_runtime_and_import(tmp_path: Path, monkeypa
     runtime.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="pinned runtime source"):
         module["runtime_identity"](binary, runtime)
+    (shipped,) = module["shipped_sources"]()
+    record["source"] = shipped
+    runtime.write_text(json.dumps(record))
+    assert module["runtime_identity"](binary, runtime)["source"] == shipped
     record["source"] = module["pinned_source"]()
     record["sha256"]["xsh"] = "0" * 64
     runtime.write_text(json.dumps(record))

@@ -105,6 +105,45 @@ percentile bootstrap interval (10,000 resamples). The target is demonstrated
 only when the upper 95% bound is at most 1.25; an interval straddling 1.25 is
 inconclusive. A small run, missing workload or failed control cannot qualify.
 
+## Offline mise campaign
+
+One command qualifies the campaign gates on any supported host (Linux x86-64 or
+arm64 musl, macOS arm64):
+
+```sh
+make campaign PYTHON=/path/to/python3.15
+```
+
+It downloads the XSH runtime that `bootstrap/xsh-runtime.lock` pins and the
+pinned mise into `.work/campaign/`, checks their digests, checks out the Python
+reference, runs the shootout rows below, prints one verdict per gate, and on
+Linux traces a warm offline setup. It needs `cc`, `git` and `curl`, plus
+`unshare` and `strace` for the trace. Downloads happen before the network guard.
+`CAMPAIGN_ARGS='--workloads ready-one,cache-key'` selects rows, and
+`CAMPAIGN_ARGS='--report .work/shootout-RUN'` reprints a finished run's table.
+
+| Gate | Rows | Requirement |
+| --- | --- | --- |
+| 1 warm resolution and cache hits | `toolset-resolve`, `toolset-install-warm`, `installed-cache-hit` | XSH/mise at most 0.5 |
+| 2 fresh single check | `ready-one` | XSH/mise at most 0.5 |
+| 3 CI cache key | `cache-key` | XSH median under 5 ms |
+| 4 no-op reconciliation | `reconcile-noop-j1`, `reconcile-noop-j4` | XSH/Python at most 0.5 |
+| 5 serial graphs | `ready-chain-16`, `ready-independent-16-j1`, `ready-layered-j1` | XSH/mise at most 1.0 |
+| 5 parallel graphs | `ready-independent-16-j4`, `ready-diamond`, `ready-layered-j4` | XSH/mise at most 0.8 |
+| 6 large install | `large-install`, `local-fixture-install-1mib` | XSH/Python at most 1.0, peak RSS reported |
+| 7 warm offline setup | `offline_setup.py` | no Python or downloader exec, no internet connect |
+
+The toolset rows use the thirteen tools that the `stuff` owned-tools image
+installs, built as release layouts with a buildlib lock and the equivalent mise
+`http:` configuration. `large-install` is a generated 1,500-file, 96 MiB
+toolchain; its untimed peak-RSS control runs each lane under
+[`peak_rss.c`](peak_rss.c). A lane's `ru_maxrss` in the per-sample resources
+starts at the harness's own high-water mark on Linux, so use the control for
+memory claims about small processes.
+
+The launcher's runtime digest check is not inside a timed lane. It costs about
+0.34 s per call with BusyBox `sha256sum` on a host without SHA instructions.
+
 ## XSH spike
 
 The experimental X0 mode runs only the single-command `ready-one` pilot.

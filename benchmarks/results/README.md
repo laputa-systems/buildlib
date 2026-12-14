@@ -38,6 +38,13 @@ RSS and archive size; there is no bundle-wide process-tree peak. These VM
 bundles predate per-sample resource capture: their missing CPU, allocation,
 filesystem and I/O profiles are unavailable, not zero.
 
+## Offline mise campaign on Linux x86-64 musl
+
+The [baseline bundle](blib-campaign-baseline-linux-musl/) is `make campaign` at
+`2db7d65` plus the harness that adds the campaign rows, before any XSH
+optimization, on a busy 32-thread host restricted to eight CPUs. Paired ratios
+are diagnostic; absolute times are not comparable with another run.
+
 ## Release, fetch and binary resources on macOS arm64
 
 The [Scenario bundle](blib-scenario-macos/) pairs the v0.9.0 release
