@@ -341,6 +341,15 @@ def test_a_refused_archive_leaves_no_chained_link_out_of_the_destination(tmp_pat
     assert list(outside.iterdir()) == []
 
 
+def test_a_symlink_that_cannot_be_resolved_is_refused(tmp_path: Path) -> None:
+    # No file system holds a name this long, so where the link leads cannot be established.
+    source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "n" * 300)])
+    destination = fresh(tmp_path)
+    with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'x'"):
+        archive.extract(source, destination)
+    assert not (destination / "x").is_symlink()
+
+
 def test_symlinks_that_only_lead_to_each_other_are_kept(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "a.tar.gz", [tar_link("x", "y"), tar_link("y", "x")])
     destination = fresh(tmp_path)
@@ -352,10 +361,13 @@ def test_descriptor_extraction_refuses_chained_symlinks(tmp_path: Path) -> None:
     source = write_tar(tmp_path / "a.tar.gz", [tar_link(name, target) for name, target in CHAIN.items()])
     destination = fresh(tmp_path)
     fd = os.open(destination, _dirpath.DIRECTORY_FLAGS)
+    parent = os.open(tmp_path, _dirpath.DIRECTORY_FLAGS)
     try:
         with pytest.raises(ArchiveError, match="archive link escapes the root through another link: 'b'"):
-            archive.extract(source, _dirpath.DirectoryPath(fd, Path(".")))
+            archive.extract(_dirpath.DirectoryPath(parent, Path(source.name)),
+                            _dirpath.DirectoryPath(fd, Path(".")))
     finally:
+        os.close(parent)
         os.close(fd)
     assert not (destination / "b").is_symlink()
 
