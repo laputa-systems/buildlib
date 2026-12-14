@@ -33,16 +33,16 @@
   {
     "behavior": "Native evidence and exec --require",
     "reference": ["tests/test_project.py::test_native_skipped_checks_cannot_pass", "tests/test_project.py::test_exec_requires_success_in_same_directory_and_environment"],
-    "xsh": ["benchmarks/xsh_check.py::compare_readiness"],
-    "status": "excluded",
-    "reason": "X1 admits ordinary command readiness only; both operations reject before launching checks."
+    "xsh": ["benchmarks/xsh_check.py::compare_native", "benchmarks/xsh_check.py::compare_exec", "tests/test_xsh_project.py"],
+    "status": "covered",
+    "reason": "A native reporter's stdout goes to a private file rather than a pipe, so any process that outlives the reporter in its group is reported as holding the output open."
   },
   {
     "behavior": "Ordered install: digest and size checks, safe extraction, staged publication, restored cache hit",
     "reference": ["tests/test_tools.py::test_install_bare_archive_publishes_command_name", "tests/test_tools.py::test_install_cache_hit_makes_no_network_request", "tests/test_tools.py::test_install_rejects_digest_and_size_mismatch", "tests/test_tools.py::test_install_rejects_unsafe_archives"],
     "xsh": ["benchmarks/xsh_check.py::compare_install", "benchmarks/xsh_layouts.py::compare_layouts", "benchmarks/shootout.py::xsh_install_variations", "installed-cache-hit", "local-fixture-install-tiny", "local-fixture-install-1mib"],
     "status": "partial",
-    "reason": "Fixture output order and cache trees match Python for the supported layouts and paired Kache assets. Kache exercises overlapping writers, corrupt warm state, and second-asset failures. The native installer still excludes gh and shuck."
+    "reason": "Fixture output order and cache trees match Python for the supported layouts and paired Kache assets. Kache exercises overlapping writers, corrupt warm state, and second-asset failures. gh, shuck and its shellcheck link match too."
   },
   {
     "behavior": "Typed probe/apply/verify callbacks: selection before mutation, reconcile=True, conflicts, postconditions, blocked prerequisites, resource exclusion",

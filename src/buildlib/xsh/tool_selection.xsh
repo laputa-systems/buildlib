@@ -1,4 +1,5 @@
 ##! Validate PATH selections and atomically publish Python-compatible receipts.
+use lock_text
 use tool_cache
 
 ## Selection validation failure.
@@ -8,7 +9,11 @@ export type SelectionRecord = {tag: Str, version: Str, programs: Map[Str]}
 proc read_receipt(receipt: Path) -> Result[Map[SelectionRecord], Error] {
   if !(receipt.exists() ?? false) { return Ok({}) }
   let text = receipt.read_text()?
-  let value = tool_cache.decode_tool_json(receipt, text)?
+  let value = match lock_text.decode_json(receipt, text) {
+    Ok(document) => document
+    Err(lock_text.LockDocumentError.Invalid {message}) => { return Err(SelectionError.Invalid(message)) }
+    Err(failure) => { return Err(failure) }
+  }
   # JSON decoding folds integral floats into integers; schema must be an integer token.
   let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
   if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {

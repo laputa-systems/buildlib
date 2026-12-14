@@ -160,15 +160,22 @@ With `executor: xsh`, the action verifies and caches the pinned XSH executable
 under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
 steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
 certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
-pins. The installer supports the bare `gh` and `shuck` releases, including the
+pins. The installer handles every release layout in the tool table, including the
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
 executor, explicitly select it on the next run.
+
+The pinned runtime is XSH `439ecf3d`. No workflow runs `executor: xsh`; the last check
+replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
+and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
+job's tools on the host. Both executors computed the same cache key. Linux arm64 and macOS
+arm64 are unchecked, so keep the default executor.
 
 The XSH entry point also supports an offline lookup of an installed tool. It
 prints the same directory as `buildlib.tools.cached` and checks that the locked
 programs are present, executable, and contained in the cache payload.
 
 ```sh
+xsh src/buildlib/xsh/install.xsh -- tools lock rg --tag release-<sha> --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools verify rg --lock .github/tools.lock.json
 xsh src/buildlib/xsh/install.xsh -- tools repair rg --lock .github/tools.lock.json

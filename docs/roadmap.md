@@ -4,6 +4,43 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+- **Python library ported to XSH (2026-12-14, branch `port/buildlib-xsh`):** every
+  public buildlib operation has an XSH module or command, and the Python tests' behavior
+  assertions run against them (`make test-xsh XSH_AREA=all`). Library tests pass on
+  `e60163ca` and on the released `439ecf3d`, Linux x86-64 only; `5cafd2c0b` cannot load
+  several modules. Python stays, and stays the default, for two reasons: sibling
+  repositories import it or run `python -m buildlib`, and it is the parity oracle and
+  rollback. `benchmarks/` stays in Python: it measures the Python lanes, is imported by
+  Python tests and replays retained evidence. The setup action default is unchanged:
+  its pin moved to `439ecf3d`, on which `executor: xsh` installs, but it is unchecked on
+  arm64 and macOS and no workflow runs it (see [tool setup](tools.md)). Known differences
+  from Python:
+  - ELF 64-bit fields above the signed range read as negative integers with the same bits.
+  - A JSON float with no fraction decodes as an integer, so lock `extra` values and
+    manifest values read back through XSH lose the `.0`.
+  - Lock URL validation does not repeat Python's NFKC host check.
+  - A lock document with a duplicate key or an integer beyond 64 bits is refused; Python
+    reads it.
+  - Extraction validates every member before writing, stages beside the destination, and
+    requires a hardlink to name an earlier member.
+  - Extraction refuses what the native unpacker cannot reproduce: member names, link
+    targets or destinations that are not UTF-8; a hardlink to, or a write through a symlink
+    of, a file that a later member replaces; a hardlink to its own name (`tar -cf x a a`
+    writes one); a tar header that is not a file's but carries data; bzip2- and
+    LZMA-compressed zip members; GNU sparse tar members; and a symlink that takes more than
+    40 links to resolve. Python extracts these. A path used as both a directory and
+    something else is refused by both.
+  - XSH's archive reader parses some unusual headers differently from `tarfile` and
+    `zipfile`, and the port cannot detect it: a global PAX `path` and a GNU header's prefix
+    field are ignored; a zip entry not marked as made on Unix loses its mode and symlink
+    type; a zip name without the UTF-8 flag is read as UTF-8 rather than CP437; and a zip
+    entry with a directory mode but no trailing slash, or with different local and central
+    names, is accepted.
+  - Release archives have the same tar bytes as Python's; the xz container differs.
+    Member names must be UTF-8.
+  - A failing graph probe reports its message without the exception type name.
+  - There is no single `buildlib` command: use `install.xsh` and `buildlib.xsh`, whose
+    help text is shorter than Python's.
 - **Standalone XSH module archive (2026-12-11):** [the review branch](https://github.com/laputa-systems/buildlib/tree/feat/standalone-xsh-modules) at `9d6167a` stages an immutable-release candidate with `make stage-xsh-release`, without publishing. Two clean exports matched byte-for-byte. The 54,700-byte ZIP has SHA-256 `62666c4cbc2d8dad32c4571f2f03fa6e9d344a760de6d36e5699c56efe627151`; Linux Alpine x86-64 cold, corrupt, offline warm, and Python rollback controls passed through usr. Next: review the producer, use the accepted revision, verify an immutable owned release and its bytes before changing the usr lock, then qualify each required platform. The setup action's existing XSH opt-in is separate; no consumer default or public Python entry point has changed.
 
 **XSH spike: closed at X4 (2026-12-04). Behavior: scoped parity, including
@@ -27,18 +64,17 @@ exactly. The separate [work-list adoption](../benchmarks/results/xsh-worklist-ma
 measures current reconciliation. Earlier VM bundles stay as exploratory
 history. Nothing in this campaign remains to resume.
 
-**Python-free bootstrap, producer slice (2026-12-12): release-ready, not published.**
+**Python-free bootstrap, producer slice (2026-12-12): published.**
 The standalone module archive is reproducible: staging one commit yields identical
 bytes on Linux x86-64 with Python 3.14.8 and 3.15.1 and on macOS arm64 with 3.15.1,
 and the `release` workflow stages twice and requires identical output. The branch's
 modules stage to a 54,694-byte `buildlib-xsh.zip` (SHA-256
 `ae3d003eb54448688dbf60f475f71356e45625d4d829d45d1ee144e71d1d9e8f`); the earlier
 54,700-byte candidate (`62666c4c`) predates the lint fix below, and the published
-bytes will be those of the approved main commit. The `release` workflow
-(dispatch-only, default branch, green CI, `release-<sha>`, assets attached at creation,
-read-back of the immutable flag, tag commit and bytes) has not been dispatched.
-Immutable releases are not enabled on this repository, so the owner must enable them
-before dispatch. The buildlib XSH pin moved to `e60163ca`.
+bytes will be those of the approved main commit. The `release` workflow published it
+on 2026-12-12 as the immutable pre-release
+`release-aaf451d01ff8573a6e2d8c468299a827bdbb4986`: `buildlib-xsh.zip`, those 54,694
+bytes and that digest, plus `SHA256SUMS`. The buildlib XSH pin moved to `e60163ca`.
 `make test-xsh XSH_AREA=all` passed on Alpine Linux x86-64 (musl, static-pie XSH
 `e60163ca`, unpatched, built on the host by another session). Two things came out of it: the harness
 hardcoded `/usr/bin/true`, which Alpine lacks (it now falls back to `/bin`); and
@@ -47,8 +83,11 @@ hardcoded `/usr/bin/true`, which Alpine lacks (it now falls back to `/bin`); and
 `xsht check` over every module in `src/buildlib/xsh` now exits 0. Not done: Linux arm64
 (no arm64 XSH build at the pin exists, and none was built), macOS requalification on the
 new pin (deferred to the owner's laptop), usr's cold/offline/rollback controls on the new
-pin and archive, the setup action default, and usr's lock. The next slice is the owner's
-publication, then the usr lock move.
+pin and archive, the setup action default, and usr's lock. The next slice is the usr
+lock move. usr's `main` accepts only `wheel` library rows; `archive` rows are on usr's
+`feat/standalone-xsh-library` branch, which `main` has left far behind. usr pins the
+0.13.0 wheel's modules, and five published modules differ from them, so the move changes
+behavior as well as transport and needs usr's own sync checks.
 
 **Python performance: closed by owner decision, target unmet.** The retained
 120-block result measures `ce510d2`, not a fresh run of today's checkout.

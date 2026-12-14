@@ -48,6 +48,8 @@ def cases(triple: str) -> tuple[Case, ...]:
         return Member(name, data=PROGRAM, mode=0o755)
 
     backend = "dylib" if triple.endswith("-apple-darwin") else "so"
+    static = "-static" if triple.endswith("-linux-musl") else ""
+    shuck = f"shuck-{triple}{static}"
 
     return (
         Case("top-level bin", "bun", "1.2.3", (
@@ -63,6 +65,11 @@ def cases(triple: str) -> tuple[Case, ...]:
         )),
         Case("bare programs", "gluon", "", (program("gluon-build"), program("meson"), program("ninja"))),
         Case("bare rename", "rg", "", (program(f"rg-{triple}"),)),
+        Case("bare gh", "gh", "", (program(f"gh-{triple}"),)),
+        Case("bare shuck and its shellcheck link", "shuck", "", (program(shuck),)),
+        Case("shuck archive already has shellcheck", "shuck", "", (program(shuck), program("shellcheck")),
+             succeeds=False),
+        Case("shuck archive without its program", "shuck", "", (program("other"),), succeeds=False),
         Case("mold top-level", "mold", "2.40.1", (
             Member("mold-2.40.1", "dir", mode=0o755), Member("mold-2.40.1/bin", "dir", mode=0o755),
             program("mold-2.40.1/bin/mold"), Member("mold-2.40.1/bin/ld.mold", "symlink", link="mold"),
@@ -302,7 +309,7 @@ def compare_ordered_install(xsh: Path, directory: Path, triple: str) -> int:
     pair = cache / "kache" / key
     names = ["kache", "kache-engine"]
     if (cold.returncode != 0 or relative_output(cold.stdout, cache) != expected or
-            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != names or
+            snapshot(cache) != snapshot(python_cache) or sorted(p.name for p in pair.iterdir()) != [tools.MANIFEST_NAME, *names] or
             located(xsh, "xsh", lock, "kache", cache, triple) != str(expected[1])):
         raise ValueError(f"ordered install differs from Python: {cold!r}")
     for name in names:

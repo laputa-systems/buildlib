@@ -1,6 +1,16 @@
 ##! Validate tool locks and locate installed payloads without modifying the cache.
 
-type Spec = {repository: Str, layout: Str, prefix: Str, bin: Str, programs: List[Str], flat_fallback: Bool}
+use lock_text
+use targets
+
+## How a tool names its release assets: unversioned, unversioned with a `-static` Linux suffix,
+## versioned, or mold's own scheme.
+export enum Layout { Bare, BareStatic, Std, Mold }
+
+## Whether a release archive holds its files directly or under one top-level directory.
+export enum Prefix { Flat, Top }
+
+type Spec = {repository: Str, layout: Layout, prefix: Prefix, bin: Str, programs: List[Str], flat_fallback: Bool}
 type Pin = {name: Str, size: Int, sha256: Str}
 type Entry = {repository: Str, product: Str, tag: Str, version: Str, assets: Map[Pin]}
 type Lock = {schema: Int, tools: Map[Entry]}
@@ -11,39 +21,38 @@ type CachedSelection = {tag: Str, version: Str, directory: Path, programs: List[
 export error CacheError = Invalid | Unavailable
 
 ## Validated inputs to the single-asset installer and the payload layout it publishes.
-export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout: Str, prefix: Str, bin: Str,
+export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout: Layout, prefix: Prefix, bin: Str,
                             flat_fallback: Bool, programs: List[Str]}
 
 ## Validated assets and the key of the directory they publish together.
 export type InstallPlan = {tool: Str, key: Str, primary: InstallAsset, engine: InstallAsset?}
 
-const TARGETS = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const TOOLS: Map[Spec] = {
-  gluon: Spec(repository: "laputa-systems/gluon", layout: "bare", prefix: "flat", bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
-  rg: Spec(repository: "laputa-systems/rg", layout: "bare", prefix: "flat", bin: "", programs: ["rg"], flat_fallback: false),
-  fd: Spec(repository: "laputa-systems/fd", layout: "bare", prefix: "flat", bin: "", programs: ["fd"], flat_fallback: false),
-  jaq: Spec(repository: "laputa-systems/jaq", layout: "bare", prefix: "flat", bin: "", programs: ["jaq"], flat_fallback: false),
-  "ast-grep": Spec(repository: "laputa-systems/ast-grep", layout: "bare", prefix: "flat", bin: "", programs: ["ast-grep"], flat_fallback: false),
-  gh: Spec(repository: "joshuarli/gh", layout: "bare", prefix: "flat", bin: "", programs: ["gh"], flat_fallback: false),
-  shuck: Spec(repository: "joshuarli/shck", layout: "bare-static", prefix: "flat", bin: "", programs: ["shuck", "shellcheck"], flat_fallback: false),
-  bun: Spec(repository: "laputa-systems/bun-build", layout: "std", prefix: "top", bin: "bin", programs: ["bun"], flat_fallback: false),
-  kache: Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache", "kache-engine"], flat_fallback: false),
-  "kache-engine": Spec(repository: "joshuarli/kache", layout: "bare-static", prefix: "flat", bin: "", programs: ["kache-engine"], flat_fallback: false),
-  git: Spec(repository: "laputa-systems/git-build", layout: "std", prefix: "flat", bin: "bin", programs: ["git"], flat_fallback: true),
-  ssh: Spec(repository: "laputa-systems/ssh-build", layout: "std", prefix: "flat", bin: "", programs: ["ssh"], flat_fallback: false),
-  oxish: Spec(repository: "laputa-systems/ssh-build", layout: "std", prefix: "flat", bin: "bin", programs: ["oxish"], flat_fallback: false),
-  cmake: Spec(repository: "laputa-systems/cmake-build", layout: "std", prefix: "top", bin: "bin", programs: ["cmake"], flat_fallback: false),
-  node: Spec(repository: "laputa-systems/node-build", layout: "std", prefix: "top", bin: "bin", programs: ["node"], flat_fallback: false),
-  cpython: Spec(repository: "laputa-systems/python-build", layout: "std", prefix: "top", bin: "bin", programs: ["python3"], flat_fallback: false),
-  llvm: Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: "std", prefix: "top", bin: "bin", programs: ["clang"], flat_fallback: false),
-  "llvm-dev": Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: "std", prefix: "top", bin: "bin", programs: ["llvm-config"], flat_fallback: false),
-  zig: Spec(repository: "laputa-systems/zig-build", layout: "std", prefix: "top", bin: "bin", programs: ["zig"], flat_fallback: false),
-  forge: Spec(repository: "laputa-systems/forge", layout: "std", prefix: "top", bin: "bin", programs: ["forge"], flat_fallback: false),
-  "ffmpeg-runtime": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  "ffmpeg-tools": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "", programs: [], flat_fallback: false),
-  "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: "std", prefix: "top", bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  mold: Spec(repository: "joshuarli/mold", layout: "mold", prefix: "top", bin: "bin", programs: ["mold"], flat_fallback: false),
+  gluon: Spec(repository: "laputa-systems/gluon", layout: Bare, prefix: Flat, bin: "", programs: ["gluon-build", "meson", "ninja"], flat_fallback: false),
+  rg: Spec(repository: "laputa-systems/rg", layout: Bare, prefix: Flat, bin: "", programs: ["rg"], flat_fallback: false),
+  fd: Spec(repository: "laputa-systems/fd", layout: Bare, prefix: Flat, bin: "", programs: ["fd"], flat_fallback: false),
+  jaq: Spec(repository: "laputa-systems/jaq", layout: Bare, prefix: Flat, bin: "", programs: ["jaq"], flat_fallback: false),
+  "ast-grep": Spec(repository: "laputa-systems/ast-grep", layout: Bare, prefix: Flat, bin: "", programs: ["ast-grep"], flat_fallback: false),
+  gh: Spec(repository: "joshuarli/gh", layout: Bare, prefix: Flat, bin: "", programs: ["gh"], flat_fallback: false),
+  shuck: Spec(repository: "joshuarli/shck", layout: BareStatic, prefix: Flat, bin: "", programs: ["shuck", "shellcheck"], flat_fallback: false),
+  bun: Spec(repository: "laputa-systems/bun-build", layout: Std, prefix: Top, bin: "bin", programs: ["bun"], flat_fallback: false),
+  kache: Spec(repository: "joshuarli/kache", layout: BareStatic, prefix: Flat, bin: "", programs: ["kache", "kache-engine"], flat_fallback: false),
+  "kache-engine": Spec(repository: "joshuarli/kache", layout: BareStatic, prefix: Flat, bin: "", programs: ["kache-engine"], flat_fallback: false),
+  git: Spec(repository: "laputa-systems/git-build", layout: Std, prefix: Flat, bin: "bin", programs: ["git"], flat_fallback: true),
+  ssh: Spec(repository: "laputa-systems/ssh-build", layout: Std, prefix: Flat, bin: "", programs: ["ssh"], flat_fallback: false),
+  oxish: Spec(repository: "laputa-systems/ssh-build", layout: Std, prefix: Flat, bin: "bin", programs: ["oxish"], flat_fallback: false),
+  cmake: Spec(repository: "laputa-systems/cmake-build", layout: Std, prefix: Top, bin: "bin", programs: ["cmake"], flat_fallback: false),
+  node: Spec(repository: "laputa-systems/node-build", layout: Std, prefix: Top, bin: "bin", programs: ["node"], flat_fallback: false),
+  cpython: Spec(repository: "laputa-systems/python-build", layout: Std, prefix: Top, bin: "bin", programs: ["python3"], flat_fallback: false),
+  llvm: Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: Std, prefix: Top, bin: "bin", programs: ["clang"], flat_fallback: false),
+  "llvm-dev": Spec(repository: "laputa-systems/llvm-prebuilt-musl", layout: Std, prefix: Top, bin: "bin", programs: ["llvm-config"], flat_fallback: false),
+  zig: Spec(repository: "laputa-systems/zig-build", layout: Std, prefix: Top, bin: "bin", programs: ["zig"], flat_fallback: false),
+  forge: Spec(repository: "laputa-systems/forge", layout: Std, prefix: Top, bin: "bin", programs: ["forge"], flat_fallback: false),
+  "ffmpeg-runtime": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: Top, bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  "ffmpeg-tools": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: Top, bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: Top, bin: "", programs: [], flat_fallback: false),
+  "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, prefix: Top, bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
+  mold: Spec(repository: "joshuarli/mold", layout: Mold, prefix: Top, bin: "bin", programs: ["mold"], flat_fallback: false),
 }
 
 ## List the programs selected by an installed tool.
@@ -51,156 +60,63 @@ export proc program_names(tool: Str) -> Result[List[Str], Error] {
   Ok(TOOLS.get(tool)?.programs)
 }
 
-## Resolve the native tool target.
+## Resolve the native tool target, or null on a host that releases no tools.
 export proc native_target() -> Result[Str?, Error] {
-  let host = system.uname()?
-  match host.sysname {
-    "Linux" => match host.machine {
-      "x86_64" | "amd64" => Ok("x86_64-unknown-linux-musl")
-      "aarch64" | "arm64" => Ok("aarch64-unknown-linux-musl")
-      else => Ok(null)
-    }
-    "Darwin" => if host.machine == "arm64" { Ok("aarch64-apple-darwin") } else { Ok(null) }
-    else => Ok(null)
+  match targets.native_target() {
+    Ok(target) => Ok(target.triple)
+    Err(targets.TargetError.Unsupported) => Ok(null)
+    Err(failure) => Err(failure)
   }
 }
 
 ## Resolve a command's explicit target or the native target.
 export proc command_target(target: Str?) -> Result[Str, Error] {
-  if let triple = target {
-    if triple not in TARGETS {
-      return Err(CacheError.Invalid(f"target not supported: {quoted(triple)} (supported: {listed(TARGETS)})"))
-    }
-    return Ok(triple)
-  }
-  guard let triple = native_target()? else {
-    let host = system.uname()?
-    return Err(CacheError.Invalid(f"no target for host {host.sysname} {host.machine}; supported: {listed(TARGETS)}"))
-  }
-  Ok(triple)
-}
-
-proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
-  let suffix = if spec.layout == "bare-static" and triple.ends_with("-linux-musl") { "-static" } else { "" }
-  let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
-  match spec.layout {
-    "bare" | "bare-static" => f"{tool}-{triple}{suffix}.tar.xz"
-    "mold" => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
-    else => f"{tool}-{version}-{triple}.tar.xz"
-  }
-}
-
-proc read_lock_text(source: Path) -> Result[Str, Error] {
-  let resolved = source.resolve()?
-  let parent = resolved.parent()
-  let root = fs.open_root(parent)?
-  defer { root.close()? }
-  root.read_regular(resolved.strip_prefix(parent)?, max_bytes: 16777216)?.data.utf8()
-}
-
-proc suffix_start(pattern: Regex, prefix: Str, fallback: Int) -> Int {
-  let matches = pattern.find(prefix)
-  if matches.len() == 0 { fallback } else { matches[0].start }
-}
-
-proc character_boundary(data: Bytes, offset: Int) -> Result[Int, Error] {
-  var boundary = offset
-  while boundary > 0 and boundary < data.len() {
-    let byte = bytes.unpack_be(data.slice(boundary, 1), 1)?
-    if byte < 128 or byte >= 192 { break }
-    boundary -= 1
-  }
-  Ok(boundary)
-}
-
-proc syntax_detail(text: Str, message: Str, offset: Int) -> Result[Str, Error] {
-  let data = bytes.from_text(text)
-  let boundary = character_boundary(data, offset)?
-  let prefix = data.slice(0, boundary).utf8()?
-  let kind = if message == "unexpected end of file" {
-    # A sentinel makes the decoder disclose which token it expected at EOF.
-    match json.decode(text + "?") {
-      Err(CodecError.Syntax {message: expected}) => expected
-      else => message
-    }
-  } else { message }
-  let rest = data.slice(boundary).utf8()?
-  let comma = suffix_start(rx",[ \t\r\n]*$", prefix, offset)
-  let problem = match kind {
-    "expected map key" => if rest.starts_with("}") and comma < offset {
-      {message: "Illegal trailing comma before end of object", offset: comma}
-    } else {
-      {message: "Expecting property name enclosed in double quotes", offset: offset}
-    }
-    "expected colon" => {message: "Expecting ':' delimiter", offset: offset}
-    "garbage after input" => {message: "Extra data", offset: offset}
-    "expected a comma" | "unexpected end of seq" | "unexpected end of map" | "only a single leading 0 is allowed" => {
-      {message: "Expecting ',' delimiter", offset: offset}
-    }
-    "expected a digit" => {
-      {message: "Expecting ',' delimiter", offset: suffix_start(rx"\.$", prefix, offset)}
-    }
-    "expected digit after exponent" => {
-      {message: "Expecting ',' delimiter", offset: suffix_start(rx"[eE][+-]?[^\r\n]?$", prefix, offset)}
-    }
-    "unexpected character in string" => {message: "Invalid control character at", offset: boundary}
-    "invalid hex escape" => {
-      let escape = rx"\\u[0-9a-fA-F]{0,3}[^0-9a-fA-F]?$"
-      {message: "Invalid \\uXXXX escape", offset: suffix_start(escape, prefix, boundary - 1) + 1}
-    }
-    "invalid escape in string" if message == kind => {
-      {message: "Invalid \\escape", offset: suffix_start(rx"\\[^\\]*$", prefix, boundary)}
-    }
-    "invalid escape in string" | "unexpected end of string" => {
-      let strings = regex.compile("\"(?:[^\"\\\\]|\\\\[\\s\\S])*(?:\"|\\\\?$)")?
-      let spans = strings.find(prefix)
-      let start = if spans.len() == 0 { offset } else { spans[spans.len() - 1].start }
-      {message: "Unterminated string starting at", offset: start}
-    }
-    "expected a value" if rest.starts_with("]") and comma < offset => {
-      {message: "Illegal trailing comma before end of array", offset: comma}
-    }
-    "invalid integer" => {message: "Expecting value", offset: suffix_start(rx"-[^0-9]?$", prefix, offset)}
-    "unexpected character" => {
-      let prior = if message == "unexpected end of file" or prefix == "" { prefix } else { prefix[0..prefix.count_chars() - 1] }
-      let literal = rx"(?:t(?:r(?:u)?)?|f(?:a(?:l(?:s)?)?)?|n(?:u(?:l)?)?)$"
-      {message: "Expecting value", offset: suffix_start(literal, prior, offset)}
-    }
-    "expected a value" | "unexpected comma" | "unexpected colon" | "unexpected end of file" => {
-      {message: "Expecting value", offset: offset}
-    }
-    else => {message: message, offset: offset}
-  }
-  let before = data.slice(0, problem.offset).utf8()?
-  let lines = before.split("\n")
-  let column = lines[lines.len() - 1].count_chars() + 1
-  Ok(f"{problem.message}: line {lines.len()} column {column} (char {before.count_chars()})")
-}
-
-## Decode a JSON document with its path and a character-based syntax diagnostic.
-export proc decode_tool_json(source: Path, text: Str) -> Result[Any, Error] {
-  match json.decode(text) {
-    Ok(value) => Ok(value)
-    Err(CodecError.Syntax {message, offset}) => {
-      let detail = if let location = offset { syntax_detail(text, message, location) ?? message } else { message }
-      Err(invalid(source, f"invalid JSON: {detail}"))
-    }
+  let selected = if let triple = target { targets.target_for_triple(triple) } else { targets.native_target() }
+  match selected {
+    Ok(found) => Ok(found.triple)
+    Err(targets.TargetError.Unsupported {message}) => Err(CacheError.Invalid(message))
     Err(failure) => Err(failure)
   }
 }
 
-proc read_lock(source: Path) -> Result[Any, Error] {
-  let text = match read_lock_text(source) {
-    Ok(value) => value
-    Err(failure) => {
-      if let errno = failure.errno {
-        let message = failure.message.replace(f" (os error {errno})", with: "")
-        return Err(invalid(source, f"cannot read: [Errno {errno}] {message}: {quoted(source.display())}"))
-      }
-      return Err(invalid(source, f"cannot read: {failure.message}"))
-    }
+proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
+  let suffix = if spec.layout == BareStatic and triple.ends_with("-linux-musl") { "-static" } else { "" }
+  let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
+  match spec.layout {
+    Bare | BareStatic => f"{tool}-{triple}{suffix}.tar.xz"
+    Mold => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
+    Std => f"{tool}-{version}-{triple}.tar.xz"
   }
-  let value = decode_tool_json(source, text)?
+}
+
+## Where a tool's releases live and how their assets are named.
+export type ReleaseRules = {repository: Str, layout: Layout}
+
+## Resolve the release rules of a known tool.
+export proc release_rules(tool: Str) -> Result[ReleaseRules, Error] {
+  if tool not in TOOLS {
+    return Err(CacheError.Unavailable(f"unknown tool {targets.quoted(tool)} (known: {lock_text.listed(TOOLS.keys())})"))
+  }
+  let spec = TOOLS.get(tool)?
+  Ok(ReleaseRules(repository: spec.repository, layout: spec.layout))
+}
+
+## The asset name a lock entry must carry for `tool` at `version` on `triple`.
+export proc expected_asset(tool: Str, version: Str, triple: Str) -> Result[Str, Error] {
+  Ok(asset_name(tool, TOOLS.get(tool)?, version, triple))
+}
+
+proc read_lock(source: Path) -> Result[Any, Error] {
+  let text = match lock_text.read_document(source) {
+    Ok(value) => value
+    Err(lock_text.LockDocumentError.Invalid {message}) => { return Err(CacheError.Invalid(message)) }
+    Err(failure) => { return Err(failure) }
+  }
+  let value = match lock_text.decode_json(source, text) {
+    Ok(document) => document
+    Err(lock_text.LockDocumentError.Invalid {message}) => { return Err(CacheError.Invalid(message)) }
+    Err(failure) => { return Err(failure) }
+  }
   # XSH folds integral floats into Int. Schema and size require integer tokens.
   let strings = regex.compile("\"(?:[^\"\\\\]|\\\\.)*\"")?
   if rx"[0-9][.eE]".matches(strings.replace(text, with: "")) {
@@ -213,22 +129,12 @@ proc invalid(source: Path, message: Str) -> Error {
   CacheError.Invalid(f"{source}: {message}")
 }
 
-proc quoted(value: Str) -> Str {
-  let quote = if "'" in value and !("\"" in value) { "\"" } else { "'" }
-  let escaped = value.replace("\\", with: "\\\\").replace("\n", with: "\\n").replace("\r", with: "\\r").replace("\t", with: "\\t")
-  quote + escaped.replace(quote, with: "\\" + quote) + quote
-}
-
-proc listed(values: List[Str]) -> Str {
-  "[" + [quoted(value) for value in values].join(separator: ", ") + "]"
-}
-
 proc check_fields(source: Path, where: Str, fields: Map[Any], expected: List[Str]) -> Result[Unit, Error] {
   let missing = [key for key in expected if key not in fields]
   let unexpected = [key for key in fields.keys() if key not in expected]
   var reasons: List[Str] = []
-  if missing.len() > 0 { reasons += [f"missing {listed(missing)}"] }
-  if unexpected.len() > 0 { reasons += [f"unexpected {listed(unexpected)}"] }
+  if missing.len() > 0 { reasons += [f"missing {lock_text.listed(missing)}"] }
+  if unexpected.len() > 0 { reasons += [f"unexpected {lock_text.listed(unexpected)}"] }
   if reasons.len() > 0 {
     let detail = reasons.join(separator: "; ")
     return Err(invalid(source, f"{where}: {detail}"))
@@ -247,7 +153,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   let where = "tools." + tool
   let spec = match TOOLS.get(tool) {
     Ok(value) => value
-    Err(_) => { return Err(invalid(source, f"{where}: unknown tool (known: {listed(TOOLS.keys())})")) }
+    Err(_) => { return Err(invalid(source, f"{where}: unknown tool (known: {lock_text.listed(TOOLS.keys())})")) }
   }
   let fields = match raw.require(Map[Any]) {
     Ok(value) => value
@@ -256,18 +162,18 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   check_fields(source, where, fields, ["assets", "product", "repository", "tag", "version"])?
   let repository = text_field(source, where, fields, "repository")?
   if repository != spec.repository {
-    return Err(invalid(source, f"{where}: repository {quoted(repository)} != {quoted(spec.repository)}"))
+    return Err(invalid(source, f"{where}: repository {targets.quoted(repository)} != {targets.quoted(spec.repository)}"))
   }
   let tag = text_field(source, where, fields, "tag")?
   let product = text_field(source, where, fields, "product")?
   if product != tool {
-    return Err(invalid(source, f"{where}: product {quoted(product)} != {quoted(tool)}"))
+    return Err(invalid(source, f"{where}: product {targets.quoted(product)} != {targets.quoted(tool)}"))
   }
   let version = match fields.get("version")?.require(Str) {
     Ok(value) => value
     Err(_) => { return Err(invalid(source, f"{where}: version must be a string")) }
   }
-  let bare = spec.layout.starts_with("bare")
+  let bare = spec.layout == Bare or spec.layout == BareStatic
   if bare and version != "" {
     return Err(invalid(source, f"{where}: {tool} is unversioned; version must be empty"))
   }
@@ -275,7 +181,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
     return Err(invalid(source, f"{where}: version must be nonempty for {tool}"))
   }
   if !bare and !rx"^[A-Za-z0-9][A-Za-z0-9._+-]*$".matches(version) {
-    return Err(invalid(source, f"invalid version for an asset name: {quoted(version)}"))
+    return Err(invalid(source, f"invalid version for an asset name: {targets.quoted(version)}"))
   }
   let raw_assets = fields.get("assets")?.require(Map[Any]) ?? {}
   if raw_assets.len() == 0 {
@@ -284,8 +190,8 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   var assets: Map[Pin] = {}
   for asset in raw_assets {
     let location = f"{where}.assets.{asset.key}"
-    if asset.key not in TARGETS {
-      return Err(invalid(source, f"{location}: unsupported target {quoted(asset.key)}"))
+    if asset.key not in targets.TRIPLES {
+      return Err(invalid(source, f"{location}: unsupported target {targets.quoted(asset.key)}"))
     }
     let pin = match asset.value.require(Map[Any]) {
       Ok(value) => value
@@ -295,7 +201,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
     let name = text_field(source, location, pin, "name")?
     let expected = asset_name(tool, spec, version, asset.key)
     if name != expected {
-      return Err(invalid(source, f"{location}: name {quoted(name)} != {quoted(expected)}"))
+      return Err(invalid(source, f"{location}: name {targets.quoted(name)} != {targets.quoted(expected)}"))
     }
     let size = pin.get("size")?.require(Int) ?? -1
     if size < 0 {
@@ -320,7 +226,7 @@ proc load(source: Path) -> Result[Lock, Error] {
   let schema = fields.get("schema")?
   if (schema.require(Int) ?? 0) != 1 {
     let found = match schema {
-      text is Str => quoted(text)
+      text is Str => targets.quoted(text)
       flag is Bool => if flag { "True" } else { "False" }
       null => "None"
       else => json.encode(schema)?
@@ -338,6 +244,15 @@ proc load(source: Path) -> Result[Lock, Error] {
   Ok(Lock(schema: 1, tools:))
 }
 
+## Validate the lock at `source` and return its entries by tool name.
+export proc validated_entries(source: Path) -> Result[Map[Any], Error] {
+  var entries: Map[Any] = {}
+  for item in load(source)?.tools {
+    entries = entries.set(item.key, item.value)
+  }
+  Ok(entries)
+}
+
 proc shell_quote(value: Str) -> Result[Str, Error] {
   if regex.compile(r"^[A-Za-z0-9_@%+=:,./-]+$")?.matches(value) {
     return Ok(value)
@@ -347,7 +262,7 @@ proc shell_quote(value: Str) -> Result[Str, Error] {
 
 proc entry(lock: Lock, lock_path: Path, tool: Str) -> Result[Entry, Error] {
   if tool not in lock.tools {
-    return Err(CacheError.Unavailable(f"{lock_path}: no entry for tool {quoted(tool)}"))
+    return Err(CacheError.Unavailable(f"{lock_path}: no entry for tool {targets.quoted(tool)}"))
   }
   Ok(lock.tools.get(tool)?)
 }
@@ -384,7 +299,7 @@ export proc cache_key(lock_path: Path, names: List[Str], target: Str?) -> Result
   guard let triple = selected_target else {
     return Err(CacheError.Invalid("no native tool target; pass --target TRIPLE"))
   }
-  if triple not in TARGETS {
+  if triple not in targets.TRIPLES {
     return Err(CacheError.Invalid(f"target not supported: {triple}"))
   }
   let identities: List[Identity] = collect {

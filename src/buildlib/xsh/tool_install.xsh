@@ -1,6 +1,7 @@
 ##! Install locked tool releases into buildlib's tool cache.
 
 use tool_cache
+use http_status
 
 let MANIFEST: RelPath = p".buildlib-manifest"
 let HEADER = "buildlib-manifest 1"
@@ -155,74 +156,6 @@ export type Fetch = proc(url: Str, size: Int, dest: Path) -> Result[Unit, Error]
 ## Arguments accepted by `tools install`.
 export type InstallOptions = {lock: Path, cache: Path?, target: Str?, tools: List[Str]}
 
-# Match Python http.HTTPStatus.phrase, including the standard library's wording for legacy codes.
-pure http_status_suffix(code: Int) -> Str {
-  match code {
-    100 => " Continue"
-    101 => " Switching Protocols"
-    102 => " Processing"
-    103 => " Early Hints"
-    200 => " OK"
-    201 => " Created"
-    202 => " Accepted"
-    203 => " Non-Authoritative Information"
-    204 => " No Content"
-    205 => " Reset Content"
-    206 => " Partial Content"
-    207 => " Multi-Status"
-    208 => " Already Reported"
-    226 => " IM Used"
-    300 => " Multiple Choices"
-    301 => " Moved Permanently"
-    302 => " Found"
-    303 => " See Other"
-    304 => " Not Modified"
-    305 => " Use Proxy"
-    307 => " Temporary Redirect"
-    308 => " Permanent Redirect"
-    400 => " Bad Request"
-    401 => " Unauthorized"
-    402 => " Payment Required"
-    403 => " Forbidden"
-    404 => " Not Found"
-    405 => " Method Not Allowed"
-    406 => " Not Acceptable"
-    407 => " Proxy Authentication Required"
-    408 => " Request Timeout"
-    409 => " Conflict"
-    410 => " Gone"
-    411 => " Length Required"
-    412 => " Precondition Failed"
-    413 => " Content Too Large"
-    414 => " URI Too Long"
-    415 => " Unsupported Media Type"
-    416 => " Range Not Satisfiable"
-    417 => " Expectation Failed"
-    418 => " I'm a Teapot"
-    421 => " Misdirected Request"
-    422 => " Unprocessable Content"
-    423 => " Locked"
-    424 => " Failed Dependency"
-    425 => " Too Early"
-    426 => " Upgrade Required"
-    428 => " Precondition Required"
-    429 => " Too Many Requests"
-    431 => " Request Header Fields Too Large"
-    451 => " Unavailable For Legal Reasons"
-    500 => " Internal Server Error"
-    501 => " Not Implemented"
-    502 => " Bad Gateway"
-    503 => " Service Unavailable"
-    504 => " Gateway Timeout"
-    505 => " HTTP Version Not Supported"
-    506 => " Variant Also Negotiates"
-    507 => " Insufficient Storage"
-    508 => " Loop Detected"
-    510 => " Not Extended"
-    511 => " Network Authentication Required"
-    else => ""
-  }
-}
 
 ## Download a bounded release response to the installer staging directory.
 export proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
@@ -231,7 +164,7 @@ export proc fetch_release(url: Str, size: Int, dest: Path) -> Result[Unit, Error
     Ok(_) => Ok()
     Err(NetError.Status {status}) => {
       guard let code = status else { return Err(tool_cache.CacheError.Unavailable("HTTP Error")) }
-      Err(tool_cache.CacheError.Unavailable(f"HTTP Error {code}{http_status_suffix(code)}"))
+      Err(tool_cache.CacheError.Unavailable(f"HTTP Error {code}{http_status.suffix(code)}"))
     }
     Err(failure) => Err(failure)
   }
@@ -243,7 +176,7 @@ proc program_dir(payload: Path, asset: tool_cache.InstallAsset) -> Path {
 }
 
 proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Path, Error] {
-  return Ok(tree) when asset.prefix == "flat"
+  return Ok(tree) when asset.prefix == tool_cache.Flat
   let entries = fs.children(tree)? |> collect()
   if entries.len() != 1 or entries[0].kind != "dir" {
     return Err(tool_cache.CacheError.Invalid(f"{tool}: archive lacks a single top-level directory"))
@@ -252,11 +185,11 @@ proc payload_root(tree: Path, tool: Str, asset: tool_cache.InstallAsset) -> Resu
 }
 
 proc publish_binaries(directory: Path, tool: Str, asset: tool_cache.InstallAsset) -> Result[Unit, Error] {
-  return Ok() when asset.layout != "bare" and asset.layout != "bare-static"
+  return Ok() when asset.layout != tool_cache.Bare and asset.layout != tool_cache.BareStatic
   let stem = if asset.name.ends_with(".tar.xz") { asset.name[0..asset.name.count_chars() - 7] } else { asset.name }
   let source = fp"{directory}/{stem}"
   if !(source.is_file() ?? false) or (source.is_symlink() ?? false) {
-    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: missing executable {stem}")) when asset.layout == "bare-static"
+    return Err(tool_cache.CacheError.Invalid(f"{asset.name}: missing executable {stem}")) when asset.layout == tool_cache.BareStatic
     return Ok()
   }
   let program = fp"{directory}/{tool}"

@@ -3,12 +3,12 @@
 use check_graph
 
 ## Execution settings for one command task.
-export type Job = {command: List[Str], resources: List[Str], timeout: Float, hint: Str, level: Str}
+export type Job = {command: List[Str], resources: List[Str], timeout: Float, hint: Str, level: Str, operation: Str?}
 ## Validated project settings and selected dependencies.
 export type Config = {graph: check_graph.Graph, checks: Map[Job], jobs: Int, overrides: Map[Str], tools: List[Str], lock: Str}
 
-## A configuration defect or an explicit scope exclusion.
-export error InvalidConfig = Invalid | Unsupported
+## A configuration defect.
+export error InvalidConfig = Invalid
 
 proc closed(fields: Map[Any], allowed: List[Str]) -> Result[Unit, Error] {
   for key in fields.keys() {
@@ -67,11 +67,16 @@ export proc load(profile: Str, cwd: Path) -> Result[Config, Error] {
     let fields = raw.get(name)?.require(Map[Any])?
     closed(fields, ["command", "needs", "resources", "timeout", "hint", "level", "kind", "native_operation"])?
     let kind = if "kind" in fields { fields.get("kind")?.require(Str)? } else { "command" }
-    if kind == "native" {
-      return Err(InvalidConfig.Unsupported("native evidence is outside the XSH readiness subset"))
-    }
-    if kind != "command" {
+    if kind not in ["command", "native"] {
       return Err(InvalidConfig.Invalid("invalid check kind"))
+    }
+    var operation: Str? = null
+    if kind == "native" {
+      let declared_operation = fields.get("native_operation")?.require(Str)?
+      if declared_operation == "" {
+        return Err(InvalidConfig.Invalid("native check needs native_operation"))
+      }
+      operation = declared_operation
     }
     let timeout = if "timeout" in fields {
       let value = fields.get("timeout")?
@@ -85,7 +90,7 @@ export proc load(profile: Str, cwd: Path) -> Result[Config, Error] {
     let argv = strings(fields.get("command")?.require(List[Str])?, required: true)?
     let parents = if "needs" in fields { strings(fields.get("needs")?.require(List[Str])?)? } else { [] }
     let resources = if "resources" in fields { strings(fields.get("resources")?.require(List[Str])?)? } else { [] }
-    checks = checks.set(name, Job(command: argv, resources: resources, timeout: timeout, hint: hint, level: level))
+    checks = checks.set(name, Job(command: argv, resources: resources, timeout: timeout, hint: hint, level: level, operation: operation))
     needs = needs.set(name, parents)
   }
   let graph = check_graph.prepare(declared, needs, selected)?

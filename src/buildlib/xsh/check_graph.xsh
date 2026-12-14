@@ -36,6 +36,27 @@ export type Outcome = {name: Str, state: Str, detail: Str}
 
 error InvalidGraph = Invalid
 
+# Every unordered task waits on another unordered one, so walking prerequisites must revisit one.
+proc cycle_among(unordered: List[Str], needs: Map[List[Str]]) -> Result[List[Str], Error] {
+  let waiting = unordered.to_set()
+  var walk: List[Str] = []
+  var current = unordered[0]
+  while current not in walk {
+    walk += [current]
+    current = [parent for parent in needs.get(current)? if parent in waiting][0]
+  }
+  var cycle = [current]
+  var index = walk.len()
+  while index > 0 {
+    index -= 1
+    cycle += [walk[index]]
+    if walk[index] == current {
+      break
+    }
+  }
+  Ok(cycle)
+}
+
 proc ordered(declared: List[Str], needs: Map[List[Str]]) -> Result[List[Str], Error] {
   var discovered: List[Str] = []
   var seen: Set[Str] = set.empty()
@@ -49,9 +70,6 @@ proc ordered(declared: List[Str], needs: Map[List[Str]]) -> Result[List[Str], Er
     let parents = needs.get(name)?
     incoming = incoming.set(name, parents.len())
     for parent in parents {
-      if parent not in needs {
-        return Err(InvalidGraph.Invalid(f"missing prerequisite {parent}"))
-      }
       if parent not in seen {
         seen = seen.add(parent)
         discovered += [parent]
@@ -81,15 +99,33 @@ proc ordered(declared: List[Str], needs: Map[List[Str]]) -> Result[List[Str], Er
     wave = next
   }
   if order.len() != declared.len() {
-    return Err(InvalidGraph.Invalid("check dependency cycle"))
+    let cycle = cycle_among([name for name in declared if name not in order.to_set()], needs)?
+    let listed = cycle.join(separator: "', '")
+    return Err(InvalidGraph.Invalid(f"task dependency cycle: ['{listed}']"))
   }
   Ok(order)
 }
 
 ## Validate the full declaration graph and select the requested predecessor closure.
 export proc prepare(declared: List[Str], needs: Map[List[Str]], targets: List[Str]) -> Result[Graph, Error] {
-  if declared.to_set() != needs.keys().to_set() or declared.len() != needs.len() or targets.len() == 0 {
+  if declared.to_set().len() != declared.len() {
+    return Err(InvalidGraph.Invalid("duplicate task name"))
+  }
+  if declared.to_set() != needs.keys().to_set() or targets.len() == 0 {
     return Err(InvalidGraph.Invalid("invalid declarations or empty selection"))
+  }
+  var missing: Set[Str] = set.empty()
+  for name in declared {
+    for parent in needs.get(name)? {
+      if parent not in needs {
+        missing = missing.add(parent)
+      }
+    }
+  }
+  if missing.len() > 0 {
+    let listed = missing.to_list() |> sort |> collect()
+    let names = listed.join(separator: ", ")
+    return Err(InvalidGraph.Invalid(f"missing task prerequisites: {names}"))
   }
   let _ = ordered(declared, needs)?
   var selected: Set[Str] = set.empty()
@@ -97,6 +133,9 @@ export proc prepare(declared: List[Str], needs: Map[List[Str]], targets: List[St
   var cursor = 0
   while cursor < pending.len() {
     let name = pending[cursor]
+    if name not in needs {
+      return Err(InvalidGraph.Invalid(f"unknown task '{name}'"))
+    }
     if name not in selected {
       selected = selected.add(name)
       pending += needs.get(name)?
