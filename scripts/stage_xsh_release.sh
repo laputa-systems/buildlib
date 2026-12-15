@@ -19,12 +19,15 @@ trap 'exit 1' HUP INT TERM
 source=$temp/source
 stage=$temp/stage
 mkdir -p "$source" "$stage/assets"
-git -C "$root" archive --format=tar --output="$temp/source.tar" "$revision" scripts/package_xsh.py src/buildlib/xsh
+git -C "$root" archive --format=tar --output="$temp/source.tar" "$revision" scripts/package_xsh.py src/buildlib/xsh bootstrap/xsh-runtime.lock
 tar -xf "$temp/source.tar" -C "$source"
 
 tag=release-$revision
 url=https://github.com/laputa-systems/buildlib/releases/download/$tag/buildlib-xsh.zip
-"${PYTHON:-python3}" "$source/scripts/package_xsh.py" "$stage/assets/buildlib-xsh.zip" --url "$url" > "$stage/xsh-library.lock"
+library_lock=$stage/.xsh-library.lock
+"${PYTHON:-python3}" "$source/scripts/package_xsh.py" "$stage/assets/buildlib-xsh.zip" --url "$url" > "$library_lock"
+cat "$source/bootstrap/xsh-runtime.lock" "$library_lock" > "$stage/xsh-library.lock"
+rm "$library_lock"
 (cd "$stage/assets" && sha256sum buildlib-xsh.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
 archive_sum=$(sha256sum < "$stage/assets/buildlib-xsh.zip")
 archive_bytes=$(wc -c < "$stage/assets/buildlib-xsh.zip")

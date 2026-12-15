@@ -42,6 +42,11 @@ def test_release_stage_uses_the_exact_commit(tmp_path: Path) -> None:
     module = repo / "src/buildlib/xsh/tool_cache.xsh"
     module.parent.mkdir(parents=True)
     module.write_bytes(b"## committed module\n")
+    runtime = repo / "bootstrap/xsh-runtime.lock"
+    runtime.parent.mkdir(parents=True)
+    runtime_rows = [f"aarch64-apple-darwin https://example.invalid/xsh 12 {'a' * 64} {'b' * 40}",
+                    f"x86_64-unknown-linux-musl https://example.invalid/xsh 13 {'c' * 64} {'d' * 40}"]
+    runtime.write_text("".join(f"{row}\n" for row in runtime_rows))
     subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=30)
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True, timeout=30)
     subprocess.run(["git", "-C", str(repo), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
@@ -62,6 +67,11 @@ def test_release_stage_uses_the_exact_commit(tmp_path: Path) -> None:
     assert receipt["archive_bytes"] == str(archive.stat().st_size)
     assert receipt["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
     assert receipt["library_lock_sha256"] == hashlib.sha256((out / "xsh-library.lock").read_bytes()).hexdigest()
+    assert (out / "xsh-library.lock").read_text().splitlines() == [
+        *runtime_rows,
+        f"archive {receipt['archive_url']} {receipt['archive_bytes']} {receipt['archive_sha256']}",
+        f"module tool_cache.xsh {hashlib.sha256(b'## committed module\n').hexdigest()}",
+    ]
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=archive.parent, check=True, capture_output=True, timeout=30)
     rejected = subprocess.run([*operation, commit, str(out)], capture_output=True, text=True, timeout=30, check=False)
     assert rejected.returncode == 1

@@ -9,8 +9,10 @@ from input_driver import FETCH_ROWS, LOCK_ROWS
 from install_layouts import INSTALL_ROWS
 from prepare_contract import INPUT_COUNT, PASS_COUNT, TOOL_NAMES
 from prepare_repeat import ROWS
+from reconcile_workload import NOOP_ROWS
 from reconcile_workload import ROWS as RECONCILE_ROWS
 from release_contract import ASSEMBLY_ROW, ASSEMBLY_SIZE, PAIRS, TREE_MIB, TREE_ROWS
+from toolset_workloads import KEY_ROW, LARGE_ROW, MATCHED_ROWS, RESOLVE_ROW, SETUP_ROW
 from workloads import READINESS
 
 
@@ -48,7 +50,7 @@ REGISTRY = {
     for name, (scale, state, files) in INSTALLS.items()
 }
 DEFAULT_WORKLOADS = tuple(REGISTRY)
-MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys()
+MATCHED = frozenset(DEFAULT_WORKLOADS) | readiness_matrix.LAYERED.keys() | set(MATCHED_ROWS)
 XSH_SUPPORTED = READINESS.keys() | INSTALLS.keys() | readiness_matrix.LAYERED.keys() | readiness_matrix.CLOSURE.keys()
 XSH_SCOPED = MATCHED | readiness_matrix.CLOSURE.keys()
 BUILD_LIB_ONLY = ROWS.keys() | readiness_matrix.CLOSURE.keys() | native_evidence.ROWS.keys() | TREE_ROWS.keys() | {
@@ -128,6 +130,27 @@ XSH_REGISTRY = REGISTRY | {
     for jobs in RECONCILE_ROWS.values()
 }
 XSH_SUPPORTED |= RECONCILE_ROWS.keys()
+XSH_REGISTRY.update({
+    name: Workload(
+        area, "matched" if name in MATCHED_ROWS else "buildlib/xsh", scale, state,
+        ("Python 3.15+", "pinned XSH", *(("pinned mise",) if name in MATCHED_ROWS else ()), "native C compiler",
+         "OS network guard"), work, 1000, f"make shootout SHOOTOUT_ARGS='--workloads {name} …'",
+    )
+    for name, area, scale, state, work in (
+        (RESOLVE_ROW, "warm-tools", "one tool from a 13-tool lock", "warm prepared", {"tools": 1}),
+        (SETUP_ROW, "warm-tools", "13-tool image selection", "warm prepared", {"tools": 13}),
+        (KEY_ROW, "cache-key", "cpython git kache", "read-only", {"tools": 3}),
+        (LARGE_ROW, "large-install", "96 MiB, 1500 files", "empty application install", {"tools": 1}),
+    )
+} | {
+    name: Workload(
+        "reconcile-noop", "buildlib/xsh", f"48 current tasks, jobs={jobs}", "converged",
+        ("Python 3.15+", "pinned XSH", "OS network guard"), {"tasks": 48, "jobs": jobs}, 1000,
+        f"make shootout SHOOTOUT_ARGS='--workloads {name} …'",
+    )
+    for name, jobs in NOOP_ROWS.items()
+})
+XSH_SUPPORTED |= {RESOLVE_ROW, SETUP_ROW, KEY_ROW, LARGE_ROW} | NOOP_ROWS.keys()
 
 
 def xsh_lanes(name: str) -> tuple[str, ...]:
@@ -169,7 +192,7 @@ def describe(selected: tuple[str, ...], *, xsh: bool = False) -> dict[str, objec
             if name in INSTALL_ROWS else "no equivalent matched workload in the campaign" if name not in MATCHED else None
         ),
         **({"contenders": {
-            "buildlib": "supported" if name in REGISTRY or name in RECONCILE_ROWS else "reference driver not implemented",
+            "buildlib": "supported" if name in XSH_SUPPORTED or name in REGISTRY else "reference driver not implemented",
             "mise": "supported" if name in MATCHED else "no equivalent matched workload",
             "xsh": ("supported" if name in XSH_SUPPORTED else "not yet ported"
                     if name in XSH_SCOPED or name not in REGISTRY else "outside the scoped port"),

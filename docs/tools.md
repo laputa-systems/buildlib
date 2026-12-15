@@ -165,6 +165,11 @@ pins. The installer handles every release layout in the tool table, including th
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
 executor, explicitly select it on the next run.
 
+XSH verifies everything a script loads on each launch, so the launcher gives
+`tools cache-key`, `tools cached` and `tools install` entries of their own.
+Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
+arguments unparsed after a second `--`. `install.xsh` still answers every command.
+
 The pinned runtime is XSH `439ecf3d`. The setup workflow exercises the XSH
 executor and the static kache tool lock on hosted Linux x86-64 and arm64, with
 runner package installation disabled and an exact tool-cache restore check. A previous check

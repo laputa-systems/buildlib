@@ -3,14 +3,17 @@
 import json
 import shutil
 import sys
+from graphlib import TopologicalSorter
 from pathlib import Path
 
+from readiness_matrix import LEAVES, NODES
 from workloads import HERE, Project
 from xsh_product import XSH
 
 ENTRY = XSH / "examples/reconcile.xsh"
 CLOSURE = (ENTRY, XSH / "check_graph.xsh")
 ROWS = {f"reconcile-library-j{jobs}": jobs for jobs in (1, 4)}
+NOOP_ROWS = {f"reconcile-noop-j{jobs}": jobs for jobs in (1, 4)}
 PHASES = ("probe", "apply", "verify")
 SESSION_PREFIX = ("/bin/sh", "-c", '"$@" && exec "$@"', "reconcile-session")
 
@@ -28,7 +31,14 @@ class Journey:
         self.config = project.config
         self.variant = variant
         self.initial: dict[str, str] = {}
-        if variant == "failure":
+        if variant == "noop":
+            tasks = [spec(name, needs, resources=("shared",) if name.startswith("join-") else ())
+                     for name, needs in NODES.items()]
+            targets = list(LEAVES)
+            self.order = list(TopologicalSorter(NODES).static_order())
+            self.initial = {name: name for name in NODES}
+            self.outcomes = [("current", "matches")] * len(NODES)
+        elif variant == "failure":
             tasks = [spec("bad"), spec("blocked", ("bad",)), spec("skip", action="skip"),
                      spec("independent"), spec("leaf", ("skip", "blocked")), spec("unselected")]
             targets = ["leaf", "independent"]

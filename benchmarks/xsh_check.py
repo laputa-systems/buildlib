@@ -407,7 +407,7 @@ AREAS = ("pilot", "readiness", "install", "reconcile", "consumer-tools", "librar
 LIBRARY_MODULES = ("elf_file.xsh", "hashing.xsh", "http_status.xsh", "image_bytes.xsh", "lock_text.xsh", "locks.xsh",
                    "macho_file.xsh", "python_json.xsh", "release_assets.xsh",
                    "safe_extract.xsh", "targets.xsh", "tool_lock.xsh")
-LIBRARY_TESTS = ("test_xsh_archive.py", "test_xsh_elf.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
+LIBRARY_TESTS = ("test_xsh_archive.py", "test_xsh_elf.py", "test_xsh_entries.py", "test_xsh_hashing.py", "test_xsh_locks.py", "test_xsh_macho.py",
                  "test_xsh_project.py",
                  "test_xsh_release.py", "test_xsh_targets.py",
                  "test_xsh_tool_lock.py")
@@ -466,7 +466,8 @@ def area_plan(area: str) -> Plan:
     return Plan(
         native_tests=PILOT_TESTS + (GRAPH_TESTS if graph else ()),
         entries=("buildlib.xsh", *(("examples/reconcile.xsh",) if area == "reconcile" else ())),
-        install_entries=("install.xsh", "../../../benchmarks/xsh/local_install.xsh") if area == "install" else (),
+        install_entries=("install.xsh", "tools_cache_key.xsh", "tools_cached.xsh", "tools_install.xsh",
+                         "../../../benchmarks/xsh/local_install.xsh") if area == "install" else (),
         steps=tuple(step for step in STEPS if step in steps),
     )
 

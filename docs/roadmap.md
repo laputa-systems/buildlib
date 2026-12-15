@@ -4,6 +4,21 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**Immediate next work (2026-12-14):** [Buildlib tasks and thin Make shims](#campaign-buildlib-tasks-and-thin-make-shims). Start with the smallest XSH task slice and existing Make entry points. Keep current bootstrap qualification and Python rollback intact.
+
+- **Offline mise campaign (2026-12-14, branch `perf/beat-mise`): targets not met.**
+  On Linux x86-64 musl with the shipped XSH `439ecf3d`, large installs (XSH at least
+  Python's throughput) and the Python-free warm offline setup pass. No warm resolution,
+  single-check, cache-key or readiness-graph target passes; reconciliation passes at
+  four jobs and is inconclusive at one. The launcher now gives `tools cache-key`,
+  `cached` and `install` entries of their own, which took `cache-key` from 0.344 to
+  0.150 of Python's time; it measured 11.8 ms against a 5 ms target. The [result tables](../benchmarks/README.md#results-on-linux-x86-64-musl-2026-12-14)
+  have every row. Next: XSH [#250](https://github.com/laputa-systems/xsh/pull/250) and
+  [#257](https://github.com/laputa-systems/xsh/pull/257), a pin move and a rerun; then
+  the XSH owner's decision on re-verifying cached programs, which is most of the
+  remaining load cost. `make campaign PYTHON=/path/to/python3.15` reproduces the run on
+  another host; arm64 musl and macOS arm64 are unmeasured, so the default executor
+  stays `python`.
 - **Python library ported to XSH (2026-12-14, branch `port/buildlib-xsh`):** every
   public buildlib operation has an XSH module or command, and the Python tests' behavior
   assertions run against them (`make test-xsh XSH_AREA=all`). Library tests pass on
@@ -97,6 +112,32 @@ unavailable/deferred. See [closeout](#closed-campaign-python-performance).
 
 No buildlib release or consumer pin was changed.
 
+**TASK1, XSH tasks for `lint` and `clean` (2026-12-14, branch `feat/task-runner-pilot`):**
+`bootstrap/buildlib-xsh tasks`, `plan` and `run` run two pilot tasks on `check_graph`'s
+scheduler ([tasks](tasks.md)). `make lint` and `make clean` keep their recipes: with an empty
+runtime cache the launcher first downloads XSH, which writes to stderr, and offline it fails
+where `make clean` succeeds. `tests/test_tasks.py` needs `XSH_LIBRARY` and is outside
+`make test-xsh`, so CI skips it. The tracked Make targets:
+
+| Class | Targets | Called from |
+| --- | --- | --- |
+| Orchestration | `test`, `lint`, `coverage`, `mutants-diff`, `test-xsh`, `shootout`, `shootout-list`, `shootout-check` | `ci.yml` (`test`, `shootout-check`, `mutants-diff`), `lint.yml` (`lint`); the rest by hand |
+| Real file dependencies | none: every target is `.PHONY` | |
+| Deletes, downloads or release files | `clean` removes four root paths; `campaign` downloads pinned XSH and mise; `stage-xsh-release` writes release files and publishes nothing | `release.yml` (`stage-xsh-release`); `clean` and `campaign` by hand |
+
+**TASK2b, pinned XSH task consumer entry (2026-12-14, branch `feat/task-consumer-entry`):**
+[`bootstrap/buildlib-tasks`](../bootstrap/buildlib-tasks) is the vendored consumer entry;
+`bootstrap/buildlib-tasks.lock` combines the `bootstrap/xsh-runtime.lock` target records
+with the release ZIP's `archive` and `module` rows. It verifies the runtime and the ZIP's
+byte count and SHA-256, extracts the modules with the pinned XSH runtime without Python,
+verifies every module digest, publishes the module directory atomically in the shared
+XSH cache, and reacquires a corrupt or partial cache. `bootstrap/buildlib-xsh` keeps its
+in-repo routes and shares the acquisition code. `scripts/stage_xsh_release.sh` puts the
+combined consumer lock rows in the release notes. `tests/test_tasks.py` covers a consumer
+fixture cold from a local archive, warm offline, corrupt and partial cache reacquisition,
+a failing step status and an unknown task (2). Next: move Stuff's pilot to the entry and
+re-run TASK2 Make parity.
+
 ## Charter
 
 - Decide and keep going within the requested repository-local work. Record a
@@ -131,6 +172,9 @@ baseline-XSH flags are optional future work in X4.
 
 | Slice | Outcome and ownership | Prerequisites | Local acceptance |
 | --- | --- | --- | --- |
+| TASK1 | XSH task vertical slice and Buildlib pilot | Existing XSH graph and pinned bootstrap | Read-only validated plan; ordered lint; guarded cleanup through the old targets. |
+| TASK2 | Pinned consumer entry, Make parity and Stuff pilot | TASK1 | Consumer fixture runs the task CLI cold and warm offline without Python; old Make, new Make and direct runner agree for the selected targets and callsite modes. |
+| TASK3 | Reuse and measured rollout | TASK2 | Two consumers justify any common factory; matched performance and rollback evidence before fleet adoption. |
 | X0 · M | Freeze references, add XSH contender admission and raw-score replay, and deliver one real `ready-one` pilot. Owns `benchmarks/shootout.py`, `selection.py`, `workloads.py`, `evidence.py`, shared tests/Make targets, and initial `xsh/` entry/library skeleton. | Existing Python harness and prepared XSH product. | Existing harness tests; `make test-xsh XSH_AREA=pilot`; `shootout-check` and three-block Change for `ready-one`; old and new bundles replay exactly. |
 | X1 · M | Config-driven readiness library and CLI, installed-tool lookup, graph/scaling parity. Owns `xsh/` readiness/config/graph modules, their native tests, and readiness differential cases. | X0. | `make test-xsh XSH_AREA=readiness`; `shootout-check` then selected Change/Scenario for `readiness,ready-layered,ready-closure`; all ten rows and required controls represented. |
 | X2 · M | Verified bare-tool installation and cache hits. Owns `xsh/` tool/fetch modules, `benchmarks/xsh/` local transport, and install differential cases. | X1 semantic and scope checkpoint; freeze its shared tool/graph interface first. | `make test-xsh XSH_AREA=install`; controls and Change for the three original install rows; exact bytes/layout/state and rejection controls. |
@@ -144,6 +188,51 @@ work with a focused proof before the lanes resume. Each local acceptance should
 take minutes, not a full performance sweep. Measure its actual cost in X0 and at
 first use; split by behavior area if a local gate exceeds five minutes. Broad
 tests/lint run after X0, after X2/X3 integration, and at X4.
+
+## Campaign: Buildlib tasks and thin Make shims
+
+Buildlib owns workflow execution above Cargo, Ninja, GN and native Make graphs.
+Reuse the validated XSH graph and its resource-aware scheduler from
+`src/buildlib/xsh/check_graph.xsh`. Readiness probes establish state; explicit
+tasks perform work. A successful prior task is not a cache hit or permission
+to skip a command. Keep the Python readiness/tool oracle and existing consumers;
+do not write a parallel Python task engine.
+
+1. **TASK1 — Freeze the public surface and ship one small vertical slice.**
+   Inventory tracked first-party targets and callsites by purpose and risk:
+   orchestration, actual file dependencies, and dangerous or externally
+   visible work. Start in Buildlib with `lint` (two ordered commands) and
+   `clean` (validate every path, including symlinks, before any deletion).
+   Reuse the current pinned XSH bootstrap. Extend the existing XSH CLI with
+   `tasks --json`, `plan <task> --json`, and `run <task>`. Validate the
+   selected graph, typed arguments and resources before execution; plan never
+   runs actions or downloads tools. Start with argv and typed XSH records,
+   bounded concurrency, declared effects, and a meaningful exit status.
+   No TOML task language, macro system, daemon or output cache for the pilot.
+2. **TASK2 — Prove the Make façade, then dogfood Stuff.** Use Buildlib's
+   working shim as a reference and migrate Stuff's `repomod-lint` and
+   `lint` closure, leaving unrelated targets untouched. Compare old Make,
+   new Make and direct Buildlib for default goal, public targets and
+   supported overrides, argv byte boundaries, cwd and environment, stdout
+   and stderr, status, filesystem effects, failures and SIGINT. Test actual
+   uses of `-n`, multiple goals and `-j`; keep the old path where parity
+   is not proved. Don't double-schedule prerequisites or start independent
+   pools under Make's jobserver. Verify ordered steps and resource exclusion
+   with synthetic failure controls. Prove rollback by restoring the old
+   entry point in a clean worktree. Do not migrate deployments or releases
+   in these pilots.
+3. **TASK3 — Extract from two real callers; qualify before expanding.**
+   If pilots repeat a pattern, extract a typed XSH graph factory (the
+   “macro”), not textual substitution. Add a small declarative sugar only
+   if it is demonstrably simpler than typed XSH. Try one bounded Chromium-build
+   orchestration path after pilot parity, working with the Kache lane. Keep
+   compiler DAGs in their tools and delegate deployment to IaC. Compare
+   matched warm, Python-free/offline no-op, planning and real-workflow
+   runs against existing GNU Make and optionally equivalent mise tasks.
+   Report startup and end-to-end cost separately; set a tolerable budget
+   from the measured baseline before rollout. Don't gate routine CI on noisy
+   timing. Migrate only when overhead is acceptable and duplicate policy is
+   actually removed. Coordinate fleet rollout with [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-buildlib-tasks-and-thin-make-shims).
 
 ## Campaign: XSH buildlib spike
 

@@ -42,8 +42,12 @@ def local_transport(fixtures: Mapping[str, Path | None], requests: list[str] | N
 def main() -> int:
     from buildlib.__main__ import main as buildlib_main
 
-    expected_url, fixture, *args = sys.argv[1:]
-    with local_transport({expected_url: Path(fixture)}):
+    args = sys.argv[1:]
+    fixtures: dict[str, Path | None] = {}
+    while args[0] != "tools":
+        fixtures[args[0]] = Path(args[1])
+        del args[:2]
+    with local_transport(fixtures):
         return buildlib_main(args)
 
 
