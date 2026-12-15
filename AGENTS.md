@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Read the [Buildlib Charter](docs/charter.md) before design or priority decisions.
+
 `laputa-buildlib` is the standard-library-only Python package that the laputa-systems build
 repositories share. It implements the [build repository contract](https://github.com/laputa-systems/stuff/blob/main/docs/build-repos.md).
 
