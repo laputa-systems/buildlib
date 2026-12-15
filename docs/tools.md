@@ -154,6 +154,7 @@ executor needs no package registry. `setup/buildlib` bootstraps a pinned Python 
     lock: tools.lock.json        # default; relative to the workspace
     cache-dir: ''                # default: $RUNNER_TEMP/laputa-tools
     executor: python             # default; set xsh for the native opt-in
+    install-musl-loader: 'true'  # default; false skips Linux host package installation
 ```
 
 With `executor: xsh`, the action verifies and caches the pinned XSH executable
@@ -169,11 +170,14 @@ XSH verifies everything a script loads on each launch, so the launcher gives
 Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
 arguments unparsed after a second `--`. `install.xsh` still answers every command.
 
-The pinned runtime is XSH `a9b1734f`. No workflow runs `executor: xsh`; the last check
+The pinned runtime is XSH `a9b1734f`. The setup workflow exercises the XSH
+executor and the static kache tool lock on hosted Linux x86-64 and arm64, with
+runner package installation disabled and an exact tool-cache restore check. A previous check
 replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
 and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
-job's tools on the host. Both executors computed the same cache key. Linux arm64 and macOS
-arm64 are unchecked, so keep the default executor.
+job's tools on the host. Both executors computed the same cache key. This is
+not a change to the default executor or validation of dynamic tools without
+a loader.
 
 The XSH entry point also supports an offline lookup of an installed tool. It
 prints the same directory as `buildlib.tools.cached` and checks that the locked
@@ -207,7 +211,11 @@ job: every setup step in the job adds its tools, and the tool cache never stores
 
 The Linux builds of cpython, node and the ffmpeg products are musl-dynamic. On a
 glibc runner without `/lib/ld-musl-<arch>.so.1`, the action installs the
-distribution `musl` package with `apt-get` before installing tools. That loader
+distribution `musl` package with `apt-get` before installing tools. Set
+`install-musl-loader: 'false'` to skip this step entirely. Use that for
+static-only jobs with `executor: xsh`, or jobs in a pinned musl image that
+already provides the required loader. Skipping installation does not make
+CPython, Node or ffmpeg static, or change the Actions runner transport. That loader
 is all they need in releases published since 2026-11-25: node links `libstdc++`
 and `libgcc` statically, and ffmpeg-runtime ships `libva.so.2` and
 `libva-drm.so.2` in `lib/`. Older ffmpeg-runtime releases fail on glibc runners
