@@ -4,6 +4,8 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**Owner priority, 2026-12-16: Forge promotion is on the critical path.** Buildlib owns the pinned rustc/backend acquisition, packaging and publication boundary for the [fleet Forge campaign](https://github.com/laputa-systems/stuff/blob/main/fleet/catalog.toml). Coordinate with Forge, XSH and Asterinas: consume the exact reviewed candidate, prove native acquisition and actual backend selection without target fallback, preserve independent cold codegen and warm cache evidence, and retain the pinned LLVM/reference rollback route. Promote consumer pins only on existing consumer qualification; a cache hit or fork refresh is not acceptance. Keep unrelated Buildlib/XSH correctness work moving.
+
 **Immediate next work (2026-12-14):** [Buildlib tasks and thin Make shims](#campaign-buildlib-tasks-and-thin-make-shims). Start with the smallest XSH task slice and existing Make entry points. Keep current bootstrap qualification and Python rollback intact.
 
 - **Offline mise campaign (2026-12-14, branch `perf/beat-mise`): targets not met.**
