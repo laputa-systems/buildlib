@@ -4,6 +4,22 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
+**Owner direction, 2026-12-17: XSH cutover is the next P0, with release automation.**
+Buildlib's XSH cutover is the fleet's next shared-infrastructure priority:
+qualify the XSH executor natively on Linux x86-64 and aarch64, move the remaining
+Python-importing consumers, make `xsh` the default `executor`, then delete the
+Python implementation once consumers reach parity. Finish the authoritative XSH
+task runner and thin Make shims under the fleet's Makefile contract (semantic
+parity required; GNU Make behavioral parity only where a caller depends on it).
+Performance targets such as the offline mise campaign do not gate this flip;
+macOS stays pending until the owner's laptop is connected. Evidence that the
+Python default hurts consumers now: its musl CPython needs musl 1.2.5, so it fails
+in Ubuntu-based containers (musl 1.2.4); asterinas#20 had to set
+`executor: xsh`. Buildlib also owns the release and candidate-acquisition
+primitives of [continuous foundational delivery](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-continuous-foundational-delivery-approved-2026-12-17): automatic exact-green
+Linux-first releases (Kache and Buildlib first) and exact-candidate consumption
+for consumers. This overrides older Status items where they conflict.
+
 **Owner priority, 2026-12-16: Forge promotion is on the critical path.** Buildlib owns the pinned rustc/backend acquisition, packaging and publication boundary for the [fleet Forge campaign](https://github.com/laputa-systems/stuff/blob/main/fleet/catalog.toml). Coordinate with Forge, XSH and Asterinas: consume the exact reviewed candidate, prove native acquisition and actual backend selection without target fallback, preserve independent cold codegen and warm cache evidence, and retain the pinned LLVM/reference rollback route. Promote consumer pins only on existing consumer qualification; a cache hit or fork refresh is not acceptance. Keep unrelated Buildlib/XSH correctness work moving.
 
 **Immediate next work (2026-12-14):** [Buildlib tasks and thin Make shims](#campaign-buildlib-tasks-and-thin-make-shims). Start with the smallest XSH task slice and existing Make entry points. Keep current bootstrap qualification and Python rollback intact.
