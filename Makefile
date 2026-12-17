@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate
 
 test:
 	uv run --locked pytest -q
@@ -40,6 +40,10 @@ XSH_PROVENANCE ?= .work/xsh-runtime.json
 
 test-xsh:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/xsh_check.py --xsh "$(XSH)" --xsht "$(XSHT)" --area "$(XSH_AREA)" --provenance "$(XSH_PROVENANCE)"
+
+# The pure release-gate decision; XSHT is the xsht matching bootstrap/xsh-runtime.lock.
+test-release-gate:
+	cd src/buildlib/xsh && "$(XSHT)" check release_gate.xsh release_gate_run.xsh release_gate_test.xsh && "$(XSHT)" test ./release_gate_test.xsh
 
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
