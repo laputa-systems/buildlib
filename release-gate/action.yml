@@ -1,0 +1,41 @@
+name: Release gate
+description: Decide whether to release one exact commit, once every required workflow has passed on it
+inputs:
+  workflows:
+    description: Newline-separated workflow files that must pass on the release commit, for example .github/workflows/ci.yml
+    required: true
+  sha:
+    description: The commit to release
+    required: true
+  default-branch:
+    description: The branch whose pushes count as release candidates
+    required: true
+  event-name:
+    description: The triggering event, workflow_run or workflow_dispatch
+    required: true
+  workflow:
+    description: The calling workflow's name, whose own runs are not counted as CI on dispatch
+    required: true
+  token:
+    description: Token that reads Actions runs and refs of this repository
+    default: ${{ github.token }}
+outputs:
+  publish:
+    description: "'true' only when every required workflow passed on the commit and its release tag is free; otherwise 'false'"
+    value: ${{ steps.gate.outputs.publish }}
+runs:
+  using: composite
+  steps:
+    - name: Decide
+      id: gate
+      shell: sh
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GATE_REPOSITORY: ${{ github.repository }}
+        GATE_SHA: ${{ inputs.sha }}
+        GATE_BRANCH: ${{ inputs.default-branch }}
+        GATE_EVENT: ${{ inputs.event-name }}
+        GATE_WORKFLOW: ${{ inputs.workflow }}
+        GATE_REQUIRED: ${{ inputs.workflows }}
+      run: |
+        "$GITHUB_ACTION_PATH/run" "$GATE_REPOSITORY" "$GATE_SHA" "$GATE_BRANCH" "$GATE_EVENT" "$GATE_WORKFLOW" "$GATE_REQUIRED" >> "$GITHUB_OUTPUT"

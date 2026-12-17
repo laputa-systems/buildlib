@@ -2,59 +2,73 @@ name: release
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [test, lint]
+    types: [completed]
+    branches: [main]
 
 permissions: {}
 
+# One release run per commit at a time, and none cancelled: the next run for the same commit sees the
+# tag the first one made and skips. A commit that is no longer the head of main still releases.
 concurrency:
-  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
-  cancel-in-progress: true
+  group: release-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
 
 env:
   UV_PYTHON_DOWNLOADS: never
   UV_PYTHON_PREFERENCE: only-system
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  RELEASE_TAG: release-${{ github.event.workflow_run.head_sha || github.sha }}
 
 defaults:
   run:
     shell: bash -euo pipefail {0}
 
+# A green test and lint pair on the same main push releases that commit. Dispatch releases the
+# dispatched commit under the same checks and also needs every other run of it green.
 jobs:
   preflight:
-    name: Validate release ref
+    name: Require green CI
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == github.event.repository.default_branch && github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
     outputs:
-      default_branch: ${{ steps.ref.outputs.default_branch }}
+      publish: ${{ steps.gate.outputs.publish }}
     steps:
       - name: Require the default branch
-        id: ref
+        if: github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           REF: ${{ github.ref }}
-          REPOSITORY: ${{ github.repository }}
         run: |
-          default_branch=$(gh api "repos/$REPOSITORY" --jq '.default_branch')
-          if [[ "$EVENT_NAME" != workflow_dispatch || "$REF" != "refs/heads/$default_branch" ]]; then
-            echo "Release dispatch rejected: expected workflow_dispatch on refs/heads/$default_branch, got $EVENT_NAME on $REF" >&2
+          if [[ -z "$DEFAULT_BRANCH" || "$REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "Release dispatch rejected: expected refs/heads/$DEFAULT_BRANCH, got $REF" >&2
             exit 1
           fi
-          echo "default_branch=$default_branch" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
-      - name: Require green CI for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
-          WORKFLOW: ${{ github.workflow }}
-        run: sh .github/workflows/scripts/require-green-ci.sh
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Require green CI for this commit and a free release tag
+        id: gate
+        uses: ./release-gate
+        with:
+          workflows: |
+            .github/workflows/ci.yml
+            .github/workflows/lint.yml
+          sha: ${{ env.RELEASE_SHA }}
+          default-branch: ${{ github.event.repository.default_branch }}
+          event-name: ${{ github.event_name }}
+          workflow: ${{ github.workflow }}
 
   stage:
     name: Stage the standalone XSH modules
     needs: preflight
+    if: needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     permissions:
@@ -63,15 +77,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ env.RELEASE_SHA }}
       - uses: ./setup
         with:
           tools: cpython
           lock: .github/tools.lock.json
       - name: Stage twice and require identical bytes
         run: |
-          make stage-xsh-release REVISION="$GITHUB_SHA" OUT="$RUNNER_TEMP/stage-a"
-          make stage-xsh-release REVISION="$GITHUB_SHA" OUT="$RUNNER_TEMP/stage-b"
+          make stage-xsh-release REVISION="$RELEASE_SHA" OUT="$RUNNER_TEMP/stage-a"
+          make stage-xsh-release REVISION="$RELEASE_SHA" OUT="$RUNNER_TEMP/stage-b"
           diff -r "$RUNNER_TEMP/stage-a" "$RUNNER_TEMP/stage-b"
           (cd "$RUNNER_TEMP/stage-a/assets" && sha256sum -c SHA256SUMS)
           expected=$'SHA256SUMS\nbuildlib-xsh.zip'
@@ -87,33 +101,13 @@ jobs:
   release:
     name: Create immutable pre-release
     needs: [preflight, stage]
+    if: needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
       actions: read
       contents: write
     steps:
-      - name: Recheck release ref and tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REF: ${{ github.ref }}
-          EVENT_NAME: ${{ github.event_name }}
-          REPOSITORY: ${{ github.repository }}
-          DEFAULT_BRANCH: ${{ needs.preflight.outputs.default_branch }}
-          RELEASE_TAG: release-${{ github.sha }}
-        run: |
-          default_branch=$(gh api "repos/$REPOSITORY" --jq '.default_branch')
-          if [[ "$EVENT_NAME" != workflow_dispatch || "$REF" != "refs/heads/$default_branch" || "$DEFAULT_BRANCH" != "$default_branch" ]]; then
-            echo "Release publication rejected: expected workflow_dispatch on refs/heads/$default_branch, got $EVENT_NAME on $REF" >&2
-            exit 1
-          fi
-          if response=$(gh api "repos/$REPOSITORY/git/ref/tags/$RELEASE_TAG" 2>&1); then
-            echo "Release publication rejected: tag $RELEASE_TAG already exists; inspect it before proceeding" >&2
-            exit 1
-          elif [[ "$response" != *"HTTP 404"* ]]; then
-            printf 'Could not verify that tag %s is absent: %s\n' "$RELEASE_TAG" "$response" >&2
-            exit 1
-          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: buildlib-xsh-stage
@@ -124,40 +118,37 @@ jobs:
           actual=$(ls -1 stage/assets | LC_ALL=C sort)
           [[ "$actual" == "$expected" ]]
           (cd stage/assets && sha256sum -c SHA256SUMS)
-          grep -qx "source_revision $GITHUB_SHA" stage/promotion-receipt.txt
-          grep -qx "release_tag release-$GITHUB_SHA" stage/promotion-receipt.txt
-      - name: Create release tag at triggering SHA
+          grep -qx "source_revision $RELEASE_SHA" stage/promotion-receipt.txt
+          grep -qx "release_tag $RELEASE_TAG" stage/promotion-receipt.txt
+      - name: Create the release tag at the released commit; an existing tag fails the job
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: release-${{ github.sha }}
         run: |
-          gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$GITHUB_SHA" >/dev/null
-          echo "Created $RELEASE_TAG at $GITHUB_SHA"
+          gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$RELEASE_SHA" >/dev/null
+          echo "Created $RELEASE_TAG at $RELEASE_SHA"
       - name: Write release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
           {
-            printf 'Standalone Buildlib XSH modules at %s.\n\n' "$GITHUB_SHA"
+            printf 'Standalone Buildlib XSH modules at %s.\n\n' "$RELEASE_SHA"
             printf 'The ZIP and its SHA-256 are reproducible from this commit with `make stage-xsh-release`.\n\n'
             cat stage/xsh-library.lock
           } > "$notes"
       - name: Create pre-release with its assets attached
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: release-${{ github.sha }}
         run: gh release create "$RELEASE_TAG" stage/assets/buildlib-xsh.zip stage/assets/SHA256SUMS --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag --notes-file "$RUNNER_TEMP/release-notes.md" --title "$RELEASE_TAG"
       - name: Verify the published release
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: release-${{ github.sha }}
         run: |
           [[ "$(gh api "repos/$REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.immutable')" == true ]] ||
             { echo "Release $RELEASE_TAG is not immutable; enable immutable releases for this repository before consuming it" >&2; exit 1; }
-          [[ "$(gh api "repos/$REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "repos/$REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" == "$RELEASE_SHA" ]]
           mkdir published
           gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir published
           cmp published/buildlib-xsh.zip stage/assets/buildlib-xsh.zip

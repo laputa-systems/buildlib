@@ -37,6 +37,7 @@ Public API and the tests that guard it:
 - `archive`: member validation, tar and zip extraction, hardlink copies, and the `accept` hook in `tests/test_archive.py`; escape attempts through tool installs in `tests/test_tools.py`.
 - `task_runner` and `scripts/tasks.xsh`: listing, planning, ordering, exit status, interrupts and removal guards in `tests/test_tasks.py`, which needs `XSH_LIBRARY`; see [docs/tasks.md](docs/tasks.md).
 - `targets`: the supported triples and host mapping in `tests/test_targets.py`.
+- `release-gate`: the exact-green release decision in `src/buildlib/xsh/release_gate.xsh` and its tests in `release_gate_test.xsh`, run by `make test-release-gate XSHT=…`; `release_gate_run.xsh` holds the `gh` calls and `release-gate/run` launches it on the pinned XSH runtime. Buildlib's `release.yml` uses it, and the usage is in the [README](README.md#release-each-exact-green-commit).
 - `tools` and `__main__`: lock validation, release-to-entry generation, verified cached installs, and the CLI in `tests/test_tools.py`, which serves fake GitHub releases from memory.
 
 Consumers: cmake-build, node-build, ffmpeg-build, chromium-build, pi-build, and python-build pin a released wheel. A change to the public API reaches them only through a new release, so their tests are the consumer check before that release.

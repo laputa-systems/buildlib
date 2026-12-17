@@ -138,3 +138,81 @@ on the runner. For a Linux container build, mount the store into the container, 
 inside the container, and pass the container paths as `FORGE_STORE`, `FORGE_HOME` and
 `FORGE_BACKEND` with the same settings. Set `container: 'true'` on `forge-save` so it returns
 ownership of the store to the runner before saving it.
+
+## Release each exact green commit
+
+`release-gate` answers one question for a producer's release workflow: may this exact commit
+be released now? It runs [`release_gate.xsh`](src/buildlib/xsh/release_gate.xsh) on the pinned
+XSH runtime that `bootstrap/buildlib-xsh` acquires, so it needs no Python. The caller needs
+`gh`, which hosted runners provide, and `actions: read` and `contents: read`.
+
+| Input | |
+| --- | --- |
+| `workflows` | Required. The workflow files that must pass, one per line, such as `.github/workflows/ci.yml`. |
+| `sha` | Required. The commit to release. |
+| `default-branch` | Required. The branch whose pushes count. |
+| `event-name` | Required. `workflow_run` or `workflow_dispatch`. |
+| `workflow` | Required. The calling workflow's name, so dispatch does not count the release run itself as CI. |
+| `token` | Defaults to `github.token`. |
+
+The output `publish` is `true` only when every required workflow's latest run passed and the
+tag `release-<sha>` does not exist. A run counts only if it is a push run of that file on
+exactly `sha` and `default-branch` in this repository, not a fork; the highest `run_number`,
+then `run_attempt`, is the latest. The decision, in order:
+
+- The tag exists: `false`. The commit is already released.
+- A required run failed or was cancelled: the step fails.
+- A required run is missing or unfinished: `false` on `workflow_run`, because the other
+  workflow's completion triggers the release again; the step fails on `workflow_dispatch`.
+- On `workflow_dispatch`, every other run of the commit must also have passed, been skipped or
+  been neutral, and at least one must exist. Runs of the calling workflow are not counted.
+- Otherwise `true`.
+
+`release_gate.decide` is pure over the facts the entry gathers; its XSH tests run with
+`make test-release-gate XSHT=/path/to/xsht`.
+
+To adopt it, trigger the release workflow on its required workflows and release the commit
+they ran on, never `github.sha`, which is the branch head when the run starts:
+
+```yaml
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [test, lint]   # the `name:` of each required workflow
+    types: [completed]
+    branches: [main]
+concurrency:
+  group: release-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+env:
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+jobs:
+  preflight:
+    # workflow_run fires for any conclusion and any branch event: accept only a green push to
+    # the default branch from this repository.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == github.event.repository.default_branch && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    permissions: {contents: read, actions: read}
+    outputs:
+      publish: ${{ steps.gate.outputs.publish }}
+    steps:
+      - uses: actions/checkout@FULL_SHA
+        with: {persist-credentials: false, ref: "${{ env.RELEASE_SHA }}"}
+      - id: gate
+        uses: laputa-systems/buildlib/release-gate@BUILDLIB_SHA
+        with:
+          workflows: |
+            .github/workflows/ci.yml
+            .github/workflows/lint.yml
+          sha: ${{ env.RELEASE_SHA }}
+          default-branch: ${{ github.event.repository.default_branch }}
+          event-name: ${{ github.event_name }}
+          workflow: ${{ github.workflow }}
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.publish == 'true'
+    # Check out `RELEASE_SHA` and create `release-${RELEASE_SHA}` there. A tag created by a
+    # concurrent run makes the ref creation fail instead of overwriting it.
+```
+
+Dispatch from the default branch only; Buildlib's own [`release.yml`](.github/workflows/release.yml)
+shows the full flow. Kache is the next producer to adopt it.

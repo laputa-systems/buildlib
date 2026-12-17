@@ -1,0 +1,228 @@
+use release_gate
+
+const SHA = "0123456789abcdef0123456789abcdef01234567"
+const OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+const CI = ".github/workflows/ci.yml"
+const LINT = ".github/workflows/lint.yml"
+const REPOSITORY = "owner/repo"
+
+pure run_of(
+  path: Str = CI,
+  status: release_gate.RunStatus = .Completed,
+  conclusion: release_gate.Conclusion? = .Success,
+  number: Int = 1,
+  attempt: Int = 1,
+  sha: Str = SHA,
+  branch: Str = "main",
+  event: Str = "push",
+  repository: Str = REPOSITORY,
+  head: Str = REPOSITORY,
+) -> release_gate.Run {
+  release_gate.Run(
+    path:,
+    head_sha: sha,
+    head_branch: branch,
+    event:,
+    repository: release_gate.Repo(full_name: repository),
+    head_repository: release_gate.Repo(full_name: head),
+    run_number: number,
+    run_attempt: attempt,
+    status:,
+    conclusion:,
+  )
+}
+
+pure green() -> List[release_gate.Run] {
+  [run_of(path: CI), run_of(path: LINT)]
+}
+
+pure summary(
+  name: Str,
+  status: release_gate.RunStatus = .Completed,
+  conclusion: release_gate.Conclusion? = .Success,
+) -> release_gate.Summary {
+  release_gate.Summary(name:, status:, conclusion:)
+}
+
+pure facts(
+  runs: List[release_gate.Run],
+  trigger: release_gate.Trigger = .Completion,
+  others: List[release_gate.Summary] = [],
+  tag_exists: Bool = false,
+) -> release_gate.Facts {
+  release_gate.Facts(
+    trigger:,
+    repository: REPOSITORY,
+    sha: SHA,
+    branch: "main",
+    workflow: "release",
+    required: [CI, LINT],
+    runs:,
+    others:,
+    tag_exists:,
+  )
+}
+
+test test_both_required_workflows_green_publish {
+  let decision = release_gate.decide(facts(green()))?
+  assert decision.publish
+  let dispatched = release_gate.decide(facts(green(), trigger: .Dispatched, others: [summary("test"), summary("lint")]))?
+  assert dispatched.publish
+}
+
+test test_pending_required_workflow_waits_on_completion_but_fails_on_dispatch {
+  let unfinished = [run_of(path: CI), run_of(path: LINT, status: .InProgress, conclusion: null)]
+  let waiting = release_gate.decide(facts(unfinished))?
+  assert ! waiting.publish
+  let missing = release_gate.decide(facts([run_of(path: CI)]))?
+  assert ! missing.publish
+  assert release_gate.decide(facts(unfinished, trigger: .Dispatched, others: [summary("test")])) is Err(_)
+  assert release_gate.decide(facts([run_of(path: CI)], trigger: .Dispatched, others: [summary("test")])) is Err(_)
+}
+
+test test_red_required_workflow_fails_even_beside_a_pending_one {
+  let red = [run_of(path: CI, conclusion: .Failure), run_of(path: LINT)]
+  assert release_gate.decide(facts(red)) is Err(_)
+  assert release_gate.decide(facts(red, trigger: .Dispatched, others: [summary("test")])) is Err(_)
+  let outcomes: List[release_gate.Conclusion] = [.Cancelled, .Skipped, .Neutral, .TimedOut]
+  for outcome in outcomes {
+    assert release_gate.decide(facts([run_of(path: CI, conclusion: outcome), run_of(path: LINT)])) is Err(_)
+  }
+
+  let pending_beside_red = [
+    run_of(path: CI, status: .Queued, conclusion: null),
+    run_of(path: LINT, conclusion: .Failure),
+  ]
+  assert release_gate.decide(facts(pending_beside_red)) is Err(_)
+}
+
+test test_runs_of_another_branch_event_commit_or_fork_do_not_count {
+  let strays = [
+    run_of(path: CI, branch: "feature"),
+    run_of(path: CI, event: "pull_request"),
+    run_of(path: CI, sha: OTHER_SHA),
+    run_of(path: CI, head: "fork/repo"),
+    run_of(path: CI, repository: "fork/repo"),
+    run_of(path: LINT, branch: "feature"),
+    run_of(path: LINT, event: "workflow_dispatch"),
+    run_of(path: LINT, sha: OTHER_SHA),
+    run_of(path: LINT, head: "fork/repo"),
+    run_of(path: LINT, repository: "fork/repo"),
+  ]
+  let decision = release_gate.decide(facts(strays))?
+  assert ! decision.publish
+  assert release_gate.decide(facts(strays, trigger: .Dispatched, others: [summary("test")])) is Err(_)
+  # A red stray beside the real green runs changes nothing either.
+  let mixed = [run_of(path: CI, conclusion: .Failure, head: "fork/repo"), run_of(path: CI), run_of(path: LINT)]
+  assert release_gate.decide(facts(mixed))?.publish
+  let other_workflow = [run_of(path: ".github/workflows/other.yml"), run_of(path: LINT)]
+  assert ! release_gate.decide(facts(other_workflow))?.publish
+}
+
+test test_the_highest_run_number_then_attempt_decides {
+  let newer_red = [run_of(path: CI, number: 1), run_of(path: CI, number: 2, conclusion: .Failure), run_of(path: LINT)]
+  assert release_gate.decide(facts(newer_red)) is Err(_)
+  let newer_green = [run_of(path: CI, number: 1, conclusion: .Failure), run_of(path: CI, number: 2), run_of(path: LINT)]
+  assert release_gate.decide(facts(newer_green))?.publish
+  let rerun_green = [
+    run_of(path: CI, number: 3, attempt: 2),
+    run_of(path: CI, number: 3, attempt: 1, conclusion: .Failure),
+    run_of(path: LINT),
+  ]
+  assert release_gate.decide(facts(rerun_green))?.publish
+  let rerun_red = [
+    run_of(path: CI, number: 3, attempt: 1),
+    run_of(path: CI, number: 3, attempt: 2, conclusion: .Failure),
+    run_of(path: LINT),
+  ]
+  assert release_gate.decide(facts(rerun_red)) is Err(_)
+  let rerunning = [
+    run_of(path: CI, number: 3, attempt: 1),
+    run_of(path: CI, number: 3, attempt: 2, status: .InProgress, conclusion: null),
+    run_of(path: LINT),
+  ]
+  assert ! release_gate.decide(facts(rerunning))?.publish
+}
+
+test test_an_existing_release_tag_skips_whatever_the_runs_say {
+  let triggers: List[release_gate.Trigger] = [.Completion, .Dispatched]
+  for trigger in triggers {
+    let released = release_gate.decide(facts(green(), trigger:, others: [summary("test")], tag_exists: true))?
+    assert ! released.publish
+    assert ! release_gate.decide(facts([], trigger:, tag_exists: true))?.publish
+    assert ! release_gate.decide(facts([run_of(path: CI, conclusion: .Failure)], trigger:, tag_exists: true))?.publish
+  }
+
+  assert release_gate.release_tag(SHA) == f"release-{SHA}"
+}
+
+test test_dispatch_also_needs_every_other_run_of_the_commit_green {
+  let healthy = [
+    summary("test"),
+    summary("lint"),
+    summary("setup action", conclusion: .Skipped),
+    summary("docs", conclusion: .Neutral),
+    summary("release", conclusion: .Failure),
+  ]
+  assert release_gate.decide(facts(green(), trigger: .Dispatched, others: healthy))?.publish
+  assert release_gate.decide(facts(green(), trigger: .Dispatched, others: [])) is Err(_)
+  assert release_gate.decide(facts(green(), trigger: .Dispatched, others: [summary("release", conclusion: .Failure)])) is Err(_)
+  assert release_gate.decide(
+    facts(green(), trigger: .Dispatched, others: [summary("test"), summary("mutation", conclusion: .Failure)]),
+  ) is Err(_)
+  assert release_gate.decide(
+    facts(
+      green(),
+      trigger: .Dispatched,
+      others: [summary("test"), summary("mutation", status: .InProgress, conclusion: null)],
+    ),
+  ) is Err(_)
+  assert release_gate.decide(
+    facts(green(), trigger: .Dispatched, others: [summary("test"), summary("mutation", conclusion: .Cancelled)]),
+  ) is Err(_)
+  # A completion trigger never reads the other runs.
+  assert release_gate.decide(facts(green(), others: [summary("mutation", conclusion: .Failure)]))?.publish
+}
+
+test test_inputs_are_validated_at_the_boundary {
+  assert release_gate.parse_trigger("workflow_run") is Ok(_)
+  assert release_gate.parse_trigger("workflow_dispatch") is Ok(_)
+  assert release_gate.parse_trigger("push") is Err(_)
+  assert release_gate.parse_trigger("") is Err(_)
+  assert release_gate.parse_required("\n  .github/workflows/ci.yml\n\n.github/workflows/lint.yaml\n")? == [
+    CI,
+    ".github/workflows/lint.yaml",
+  ]
+  assert release_gate.parse_required("") is Err(_)
+  assert release_gate.parse_required("  \n\n") is Err(_)
+  assert release_gate.parse_required("ci.yml") is Err(_)
+  assert release_gate.parse_required(".github/workflows/../ci.yml") is Err(_)
+  assert release_gate.parse_required(".github/workflows/ci.yml\n.github/workflows/ci.yml") is Err(_)
+  let short = release_gate.Facts(
+    trigger: .Completion,
+    repository: REPOSITORY,
+    sha: "abc123",
+    branch: "main",
+    workflow: "release",
+    required: [CI],
+    runs: [],
+    others: [],
+    tag_exists: false,
+  )
+  assert release_gate.decide(short) is Err(_)
+}
+
+test test_github_run_listings_decode_into_the_declared_records {
+  let page = json.decode(
+    """{"total_count": 2, "workflow_runs": [
+    {"path": ".github/workflows/ci.yml", "head_sha": "abc", "head_branch": "main", "event": "push", "run_number": 7, "run_attempt": 1,
+     "status": "in_progress", "conclusion": null, "repository": {"full_name": "owner/repo", "id": 1}, "head_repository": {"full_name": "owner/repo"}},
+    {"path": ".github/workflows/lint.yml", "head_sha": "abc", "head_branch": "main", "event": "push", "run_number": 8, "run_attempt": 2,
+     "status": "completed", "conclusion": "timed_out", "repository": {"full_name": "owner/repo"}, "head_repository": null}
+  ]}""",
+  )?.require(release_gate.RunPage)?
+  assert page.workflow_runs[0].status == .InProgress
+  assert page.workflow_runs[1].conclusion == .TimedOut
+  assert json.decode("""[{"name": "test", "status": "completed", "conclusion": "success", "databaseId": 4}]""")?.require(List[release_gate.Summary]) is Ok(_)
+  assert json.decode("""[{"name": "test", "status": "teleported", "conclusion": null}]""")?.require(List[release_gate.Summary]) is Err(_)
+}
