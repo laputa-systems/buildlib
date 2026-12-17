@@ -57,18 +57,23 @@ yields the same bytes; the release workflow requires it.
 
 Buildlib's Python package uses the Stuff PyPI release process, which this
 workflow does not touch. The `release` workflow publishes only the standalone
-ZIP. Publication is owner-controlled: the workflow runs by
-`workflow_dispatch` on the default branch and refuses any other ref.
+ZIP, automatically for each exact green main commit.
 
 1. Enable immutable releases for the repository. The workflow cannot check the
    setting before publishing; it fails after publication if the release is not
    immutable, and a `release-<sha>` tag cannot then be reused.
-2. Dispatch `release` on the approved main commit. It requires green CI on that
-   commit, stages the ZIP twice from the exact commit and requires identical
+2. Nothing else is needed. When the `test` and `lint` workflows have both passed on
+   a main push, the `release` workflow runs for that commit, even if main has moved
+   on. The [`release-gate`](../README.md#release-each-exact-green-commit) action
+   requires both, and skips a commit whose `release-<sha>` tag exists. Dispatching
+   `release` on the default branch is the manual fallback. It applies the same checks
+   and also requires every other run of the commit to be green.
+3. The workflow stages the ZIP twice from the exact commit and requires identical
    output, creates `release-<full Buildlib commit SHA>` at that commit, and
    creates the pre-release with `buildlib-xsh.zip` and `SHA256SUMS` attached in the
-   same step. The release notes carry the consumer lock rows.
-3. The workflow then reads the release back: the immutable flag is set, the tag
+   same step. The release notes carry the consumer lock rows. A concurrent run that
+   finds the tag already created fails at tag creation and overwrites nothing.
+4. The workflow then reads the release back: the immutable flag is set, the tag
    resolves to the commit, and both downloaded attachments equal the staged bytes.
 
 The consumer URL is `https://github.com/laputa-systems/buildlib/releases/download/release-<full Buildlib commit SHA>/buildlib-xsh.zip`.
