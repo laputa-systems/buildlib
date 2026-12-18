@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 18
+Next: 19
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -7,6 +7,15 @@ Next: 18
 - **Problem:** The setup action runs in container jobs since v0.13.0 (PR #91): its steps call "$GITHUB_ACTION_PATH/buildlib" and take the cache directory and receipt from $RUNNER_TEMP, and setup.yml runs the install and cached legs in an alpine:3.24.2 container on ubuntu-26.04. bleep and laputa-ui-dashboard now use laputa-systems/buildlib/setup@v0.15.0 for their Alpine pnpm jobs. joshuarli/github-actions-report still checks out buildlib v0.9.0 in lint.yml and test.yml and runs setup/buildlib tools install instead of the action, without the tool cache or the selection receipt.
 - **Recommendation:** Replace github-actions-report's "Check out buildlib" and "Install owned tools" steps in lint.yml and test.yml with laputa-systems/buildlib/setup at a release that contains the container fix (v0.13.0 or later; bleep and laputa-ui-dashboard use v0.15.0) with tools node and lock .github/tools.lock.json, keeping the apk step for bash curl tar xz before the first checkout.
 - **Fix with:** do
+- **Effort:** S
+
+### BLIB-18 · P2 · `tools lock` writes a partial lock for a Linux-first release whose Darwin asset is not uploaded yet
+
+- **Area:** Tools, lock
+- **Where:** `lock_entry` in `src/buildlib/xsh/tool_lock.xsh` (the `targets.TRIPLES` loop); its Python twin `lock_entry` in `src/buildlib/tools.py`
+- **Problem:** Fleet F1 producers (Kache, Gluon, Forge) now publish `release-<sha>` with the Linux archives first and append the Darwin archive and refreshed SHA256SUMS when the macOS build finishes, possibly hours later. `lock_entry` pins whichever supported targets the checksum file lists and fails only when it pins none or the versions disagree, so locking during that window writes a Linux-only entry. The Darwin install of that lock fails later with `no asset for target 'aarch64-apple-darwin'` (`tool_cache.xsh`, `tools.py`). Found by the Forge F1 lane (laputa-systems/forge#39), whose release notes now ask consumers to lock only after SHA256SUMS lists all three targets; F3 automatic propagation would lock without reading them.
+- **Recommendation:** Refuse a lock that leaves out a target the tool table supports, naming the missing triples, unless the tool table declares the tool Linux-only for that target. Add the Linux-first window as a lock test (a checksum file listing only the musl assets) on both implementations. Acceptance: locking a Linux-only `release-<sha>` of a tool that ships Darwin fails with the missing triple; the same release after the Darwin append locks all three.
+- **Fix with:** make-invalid-states-unrepresentable
 - **Effort:** S
 
 ### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
@@ -35,3 +44,4 @@ Next: 18
 - **Recommendation:** Decide whether `extract` promises anything about existing links. Either require an empty or new destination, or judge existing links that resolve through a written one; test both implementations.
 - **Fix with:** none
 - **Effort:** M
+
