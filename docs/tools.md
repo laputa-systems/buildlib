@@ -36,6 +36,8 @@ with its codegen backend in the payload's `lib/`, beside `bin/`. mold publishes
 `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
 the name under which shuck runs its ShellCheck compatibility mode. `gh` from joshuarli/gh
 locks the three supported targets and ignores the release's Intel macOS archive.
+Each tool releases every supported target except `llvm`, `llvm-dev` and `mold`, which
+release the two Linux musl targets (the `triples` of its tool-table entry).
 
 ## CLI
 
@@ -49,7 +51,10 @@ python -m buildlib tools repair gluon ffmpeg-runtime --lock tools.lock.json [--c
 ```
 
 `lock` fetches the release's checksum file and the GitHub release API (for asset
-sizes) and adds or replaces the entry. `install` prints one bin directory per
+sizes) and adds or replaces the entry. It refuses a release whose checksum file lacks an
+asset for a target the tool releases and names the missing triples, so a producer that
+publishes Linux archives first and appends macOS ones later cannot be locked until the
+append is complete. `install` prints one bin directory per
 tool. `cache-key` prints a stable SHA-256 over the selected entries' pins for the
 target, for CI cache keys. `receipt` checks that `PATH` selects every program of the
 installed tools: the first match for each program name must be the copy in the

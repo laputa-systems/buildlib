@@ -64,6 +64,7 @@ class ToolSpec:
     `aliases` names links to a bare product that make it run under another name;
     shuck runs its ShellCheck compatibility mode when invoked as `shellcheck`.
     `programs` lists the required executable names in the installed directory.
+    `triples` lists the targets the tool releases; a lock must pin every one of them.
     """
 
     tool: str
@@ -77,6 +78,7 @@ class ToolSpec:
     flat_fallback: bool = False
     aliases: tuple[str, ...] = ()
     programs: tuple[str, ...] = ()
+    triples: tuple[str, ...] = targets.TRIPLES
 
     def program_dir(self, payload: Path) -> Path:
         """The directory under `payload` that holds the programs."""
@@ -117,6 +119,8 @@ class ToolSpec:
         return version
 
 
+_LINUX_TRIPLES = tuple(triple for triple in targets.TRIPLES if targets.target_for_triple(triple).is_linux)
+
 TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
     {
         spec.tool: spec
@@ -145,8 +149,8 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
             ToolSpec("cmake", "laputa-systems/cmake-build", "cmake", "std", versioned=True, prefix="top", bin_dir="bin", programs=('cmake',)),
             ToolSpec("node", "laputa-systems/node-build", "node", "std", versioned=True, prefix="top", bin_dir="bin", programs=('node',)),
             ToolSpec("cpython", "laputa-systems/python-build", "cpython", "std", versioned=True, prefix="top", bin_dir="bin", programs=('python3',)),
-            ToolSpec("llvm", "laputa-systems/llvm-prebuilt-musl", "llvm", "std", versioned=True, prefix="top", bin_dir="bin", programs=('clang',)),
-            ToolSpec("llvm-dev", "laputa-systems/llvm-prebuilt-musl", "llvm-dev", "std", versioned=True, prefix="top", bin_dir="bin", programs=('llvm-config',)),
+            ToolSpec("llvm", "laputa-systems/llvm-prebuilt-musl", "llvm", "std", versioned=True, prefix="top", bin_dir="bin", programs=('clang',), triples=_LINUX_TRIPLES),
+            ToolSpec("llvm-dev", "laputa-systems/llvm-prebuilt-musl", "llvm-dev", "std", versioned=True, prefix="top", bin_dir="bin", programs=('llvm-config',), triples=_LINUX_TRIPLES),
             ToolSpec("zig", "laputa-systems/zig-build", "zig", "std", versioned=True, prefix="top", bin_dir="bin", programs=('zig',)),
             ToolSpec("forge", "laputa-systems/forge", "forge", "std", versioned=True, prefix="top", bin_dir="bin", programs=("forge",)),
             ToolSpec("ffmpeg-runtime", "laputa-systems/ffmpeg-build", "ffmpeg-runtime", "std", versioned=True, prefix="top", bin_dir="bin", programs=('ffmpeg', 'ffprobe')),
@@ -163,6 +167,7 @@ TOOLS: Mapping[str, ToolSpec] = MappingProxyType(
                 prefix="top",
                 bin_dir="bin",
                 programs=("mold",),
+                triples=_LINUX_TRIPLES,
             ),
         )
     }
@@ -373,7 +378,9 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
 
     Fetches the checksum file and the GitHub release API over HTTPS; every asset
     the tool table matches for a supported triple is pinned with its size and
-    digest. Raises LockError or ToolError when the release does not fit.
+    digest. Raises LockError or ToolError when the release does not fit, including when it
+    lacks an asset for a target the tool releases (a Linux-first release whose macOS
+    assets are not uploaded yet).
     """
     spec = spec_for(tool)
     if not tag:
@@ -410,6 +417,9 @@ def lock_entry(tool: str, tag: str) -> ToolEntry:
         raise ToolError(f"{tool} {tag}: no assets match the tool table in {spec.checksum_name}")
     if len(versions) > 1:
         raise ToolError(f"{tool} {tag}: assets disagree on version: {sorted(versions)}")
+    missing = [triple for triple in spec.triples if triple not in pins]
+    if missing:
+        raise ToolError(f"{tool} {tag}: {spec.checksum_name} lacks assets for targets: {missing}")
     version = versions.pop()
     return ToolEntry(
         tool=tool,

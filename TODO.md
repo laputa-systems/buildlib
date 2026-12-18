@@ -9,15 +9,6 @@ Next: 19
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-18 · P2 · `tools lock` writes a partial lock for a Linux-first release whose Darwin asset is not uploaded yet
-
-- **Area:** Tools, lock
-- **Where:** `lock_entry` in `src/buildlib/xsh/tool_lock.xsh` (the `targets.TRIPLES` loop); its Python twin `lock_entry` in `src/buildlib/tools.py`
-- **Problem:** Fleet F1 producers (Kache, Gluon, Forge) now publish `release-<sha>` with the Linux archives first and append the Darwin archive and refreshed SHA256SUMS when the macOS build finishes, possibly hours later. `lock_entry` pins whichever supported targets the checksum file lists and fails only when it pins none or the versions disagree, so locking during that window writes a Linux-only entry. The Darwin install of that lock fails later with `no asset for target 'aarch64-apple-darwin'` (`tool_cache.xsh`, `tools.py`). Found by the Forge F1 lane (laputa-systems/forge#39), whose release notes now ask consumers to lock only after SHA256SUMS lists all three targets; F3 automatic propagation would lock without reading them.
-- **Recommendation:** Give each tool in `TOOLS` its supported triples (default all of `targets.TRIPLES`; `llvm` and `mold` are Linux-only: of 88 locked entries in 40 fleet `tools.lock.json` files, the only 2-target entries are `llvm` in niceforge, bt and ctrs and `mold` in bt). Refuse a lock that leaves out a declared triple, naming the missing ones, in both implementations. Add the Linux-first window as a lock test (a checksum file listing only the musl assets of a tool that ships Darwin). Acceptance: locking a Linux-only `release-<sha>` of a three-target tool fails naming `aarch64-apple-darwin`; the same release after the Darwin append locks all three; `llvm` and `mold` still lock with two.
-- **Fix with:** make-invalid-states-unrepresentable
-- **Effort:** S
-
 ### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
 
 - **Area:** tools, lock validation, mold
