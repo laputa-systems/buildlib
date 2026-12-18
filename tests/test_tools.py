@@ -282,6 +282,47 @@ def test_lock_entry_std_versioned_and_dev_product_isolation(github: FakeGitHub) 
     assert all(pin.name.startswith("llvm-dev-23.1.5-") for pin in dev.assets.values())
 
 
+@pytest.mark.parametrize(("tool", "version"), [("gluon", "1.0"), ("kache", "1.0"), ("cmake", "4.4.5")])
+def test_lock_entry_refuses_a_release_that_leaves_out_a_target(github: FakeGitHub, tool: str, version: str) -> None:
+    """A Linux-first release is not lockable until its macOS archive and refreshed SHA256SUMS land."""
+    spec = tools.spec_for(tool)
+    linux = [triple for triple in targets.TRIPLES if triple.endswith("-linux-musl")]
+    github.add_release(
+        spec.repository, "release-abc", "SHA256SUMS", {spec.asset_name(version, triple): b"archive" for triple in linux}
+    )
+    with pytest.raises(tools.ToolError) as raised:
+        tools.lock_entry(tool, "release-abc")
+    assert str(raised.value) == f"{tool} release-abc: SHA256SUMS lacks assets for targets: ['aarch64-apple-darwin']"
+
+    github.add_release(
+        spec.repository,
+        "release-abc",
+        "SHA256SUMS",
+        {spec.asset_name(version, triple): b"archive" for triple in targets.TRIPLES},
+    )
+    entry = tools.lock_entry(tool, "release-abc")
+    assert set(entry.assets) == set(targets.TRIPLES)
+
+
+@pytest.mark.parametrize(("tool", "version"), [("llvm", "23.1.5"), ("llvm-dev", "23.1.5"), ("mold", "3.0.0")])
+def test_lock_entry_for_a_linux_only_tool_names_a_missing_linux_target(
+    github: FakeGitHub, tool: str, version: str
+) -> None:
+    spec = tools.spec_for(tool)
+    both = ("aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl")
+    github.add_release(
+        spec.repository, "release-abc", spec.checksum_name, {spec.asset_name(version, both[0]): b"archive"}
+    )
+    with pytest.raises(tools.ToolError) as raised:
+        tools.lock_entry(tool, "release-abc")
+    assert str(raised.value) == f"{tool} release-abc: {spec.checksum_name} lacks assets for targets: ['x86_64-unknown-linux-musl']"
+
+    github.add_release(
+        spec.repository, "release-abc", spec.checksum_name, {spec.asset_name(version, triple): b"archive" for triple in both}
+    )
+    assert set(tools.lock_entry(tool, "release-abc").assets) == set(both)
+
+
 def test_lock_entry_mold_special_case(github: FakeGitHub) -> None:
     spec = tools.spec_for("mold")
     github.files[f"/{spec.repository}/releases/download/{MOLD_TAG}/checksums"] = (
@@ -368,7 +409,7 @@ def test_install_downloads_extracts_and_caches(github: FakeGitHub, tmp_path: Pat
     triple = "aarch64-apple-darwin"
     archive = flat_archive("rg", triple)
     spec = tools.spec_for("rg")
-    github.add_release(spec.repository, "t1", "SHA256SUMS", {f"rg-{triple}.tar.xz": archive})
+    serve(github, "rg", "t1", triple, archive)
     entry = tools.lock_entry("rg", "t1")
     path = write_lock(tmp_path, entry)
     cache = tmp_path / "cache"
@@ -744,8 +785,7 @@ def test_install_flat_archive_keeps_payload_names(github: FakeGitHub, tmp_path: 
 def test_install_cache_hit_makes_no_network_request(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-apple-darwin"
     archive = flat_archive("rg", triple)
-    spec = tools.spec_for("rg")
-    github.add_release(spec.repository, "t1", "SHA256SUMS", {f"rg-{triple}.tar.xz": archive})
+    serve(github, "rg", "t1", triple, archive)
     entry = tools.lock_entry("rg", "t1")
     path = write_lock(tmp_path, entry)
     cache = tmp_path / "cache"
@@ -840,7 +880,7 @@ def test_install_rejects_digest_and_size_mismatch(github: FakeGitHub, tmp_path: 
     archive = flat_archive("rg", triple)
     spec = tools.spec_for("rg")
     name = f"rg-{triple}.tar.xz"
-    github.add_release(spec.repository, "t1", "SHA256SUMS", {name: archive})
+    serve(github, "rg", "t1", triple, archive)
     entry = tools.lock_entry("rg", "t1")
     write_lock(tmp_path, entry)
     cache = tmp_path / "cache"
@@ -910,6 +950,7 @@ def test_install_selects_target_asset(github: FakeGitHub, tmp_path: Path) -> Non
         "SHA256SUMS",
         {
             "rg-aarch64-apple-darwin.tar.xz": darwin_archive,
+            "rg-aarch64-unknown-linux-musl.tar.xz": b"other target",
             "rg-x86_64-unknown-linux-musl.tar.xz": musl_archive,
         },
     )
@@ -921,8 +962,10 @@ def test_install_selects_target_asset(github: FakeGitHub, tmp_path: Path) -> Non
     musl = tools.install(path, "rg", cache, target="x86_64-unknown-linux-musl")
     assert musl.name == entry.asset_for("x86_64-unknown-linux-musl").sha256
     assert darwin != musl
+    # A hand-edited or older lock may omit a target; install still names it.
+    partial = replace(entry, assets={t: pin for t, pin in entry.assets.items() if t != "aarch64-unknown-linux-musl"})
     with pytest.raises(tools.ToolError) as raised:
-        tools.install(path, "rg", cache, target="aarch64-unknown-linux-musl")
+        tools.install(write_lock(tmp_path / "partial", partial), "rg", cache, target="aarch64-unknown-linux-musl")
     assert str(raised.value) == (
         "rg t1: no asset for target 'aarch64-unknown-linux-musl'"
     )
@@ -1065,9 +1108,7 @@ def test_install_shuck_refuses_an_archive_that_ships_its_alias(github: FakeGitHu
 def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) -> None:
     triple = "aarch64-unknown-linux-musl"
     cmake_archive = top_archive("cmake-4.4.5-x", triple, "cmake")
-    spec = tools.spec_for("cmake")
-    name = spec.asset_name("4.4.5", triple)
-    github.add_release(spec.repository, "t1", "SHA256SUMS", {name: cmake_archive})
+    serve(github, "cmake", "t1", triple, cmake_archive, version="4.4.5")
     entry = lock_for("cmake", "t1", triple, cmake_archive, version="4.4.5")
     path = write_lock(tmp_path, entry)
     bindir = tools.install(path, "cmake", tmp_path / "cache", target=triple)
@@ -1083,9 +1124,7 @@ def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) ->
         ],
         mode="w:xz",
     )
-    mspec = tools.spec_for("mold")
-    mname = mspec.asset_name("3.0.0", triple)
-    github.add_release(mspec.repository, MOLD_TAG, "checksums", {mname: mold_archive})
+    serve(github, "mold", MOLD_TAG, triple, mold_archive, version="3.0.0")
     mentry = tools.lock_entry("mold", MOLD_TAG)
     mpath = write_lock(tmp_path / "mold", mentry)
     mbindir = tools.install(mpath, "mold", tmp_path / "mcache", target=triple)
@@ -1094,9 +1133,11 @@ def test_install_wrapped_and_mold_layouts(github: FakeGitHub, tmp_path: Path) ->
 
 
 def serve(github: FakeGitHub, tool: str, tag: str, triple: str, archive: bytes, version: str = "") -> None:
+    """Publish a complete release: `archive` for `triple`, a placeholder for each other target the tool releases."""
     spec = tools.spec_for(tool)
-    name = spec.asset_name(version or "1.0", triple)
-    github.add_release(spec.repository, tag, spec.checksum_name, {name: archive})
+    assets = {spec.asset_name(version or "1.0", other): b"other target" for other in spec.triples}
+    assets[spec.asset_name(version or "1.0", triple)] = archive
+    github.add_release(spec.repository, tag, spec.checksum_name, assets)
 
 
 def test_install_rejects_unsafe_archives(github: FakeGitHub, tmp_path: Path) -> None:
@@ -1609,10 +1650,9 @@ def test_cli_usage_errors_exact(
     )
 
 
-def serve_rg(
-    github: FakeGitHub, tag: str = "t9", triples: tuple[str, ...] = ("aarch64-apple-darwin",)
-) -> dict[str, bytes]:
-    archives = {triple: flat_archive("rg", triple) for triple in triples}
+def serve_rg(github: FakeGitHub, tag: str = "t9") -> dict[str, bytes]:
+    """Publish a complete rg release: an archive for every supported target."""
+    archives = {triple: flat_archive("rg", triple) for triple in targets.TRIPLES}
     assets = {f"rg-{triple}.tar.xz": archive for triple, archive in archives.items()}
     github.add_release(tools.spec_for("rg").repository, tag, "SHA256SUMS", assets)
     return archives
@@ -1626,7 +1666,7 @@ def test_cli_lock_install_cache_key(
 ) -> None:
     monkeypatch.setenv("COLUMNS", "80")
     darwin, musl = "aarch64-apple-darwin", "x86_64-unknown-linux-musl"
-    serve_rg(github, triples=(darwin, musl))
+    serve_rg(github)
     foreign = darwin if targets.native_target().triple == musl else musl
     lock_path = tmp_path / "tools.lock.json"
     assert cli.main(["tools", "lock", "rg", "--tag", "t9", "--lock", str(lock_path)]) == 0
@@ -1735,7 +1775,7 @@ def test_cli_install_default_cache_xdg(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     native = targets.native_target().triple
-    serve_rg(github, triples=(native,))
+    serve_rg(github)
     entry = tools.lock_entry("rg", "t9")
     lock_path = write_lock(tmp_path, entry)
     xdg = tmp_path / "xdg"
@@ -1754,7 +1794,7 @@ def test_cli_install_default_cache_home(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     native = targets.native_target().triple
-    serve_rg(github, triples=(native,))
+    serve_rg(github)
     entry = tools.lock_entry("rg", "t9")
     lock_path = write_lock(tmp_path, entry)
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
@@ -1773,8 +1813,7 @@ def test_cli_install_native_target_default(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     native = targets.native_target().triple
-    other = "x86_64-unknown-linux-musl" if native == "aarch64-apple-darwin" else "aarch64-apple-darwin"
-    serve_rg(github, triples=(native, other))
+    serve_rg(github)
     entry = tools.lock_entry("rg", "t9")
     lock_path = write_lock(tmp_path, entry)
     cache = tmp_path / "cache"

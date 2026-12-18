@@ -15,9 +15,11 @@ from test_tools import (
     flat_archive,
     github,
     lock_for,
+    test_lock_entry_for_a_linux_only_tool_names_a_missing_linux_target,
     test_lock_entry_from_sha256sums_fixture,
     test_lock_entry_mold_special_case,
     test_lock_entry_mold_tar_xz_release,
+    test_lock_entry_refuses_a_release_that_leaves_out_a_target,
     test_lock_entry_rejects_bad_releases,
     test_lock_entry_std_versioned_and_dev_product_isolation,
     test_write_lock_adds_and_replaces,
@@ -26,9 +28,11 @@ from xsh_library import ROOT, XSH, call, needs_xsh
 
 __all__ = [
     "github",
+    "test_lock_entry_for_a_linux_only_tool_names_a_missing_linux_target",
     "test_lock_entry_from_sha256sums_fixture",
     "test_lock_entry_mold_special_case",
     "test_lock_entry_mold_tar_xz_release",
+    "test_lock_entry_refuses_a_release_that_leaves_out_a_target",
     "test_lock_entry_rejects_bad_releases",
     "test_lock_entry_std_versioned_and_dev_product_isolation",
     "test_write_lock_adds_and_replaces",

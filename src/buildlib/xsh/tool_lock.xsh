@@ -111,7 +111,9 @@ proc release_sizes(document: Any) -> Result[Map[Int], Error] {
 ## Build the lock entry for `tool` at release `tag` from the release's checksum file.
 ##
 ## Every asset the tool table matches for a supported target is pinned with the size the
-## GitHub release API reports and the digest the checksum file lists.
+## GitHub release API reports and the digest the checksum file lists. A release that lacks
+## an asset for any target the tool releases is refused, so a lock never records a
+## release whose other-platform assets are not uploaded yet.
 export proc lock_entry(tool: Str, tag: Str, fetch: Fetch) -> Result[LockedEntry, Error] {
   let rules = tool_cache.release_rules(tool)?
   if tag == "" {
@@ -163,6 +165,11 @@ export proc lock_entry(tool: Str, tag: Str, fetch: Fetch) -> Result[LockedEntry,
   if versions.len() > 1 {
     let found = versions.to_list() |> sort |> collect()
     return Err(tool_cache.CacheError.Unavailable(f"{tool} {tag}: assets disagree on version: {lock_text.listed(found)}"))
+  }
+  let missing = [triple for triple in rules.triples if triple not in pins]
+  if missing.len() > 0 {
+    return Err(tool_cache.CacheError.Unavailable(
+      f"{tool} {tag}: {checksum_name} lacks assets for targets: {lock_text.listed(missing)}"))
   }
   Ok(LockedEntry(repository: rules.repository, product: tool, tag:, version: versions.to_list()[0], assets: pins))
 }
