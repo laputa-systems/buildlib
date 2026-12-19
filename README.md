@@ -280,5 +280,6 @@ result:
 ```
 
 `paths TABLE PATH...` prints the `changes` result for a change of exactly those paths, for a repository's
-own tests of its table: `ci-filter/run paths TABLE TODO.md src/main.rs`. The decision logic is pure and its
+own tests of its table. The action's `entry` output names the script that runs it, in any mode:
+`"$ENTRY" paths TABLE TODO.md src/main.rs`. The decision logic is pure and its
 XSH tests run with `make test-ci-filter XSHT=/path/to/xsht`.

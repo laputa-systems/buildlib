@@ -32,6 +32,9 @@ outputs:
   since:
     description: "release-since: the release tag compared with, set when skip is 'true'"
     value: ${{ steps.filter.outputs.since }}
+  entry:
+    description: "The path of this action's entry script, for a repository's own tests of its table: run paths TABLE PATH..."
+    value: ${{ steps.entry.outputs.entry }}
 runs:
   using: composite
   steps:
@@ -47,3 +50,7 @@ runs:
         FILTER_SHA: ${{ inputs.sha }}
         FILTER_SKIPPABLE: ${{ inputs.skippable }}
       run: '"$GITHUB_ACTION_PATH/run" action >> "$GITHUB_OUTPUT"'
+    - name: Name the entry
+      id: entry
+      shell: sh
+      run: 'echo "entry=$GITHUB_ACTION_PATH/run" >> "$GITHUB_OUTPUT"'

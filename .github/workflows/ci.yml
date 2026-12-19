@@ -74,6 +74,10 @@ jobs:
         with:
           mode: changes
           table: ci-filter/example-table.txt
+      - name: Run the entry the action names
+        env:
+          ENTRY: ${{ steps.changes.outputs.entry }}
+        run: '"$ENTRY" paths ci-filter/example-table.txt TODO.md'
       - name: Require the groups
         if: ${{ steps.changes.outputs.groups == '' }}
         run: echo '::error::the changes mode reported no groups' && exit 1
