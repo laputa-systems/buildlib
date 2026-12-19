@@ -1,0 +1,56 @@
+name: CI filter
+description: Map a change to job groups, aggregate job results into one check, or decide whether a commit may skip a release
+inputs:
+  mode:
+    description: changes, aggregate or release-since
+    required: true
+  table:
+    description: Path of the repository's table of paths and job groups (changes and release-since)
+    default: ''
+  sha:
+    description: The commit a release would publish (release-since)
+    default: ''
+  needs:
+    description: toJSON(needs), the jobs the check waits for (aggregate)
+    default: ''
+  skippable:
+    description: Jobs whose skip passes the check, separated by spaces, commas or newlines, or * for every job (aggregate)
+    default: ''
+  before:
+    description: The commit a push replaced (changes)
+    default: ${{ github.event.before }}
+  token:
+    description: Token that reads Actions runs and releases of this repository
+    default: ${{ github.token }}
+outputs:
+  groups:
+    description: "changes: a JSON object of each group the table declares, true when the change touches it"
+    value: ${{ steps.filter.outputs.groups }}
+  skip:
+    description: "release-since: 'true' when the commit differs from the newest published release only in paths the table skips"
+    value: ${{ steps.filter.outputs.skip }}
+  since:
+    description: "release-since: the release tag compared with, set when skip is 'true'"
+    value: ${{ steps.filter.outputs.since }}
+  entry:
+    description: "The path of this action's entry script, for a repository's own tests of its table: run paths TABLE PATH..."
+    value: ${{ steps.entry.outputs.entry }}
+runs:
+  using: composite
+  steps:
+    - name: Filter
+      id: filter
+      shell: sh
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        CHANGES_BEFORE: ${{ inputs.before }}
+        CI_NEEDS: ${{ inputs.needs }}
+        FILTER_MODE: ${{ inputs.mode }}
+        FILTER_TABLE: ${{ inputs.table }}
+        FILTER_SHA: ${{ inputs.sha }}
+        FILTER_SKIPPABLE: ${{ inputs.skippable }}
+      run: '"$GITHUB_ACTION_PATH/run" action >> "$GITHUB_OUTPUT"'
+    - name: Name the entry
+      id: entry
+      shell: sh
+      run: 'echo "entry=$GITHUB_ACTION_PATH/run" >> "$GITHUB_OUTPUT"'
