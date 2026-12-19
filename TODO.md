@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 19
+Next: 22
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -8,6 +8,15 @@ Next: 19
 - **Recommendation:** Replace github-actions-report's "Check out buildlib" and "Install owned tools" steps in lint.yml and test.yml with laputa-systems/buildlib/setup at a release that contains the container fix (v0.13.0 or later; bleep and laputa-ui-dashboard use v0.15.0) with tools node and lock .github/tools.lock.json, keeping the apk step for bash curl tar xz before the first checkout.
 - **Fix with:** do
 - **Effort:** S
+
+### BLIB-19 · P2 · About 20 consumers still import the Python library or run buildlib-run, blocking its deletion
+
+- **Area:** Migration
+- **Where:** from-buildlib importers: bun-build, cmake-build, ffmpeg-build, node-build, python-build, zig-build, chromium-build, manganese, img, pi-build, shck, tf, obscura, crabc, ctrs, niceforge, smolrunners, sc4; buildlib-run / python -m buildlib users: ctrs, ctrs-l1, niceforge, smolrunners, shck, img, sc4, ffmpeg-build, zig-build, node-build, manganese, stuff (docker/musl, docker/owned-tools, deploy/musl-linux images), usr (ci-pi.sh, check_driver.xsh); github-actions-report still runs buildlib v0.9.0's setup/buildlib
+- **Problem:** The XSH executor becomes the setup action's default (#123), but the Python implementation cannot be deleted while these repositories import `buildlib.hashing|release|locks|targets|elf|macho|tools|archive` or exec `bootstrap/buildlib-run` / `python -m buildlib`. Each keeps a CPython dependency in the fleet's build path.
+- **Recommendation:** Port consumers one repository per slice to `bootstrap/buildlib-xsh` plus XSH scripts using the existing XSH equivalents, starting with the build repos that share a pattern (zig/node/python/cmake/ffmpeg-build), then stuff's images and usr; move github-actions-report to a current pin. Delete the Python library when the last consumer is gone and rollback is proven against the released default.
+- **Fix with:** none
+- **Effort:** L
 
 ### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
 
@@ -35,4 +44,22 @@ Next: 19
 - **Recommendation:** Decide whether `extract` promises anything about existing links. Either require an empty or new destination, or judge existing links that resolve through a written one; test both implementations.
 - **Fix with:** none
 - **Effort:** M
+
+### BLIB-20 · P3 · The XSH executor is unqualified on macOS
+
+- **Area:** setup
+- **Where:** setup.yml macOS rows and the macOS mutation job select executor: python (#123)
+- **Problem:** The default flip qualifies x86-64, arm64 and Alpine; macOS consumers keep the Python executor until a macOS run proves install, cached and receipt behavior with executor: xsh.
+- **Recommendation:** Run the setup workflow's xsh rows and the mutation job on macOS when the owner's laptop is available, then drop the python selection there.
+- **Fix with:** none
+- **Effort:** S
+
+### BLIB-21 · P3 · The task runner keeps running independent steps after a failure
+
+- **Area:** tasks
+- **Where:** bootstrap/buildlib-tasks task_runner.xsh; stuff fleet/tasks.xsh lint graph (stuff #473 recorded the difference from Make)
+- **Problem:** When one step of a task graph fails, the runner still runs the remaining independent steps, where Make stops scheduling. Local lint runs take longer after a failure and print errors past the first.
+- **Recommendation:** Add a fail-fast option (default for interactive runs) that stops scheduling new steps after the first failure while letting running ones finish, with a test.
+- **Fix with:** none
+- **Effort:** S
 

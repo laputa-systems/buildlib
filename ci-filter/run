@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs the CI filter's XSH entry on the pinned XSH runtime that bootstrap/buildlib-tasks acquires,
+# so a workflow needs no Python. Arguments follow ci_filter.xsh: changes TABLE, release-since TABLE SHA,
+# aggregate [SKIPPABLE], paths TABLE PATH... or action.
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+root=${here%/*}
+buildlib_program=ci-filter
+# shellcheck source=../bootstrap/buildlib-tasks
+. "$root/bootstrap/buildlib-tasks"
+
+select_target
+parse_lock "$root/bootstrap/xsh-runtime.lock"
+[ -n "$runtime_url" ] || fail "no XSH runtime pinned for $target"
+select_cache
+acquire_runtime "$cache"
+XSH_MODULE_PATH=$root/src/buildlib/xsh
+export XSH_MODULE_PATH
+exec "$runtime_product" "$XSH_MODULE_PATH/ci_filter.xsh" -- "$@"

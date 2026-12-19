@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OPTIONAL_TEST_TREES = ('benchmarks',)
 # Composite actions whose scripts tests/test_forge_actions.py runs from the checkout.
-ACTION_TREES = ('forge-restore', 'forge-save', 'release-gate')
+ACTION_TREES = ('ci-filter', 'forge-restore', 'forge-save', 'release-gate')
 CONFIGURATION_TREES = ('.github/', 'bootstrap/', 'setup/', *(f'{tree}/' for tree in ACTION_TREES))
 CRITICAL = frozenset({'src/buildlib/elf.py', 'src/buildlib/macho.py',
                       'src/buildlib/locks.py', 'src/buildlib/release.py'})
