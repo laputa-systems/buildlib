@@ -92,6 +92,33 @@ jobs:
         if: ${{ steps.since.outputs.skip != 'true' && steps.since.outputs.skip != 'false' }}
         run: echo '::error::release-since reported no decision' && exit 1
 
+  # The VM supervision tests run against a fake QEMU and a fake guest console; no guest is booted.
+  # XSHT is the xsht of the release that bootstrap/xsh-runtime.lock pins, which the lock does not carry,
+  # so the release is named here and checked against the lock.
+  vm:
+    name: vm
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      XSH_RELEASE: release-a9b1734fa817c90c79a9cfc93c350408751c9e1e
+      XSHT_SHA256: 6a9f42d9a3656fff41a62d63819ec165197d54b1d6b4708bdc60aca5d55c8ee0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Acquire the xsht that matches the pinned XSH runtime
+        run: |
+          grep -q "/$XSH_RELEASE/" bootstrap/xsh-runtime.lock
+          mkdir "$RUNNER_TEMP/xsht"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/xsht/xsht" \
+            "https://github.com/laputa-systems/xsh/releases/download/$XSH_RELEASE/xsht-$XSH_RELEASE-aarch64-linux-musl"
+          echo "$XSHT_SHA256  $RUNNER_TEMP/xsht/xsht" | sha256sum --check -
+          chmod 755 "$RUNNER_TEMP/xsht/xsht"
+      - name: test-vm
+        run: make test-vm XSHT="$RUNNER_TEMP/xsht/xsht"
+
   ci-filter-result:
     name: ci-filter result
     if: ${{ always() }}
