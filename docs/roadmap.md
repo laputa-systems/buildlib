@@ -24,6 +24,29 @@ for consumers. This overrides older Status items where they conflict.
 
 **Immediate next work (2026-12-14):** [Buildlib tasks and thin Make shims](#campaign-buildlib-tasks-and-thin-make-shims). Start with the smallest XSH task slice and existing Make entry points. Keep current bootstrap qualification and Python rollback intact.
 
+- **XSH executor qualified natively on Linux and made the default (2026-12-19).**
+  The pin is XSH `6e765720` (static, with an `xsht` pin and `bootstrap/xsh-products`,
+  which acquires both and writes the provenance `make test-xsh` needs). On hosted
+  `ubuntu-26.04` and `ubuntu-26.04-arm` (native, no emulation), `make test-xsh
+  XSH_AREA=all` passes every area and the setup action with `executor: xsh` installs,
+  selects and re-selects from cache the locked tools, in the Alpine container too
+  ([#122](https://github.com/laputa-systems/buildlib/pull/122), a proof-only branch).
+  One XSH defect keeps the unmodified branch red: `xsht check` rejects
+  `const ALL = targets.TRIPLES` in `tool_cache.xsh` when two entry files reach it through
+  different module paths and `xsht-config.ini` sets `test_roots`, on every release since
+  `a9b1734f`; the repro is in [#120](https://github.com/laputa-systems/buildlib/pull/120#issuecomment-7871158943).
+  The action and `setup/run` now default to `xsh`; `executor: python` is the rollback and
+  the setup workflow keeps its Python rows. The tool cache key includes the executor.
+  macOS stays pending: its jobs here select `python`. Remaining before the Python
+  implementation can go (local checkouts and Stuff's dependency inventory, 2026-12-19): 75
+  repositories use the setup action and take `xsh` when they move their pin from
+  `v0.15.0`; 17 pin the `laputa-buildlib` wheel, and about 20 import it, vendor
+  `bootstrap/buildlib-run` or run `python -m buildlib` (chromium-build, ctrs, niceforge and
+  smolrunners, bun-build, cmake-build, ffmpeg-build, node-build, python-build, zig-build, img,
+  manganese, obscura, pi-build, shck, sc4, tf, crabc, usr, stuff). Each needs its
+  scripts ported to the XSH modules, which cover `hashing`, `locks`, `release`, `targets`,
+  `elf`, `macho`, `archive` (as `safe_extract`) and `tools`. A consumer that uses the
+  wheel from `uv` or `buildlib-run` rather than the action is unaffected by the default.
 - **Offline mise campaign (2026-12-14, branch `perf/beat-mise`): targets not met.**
   On Linux x86-64 musl with the shipped XSH `439ecf3d`, large installs (XSH at least
   Python's throughput) and the Python-free warm offline setup pass. No warm resolution,
@@ -35,18 +58,16 @@ for consumers. This overrides older Status items where they conflict.
   [#257](https://github.com/laputa-systems/xsh/pull/257), a pin move and a rerun; then
   the XSH owner's decision on re-verifying cached programs, which is most of the
   remaining load cost. `make campaign PYTHON=/path/to/python3.15` reproduces the run on
-  another host; arm64 musl and macOS arm64 are unmeasured, so the default executor
-  stays `python`.
+  another host; arm64 musl and macOS arm64 are unmeasured. These targets do not gate
+  the default executor.
 - **Python library ported to XSH (2026-12-14, branch `port/buildlib-xsh`):** every
   public buildlib operation has an XSH module or command, and the Python tests' behavior
   assertions run against them (`make test-xsh XSH_AREA=all`). Library tests pass on
   `e60163ca` and on the released `439ecf3d`, Linux x86-64 only; `5cafd2c0b` cannot load
-  several modules. Python stays, and stays the default, for two reasons: sibling
+  several modules. Python stays for two reasons: sibling
   repositories import it or run `python -m buildlib`, and it is the parity oracle and
   rollback. `benchmarks/` stays in Python: it measures the Python lanes, is imported by
-  Python tests and replays retained evidence. The setup action default is unchanged:
-  its pin moved to `439ecf3d`, on which `executor: xsh` installs, but it is unchecked on
-  arm64 and macOS and no workflow runs it (see [tool setup](tools.md)). Known differences
+  Python tests and replays retained evidence. See [tool setup](tools.md). Known differences
   from Python:
   - ELF 64-bit fields above the signed range read as negative integers with the same bits.
   - A JSON float with no fraction decodes as an integer, so lock `extra` values and
