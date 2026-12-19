@@ -1,10 +1,10 @@
 ##! Supervision of QEMU guests: start one with its own argv, watch its logs for markers, run commands over its serial console, drive QMP, and end it. A guest has no record beyond its process handle, and `start` binds QEMU's life to the supervisor, so the process that calls `start` must outlive the guest.
 
-## Why a guest could not be started, found, trusted or heard from. A nonzero guest command status is a `Reply`, not a failure.
+## Why a guest could not be started, found, trusted or heard from. `Exited` carries QEMU's status, which can be collected only once. A nonzero guest command status is a `Reply`, not a failure.
 export error VmError =
   HostUnsupported(what: Str) |
   GuestFailed(marker: Str) |
-  Exited(phase: Str) |
+  Exited(phase: Str, status: Status) |
   Deadline(phase: Str) |
   Indeterminate(operation: Str)
 
@@ -27,6 +27,9 @@ export type Firmware = {code: Path, vars: Path}
 
 ## A started QEMU process and the two logs its output goes to. The process handle is the only record of whether the guest is running or has exited.
 export type Guest = {handle: ProcessHandle, console_log: Path, qemu_log: Path}
+
+## What `watch` saw: the milliseconds until the marker, and QEMU's status when it had already exited by then. A status here is the only copy, so `wait_exit` applies only when it is null.
+export type Ready = {elapsed_ms: Int, exited: Status?}
 
 ## The exit status and the output of one guest console command.
 export type Reply = {status: Int, text: Str}
@@ -265,7 +268,7 @@ export pure qemu_option_value(text: Str) -> Str {
 ## Create DEST as a QCOW2 overlay of BASE. The base is only the backing file: nothing opens it for writing.
 export proc overlay(base: Path, dest: Path) [fs, process, error] -> Result[Unit, Error] {
   let backing = path.absolute(base)?
-  guard backing.is_file()? else { fail f"overlay base is not a file: {base}" }
+  guard backing.is_file() else { fail f"overlay base is not a file: {base}" }
   guard backing != path.absolute(dest)? else { fail "overlay destination is its base" }
   let image = process.which("qemu-img")?
   let made = run.capture --text --timeout=60s $image create -f qcow2 -b $backing -F qcow2 $dest
@@ -318,29 +321,29 @@ pure scan(text: Str, ready: Str, failures: List[Str]) -> Result[Bool, Error] {
   ready in text
 }
 
-## Wait until READY appears in the guest's logs and return the milliseconds since FROM, a `time.monotonic()` reading. A failure marker beats the ready marker, an early QEMU exit is reported at once, and DEADLINE is an absolute `time.monotonic()` reading. Liveness comes from the process handle: an exit seen here collects the exit status, so `wait_exit` cannot return it afterwards.
+## Wait until READY appears in the guest's logs. FROM, the start of the reported milliseconds, is a `time.monotonic()` reading. A failure marker beats the ready marker, an early QEMU exit is reported at once, and DEADLINE is an absolute `time.monotonic()` reading.
 export proc watch(
   guest: Guest,
   ready: Str,
   failures: List[Str],
   from: Int,
   deadline: Int,
-) [fs, process, time, error] -> Result[Int, Error] {
+) [fs, process, time, error] -> Result[Ready, Error] {
   loop {
     let now = time.monotonic()?
-    if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures)? {
-      return (now - from) / 1000000
+    if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures) {
+      return {elapsed_ms: (now - from) / 1000000, exited: null}
     }
 
     let left = deadline - now
     return Err(VmError.Deadline("watch")) when left <= 0
     let step = if left < poll_ms * 1000000 { (left + 999999) / 1000000 } else { poll_ms }
-    if process.wait_timeout([guest.handle], timeout: time.millis(step))? != null {
-      if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures)? {
-        return (time.monotonic()? - from) / 1000000
+    if let done = process.wait_timeout([guest.handle], timeout: time.millis(step))? {
+      if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures) {
+        return {elapsed_ms: (time.monotonic()? - from) / 1000000, exited: done.status}
       }
 
-      return Err(VmError.Exited("watch"))
+      return Err(VmError.Exited("watch", done.status))
     }
   }
 }
@@ -375,7 +378,7 @@ export pure console_argv(socket: Path, log: Path) -> Result[List[Str], Error] {
   ]
 }
 
-proc wait_fd(fd: Int, event: Str, deadline: Int, phase: Str) [process, time, error] -> Result[Unit, Error] {
+proc wait_fd(fd: Int, event: Str, deadline: Int, phase: Str) {
   let left = deadline - time.monotonic()?
   return Err(VmError.Deadline(phase)) when left <= 0
   let ready = unix.poll_fd(fd, [event], timeout_ms: (left + 999999) / 1000000)?
@@ -387,10 +390,10 @@ proc send_all(
   payload: Bytes,
   deadline: Int,
   operation: Str,
-) [net, process, time, error] -> Result[Unit, Error] {
+) {
   var sent = 0
   while sent < payload.len() {
-    wait_fd(fd, "writable", deadline, "console send")?
+    wait_fd(fd, "writable", deadline, "console send")
     match unix.write_fd(fd, payload.slice(sent)) {
       Ok(count) => sent += count
       Err(failure) => {
@@ -406,7 +409,7 @@ export proc console_send(socket: Path, text: Str) [net, process, time, error] ->
   let deadline = time.monotonic()? + send_timeout_ms * 1000000
   let fd = unix.connect_stream(socket, timeout: time.millis(send_timeout_ms))?
   defer unix.close_fd(fd)
-  send_all(fd, bytes.from_text(text), deadline, "console_send")?
+  send_all(fd, bytes.from_text(text), deadline, "console_send")
   while time.monotonic()? < deadline {
     let ready = unix.poll_fd(fd, ["readable"], timeout_ms: send_settle_ms)?
     return when ready.is_empty()
@@ -419,11 +422,11 @@ proc console_reply(
   command: Str,
   nonce: Str,
   deadline: Int,
-) [net, process, time, error] -> Result[Reply, Error] {
+) -> Result[Reply, Error] {
   let finish = f"vm-{nonce}-[0-9]+-end"
   var seen = b""
   loop {
-    wait_fd(fd, "readable", deadline, "console reply")?
+    wait_fd(fd, "readable", deadline, "console reply")
     let part = unix.read_fd(fd, 65536)?
     return Err(VmError.Indeterminate(command)) when part.is_empty()
     let before = seen.len()
@@ -433,7 +436,7 @@ proc console_reply(
     let hit = regex.find_bytes(finish, seen.slice(skip), extended: true)?
     continue when hit.is_empty()
     let end = skip + hit[0].start
-    let status = seen[end..skip + hit[0].end].utf8()?.split("-")[2].parse_int()?
+    let status = seen[end..skip + hit[0].end].utf8()?.split("-")[2] as Int
     let begun = regex.find_bytes(f"vm-{nonce}-begin.?\n", seen.slice(0, end), extended: true)?
     let first = if begun.is_empty() { 0 } else { begun[0].end }
     let body = seen[first..end]
@@ -453,7 +456,7 @@ export proc console_run(
   return Err(VmError.Deadline("console connect")) when left <= 0
   let fd = unix.connect_stream(socket, timeout: time.millis((left + 999999) / 1000000))?
   defer unix.close_fd(fd)
-  send_all(fd, bytes.from_text(f"echo vm-{nonce}-begin; {command}; echo vm-{nonce}-$?-end\n"), deadline, command)?
+  send_all(fd, bytes.from_text(f"echo vm-{nonce}-begin; {command}; echo vm-{nonce}-$?-end\n"), deadline, command)
   match console_reply(fd, command, nonce, deadline) {
     Ok(reply) => Ok(reply)
     Err(VmError.Deadline {phase}) => Err(VmError.Deadline(phase))

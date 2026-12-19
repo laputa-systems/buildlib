@@ -20,7 +20,7 @@ proc ready_within(
   marker: Str,
   failures: List[Str],
   limit_ms: Int,
-) [fs, process, time, error] -> Result[Int, Error] {
+) [fs, process, time, error] -> Result[vm.Ready, Error] {
   let began = time.monotonic()?
   vm.watch(guest, marker, failures, began, began + limit_ms * MILLISECOND)
 }
@@ -37,8 +37,8 @@ test test_start_runs_the_consumers_argv_and_appends_exit_with_parent { |ctx|
   let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
   let guest = launch(ctx, ["record", record.display(), "print", "READY", "hold"])?
   defer vm.stop(guest)
-  let elapsed = ready_within(guest, "READY", [], 10000)?
-  assert elapsed >= 0 and elapsed < 10000, f"{elapsed} ms"
+  let seen = ready_within(guest, "READY", [], 10000)?
+  assert seen.exited == null and seen.elapsed_ms >= 0 and seen.elapsed_ms < 10000, f"{seen.elapsed_ms} ms"
   assert record.read_lines()? == [
     "record",
     record.display(),
@@ -92,7 +92,10 @@ test test_an_early_exit_is_reported_at_once { |ctx|
   defer vm.stop(guest)
   let began = time.monotonic()?
   match vm.watch(guest, "READY", ["FAILED"], began, began + 60 * SECOND) {
-    Err(vm.VmError.Exited {phase}) => assert phase == "watch", phase
+    Err(vm.VmError.Exited {phase, status}) => {
+      assert phase == "watch", phase
+      assert status.exit_code()? == 3
+    }
     else => fail "expected Exited"
   }
 
@@ -100,10 +103,12 @@ test test_an_early_exit_is_reported_at_once { |ctx|
   assert waited < 5000, f"reported after {waited} ms"
 }
 
-test test_a_ready_marker_printed_before_the_exit_still_counts { |ctx|
-  let guest = launch(ctx, ["print", "READY", "exit", "0"])?
+test test_a_ready_marker_printed_before_the_exit_still_counts_and_the_status_survives { |ctx|
+  let guest = launch(ctx, ["sleep", "0.1", "print", "READY", "exit", "4"])?
   defer vm.stop(guest)
-  let _ = ready_within(guest, "READY", [], 10000)?
+  let seen = ready_within(guest, "READY", [], 10000)?
+  let status = seen.exited ?? vm.wait_exit(guest, time.monotonic()? + 10 * SECOND)?
+  assert status.exit_code()? == 4
 }
 
 test test_watch_stops_at_its_deadline { |ctx|
