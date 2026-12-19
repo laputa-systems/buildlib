@@ -147,10 +147,11 @@ itself without an installed Python 3.15, vendor `bootstrap/` as described in
 ## GitHub action
 
 `laputa-systems/buildlib/setup@<sha>` is a composite action. Its default
-executor needs no package registry. `setup/buildlib` bootstraps a pinned Python 3.15 through
-`bootstrap/buildlib-run` (which needs `curl`, CA certificates, `tar`, `xz`, and
-`sha256sum`) and then runs buildlib from the action checkout's
-`src/`, dropping the pinned wheel from `sys.path`.
+executor is XSH and needs no package registry or Python. The Python executor stays
+selectable as the rollback: `setup/buildlib` bootstraps a pinned Python 3.15 through
+`bootstrap/buildlib-run` (which needs `curl`, CA certificates, `tar`, `xz`, `sha256sum`
+and, on Linux, a musl 1.2.5 loader, so it fails in Ubuntu containers that ship 1.2.4) and then
+runs buildlib from the action checkout's `src/`, dropping the pinned wheel from `sys.path`.
 
 ```yaml
 - uses: laputa-systems/buildlib/setup@<sha> # vX.Y.Z
@@ -158,17 +159,20 @@ executor needs no package registry. `setup/buildlib` bootstraps a pinned Python 
     tools: gluon ffmpeg-runtime
     lock: tools.lock.json        # default; relative to the workspace
     cache-dir: ''                # default: $RUNNER_TEMP/laputa-tools
-    executor: python             # default; set xsh for the native opt-in
+    executor: xsh                # default; python is the rollback
     install-musl-loader: 'true'  # default; false skips Linux host package installation
 ```
 
-With `executor: xsh`, the action verifies and caches the pinned XSH executable
+With the default `executor: xsh`, the action verifies and caches the pinned XSH executable
 under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
 steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
 certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
 pins. The installer handles every release layout in the tool table, including the
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
-executor, explicitly select it on the next run.
+executor, select `executor: python` on the next run. The tool cache key includes the
+executor, so switching executors starts a cold cache once. macOS arm64 has a runtime pin
+but is not qualified for the XSH executor; the owner's laptop gates that, and a macOS job that
+needs the qualified path selects `executor: python`.
 
 XSH verifies everything a script loads on each launch, so the launcher gives
 `tools cache-key`, `tools cached` and `tools install` entries of their own.
@@ -180,9 +184,8 @@ on hosted Linux x86-64 and arm64 and in the Alpine container, and the static kac
 runner package installation disabled and an exact tool-cache restore check. A previous check
 replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
 and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
-job's tools on the host. Both executors computed the same cache key. This is
-not a change to the default executor or validation of dynamic tools without
-a loader.
+job's tools on the host. Both executors computed the same cache key. Dynamic tools
+still need a loader, which `install-musl-loader` provides.
 
 The XSH entry point also supports an offline lookup of an installed tool. It
 prints the same directory as `buildlib.tools.cached` and checks that the locked
