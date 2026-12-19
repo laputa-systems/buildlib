@@ -28,7 +28,7 @@ export type InstallAsset = {url: Str, name: Str, size: Int, sha256: Str, layout:
 export type InstallPlan = {tool: Str, key: Str, primary: InstallAsset, engine: InstallAsset?}
 
 # The triples a tool releases. A lock must pin every one; Linux-only tools name just the Linux musl targets.
-const ALL = targets.TRIPLES
+const ALL = ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 const LINUX = ["aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
 
 const TOOLS: Map[Spec] = {
