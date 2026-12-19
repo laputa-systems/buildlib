@@ -1,0 +1,337 @@
+use vm
+
+const SECOND = 1000000000
+const MILLISECOND = 1000000
+
+type Console = {handle: ProcessHandle, socket: Path, record: Path}
+
+pure fake_qemu(ctx: TestContext) -> Path {
+  fp"{ctx.file.parent}/fixtures/vm/fake-qemu"
+}
+
+proc launch(ctx: TestContext, actions: List[Str]) [fs, process, error] -> Result[vm.Guest, Error] {
+  let dir = test.temp_dir(ctx, name: "vm")?
+  let qemu = fake_qemu(ctx)
+  vm.start(qemu, [qemu.display(), @actions], fp"{dir}/console.log", fp"{dir}/qemu.log")
+}
+
+proc ready_within(
+  guest: vm.Guest,
+  marker: Str,
+  failures: List[Str],
+  limit_ms: Int,
+) [fs, process, time, error] -> Result[Int, Error] {
+  let began = time.monotonic()?
+  vm.watch(guest, marker, failures, began, began + limit_ms * MILLISECOND)
+}
+
+proc is_gone(pid: Int) [process, error] -> Result[Bool, Error] {
+  for entry in process.list()? |> where .pid == pid {
+    return false
+  }
+
+  true
+}
+
+test test_start_runs_the_consumers_argv_and_appends_exit_with_parent { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  let guest = launch(ctx, ["record", record.display(), "print", "READY", "hold"])?
+  defer vm.stop(guest)
+  let elapsed = ready_within(guest, "READY", [], 10000)?
+  assert elapsed >= 0 and elapsed < 10000, f"{elapsed} ms"
+  assert record.read_lines()? == [
+    "record",
+    record.display(),
+    "print",
+    "READY",
+    "hold",
+    "-run-with",
+    "exit-with-parent=on",
+  ]
+}
+
+test test_start_refuses_an_argv_that_daemonizes { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  match launch(ctx, ["record", record.display(), "-daemonize"]) {
+    Err(vm.VmError.HostUnsupported {what}) => assert "-daemonize" in what, what
+    else => fail "expected HostUnsupported for -daemonize"
+  }
+
+  assert ! record.exists()?, "QEMU was started"
+}
+
+test test_start_requires_qemu_to_support_exit_with_parent { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  env ({FAKE_QEMU_NO_EXIT_WITH_PARENT: "1"}) {
+    match launch(ctx, ["record", record.display()]) {
+      Err(vm.VmError.HostUnsupported {what}) => assert "exit-with-parent" in what, what
+      else => fail "expected HostUnsupported without exit-with-parent"
+    }
+  }?
+  assert ! record.exists()?, "QEMU was started"
+}
+
+test test_a_failure_marker_beats_the_ready_marker { |ctx|
+  for actions in [
+    ["print", "READY", "print", "FAILED boom", "hold"],
+    ["print", "FAILED boom", "print", "READY", "hold"],
+    ["warn", "FAILED boom", "print", "READY", "hold"],
+    ["print", "READY", "warn", "PANIC", "hold"],
+  ] {
+    let guest = launch(ctx, actions)?
+    defer vm.stop(guest)
+    match ready_within(guest, "READY", ["FAILED", "PANIC"], 10000) {
+      Err(vm.VmError.GuestFailed {marker}) => assert marker == "FAILED" or marker == "PANIC", marker
+      else => fail f"{actions.join(" ")}: expected GuestFailed"
+    }
+  }
+}
+
+test test_an_early_exit_is_reported_at_once { |ctx|
+  let guest = launch(ctx, ["print", "booting", "exit", "3"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  match vm.watch(guest, "READY", ["FAILED"], began, began + 60 * SECOND) {
+    Err(vm.VmError.Exited {phase}) => assert phase == "watch", phase
+    else => fail "expected Exited"
+  }
+
+  let waited = (time.monotonic()? - began) / MILLISECOND
+  assert waited < 5000, f"reported after {waited} ms"
+}
+
+test test_a_ready_marker_printed_before_the_exit_still_counts { |ctx|
+  let guest = launch(ctx, ["print", "READY", "exit", "0"])?
+  defer vm.stop(guest)
+  let _ = ready_within(guest, "READY", [], 10000)?
+}
+
+test test_watch_stops_at_its_deadline { |ctx|
+  let guest = launch(ctx, ["print", "booting", "hold"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  match vm.watch(guest, "READY", [], began, began + 300 * MILLISECOND) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "watch", phase
+    else => fail "expected Deadline"
+  }
+
+  let waited = (time.monotonic()? - began) / MILLISECOND
+  assert waited >= 300 and waited < 5000, f"returned after {waited} ms"
+}
+
+test test_wait_exit_returns_the_qemu_status_and_stops_at_its_deadline { |ctx|
+  let powered_off = launch(ctx, ["sleep", "0.2", "exit", "7"])?
+  defer vm.stop(powered_off)
+  let status = vm.wait_exit(powered_off, time.monotonic()? + 10 * SECOND)?
+  assert status.exit_code()? == 7
+
+  let running = launch(ctx, ["hold"])?
+  defer vm.stop(running)
+  match vm.wait_exit(running, time.monotonic()? + 200 * MILLISECOND) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "wait_exit", phase
+    else => fail "expected Deadline"
+  }
+}
+
+test test_stop_ends_a_live_guest { |ctx|
+  let guest = launch(ctx, ["print", "UP", "hold"])?
+  let _ = ready_within(guest, "UP", [], 10000)?
+  let pid = guest.handle.pid
+  let began = time.monotonic()?
+  vm.stop(guest)?
+  assert (time.monotonic()? - began) / MILLISECOND < 3000, "TERM did not end the guest"
+  assert is_gone(pid)?, "the guest is still listed"
+}
+
+test test_stop_kills_a_guest_that_ignores_term_after_five_seconds { |ctx|
+  let guest = launch(ctx, ["ignore-term", "print", "UP", "hold"])?
+  let _ = ready_within(guest, "UP", [], 10000)?
+  let pid = guest.handle.pid
+  let began = time.monotonic()?
+  vm.stop(guest)?
+  let took = (time.monotonic()? - began) / MILLISECOND
+  assert took >= 4500 and took < 9000, f"stop took {took} ms"
+  assert is_gone(pid)?, "the guest is still listed"
+}
+
+test test_stop_is_safe_on_a_guest_that_already_exited { |ctx|
+  let collected = launch(ctx, ["exit", "0"])?
+  let _ = vm.wait_exit(collected, time.monotonic()? + 10 * SECOND)?
+  vm.stop(collected)?
+  vm.stop(collected)?
+
+  let unreaped = launch(ctx, ["exit", "0"])?
+  let pid = unreaped.handle.pid
+  time.sleep(300ms)
+  vm.stop(unreaped)?
+  assert is_gone(pid)?, "the exited guest is still listed"
+}
+
+pure long_path(length: Int) -> Path {
+  let prefix = "/tmp/"
+  fp"{prefix}{["a" for index in range(length - prefix.byte_len())].join("")}"
+}
+
+test test_console_argv_names_the_socket_and_the_complete_log { |_|
+  let argv = vm.console_argv(p"/tmp/vm.sock", p"/tmp/vm,console.log")?
+  assert argv == [
+    "-chardev",
+    "socket,id=vmconsole,path=/tmp/vm.sock,server=on,wait=off,logfile=/tmp/vm,,console.log,logappend=on",
+    "-serial",
+    "chardev:vmconsole",
+  ]
+}
+
+test test_console_argv_rejects_a_socket_path_over_the_platform_limit { |_|
+  let _ = vm.console_argv(long_path(104), p"/tmp/vm.log")?
+  for length in [105, 107, 108, 200] {
+    match vm.console_argv(long_path(length), p"/tmp/vm.log") {
+      Err(vm.VmError.HostUnsupported {what}) => assert "104" in what, what
+      else => fail f"a {length}-byte socket path was accepted"
+    }
+  }
+}
+
+proc serve(ctx: TestContext, mode: Str) [fs, process, env, time, error] -> Result[Console, Error] {
+  let dir = test.temp_dir(ctx, name: "console")?
+  let seed = bytes.concat([random.bytes(8)?, bytes.from_text(f"{time.monotonic()?}")])
+  let socket = fp"/tmp/vm-test-{seed.sha256().hex()[0..16]}.sock"
+  let record = fp"{dir}/record"
+  let handle = spawn process.command_argv(
+    ctx.xsh_bin,
+    [
+      ctx.xsh_bin.display(),
+      fp"{ctx.file.parent}/fixtures/vm/fake_console.xsh".display(),
+      "--",
+      socket.display(),
+      mode,
+      record.display(),
+    ],
+    stdout: fp"{dir}/server.out",
+    stderr: fp"{dir}/server.err",
+  )?
+  var waited = 0
+  while ! record.exists()? {
+    waited += 1
+    assert waited < 5000, f"the fake console did not listen: {fp"{dir}/server.err".read_text()?}"
+    time.sleep(2ms)
+  }
+
+  {handle, socket, record}
+}
+
+proc unserve(console: Console) [fs, process, error] {
+  console.handle.cancel(signal: "TERM", kill_after: 5s)
+  console.socket.remove()
+}
+
+proc run_in(console: Console, command: Str, limit_ms: Int) [net, process, env, time, error] -> Result[vm.Reply, Error] {
+  vm.console_run(console.socket, command, time.monotonic()? + limit_ms * MILLISECOND)
+}
+
+test test_a_nonzero_guest_status_is_a_reply { |ctx|
+  let console = serve(ctx, "shell")?
+  defer unserve(console)
+  let failed = run_in(console, "printf 'a\\nb\\n'; sh -c 'exit 3'", 10000)?
+  assert failed == vm.Reply(status: 3, text: "a\nb\n"), f"{failed.status} {failed.text}"
+  let truth = run_in(console, "true", 10000)?
+  assert truth == vm.Reply(status: 0, text: ""), f"{truth.status} {truth.text}"
+  let falsehood = run_in(console, "false", 10000)?
+  assert falsehood.status == 1
+}
+
+test test_output_split_across_reads_still_parses { |ctx|
+  let console = serve(ctx, "split")?
+  defer unserve(console)
+  for padding in ["", " ", "  ", "   ", "    ", "     "] {
+    let reply = run_in(console, f"{padding}printf 'one\\ntwo\\n'; sh -c 'exit 12'", 10000)?
+    assert reply == vm.Reply(status: 12, text: "one\ntwo\n"), f"{reply.status} {reply.text}"
+  }
+}
+
+test test_kernel_messages_in_the_text_do_not_break_the_parse { |ctx|
+  let console = serve(ctx, "noisy")?
+  defer unserve(console)
+  let reply = run_in(console, "printf 'one\\ntwo\\n'; sh -c 'exit 5'", 10000)?
+  assert reply.status == 5, f"{reply.status}"
+  assert "one\n" in reply.text and "two\n" in reply.text and "random: crng init done" in reply.text, reply.text
+}
+
+test test_the_echoed_command_is_not_the_reply { |ctx|
+  let console = serve(ctx, "echo")?
+  defer unserve(console)
+  match run_in(console, "true", 500) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "console reply", phase
+    Ok(reply) => fail f"the echo was taken for the reply: {reply.status} {reply.text}"
+    else => fail "expected Deadline"
+  }
+}
+
+test test_a_lost_reply_is_indeterminate_and_is_never_retried { |ctx|
+  let console = serve(ctx, "lost")?
+  defer unserve(console)
+  match run_in(console, "touch /nonexistent/once", 10000) {
+    Err(vm.VmError.Indeterminate {operation}) => assert operation == "touch /nonexistent/once", operation
+    else => fail "expected Indeterminate"
+  }
+
+  time.sleep(300ms)
+  assert console.record.read_lines()?.len() == 1, "the command was sent again"
+}
+
+test test_the_deadline_covers_the_whole_call { |ctx|
+  let console = serve(ctx, "trickle")?
+  defer unserve(console)
+  let began = time.monotonic()?
+  match run_in(console, "true", 400) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "console reply", phase
+    else => fail "expected Deadline"
+  }
+
+  let waited = (time.monotonic()? - began) / MILLISECOND
+  assert waited >= 400 and waited < 5000, f"returned after {waited} ms"
+
+  let before = console.record.read_lines()?.len()
+  match vm.console_run(console.socket, "true", time.monotonic()? - SECOND) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "console connect", phase
+    else => fail "expected Deadline before connecting"
+  }
+
+  assert console.record.read_lines()?.len() == before, "an expired call still connected"
+}
+
+test test_every_call_has_its_own_nonce { |ctx|
+  let console = serve(ctx, "shell")?
+  defer unserve(console)
+  let _ = run_in(console, "true", 10000)?
+  let _ = run_in(console, "true", 10000)?
+  let lines = console.record.read_lines()?
+  assert lines.len() == 2
+  let first = lines[0].split("-")[1]
+  let second = lines[1].split("-")[1]
+  assert first != second and first.byte_len() == 16, f"{first} {second}"
+  assert lines[0] == f"echo vm-{first}-begin; true; echo vm-{first}-$?-end", lines[0]
+}
+
+test test_an_unreachable_console_is_not_indeterminate { |ctx|
+  let missing = fp"/tmp/vm-test-missing-{test.temp_dir(ctx, name: "none")?.components().len()}.sock"
+  match vm.console_run(missing, "true", time.monotonic()? + 2 * SECOND) {
+    Err(vm.VmError.Indeterminate {operation: _}) => fail "nothing was sent"
+    Err(_) => {}
+    Ok(_) => fail "no console answered"
+  }
+}
+
+test test_console_send_stays_connected_until_the_console_has_taken_the_text { |ctx|
+  let console = serve(ctx, "hup")?
+  defer unserve(console)
+  vm.console_send(console.socket, "root\n")?
+  var waited = 0
+  while console.record.read_lines()?.len() == 0 {
+    waited += 1
+    assert waited < 5000, "the text never arrived"
+    time.sleep(2ms)
+  }
+
+  assert console.record.read_lines()? == ["root"]
+}

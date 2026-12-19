@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate test-ci-filter
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate test-ci-filter test-vm
 
 test:
 	uv run --locked pytest -q
@@ -48,6 +48,10 @@ test-release-gate:
 # The CI filter's pure decisions and its entry run against fake gh and real git repositories.
 test-ci-filter:
 	cd src/buildlib/xsh && "$(XSHT)" check ci_filter.xsh ci_filter_test.xsh && "$(XSHT)" test ./ci_filter_test.xsh
+
+# The VM supervision module against a fake QEMU and a fake guest console; no guest is booted.
+test-vm:
+	cd src/buildlib/xsh && "$(XSHT)" check vm.xsh vm_test.xsh fixtures/vm/fake_console.xsh && "$(XSHT)" test ./vm_test.xsh
 
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
