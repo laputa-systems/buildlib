@@ -1,0 +1,21 @@
+# The table a repository checks in to map a change's paths to the CI job groups it must run
+# (ci-filter reads it; a workflow gates its jobs on the groups).
+#
+# @groups names the job groups, once, before the rules. Each other line is PATTERN GROUPS:
+#   PATTERN  a glob over the repository-relative path; * matches any run of characters, / included,
+#            and ? and [ are rejected
+#   GROUPS   * for every group, - for none, or a comma-separated list
+# The first rule that matches a path decides it. A path that matches no rule runs every group, so a
+# new kind of file runs everything until a rule below names it. A group is a plain word of letters,
+# digits, - and _; it becomes the name of an output, so it is never "groups".
+#
+# This file is also the fixture of buildlib's own workflow check of the action.
+@groups code
+
+# Workflows, this table and the scripts CI calls run everything.
+.github/**                           *
+
+# Records no job reads. Only markdown is skipped, so a script or a data file next to a record runs
+# everything.
+TODO.md                              -
+docs/*.md                            -

@@ -216,3 +216,69 @@ jobs:
 
 Dispatch from the default branch only; Buildlib's own [`release.yml`](.github/workflows/release.yml)
 shows the full flow. Kache is the next producer to adopt it.
+
+## Filter CI by changed paths
+
+`ci-filter` holds the three decisions every fleet workflow repeated in shell, as one XSH module
+([`ci_filter.xsh`](src/buildlib/xsh/ci_filter.xsh)) run on the pinned XSH runtime that
+`bootstrap/buildlib-tasks` acquires, so it needs no Python. It needs `gh` and `git`, which hosted
+runners provide. Every mode takes the one table format of [`ci-filter/example-table.txt`](ci-filter/example-table.txt):
+`@groups NAME...`, then `PATTERN GROUPS` rules, first match wins, a path no rule names runs every group.
+
+| `mode` | Inputs | Result |
+| --- | --- | --- |
+| `changes` | `table`, `before` (defaults to `github.event.before`) | Output `groups`: a JSON object of `GROUP: true|false`. |
+| `aggregate` | `needs` (`toJSON(needs)`), `skippable` | The step passes or fails. |
+| `release-since` | `table`, `sha` | Outputs `skip` and, when `skip` is `true`, `since`. |
+
+`changes` needs `actions: read` and a checkout with `fetch-depth: 2`. A pull request's merge commit is diffed
+against its first parent. A push is diffed against the tip it replaced, only when that tip is its
+first parent and the same workflow's push run on it passed, so a filtered push cannot hide a red main.
+Every other event, a tag, a force-push, a push of several commits, a tip whose run failed or cannot be
+looked up, a failed diff and a path no rule names turn every group on. Gate a job on a group with
+`fromJSON(needs.changes.outputs.groups).code`.
+
+`aggregate` is the one required check: run it in a job with `if: always()` that needs every other job.
+A job passes when it succeeded, or when it was skipped and `skippable` names it (job names separated
+by spaces, commas or newlines; `*` names every job). Failure, cancellation, an unlisted skip, a
+`skippable` name that is no job and an empty `needs` all fail.
+
+`release-since` sets `skip` to `true` when every path that differs between the newest published
+`release-<sha>` and `sha` is one the table marks `-`, so a release would publish the same products. It compares
+with that release rather than `sha`'s parent, so a code commit behind a prose commit still releases. A
+manual dispatch, no published release, a release that is not an ancestor of `sha` and any failed lookup
+all give `skip=false`. It needs `fetch-depth: 0`, `actions: read` and `contents: read`.
+
+```yaml
+changes:
+  runs-on: ubuntu-26.04-arm
+  permissions: {contents: read, actions: read}
+  outputs:
+    groups: ${{ steps.filter.outputs.groups }}
+  steps:
+    - uses: actions/checkout@FULL_SHA
+      with: {persist-credentials: false, fetch-depth: 2}
+    - id: filter
+      uses: laputa-systems/buildlib/ci-filter@BUILDLIB_SHA
+      with:
+        mode: changes
+        table: .github/ci-changed-paths.txt
+build:
+  needs: changes
+  if: fromJSON(needs.changes.outputs.groups).code
+  # ...
+result:
+  if: always()
+  needs: [changes, build]
+  runs-on: ubuntu-26.04-arm
+  steps:
+    - uses: laputa-systems/buildlib/ci-filter@BUILDLIB_SHA
+      with:
+        mode: aggregate
+        needs: ${{ toJSON(needs) }}
+        skippable: ${{ !fromJSON(needs.changes.outputs.groups).code && '*' || '' }}
+```
+
+`paths TABLE PATH...` prints the `changes` result for a change of exactly those paths, for a repository's
+own tests of its table: `ci-filter/run paths TABLE TODO.md src/main.rs`. The decision logic is pure and its
+XSH tests run with `make test-ci-filter XSHT=/path/to/xsht`.

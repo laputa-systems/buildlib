@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate test-ci-filter
 
 test:
 	uv run --locked pytest -q
@@ -44,6 +44,10 @@ test-xsh:
 # The pure release-gate decision; XSHT is the xsht matching bootstrap/xsh-runtime.lock.
 test-release-gate:
 	cd src/buildlib/xsh && "$(XSHT)" check release_gate.xsh release_gate_run.xsh release_gate_test.xsh && "$(XSHT)" test ./release_gate_test.xsh
+
+# The CI filter's pure decisions and its entry run against fake gh and real git repositories.
+test-ci-filter:
+	cd src/buildlib/xsh && "$(XSHT)" check ci_filter.xsh ci_filter_test.xsh && "$(XSHT)" test ./ci_filter_test.xsh
 
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
