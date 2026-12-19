@@ -298,10 +298,14 @@ export proc start(
   Guest(handle:, console_log:, qemu_log:)
 }
 
-## The console log and the QEMU log as one text: fatal QEMU diagnostics can be emitted on stderr rather than serial.
+pure printable(data: Bytes) -> Str {
+  data.utf8() ?? (bytes.from_ints([byte for byte in data if byte < 128]) ?? b"").utf8() ?? ""
+}
+
+## The console log and the QEMU log as one text: fatal QEMU diagnostics can be emitted on stderr rather than serial. A read can land inside a character, so text that is not UTF-8 is reduced to its ASCII bytes, not refused.
 export proc qemu_log_text(console_log: Path, qemu_log: Path) [fs, error] -> Result[Str, Error] {
-  let console = if console_log.exists() { console_log.read_text()? } else { "" }
-  let qemu = if qemu_log.exists() { qemu_log.read_text()? } else { "" }
+  let console = if console_log.exists() { printable(console_log.read_bytes()?) } else { "" }
+  let qemu = if qemu_log.exists() { printable(qemu_log.read_bytes()?) } else { "" }
   f"""{console}
 {qemu}"""
 }
@@ -433,12 +437,11 @@ proc console_reply(
     let begun = regex.find_bytes(f"vm-{nonce}-begin.?\n", seen.slice(0, end), extended: true)?
     let first = if begun.is_empty() { 0 } else { begun[0].end }
     let body = seen[first..end]
-    let text = body.utf8() ?? bytes.from_ints([byte for byte in body if byte < 128]).utf8()?
-    return {status, text: text.replace("\r\n", with: "\n")}
+    return {status, text: printable(body).replace("\r\n", with: "\n")}
   }
 }
 
-## Run COMMAND, one shell line, at the prompt of the guest console on SOCKET and return its status and output, for a console that `console_argv` set up. DEADLINE is an absolute `time.monotonic()` reading for the whole call. A reply lost after the command was sent is Indeterminate and is never retried, since the command may have run.
+## Run COMMAND, one shell line, at the prompt of the guest console on SOCKET and return its status and output, for a console that `console_argv` set up. DEADLINE is an absolute `time.monotonic()` reading for the whole call. A reply lost after the command was sent is Indeterminate and is never retried, since the command may have run. A kernel message printed inside the reply's end marker hides it and the call runs to its DEADLINE, so quiet the guest's kernel console first.
 export proc console_run(
   socket: Path,
   command: Str,

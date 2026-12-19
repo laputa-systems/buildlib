@@ -335,3 +335,12 @@ test test_console_send_stays_connected_until_the_console_has_taken_the_text { |c
 
   assert console.record.read_lines()? == ["root"]
 }
+
+test test_logs_with_bytes_that_are_not_utf8_still_show_markers { |ctx|
+  let dir = test.temp_dir(ctx, name: "bytes")?
+  let console_log = fp"{dir}/console.log"
+  let qemu_log = fp"{dir}/qemu.log"
+  console_log.write(bytes.concat([b"half a character ", bytes.from_ints([226, 150])?, b" READY\n"]))
+  qemu_log.write("")
+  assert "READY" in vm.qemu_log_text(console_log, qemu_log)?
+}
