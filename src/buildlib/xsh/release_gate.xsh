@@ -47,8 +47,11 @@ export type Run = {
 ## One page of `repos/OWNER/REPO/actions/runs`.
 export type RunPage = {total_count: Int, workflow_runs: List[Run]}
 
-## One run as `gh run list --json name,status,conclusion` reports it.
+## What the decision reads of a commit's other runs.
 export type Summary = {name: Str, status: RunStatus, conclusion: Conclusion?}
+
+## One page of `repos/OWNER/REPO/actions/runs`, read as summaries.
+export type SummaryPage = {total_count: Int, workflow_runs: List[Summary]}
 
 ## Everything the decision reads. `others` is the commit's other runs and matters only on dispatch.
 export type Facts = {

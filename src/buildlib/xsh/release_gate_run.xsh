@@ -14,11 +14,15 @@ proc exact_runs(repository: Str, sha: Str, branch: Str) -> Result[List[release_g
   Ok(page.workflow_runs)
 }
 
+# The REST listing, because `gh run list` reports an unfinished run's conclusion as "" instead of
+# null, and a dispatched release always finds its own unfinished run here.
 proc commit_runs(repository: Str, sha: Str) -> Result[List[release_gate.Summary], Error] {
-  let response = run.capture --text gh run list --repo $repository --commit $sha --limit 100 --json \
-    name,status,conclusion
+  let response = run.capture --text gh api --method GET f"repos/{repository}/actions/runs" -f f"head_sha={sha}" -f \
+    per_page=100
   guard response.status.ok else { fail f"cannot query the commit's runs: {response.stderr.trim()}" }
-  Ok(json.decode(response.stdout)?.require(List[release_gate.Summary])?)
+  let page = json.decode(response.stdout)?.require(release_gate.SummaryPage)?
+  guard page.total_count == page.workflow_runs.len() else { fail "incomplete commit run response" }
+  Ok(page.workflow_runs)
 }
 
 # `matching-refs` answers 200 with a list, empty when nothing matches, so absence needs no error text.
