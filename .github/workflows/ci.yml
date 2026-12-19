@@ -84,6 +84,62 @@ jobs:
           XSH_PROVENANCE: ${{ runner.temp }}/xsh-runtime.json
         run: uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
 
+  # Runs each mode of the ci-filter action on this checkout, so the action, its bootstrap and the
+  # pinned XSH runtime are proved where consumers run them. The XSH tests are `make test-ci-filter`.
+  ci-filter:
+    name: ci-filter
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Map the changed paths to job groups
+        id: changes
+        uses: ./ci-filter
+        with:
+          mode: changes
+          table: ci-filter/example-table.txt
+      - name: Run the entry the action names
+        env:
+          ENTRY: ${{ steps.changes.outputs.entry }}
+        run: '"$ENTRY" paths ci-filter/example-table.txt TODO.md'
+      - name: Require the groups
+        if: ${{ steps.changes.outputs.groups == '' }}
+        run: echo '::error::the changes mode reported no groups' && exit 1
+      - name: Compare with the newest published release
+        id: since
+        uses: ./ci-filter
+        with:
+          mode: release-since
+          table: ci-filter/example-table.txt
+          sha: ${{ github.sha }}
+      - name: Require the decision
+        if: ${{ steps.since.outputs.skip != 'true' && steps.since.outputs.skip != 'false' }}
+        run: echo '::error::release-since reported no decision' && exit 1
+
+  ci-filter-result:
+    name: ci-filter result
+    if: ${{ always() }}
+    needs: [ci-filter]
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Report the jobs' results
+        uses: ./ci-filter
+        with:
+          mode: aggregate
+          needs: ${{ toJSON(needs) }}
+
   mutation:
     if: github.event_name == 'pull_request'
     name: mutation (${{ matrix.os }}, ${{ matrix.shard }})

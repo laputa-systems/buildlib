@@ -29,7 +29,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_xsh_release_producer_keeps_critical_shards_selected(self):
         for path in ('scripts/package_xsh.py', 'scripts/stage_xsh_release.sh', '.github/workflows/release.yml',
-                     'release-gate/action.yml', 'release-gate/run'):
+                     'release-gate/action.yml', 'release-gate/run', 'ci-filter/action.yml', 'ci-filter/run'):
             with self.subTest(path=path):
                 self.assertEqual(classify(path, 'A'), 'configuration')
                 self.assertEqual(select({path: 'A'}), CRITICAL)
