@@ -1,4 +1,6 @@
+import hashlib
 import importlib
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -26,6 +28,65 @@ def test_all_area_runs_every_area_once(xsh_check: ModuleType) -> None:
     assert set(combined.steps) == set(xsh_check.STEPS)
     assert "examples/reconcile.xsh" in combined.entries
     assert "install.xsh" in combined.install_entries
+
+
+def test_zxsh_selection_reports_executed_tools_and_keeps_every_step(
+    xsh_check: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    log = tmp_path / "calls"
+    checker = tools / "zxsht"
+    checker.write_text('#!/bin/sh\nprintf "%s %s\\n" "$XSH_BIN" "$1" >> "$LOG"\n')
+    checker.chmod(0o755)
+    interpreter = tools / "zxsh"
+    interpreter.write_text("#!/bin/sh\nexit 1\n")
+    interpreter.chmod(0o755)
+    monkeypatch.setenv("LOG", str(log))
+    monkeypatch.setattr(sys, "argv", ["benchmarks/xsh_check.py", "--runtime", "zxsh", "--xsh", "./bin/zxsh",
+                                      "--xsht", "./bin/zxsht", "--area", "all"])
+    calls: list[tuple[str, Path]] = []
+
+    def record(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
+        calls.append((step, xsh))
+        return step
+
+    monkeypatch.setattr(xsh_check, "run_step", record)
+    assert xsh_check.main() == 0
+    assert calls == [(step, interpreter) for step in xsh_check.STEPS]
+    assert log.read_text().splitlines() == [f"{interpreter} {op}" for op in ("check", "test", "check")]
+    assert json.loads(capsys.readouterr().out.splitlines()[0]) == {
+        "runtime": "zxsh",
+        "paths": {"zxsh": str(interpreter), "zxsht": str(checker)},
+        "sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (interpreter, checker)},
+    }
+
+
+def test_rust_provenance_is_mandatory_and_exclusive(
+    xsh_check: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    argv = ["xsh_check.py", "--xsh", sys.executable, "--xsht", sys.executable, "--area", "pilot"]
+    record = tmp_path / "runtime.json"
+    for options, diagnostic in (
+        ([], "--provenance is required"),
+        (["--runtime", "zxsh", "--provenance", str(record)], "--provenance cannot be used"),
+        (["--runtime", "rust", "--runtime", "zxsh"], "specify --runtime only once"),
+    ):
+        monkeypatch.setattr(sys, "argv", [*argv, *options])
+        with pytest.raises(SystemExit) as error:
+            xsh_check.main()
+        assert error.value.code == 2
+        assert diagnostic in capsys.readouterr().err
+    digest = hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest()
+    monkeypatch.setattr(sys, "argv", [*argv, "--provenance", str(record)])
+    for tool in ("xsh", "xsht"):
+        digests = dict.fromkeys(("xsh", "xsht"), digest)
+        digests[tool] = "0" * 64
+        record.write_text(json.dumps({"source": xsh_check.xsh_product.pinned_source(), "target": "test",
+                                      "build": "test", "linkage": "test", "patch": None, "sha256": digests}))
+        assert xsh_check.main() == 1
+        assert f"pinned {tool} product digest" in capsys.readouterr().err
 
 
 def test_every_planned_step_reaches_its_comparison(

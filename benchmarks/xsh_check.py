@@ -1,4 +1,4 @@
-"""Run pinned native and differential tests for the implemented spike areas."""
+"""Run native and differential checks with pinned Rust XSH or a local zxsh candidate."""
 
 import argparse
 import json
@@ -19,7 +19,7 @@ import xsh_install
 import xsh_product
 from consumer_tools_check import compare as compare_consumer_tools
 from shootout import install_oracle, publication_identity
-from workloads import Project, archive
+from workloads import Project, archive, sha256
 from xsh_layouts import compare_layouts
 
 from buildlib import targets
@@ -510,18 +510,44 @@ def run_step(step: str, xsh: Path, directory: Path, env: dict[str, str]) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--xsh", required=True, type=Path)
-    parser.add_argument("--xsht", required=True, type=Path)
-    parser.add_argument("--provenance", required=True, type=Path)
-    parser.add_argument("--area", choices=(*AREAS, "all"), required=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__, allow_abbrev=False,
+        epilog="Example: PYTHONPATH=src python benchmarks/xsh_check.py --runtime zxsh "
+               "--xsh ./bin/zxsh --xsht ./bin/zxsht --area all",
+    )
+    parser.add_argument("--runtime", choices=("rust", "zxsh"), action="append",
+                        help="validate pinned Rust XSH (default) or report local zxsh paths and digests")
+    parser.add_argument("--xsh", required=True, type=Path, help="interpreter executable")
+    parser.add_argument("--xsht", required=True, type=Path, help="checker and native test executable")
+    parser.add_argument("--provenance", type=Path, help="required for Rust XSH only")
+    parser.add_argument("--area", choices=(*AREAS, "all"), required=True, help="checks to run")
     args = parser.parse_args()
+    if args.runtime and len(args.runtime) > 1:
+        parser.error("specify --runtime only once")
+    runtime = args.runtime[0] if args.runtime else "rust"
+    if runtime == "rust" and args.provenance is None:
+        parser.error("--provenance is required for Rust XSH")
+    if runtime == "zxsh" and args.provenance is not None:
+        parser.error("--provenance cannot be used with --runtime zxsh")
     try:
         plan = area_plan(args.area)
         xsh = args.xsh.resolve(strict=True)
         xsht = args.xsht.resolve(strict=True)
-        xsh_product.runtime_identity(xsh, args.provenance)
-        xsh_product.runtime_identity(xsht, args.provenance, tool="xsht")
+        if runtime == "rust":
+            xsh_product.runtime_identity(xsh, args.provenance)
+            xsh_product.runtime_identity(xsht, args.provenance, tool="xsht")
+        else:
+            tools = {"zxsh": xsh, "zxsht": xsht}
+            for name, binary in tools.items():
+                if not binary.is_file() or not os.access(binary, os.X_OK):
+                    raise ValueError(f"{name} is not an executable file: {binary}")
+            identity = {
+                "runtime": runtime,
+                "paths": {name: str(binary) for name, binary in tools.items()},
+                "sha256": {name: sha256(binary) for name, binary in tools.items()},
+            }
+            sys.stdout.write(json.dumps(identity) + "\n")
+            sys.stdout.flush()
         root = xsh_product.ROOT
         env = {**os.environ, "PYTHONPATH": str(root / "src"), "XSH_BIN": str(xsh)}
         env.pop("XSH_MODULE_PATH", None)

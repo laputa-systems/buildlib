@@ -248,7 +248,20 @@ make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS="$args --tier scenario"
 make shootout PYTHON=/path/to/python3.15 SHOOTOUT_ARGS='--summarize benchmarks/results/x0-ready-one-vm'
 ```
 
-The three `--xsh*` options are all-or-none; in this mode `--source` names
+To run the same native and differential checks against a local zxsh candidate,
+use the check driver directly from the repository root with the test environment active.
+
+```sh
+PYTHONPATH=src python benchmarks/xsh_check.py --runtime zxsh \
+  --xsh ./bin/zxsh --xsht ./bin/zxsht --area all
+```
+
+The first stdout line records the selected runtime, resolved paths and SHA-256
+digests as JSON. This mode trusts the two local executables and rejects
+`--provenance`. The default Rust mode still requires provenance matching both
+executables. Candidate checks leave shootout admission and release pins unchanged.
+
+For the shootout, the three `--xsh*` options are all-or-none. In this mode `--source` names
 the unchanged Python reference, not an additional Python contender. The
 registry with these options and `--list` shows support and exclusions;
 running unsupported selections fails before creating fixtures. XSH emits an
