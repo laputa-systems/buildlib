@@ -38,6 +38,7 @@ const poll_ms = 20
 const send_timeout_ms = 5000
 const send_settle_ms = 100
 const reply_limit = 8388608
+const scan_chunk = 1048576
 const stop_grace = 5s
 const socket_path_limit = 104
 
@@ -242,14 +243,14 @@ export proc qemu_config(target: QemuTarget) [process, env, error] -> Result[Qemu
   {qemu, target}
 }
 
-## Resolve the firmware QEMU ships under share/qemu beside the bin directory that holds the QEMU binary. Only x86-64 has an EFI stub to boot.
+## Resolve the firmware QEMU ships under share/qemu beside the bin directory that holds the QEMU binary. QEMU names both variable stores after the 32-bit architecture.
 export proc firmware(config: QemuConfig) [fs, error] -> Result[Firmware, Error] {
-  guard config.target.arch == "x86_64" else {
-    return Err(VmError.HostUnsupported(f"firmware boot is not supported on {config.target.arch}"))
-  }
-
   let share = fp"{config.qemu.parent.parent}/share/qemu"
-  let found = Firmware(code: fp"{share}/edk2-x86_64-code.fd", vars: fp"{share}/edk2-i386-vars.fd")
+  let found = match config.target.arch {
+    "x86_64" => Firmware(code: fp"{share}/edk2-x86_64-code.fd", vars: fp"{share}/edk2-i386-vars.fd"),
+    "aarch64" => Firmware(code: fp"{share}/edk2-aarch64-code.fd", vars: fp"{share}/edk2-arm-vars.fd"),
+    other => { return Err(VmError.HostUnsupported(f"firmware boot is not supported on {other}")) },
+  }
 
   for image in [found.code, found.vars] {
     guard image.exists() and image.is_file() else {
@@ -313,12 +314,42 @@ export proc qemu_log_text(console_log: Path, qemu_log: Path) [fs, error] -> Resu
 {qemu}"""
 }
 
-pure scan(text: Str, ready: Str, failures: List[Str]) -> Result[Bool, Error] {
-  for marker in failures {
-    return Err(VmError.GuestFailed(marker)) when marker in text
+type Scan = {ready: Bool, offset: Int}
+
+pure longest(markers: List[Str]) -> Int {
+  var length = 0
+  for marker in markers {
+    length = marker.byte_len() when marker.byte_len() > length
   }
 
-  ready in text
+  length
+}
+
+# Look for the markers in what LOG holds past OFFSET. Each read starts OVERLAP bytes early, so a marker that straddles two reads is still seen whole.
+proc scan_log(
+  log: Path,
+  offset: Int,
+  overlap: Int,
+  ready: Str,
+  failures: List[Str],
+) [fs, error] -> Result[Scan, Error] {
+  return {ready: false, offset} unless log.exists()
+  let end = log.metadata()?.size
+  var seen = false
+  var at = offset
+  while at < end {
+    let start = if at > overlap { at - overlap } else { 0 }
+    let length = if end - start < scan_chunk { end - start } else { scan_chunk }
+    let data = bytes.read_at(log, start, length)?
+    for marker in failures {
+      return Err(VmError.GuestFailed(marker)) when bytes.from_text(marker) in data
+    }
+
+    seen = seen or bytes.from_text(ready) in data
+    at = start + length
+  }
+
+  {ready: seen, offset: at}
 }
 
 ## Wait until READY appears in the guest's logs. FROM, the start of the reported milliseconds, is a `time.monotonic()` reading. A failure marker beats the ready marker, an early QEMU exit is reported at once, and DEADLINE is an absolute `time.monotonic()` reading.
@@ -329,17 +360,24 @@ export proc watch(
   from: Int,
   deadline: Int,
 ) [fs, process, time, error] -> Result[Ready, Error] {
+  let overlap = longest([ready, @failures])
+  var console_at = 0
+  var qemu_at = 0
   loop {
     let now = time.monotonic()?
-    if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures) {
-      return {elapsed_ms: (now - from) / 1000000, exited: null}
-    }
+    let console = scan_log(guest.console_log, console_at, overlap, ready, failures)?
+    let qemu = scan_log(guest.qemu_log, qemu_at, overlap, ready, failures)?
+    return {elapsed_ms: (now - from) / 1000000, exited: null} when console.ready or qemu.ready
+    console_at = console.offset
+    qemu_at = qemu.offset
 
     let left = deadline - now
     return Err(VmError.Deadline("watch")) when left <= 0
     let step = if left < poll_ms * 1000000 { (left + 999999) / 1000000 } else { poll_ms }
     if let done = process.wait_timeout([guest.handle], timeout: time.millis(step))? {
-      if scan(qemu_log_text(guest.console_log, guest.qemu_log)?, ready, failures) {
+      let last_console = scan_log(guest.console_log, console_at, overlap, ready, failures)?
+      let last_qemu = scan_log(guest.qemu_log, qemu_at, overlap, ready, failures)?
+      if last_console.ready or last_qemu.ready {
         return {elapsed_ms: (time.monotonic()? - from) / 1000000, exited: done.status}
       }
 

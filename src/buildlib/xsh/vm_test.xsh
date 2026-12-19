@@ -349,3 +349,54 @@ test test_logs_with_bytes_that_are_not_utf8_still_show_markers { |ctx|
   qemu_log.write("")
   assert "READY" in vm.qemu_log_text(console_log, qemu_log)?
 }
+
+test test_a_marker_split_between_two_writes_is_seen { |ctx|
+  let dir = test.temp_dir(ctx, name: "split")?
+  let guest = vm.start(fake_qemu(ctx), [fake_qemu(ctx).display(), "hold"], fp"{dir}/console.log", fp"{dir}/qemu.log")?
+  defer vm.stop(guest)
+  let writer = spawn process.command_argv(
+    p"/bin/sh",
+    ["sh", "-c", "printf 'noise REA' >> \"$1\"; sleep 0.3; printf 'DY tail' >> \"$1\"", "sh", guest.console_log.display()],
+  )?
+  let _ = ready_within(guest, "READY", ["FAILED"], 10000)?
+  let _ = wait writer?
+}
+
+test test_markers_are_found_past_the_first_read_of_a_long_log { |ctx|
+  for expected in ["READY", "FAILED"] {
+    let dir = test.temp_dir(ctx, name: f"long-{expected}")?
+    let guest = vm.start(fake_qemu(ctx), [fake_qemu(ctx).display(), "hold"], fp"{dir}/console.log", fp"{dir}/qemu.log")?
+    defer vm.stop(guest)
+    guest.console_log.write(
+      bytes.concat([bytes.zero(1048576 - 2)?, bytes.from_text(f"{expected} "), bytes.zero(3000000)?]),
+    )
+    match ready_within(guest, "READY", ["FAILED"], 10000) {
+      Ok(_) => assert expected == "READY"
+      Err(vm.VmError.GuestFailed {marker}) => assert marker == expected, marker
+      Err(problem) => fail problem.message
+    }
+  }
+}
+
+test test_firmware_names_the_images_qemu_ships_for_each_architecture { |ctx|
+  let root = test.temp_dir(ctx, name: "firmware")?
+  fp"{root}/share/qemu".mkdir()
+  for image in ["edk2-x86_64-code.fd", "edk2-i386-vars.fd", "edk2-aarch64-code.fd", "edk2-arm-vars.fd"] {
+    fp"{root}/share/qemu/{image}".write("")
+  }
+
+  for expected in [
+    {arch: "x86_64", code: "edk2-x86_64-code.fd", vars: "edk2-i386-vars.fd"},
+    {arch: "aarch64", code: "edk2-aarch64-code.fd", vars: "edk2-arm-vars.fd"},
+  ] {
+    let config = vm.QemuConfig(qemu: fp"{root}/bin/qemu", target: vm.qemu_target("Linux", expected.arch)?)
+    let found = vm.firmware(config)?
+    assert found.code.name == expected.code and found.vars.name == expected.vars, f"{found.code.name} {found.vars.name}"
+  }
+
+  fp"{root}/share/qemu/edk2-arm-vars.fd".remove()
+  match vm.firmware(vm.QemuConfig(qemu: fp"{root}/bin/qemu", target: vm.qemu_target("Linux", "aarch64")?)) {
+    Err(vm.VmError.HostUnsupported {what}) => assert "edk2-arm-vars.fd" in what, what
+    else => fail "expected HostUnsupported for missing firmware"
+  }
+}
