@@ -455,7 +455,7 @@ proc load(path: Str) [fs, error] -> Result[Table, Error] {
 proc git(...arguments: List[Str]) [process, error] -> Result[Str] {
   let response = run.capture --text git -c core.quotepath=off @arguments
   guard response.status.ok else { fail f"git {arguments.join(" ")} failed: {response.stderr.trim()}" }
-  response.stdout.trim()
+  response.stdout
 }
 
 proc api(path: Str) [process, error] -> Result[Str] {

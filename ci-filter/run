@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the CI filter's XSH entry on the pinned XSH runtime that bootstrap/buildlib-tasks acquires,
-# so a workflow needs no Python. Arguments follow ci_filter.xsh: changes TABLE, release-since TABLE SHA
+# so a workflow needs no Python. Arguments follow ci_filter.xsh: changes TABLE, release-since TABLE SHA,
 # aggregate [SKIPPABLE], paths TABLE PATH... or action.
 set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)

@@ -222,12 +222,12 @@ shows the full flow. Kache is the next producer to adopt it.
 `ci-filter` holds the three decisions every fleet workflow repeated in shell, as one XSH module
 ([`ci_filter.xsh`](src/buildlib/xsh/ci_filter.xsh)) run on the pinned XSH runtime that
 `bootstrap/buildlib-tasks` acquires, so it needs no Python. It needs `gh` and `git`, which hosted
-runners provide. Every mode takes the one table format of [`ci-filter/example-table.txt`](ci-filter/example-table.txt):
+runners provide. `changes` and `release-since` read the table format of [`ci-filter/example-table.txt`](ci-filter/example-table.txt):
 `@groups NAME...`, then `PATTERN GROUPS` rules, first match wins, a path no rule names runs every group.
 
 | `mode` | Inputs | Result |
 | --- | --- | --- |
-| `changes` | `table`, `before` (defaults to `github.event.before`) | Output `groups`: a JSON object of `GROUP: true|false`. |
+| `changes` | `table`, `before` (defaults to `github.event.before`) | Output `groups`: a JSON object of `GROUP: true` or `GROUP: false`. |
 | `aggregate` | `needs` (`toJSON(needs)`), `skippable` | The step passes or fails. |
 | `release-since` | `table`, `sha` | Outputs `skip` and, when `skip` is `true`, `since`. |
 

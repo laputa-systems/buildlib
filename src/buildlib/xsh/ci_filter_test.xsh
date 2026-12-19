@@ -374,6 +374,12 @@ test test_a_move_out_of_a_covered_path_counts { |ctx|
   let _ = expect_ci(ctx, "a source file renamed into the docs", at, true, "pull_request")?
 }
 
+test test_a_path_keeps_its_leading_space { |ctx|
+  let root = base_repository(ctx)?
+  let spaced = merge(root, "spaced", {" TODO.md": "x\n"})?
+  let _ = expect_ci(ctx, "a file whose name starts with a space", spaced, true, "pull_request")?
+}
+
 test test_a_pull_request_counts_only_its_own_change_when_the_base_moved_on { |ctx|
   let root = base_repository(ctx)?
   let _ = git(root, "switch", "-q", "-c", "drifted")?
