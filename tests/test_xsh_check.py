@@ -63,6 +63,33 @@ def test_zxsh_selection_reports_executed_tools_and_keeps_every_step(
     }
 
 
+def test_zxsh_rejects_swapped_rust_and_aliased_tools(
+    xsh_check: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    interpreter, checker = tmp_path / "zxsh", tmp_path / "zxsht"
+    rust = tmp_path / "xsh"
+    for binary in (interpreter, checker, rust):
+        binary.write_text("#!/bin/sh\nexit 1\n")
+        binary.chmod(0o755)
+
+    def refuse(xsh: Path, xsht: Path, diagnostic: str) -> None:
+        monkeypatch.setattr(sys, "argv", ["xsh_check.py", "--runtime", "zxsh", "--xsh", str(xsh),
+                                          "--xsht", str(xsht), "--area", "pilot"])
+        assert xsh_check.main() == 1
+        output = capsys.readouterr()
+        assert not output.out
+        assert diagnostic in output.err
+
+    refuse(checker, interpreter, "named zxsh")
+    refuse(rust, checker, "named zxsh")
+    checker.unlink()
+    checker.symlink_to(rust)
+    refuse(interpreter, checker, "named zxsht")
+    checker.unlink()
+    checker.hardlink_to(interpreter)
+    refuse(interpreter, checker, "distinct files")
+
+
 def test_rust_provenance_is_mandatory_and_exclusive(
     xsh_check: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
 ) -> None:

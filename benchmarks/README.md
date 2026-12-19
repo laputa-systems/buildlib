@@ -257,7 +257,8 @@ PYTHONPATH=src python benchmarks/xsh_check.py --runtime zxsh \
 ```
 
 The first stdout line records the selected runtime, resolved paths and SHA-256
-digests as JSON. This mode trusts the two local executables and rejects
+digests as JSON. The paths must resolve to distinct executable files named
+`zxsh` and `zxsht`, respectively. This mode trusts those local files and rejects
 `--provenance`. The default Rust mode still requires provenance matching both
 executables. Candidate checks leave shootout admission and release pins unchanged.
 

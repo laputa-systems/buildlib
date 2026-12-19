@@ -516,7 +516,7 @@ def main() -> int:
                "--xsh ./bin/zxsh --xsht ./bin/zxsht --area all",
     )
     parser.add_argument("--runtime", choices=("rust", "zxsh"), action="append",
-                        help="validate pinned Rust XSH (default) or report local zxsh paths and digests")
+                        help="validate pinned Rust XSH (default) or use distinct files named zxsh and zxsht")
     parser.add_argument("--xsh", required=True, type=Path, help="interpreter executable")
     parser.add_argument("--xsht", required=True, type=Path, help="checker and native test executable")
     parser.add_argument("--provenance", type=Path, help="required for Rust XSH only")
@@ -539,8 +539,12 @@ def main() -> int:
         else:
             tools = {"zxsh": xsh, "zxsht": xsht}
             for name, binary in tools.items():
+                if binary.name != name:
+                    raise ValueError(f"expected a resolved executable named {name}, got {binary}")
                 if not binary.is_file() or not os.access(binary, os.X_OK):
                     raise ValueError(f"{name} is not an executable file: {binary}")
+            if xsh.samefile(xsht):
+                raise ValueError("zxsh and zxsht must be distinct files")
             identity = {
                 "runtime": runtime,
                 "paths": {name: str(binary) for name, binary in tools.items()},
