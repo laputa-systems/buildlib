@@ -54,6 +54,36 @@ jobs:
           SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm
           --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
 
+  # The native XSH executor on each Linux architecture: the pinned runtime and xsht from bootstrap/, no emulation.
+  xsh:
+    name: xsh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./setup
+        with:
+          tools: cpython
+          lock: .github/tools.lock.json
+          executor: xsh
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: 0.13.7
+      - name: Acquire the pinned XSH runtime and xsht
+        run: bootstrap/xsh-products "$RUNNER_TEMP/xsh-runtime.json" >> "$GITHUB_ENV"
+      - name: test-xsh
+        env:
+          XSH_PROVENANCE: ${{ runner.temp }}/xsh-runtime.json
+        run: uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
+
   mutation:
     if: github.event_name == 'pull_request'
     name: mutation (${{ matrix.os }}, ${{ matrix.shard }})
