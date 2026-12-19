@@ -56,7 +56,7 @@ select_cache() {
 parse_lock() {
     lock_file=$1
     [ -f "$lock_file" ] || fail "lock is not a readable file: $lock_file"
-    runtime_url='' runtime_size='' runtime_digest=''
+    runtime_url='' runtime_size='' runtime_digest='' runtime_source=''
     archive_url='' archive_size='' archive_digest=''
     module_names='' module_sums='' module_listed='' module_count=0
     while read -r first second third fourth fifth sixth || [ -n "$first" ]; do
@@ -92,7 +92,7 @@ parse_lock() {
                 is_revision "$fifth" || fail 'invalid runtime source revision'
                 if [ "$first" = "$target" ]; then
                     [ -z "$runtime_url" ] || fail "duplicate XSH runtime for $target"
-                    runtime_url=$second runtime_size=$third runtime_digest=$fourth
+                    runtime_url=$second runtime_size=$third runtime_digest=$fourth runtime_source=$fifth
                 fi
                 ;;
         esac

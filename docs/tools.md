@@ -175,8 +175,8 @@ XSH verifies everything a script loads on each launch, so the launcher gives
 Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
 arguments unparsed after a second `--`. `install.xsh` still answers every command.
 
-The pinned runtime is XSH `a9b1734f`. The setup workflow exercises the XSH
-executor and the static kache tool lock on hosted Linux x86-64 and arm64, with
+The pinned runtime is XSH `6e765720`. The setup workflow exercises both executors
+on hosted Linux x86-64 and arm64 and in the Alpine container, and the static kache tool lock with
 runner package installation disabled and an exact tool-cache restore check. A previous check
 replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
 and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
@@ -196,11 +196,15 @@ xsh src/buildlib/xsh/install.xsh -- tools repair rg --lock .github/tools.lock.js
 ```
 
 All three commands accept `--cache` and `--target` and use the same defaults as
-`tools install`. Run the consumer CLI differential gate with the XSH and `xsht`
-products and provenance for the revision in `src/buildlib/xsh/runtime.lock`.
+`tools install`. `bootstrap/xsh-products` acquires the XSH runtime and `xsht` that
+`bootstrap/xsh-runtime.lock` and `bootstrap/xsht-runtime.lock` pin for the host,
+verified by size and SHA-256, and writes the provenance record the gate needs. Run the
+XSH gate, the consumer CLI differential gate included, with them; `ci.yml` runs
+`XSH_AREA=all` on Linux x86-64 and arm64 this way.
 
 ```sh
-make test-xsh XSH_AREA=consumer-tools XSH="$xsh" XSHT="$xsht" XSH_PROVENANCE="$provenance"
+eval "$(bootstrap/xsh-products .work/xsh-runtime.json | sed 's/^/export /')"
+uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all XSH_PROVENANCE=.work/xsh-runtime.json
 ```
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
