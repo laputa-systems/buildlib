@@ -49,7 +49,7 @@ export enum QmpRequestKind { QmpReadOnly, QmpMutation }
 export enum QmpStep { QmpExecute(Str, Str, QmpRequestKind), QmpDelay(Int) }
 
 ## Protocol failures, command rejections carrying QEMU's error class and desc, and uncertain mutation outcomes.
-export error QmpError = Protocol(message: Str) | Rejected(class: Str, desc: Str) | Indeterminate(operation: Str)
+export error QmpError = Protocol(message: Str) | Rejected(class: Str, message: Str) | Indeterminate(operation: Str)
 
 proc qmp_wait(fd: Int, event: Str, deadline: Int) {
   let remaining = deadline - time.monotonic()?
@@ -113,7 +113,7 @@ proc qmp_response(fd: Int, pending: Bytes, id: Int, deadline: Int) -> Result[Qmp
         Ok(text) => text
         Err(_) => ""
       }
-      return Err(QmpError.Rejected(class: kind, desc: detail))
+      return Err(QmpError.Rejected(class: kind, message: detail))
     }
 
     return {value: json.get(message, ["return"])?, pending: buffer}
@@ -175,7 +175,7 @@ export proc qmp_run_until(
             pending = reply.pending
             id += 1
           }
-          Err(QmpError.Rejected {class, desc}) => return Err(QmpError.Rejected(class:, desc:))
+          Err(QmpError.Rejected {class, message}) => return Err(QmpError.Rejected(class:, message:))
           Err(failure) => {
             return Err(QmpError.Indeterminate(execute)) when kind == QmpMutation
             return Err(failure)
@@ -188,7 +188,7 @@ export proc qmp_run_until(
   Ok()
 }
 
-## Run one QMP command on a fresh Unix connection and return its parsed `return` value. Capability negotiation shares the same deadline, which covers connecting, greeting, capabilities, any interleaved async events and the reply; frames keep the 1 MiB limit. A QMP error reply is `QmpError.Rejected` with QEMU's error `class` and `desc`.
+## Run one QMP command on a fresh Unix connection and return its parsed `return` value. Capability negotiation shares the same deadline, which covers connecting, greeting, capabilities, any interleaved async events and the reply; frames keep the 1 MiB limit. A QMP error reply is `QmpError.Rejected` with QEMU's error `class`, and its `desc` as the `message` an uncaught failure prints.
 export proc qmp_query(
   socket: Path,
   execute: Str,
