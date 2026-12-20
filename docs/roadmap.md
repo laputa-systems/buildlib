@@ -25,16 +25,15 @@ for consumers. This overrides older Status items where they conflict.
 **Immediate next work (2026-12-14):** [Buildlib tasks and thin Make shims](#campaign-buildlib-tasks-and-thin-make-shims). Start with the smallest XSH task slice and existing Make entry points. Keep current bootstrap qualification and Python rollback intact.
 
 - **XSH executor qualified natively on Linux and made the default (2026-12-19).**
-  The pin is XSH `6e765720` (static, with an `xsht` pin and `bootstrap/xsh-products`,
+  The pin is XSH `88bad0d5` (static, with an `xsht` pin and `bootstrap/xsh-products`,
   which acquires both and writes the provenance `make test-xsh` needs). On hosted
   `ubuntu-26.04` and `ubuntu-26.04-arm` (native, no emulation), `make test-xsh
   XSH_AREA=all` passes every area and the setup action with `executor: xsh` installs,
-  selects and re-selects from cache the locked tools, in the Alpine container too
-  ([#122](https://github.com/laputa-systems/buildlib/pull/122), a proof-only branch).
-  One XSH defect keeps the unmodified branch red: `xsht check` rejects
+  selects and re-selects from cache the locked tools, in the Alpine container too.
+  `88bad0d5` carries the XSH-545 fix for `xsht check` rejecting
   `const ALL = targets.TRIPLES` in `tool_cache.xsh` when two entry files reach it through
-  different module paths and `xsht-config.ini` sets `test_roots`, on every release since
-  `a9b1734f`; the repro is in [#120](https://github.com/laputa-systems/buildlib/pull/120#issuecomment-7871158943).
+  different module paths ([repro](https://github.com/laputa-systems/buildlib/pull/120#issuecomment-7871158943));
+  earlier pins back to `a9b1734f` fail that check.
   The action and `setup/run` now default to `xsh`; `executor: python` is the rollback and
   the setup workflow keeps its Python rows. The tool cache key includes the executor.
   macOS stays pending: its jobs here select `python`. Remaining before the Python
