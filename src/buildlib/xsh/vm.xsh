@@ -307,14 +307,48 @@ export proc overlay(base: Path, dest: Path) [fs, process, error] -> Result[Unit,
   guard made.status.ok else { fail f"qemu-img create failed: {made.stderr.trim()}" }
 }
 
-## Start QEMU from the consumer's whole ARGV (argv[0] first) with its output in the two logs, and return the guest. `-run-with exit-with-parent=on` is appended, so QEMU dies with the process that calls this, even when that process is killed; HostUnsupported when QEMU lacks the option or ARGV daemonizes. The returned guest is the caller's to `stop`.
+const experimental_tree = "experimental"
+
+## Whether a `/proc/PID/cgroup` listing puts its process in the experimental cgroup tree, judged by the unified-hierarchy line `0::PATH`.
+export pure inside_experimental(listing: Str) -> Bool {
+  for line in listing.lines() {
+    let fields = line.split("::")
+    if fields.len() >= 2 and fields[0] == "0" {
+      return fields[1] == f"/{experimental_tree}" or fields[1].starts_with(f"/{experimental_tree}/")
+    }
+  }
+
+  false
+}
+
+# A host with `ROOT/experimental` runs experimental workloads under enforced budgets, so a guest started from outside that tree is refused; a host without it, such as a hosted runner or a Mac, is unconstrained.
+proc within_budget(root: Path, self_cgroup: Path) [fs, error] -> Result[Unit, Error] {
+  let tree = fp"{root}/{experimental_tree}"
+  return Ok() unless tree.exists()
+  guard self_cgroup.exists() else {
+    return Err(VmError.HostUnsupported(f"{tree} exists but {self_cgroup} cannot be read to place this process in it"))
+  }
+
+  let own = self_cgroup.read_text()?
+  return Ok() when inside_experimental(own)
+  Err(
+    VmError.HostUnsupported(
+      f"{tree} exists, so a guest must start inside it, but this process is not: run it through doas smolrunners-launcher --cgroup {tree}/CLASS/JOB --memory-max SIZE -- COMMAND",
+    ),
+  )
+}
+
+## Start QEMU from the consumer's whole ARGV (argv[0] first) with its output in the two logs, and return the guest. `-run-with exit-with-parent=on` is appended, so QEMU dies with the process that calls this, even when that process is killed; HostUnsupported when QEMU lacks the option, ARGV daemonizes, or the host has the experimental cgroup tree at `CGROUP_ROOT/experimental` and the calling process (placed by `SELF_CGROUP`) is outside it. The returned guest is the caller's to `stop`.
 export proc start(
   qemu: Path,
   argv: List[Str],
   console_log: Path,
   qemu_log: Path,
+  cgroup_root: Path = p"/sys/fs/cgroup",
+  self_cgroup: Path = p"/proc/self/cgroup",
 ) [fs, process, error] -> Result[Guest, Error] {
   return Err(VmError.HostUnsupported("-daemonize detaches QEMU from its supervisor")) when "-daemonize" in argv
+  within_budget(cgroup_root, self_cgroup)?
   let help = run.capture --text $qemu -run-with help
   guard "  exit-with-parent=" in help.stdout else {
     return Err(VmError.HostUnsupported(f"{qemu} has no -run-with exit-with-parent"))

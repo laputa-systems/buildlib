@@ -9,10 +9,35 @@ pure fake_qemu(ctx: TestContext) -> Path {
   fp"{ctx.file.parent}/fixtures/vm/fake-qemu"
 }
 
-proc launch(ctx: TestContext, actions: List[Str]) [fs, process, error] -> Result[vm.Guest, Error] {
+# Where the cgroups of a fake host are: none by default, so these tests do not depend on the host they run on.
+proc launch_in(
+  ctx: TestContext,
+  actions: List[Str],
+  tree: Bool,
+  own: Str?,
+) [fs, process, error] -> Result[vm.Guest, Error] {
   let dir = test.temp_dir(ctx, name: "vm")?
   let qemu = fake_qemu(ctx)
-  vm.start(qemu, [qemu.display(), @actions], fp"{dir}/console.log", fp"{dir}/qemu.log")
+  let root = fp"{dir}/cgroup"
+  root.mkdir(parents: true)?
+  fp"{root}/experimental".mkdir()? when tree
+  let self_cgroup = fp"{dir}/self-cgroup"
+  if let text = own {
+    self_cgroup.write(text)?
+  }
+
+  vm.start(
+    qemu,
+    [qemu.display(), @actions],
+    fp"{dir}/console.log",
+    fp"{dir}/qemu.log",
+    cgroup_root: root,
+    self_cgroup:,
+  )
+}
+
+proc launch(ctx: TestContext, actions: List[Str]) [fs, process, error] -> Result[vm.Guest, Error] {
+  launch_in(ctx, actions, false, null)
 }
 
 proc ready_within(
@@ -69,6 +94,59 @@ test test_start_requires_qemu_to_support_exit_with_parent { |ctx|
     }
   }?
   assert ! record.exists()?, "QEMU was started"
+}
+
+test test_a_cgroup_listing_is_inside_only_under_the_experimental_tree { |_|
+  for inside in ["0::/experimental\n", "0::/experimental/bench/job\n", "12:memory:/x\n0::/experimental/agent\n"] {
+    assert vm.inside_experimental(inside), inside
+  }
+
+  for outside in [
+    "",
+    "0::/\n",
+    "0::/user.slice/session-1.scope\n",
+    "0::/experimental-other/job\n",
+    "0::/openrc.stuff/experimental\n",
+    "12:memory:/experimental\n",
+  ] {
+    assert ! vm.inside_experimental(outside), outside
+  }
+}
+
+test test_start_refuses_a_caller_outside_the_experimental_tree { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  match launch_in(ctx, ["record", record.display()], true, "0::/user.slice/session-1.scope\n") {
+    Err(vm.VmError.HostUnsupported {what}) => assert "experimental" in what and "smolrunners-launcher" in what, what
+    else => fail "expected HostUnsupported outside the experimental tree"
+  }
+
+  assert ! record.exists()?, "QEMU was started"
+}
+
+test test_start_refuses_when_the_tree_exists_and_the_callers_cgroup_is_unreadable { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  match launch_in(ctx, ["record", record.display()], true, null) {
+    Err(vm.VmError.HostUnsupported {what}) => assert "cannot be read" in what, what
+    else => fail "expected HostUnsupported without the caller's cgroup"
+  }
+
+  assert ! record.exists()?, "QEMU was started"
+}
+
+test test_start_runs_a_caller_inside_the_experimental_tree { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  let guest = launch_in(ctx, ["record", record.display(), "print", "READY", "hold"], true, "0::/experimental/agent/job\n")?
+  defer vm.stop(guest)
+  let _ = ready_within(guest, "READY", [], 10000)?
+  assert record.exists()?, "QEMU was not started"
+}
+
+test test_start_leaves_a_host_without_the_tree_alone { |ctx|
+  let record = fp"{test.temp_dir(ctx, name: "argv")?}/argv"
+  let guest = launch_in(ctx, ["record", record.display(), "print", "READY", "hold"], false, "0::/user.slice/session-1.scope\n")?
+  defer vm.stop(guest)
+  let _ = ready_within(guest, "READY", [], 10000)?
+  assert record.exists()?, "QEMU was not started"
 }
 
 test test_a_failure_marker_beats_the_ready_marker { |ctx|
