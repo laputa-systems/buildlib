@@ -400,3 +400,89 @@ test test_firmware_names_the_images_qemu_ships_for_each_architecture { |ctx|
     else => fail "expected HostUnsupported for missing firmware"
   }
 }
+
+type QmpServer = {handle: ProcessHandle, socket: Path, record: Path}
+
+proc serve_qmp(ctx: TestContext, mode: Str) [fs, process, env, time, error] -> Result[QmpServer, Error] {
+  let dir = test.temp_dir(ctx, name: f"qmp-{mode}")?
+  let seed = bytes.concat([random.bytes(8)?, bytes.from_text(f"{time.monotonic()?}")])
+  let socket = fp"/tmp/vm-test-qmp-{seed.sha256().hex()[0..16]}.sock"
+  let record = fp"{dir}/record"
+  let handle = spawn process.command_argv(
+    ctx.xsh_bin,
+    [
+      ctx.xsh_bin.display(),
+      fp"{ctx.file.parent}/fixtures/vm/fake_qmp.xsh".display(),
+      "--",
+      socket.display(),
+      mode,
+      record.display(),
+    ],
+    stdout: fp"{dir}/server.out",
+    stderr: fp"{dir}/server.err",
+  )?
+  var waited = 0
+  while ! record.exists()? {
+    waited += 1
+    assert waited < 5000, f"the fake QMP did not listen: {fp"{dir}/server.err".read_text()?}"
+    time.sleep(2ms)
+  }
+
+  {handle, socket, record}
+}
+
+proc unserve_qmp(server: QmpServer) [fs, process, error] {
+  server.handle.cancel(signal: "TERM", kill_after: 5s)
+  server.socket.remove()
+}
+
+test test_qmp_query_returns_the_parsed_reply { |ctx|
+  let server = serve_qmp(ctx, "ok")?
+  defer unserve_qmp(server)
+  let reply = vm.qmp_query(server.socket, "query-blockstats", {}, 5000)?
+  assert json.get(reply, ["device"], "") == "disk0", json.encode(reply)?
+  assert json.get(reply, ["stats", "rd_bytes"], 0) == 4096, json.encode(reply)?
+  let lines = server.record.read_lines()?
+  assert lines.len() == 2, f"{lines.len()}"
+  let caps = json.decode(lines[0])?
+  let query = json.decode(lines[1])?
+  assert json.get(caps, ["execute"], "") == "qmp_capabilities" and json.get(caps, ["id"], 0) == 1, lines[0]
+  assert json.get(query, ["execute"], "") == "query-blockstats" and json.get(query, ["id"], 0) == 2, lines[1]
+}
+
+test test_qmp_query_reports_qmp_error_class_and_desc { |ctx|
+  let server = serve_qmp(ctx, "error")?
+  defer unserve_qmp(server)
+  match vm.qmp_query(server.socket, "query-blockstats", {}, 5000) {
+    Err(vm.QmpError.Rejected {class, desc}) => {
+      assert class == "GenericError", class
+      assert desc == "no such block device: missing", desc
+    }
+    Ok(reply) => fail f"unexpected reply: {json.encode(reply)?}"
+    Err(problem) => fail f"unexpected error: {problem.message}"
+  }
+}
+
+test test_qmp_query_skips_interleaved_async_events { |ctx|
+  let server = serve_qmp(ctx, "events")?
+  defer unserve_qmp(server)
+  let reply = vm.qmp_query(server.socket, "query-status", {}, 5000)?
+  assert json.get(reply, ["events_skipped"], false) == true, json.encode(reply)?
+  assert json.get(reply, ["value"], 0) == 7, json.encode(reply)?
+}
+
+test test_qmp_query_deadline_covers_the_whole_call { |ctx|
+  let server = serve_qmp(ctx, "stall")?
+  defer unserve_qmp(server)
+  let began = time.monotonic()?
+  match vm.qmp_query(server.socket, "query-blockstats", {}, 300) {
+    Err(vm.QmpError.Protocol {message}) => {
+      assert message == "QMP deadline expired" or message == "QMP socket unavailable or timed out", message
+    }
+    Ok(reply) => fail f"unexpected reply: {json.encode(reply)?}"
+    Err(problem) => fail f"unexpected error: {problem.message}"
+  }
+
+  let waited = (time.monotonic()? - began) / MILLISECOND
+  assert waited >= 300 and waited < 5000, f"returned after {waited} ms"
+}
