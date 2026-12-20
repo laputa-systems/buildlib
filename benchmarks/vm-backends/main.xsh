@@ -643,6 +643,14 @@ proc read_key_int(text: Str, key: Str) -> Int {
   value
 }
 
+## The host keeps a quarter of its memory available during a wave: the bench shares the host with production guests and earlyoom acts below 15%.
+proc read_mem_total_bytes() [fs, error] -> Result[Int, Error] {
+  let text = fp"/proc/meminfo".read_text()?
+  let kb = read_key_int(text, "MemTotal:")
+  guard kb > 0 else { fail "MemTotal missing from /proc/meminfo" }
+  Ok(kb * 1024)
+}
+
 proc read_mem_available_bytes() [fs, error] -> Result[Int, Error] {
   let text = fp"/proc/meminfo".read_text()?
   let kb = read_key_int(text, "MemAvailable:")
@@ -2071,7 +2079,7 @@ proc rotate_order(order: List[Str], shift: Int) -> List[Str] {
 
 proc check_budget(conc: Int, ctx: Paths) [fs, error] -> Result[Budget, Error] {
   let mem = read_mem_available_bytes()?
-  let required = conc * MEM_MIB * 1024 * 1024 * 3 / 2
+  let required = conc * MEM_MIB * 1024 * 1024 * 3 / 2 + read_mem_total_bytes()? / 4
   var reasons: List[Str] = []
   if mem < required {
     reasons += [f"MemAvailable {mem} B < required {required} B"]
