@@ -4,6 +4,7 @@ const SHA = "0123456789abcdef0123456789abcdef01234567"
 const OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
 const CI = ".github/workflows/ci.yml"
 const LINT = ".github/workflows/lint.yml"
+const NATIVE = ".niceforge/workflows/test.yml"
 const REPOSITORY = "owner/repo"
 
 pure run_of(
@@ -119,6 +120,63 @@ test test_runs_of_another_branch_event_commit_or_fork_do_not_count {
   assert ! release_gate.decide(facts(other_workflow))?.publish
 }
 
+# A native workflow is required exactly like a GitHub one: the run's `path` must be the required file.
+pure native_facts(
+  runs: List[release_gate.Run],
+  required: List[Str] = [NATIVE],
+  sha: Str = SHA,
+) -> release_gate.Facts {
+  release_gate.Facts(
+    trigger: .Completion,
+    repository: REPOSITORY,
+    sha:,
+    branch: "main",
+    workflow: "release",
+    required:,
+    runs:,
+    others: [],
+    tag_exists: false,
+  )
+}
+
+test test_a_native_workflow_is_proved_by_the_same_rules_as_a_github_one {
+  assert release_gate.decide(native_facts([run_of(path: NATIVE)]))?.publish
+  # Newest attempt decides, and a skipped, cancelled, failed or unfinished newest attempt does not pass.
+  assert release_gate.decide(native_facts([run_of(path: NATIVE, conclusion: .Failure), run_of(path: NATIVE, number: 2)]))?.publish
+  assert release_gate.decide(native_facts([run_of(path: NATIVE), run_of(path: NATIVE, number: 2, conclusion: .Failure)])) is Err(_)
+  let blocked: List[release_gate.Conclusion] = [.Skipped, .Cancelled, .Neutral, .TimedOut, .Failure]
+  for outcome in blocked {
+    assert release_gate.decide(native_facts([run_of(path: NATIVE, conclusion: outcome)])) is Err(_)
+  }
+
+  assert ! release_gate.decide(native_facts([run_of(path: NATIVE, status: .InProgress, conclusion: null)]))?.publish
+  # Another commit, branch, event, repository or fork never counts.
+  let strays = [
+    run_of(path: NATIVE, sha: OTHER_SHA),
+    run_of(path: NATIVE, branch: "feature"),
+    run_of(path: NATIVE, event: "pull_request"),
+    run_of(path: NATIVE, head: "fork/repo"),
+    run_of(path: NATIVE, repository: "fork/repo"),
+  ]
+  assert ! release_gate.decide(native_facts(strays))?.publish
+  assert ! release_gate.decide(native_facts([run_of(path: NATIVE, sha: SHA)], sha: OTHER_SHA))?.publish
+}
+
+test test_a_run_of_one_workflow_directory_never_satisfies_the_other {
+  let github_test = ".github/workflows/test.yml"
+  # A green run of the GitHub file does not prove the native file, and the reverse.
+  assert ! release_gate.decide(native_facts([run_of(path: github_test)]))?.publish
+  assert ! release_gate.decide(native_facts([run_of(path: github_test)], required: [github_test, NATIVE]))?.publish
+  assert ! release_gate.decide(native_facts([run_of(path: NATIVE)], required: [github_test]))?.publish
+  assert ! release_gate.decide(native_facts([run_of(path: NATIVE)], required: [github_test, NATIVE]))?.publish
+  # A red run of the other family does not fail this one, and each family needs its own green run.
+  assert release_gate.decide(native_facts([run_of(path: github_test, conclusion: .Failure), run_of(path: NATIVE)]))?.publish
+  assert release_gate.decide(native_facts([run_of(path: github_test), run_of(path: NATIVE)], required: [github_test, NATIVE]))?.publish
+  assert release_gate.decide(
+    native_facts([run_of(path: github_test), run_of(path: NATIVE, conclusion: .Failure)], required: [github_test, NATIVE]),
+  ) is Err(_)
+}
+
 test test_the_highest_run_number_then_attempt_decides {
   let newer_red = [run_of(path: CI, number: 1), run_of(path: CI, number: 2, conclusion: .Failure), run_of(path: LINT)]
   assert release_gate.decide(facts(newer_red)) is Err(_)
@@ -195,6 +253,13 @@ test test_inputs_are_validated_at_the_boundary {
   ]
   assert release_gate.parse_required("") is Err(_)
   assert release_gate.parse_required("  \n\n") is Err(_)
+  assert release_gate.parse_required(f"{CI}\n{NATIVE}")? == [CI, NATIVE]
+  assert release_gate.parse_required(".niceforge/workflows/test.yaml")? == [".niceforge/workflows/test.yaml"]
+  assert release_gate.parse_required(".niceforge/workflows/test.yml\n.niceforge/workflows/test.yml") is Err(_)
+  assert release_gate.parse_required(".niceforge/test.yml") is Err(_)
+  assert release_gate.parse_required(".niceforge/workflows/../test.yml") is Err(_)
+  assert release_gate.parse_required(".niceforge/workflows/sub/test.yml") is Err(_)
+  assert release_gate.parse_required(".other/workflows/test.yml") is Err(_)
   assert release_gate.parse_required("ci.yml") is Err(_)
   assert release_gate.parse_required(".github/workflows/../ci.yml") is Err(_)
   assert release_gate.parse_required(".github/workflows/ci.yml\n.github/workflows/ci.yml") is Err(_)

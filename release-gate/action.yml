@@ -2,7 +2,7 @@ name: Release gate
 description: Decide whether to release one exact commit, once every required workflow has passed on it
 inputs:
   workflows:
-    description: Newline-separated workflow files that must pass on the release commit, for example .github/workflows/ci.yml
+    description: Newline-separated workflow files that must pass on the release commit, for example .github/workflows/ci.yml or .niceforge/workflows/ci.yml
     required: true
   sha:
     description: The commit to release
