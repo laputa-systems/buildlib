@@ -1,6 +1,9 @@
 #!/bin/sh
 # Runtime acquisition follows usr bootstrap/xsh-run at cef252cb5906543bdae5792dc9238ffef0334c18.
 set -eu
+# The XSH runtime creates its temporary files in TMPDIR and, unlike Python, does not fall back when
+# that directory is missing, so create it.
+[ -z "${TMPDIR-}" ] || mkdir -p -- "$TMPDIR"
 buildlib_program=buildlib-xsh
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 # shellcheck source=buildlib-tasks
