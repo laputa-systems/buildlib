@@ -1,0 +1,23 @@
+#!/bin/sh
+if [ "$1" = -run-with ] && [ "$2" = help ]; then
+  printf 'run-with options:\n  async-teardown=<bool (on/off)>\n  chroot=<str>\n'
+  [ -n "$FAKE_QEMU_NO_EXIT_WITH_PARENT" ] || printf '  exit-with-parent=<bool (on/off)>\n'
+  printf '  user=<str>\n'
+  exit 1
+fi
+previous=
+for argument in "$@"; do
+  [ "$previous" = record ] && printf '%s\n' "$@" > "$argument"
+  previous=$argument
+done
+while [ $# -gt 0 ]; do
+  case $1 in
+    print) printf '%s\n' "$2"; shift ;;
+    warn) printf '%s\n' "$2" >&2; shift ;;
+    sleep) sleep "$2"; shift ;;
+    exit) exit "$2" ;;
+    ignore-term) trap '' TERM ;;
+    hold) sleep 600 ;;
+  esac
+  shift
+done
