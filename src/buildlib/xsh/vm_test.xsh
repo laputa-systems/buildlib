@@ -450,13 +450,13 @@ test test_qmp_query_returns_the_parsed_reply { |ctx|
   assert json.get(query, ["execute"], "") == "query-blockstats" and json.get(query, ["id"], 0) == 2, lines[1]
 }
 
-test test_qmp_query_reports_qmp_error_class_and_desc { |ctx|
+test test_qmp_query_reports_qmp_error_class_and_message { |ctx|
   let server = serve_qmp(ctx, "error")?
   defer unserve_qmp(server)
   match vm.qmp_query(server.socket, "query-blockstats", {}, 5000) {
-    Err(vm.QmpError.Rejected {class, desc}) => {
+    Err(vm.QmpError.Rejected {class, message}) => {
       assert class == "GenericError", class
-      assert desc == "no such block device: missing", desc
+      assert message == "no such block device: missing", message
     }
     Ok(reply) => fail f"unexpected reply: {json.encode(reply)?}"
     Err(problem) => fail f"unexpected error: {problem.message}"
