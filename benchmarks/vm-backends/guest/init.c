@@ -1,18 +1,16 @@
 /*
- * Minimal PID 1 for the memory-tagging system-guest experiment.
+ * Minimal PID 1 for the VM backend benchmark.
  *
- * Mounts proc/sys/dev, runs each test named in /tests.list as its own child,
- * prints one RESULT line per test with the raw wait status, and powers the
- * machine off so qemu-system-aarch64 exits. No shell is present in the
- * initramfs: the test list is the whole control surface.
+ * Mounts proc/sys/dev, prints an explicit reusable barrier marker
+ * (BENCH_READY) before running any workload, and blocks reading one command
+ * line from the serial console. The harness snapshots the guest at this
+ * barrier; on cold boot and on restore it sends `RUN <workload>` after the
+ * barrier is reached (or resumed). PID 1 then runs the selected validated
+ * workload as its child, prints RESULT and GUEST-DONE, and either pauses
+ * when /hold exists so the harness can sample host counters, or powers off.
  *
- * /tests.list lines: <label> <absolute-path> [timeout-seconds]
- *
- * Vendored unchanged from
- * forge/research/memory-tagging/guest-init.c (commit ac94c9fa) for the VM
- * backend benchmark, plus one harness change: when the initramfs contains
- * /hold, the guest stays alive after GUEST-DONE so the harness can sample
- * /proc for peak RSS, CPU and host writes and then stop the VMM itself.
+ * No shell is present in the initramfs: the console command is the whole
+ * control surface.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -59,13 +57,84 @@ static void print_file(const char *path)
     printf("init: %s: %s\n", path, buf);
 }
 
+static int read_line(int fd, char *out, size_t cap)
+{
+    size_t used = 0;
+    while (used + 1 < cap) {
+        char ch;
+        ssize_t n = read(fd, &ch, 1);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        if (n == 0)
+            break;
+        if (ch == '\r')
+            continue;
+        if (ch == '\n')
+            break;
+        out[used++] = ch;
+    }
+    out[used] = '\0';
+    return (int)used;
+}
+
+static int run_child(const char *workload, int timeout)
+{
+    int status = 0;
+    int exit_code, term_sig;
+    pid_t pid = fork();
+    if (pid < 0) {
+        printf("RESULT %s exit=-1 sig=0 spawn-failed\n", workload);
+        fflush(stdout);
+        return 1;
+    }
+    if (pid == 0) {
+        int fd = open("/dev/console", O_WRONLY);
+        if (fd >= 0) {
+            dup2(fd, STDOUT_FILENO);
+            dup2(fd, STDERR_FILENO);
+            if (fd > 2)
+                close(fd);
+        }
+        execl("/bin/workload", "/bin/workload", workload, (char *)NULL);
+        _exit(127);
+    }
+    child_pid = pid;
+    alarm((unsigned int)(timeout > 0 ? timeout : 120));
+    pid_t waited;
+    while ((waited = waitpid(pid, &status, 0)) < 0 && errno == EINTR)
+        ;
+    alarm(0);
+    child_pid = -1;
+    if (waited != pid) {
+        printf("RESULT %s exit=-1 sig=0 wait-failed errno=%d\n", workload, errno);
+        fflush(stdout);
+        return 1;
+    }
+    if (WIFEXITED(status)) {
+        exit_code = WEXITSTATUS(status);
+        term_sig = 0;
+    } else if (WIFSIGNALED(status)) {
+        exit_code = -1;
+        term_sig = WTERMSIG(status);
+    } else {
+        exit_code = -1;
+        term_sig = 0;
+    }
+    printf("RESULT %s exit=%d sig=%d\n", workload, exit_code, term_sig);
+    fflush(stdout);
+    return exit_code == 0 ? 0 : 1;
+}
+
 int main(void)
 {
     struct sigaction sa;
-    FILE *fp;
-    char line[512];
-    int total = 0;
+    char line[256];
+    char workload[128];
     int failures = 0;
+    int console;
 
     mkdir("/proc", 0555);
     mkdir("/sys", 0555);
@@ -75,7 +144,6 @@ int main(void)
     mount_quiet("sysfs", "/sys", "sysfs");
     mount_quiet("devtmpfs", "/dev", "devtmpfs");
     mount_quiet("tmpfs", "/tmp", "tmpfs");
-    /* The arm64 MTE selftests create their temporary files under /dev/shm. */
     mkdir("/dev/shm", 01777);
 
     memset(&sa, 0, sizeof(sa));
@@ -83,100 +151,58 @@ int main(void)
     sigemptyset(&sa.sa_mask);
     sigaction(SIGALRM, &sa, NULL);
 
+    console = open("/dev/console", O_RDWR);
+    if (console < 0)
+        console = STDIN_FILENO;
+
     printf("GUEST-START init pid=%d\n", (int)getpid());
     print_file("/proc/version");
     print_file("/proc/cpuinfo");
     fflush(stdout);
 
-    fp = fopen("/tests.list", "r");
-    if (fp == NULL) {
-        printf("init: cannot open /tests.list: %s\n", strerror(errno));
-        fflush(stdout);
-        sync();
-        reboot(RB_POWER_OFF);
-        return 1;
-    }
-
-    while (fgets(line, sizeof(line), fp) != NULL) {
-        char label[128];
-        char path[256];
-        int timeout = 300;
-        char *nl;
-        int status = 0;
-        int exit_code, term_sig;
-        pid_t pid;
-
-        nl = strchr(line, '\n');
-        if (nl != NULL)
-            *nl = '\0';
-        if (line[0] == '#' || line[0] == '\0')
-            continue;
-        if (sscanf(line, "%127s %255s %d", label, path, &timeout) < 2)
-            continue;
-
-        printf("RUN %s %s\n", label, path);
-        fflush(stdout);
-
-        pid = fork();
-        if (pid < 0) {
-            printf("RESULT %s exit=-1 sig=0 spawn-failed\n", label);
-            failures++;
-            total++;
-            continue;
-        }
-        if (pid == 0) {
-            int fd = open("/dev/console", O_WRONLY);
-            if (fd >= 0) {
-                dup2(fd, STDOUT_FILENO);
-                dup2(fd, STDERR_FILENO);
-                if (fd > 2)
-                    close(fd);
-            }
-            execl(path, path, (char *)NULL);
-            _exit(127);
-        }
-        child_pid = pid;
-        alarm((unsigned int)(timeout > 0 ? timeout : 300));
-        pid_t waited;
-        while ((waited = waitpid(pid, &status, 0)) < 0 && errno == EINTR)
-            ;
-        alarm(0);
-        child_pid = -1;
-
-        if (waited != pid) {
-            printf("RESULT %s exit=-1 sig=0 wait-failed errno=%d\n", label, errno);
-            fflush(stdout);
-            failures++;
-            total++;
-            continue;
-        }
-        if (WIFEXITED(status)) {
-            exit_code = WEXITSTATUS(status);
-            term_sig = 0;
-        } else if (WIFSIGNALED(status)) {
-            exit_code = -1;
-            term_sig = WTERMSIG(status);
-        } else {
-            exit_code = -1;
-            term_sig = 0;
-        }
-        total++;
-        if (exit_code != 0)
-            failures++;
-        printf("RESULT %s exit=%d sig=%d\n", label, exit_code, term_sig);
-        fflush(stdout);
-    }
-    fclose(fp);
-
-    printf("GUEST-DONE tests=%d nonzero=%d\n", total, failures);
+    /* Reusable readiness barrier: printed before any workload-specific execution. */
+    printf("BENCH_READY\n");
     fflush(stdout);
+
+    if (read_line(console, line, sizeof(line)) <= 0) {
+        printf("BENCH_WORK_BAD id=dispatch reason=no-command\n");
+        printf("RESULT dispatch exit=-1 sig=0\n");
+        printf("GUEST-DONE tests=1 nonzero=1\n");
+        fflush(stdout);
+    } else {
+        char *cmd = line;
+        while (*cmd == ' ' || *cmd == '\t')
+            cmd++;
+        if (strncmp(cmd, "RUN ", 4) == 0)
+            cmd += 4;
+        else if (strncmp(cmd, "RUN\t", 4) == 0)
+            cmd += 4;
+        while (*cmd == ' ' || *cmd == '\t')
+            cmd++;
+        size_t used = 0;
+        while (*cmd != '\0' && *cmd != ' ' && *cmd != '\t' && used + 1 < sizeof(workload))
+            workload[used++] = *cmd++;
+        workload[used] = '\0';
+        if (used == 0) {
+            printf("BENCH_WORK_BAD id=dispatch reason=empty-command\n");
+            printf("RESULT dispatch exit=-1 sig=0\n");
+            printf("GUEST-DONE tests=1 nonzero=1\n");
+            fflush(stdout);
+        } else {
+            printf("RUN %s\n", workload);
+            fflush(stdout);
+            failures = run_child(workload, 120);
+            printf("GUEST-DONE tests=1 nonzero=%d\n", failures);
+            fflush(stdout);
+        }
+    }
+
     sync();
     if (access("/hold", F_OK) == 0) {
         /* The benchmark harness reads host counters and stops the VMM. */
         for (;;)
             pause();
     }
-    /* Power off so qemu-system-aarch64 exits from a guest request. */
     reboot(RB_POWER_OFF);
     for (;;)
         pause();
