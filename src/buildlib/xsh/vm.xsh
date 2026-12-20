@@ -1,4 +1,4 @@
-##! Supervision of QEMU guests: start one with its own argv, watch its logs for markers, run commands over its serial console, drive QMP, and end it. A guest has no record beyond its process handle, and `start` binds QEMU's life to the supervisor, so the process that calls `start` must outlive the guest.
+##! Supervision of QEMU guests: start one with its own argv, watch its logs for markers, run commands over its serial console, drive QMP (`qmp_run` for steps, `qmp_query` for one command's parsed reply), and end it. A guest has no record beyond its process handle, and `start` binds QEMU's life to the supervisor, so the process that calls `start` must outlive the guest.
 
 ## Why a guest could not be started, found, trusted or heard from. `Exited` carries QEMU's status, which can be collected only once. A nonzero guest command status is a `Reply`, not a failure.
 export error VmError =
@@ -48,8 +48,8 @@ export enum QmpRequestKind { QmpReadOnly, QmpMutation }
 ## A command or a pause in milliseconds between commands in one QMP session.
 export enum QmpStep { QmpExecute(Str, Str, QmpRequestKind), QmpDelay(Int) }
 
-## Protocol failures, command rejections, and uncertain mutation outcomes.
-export error QmpError = Protocol(message: Str) | Rejected(message: Str) | Indeterminate(operation: Str)
+## Protocol failures, command rejections carrying QEMU's error class and desc, and uncertain mutation outcomes.
+export error QmpError = Protocol(message: Str) | Rejected(class: Str, desc: Str) | Indeterminate(operation: Str)
 
 proc qmp_wait(fd: Int, event: Str, deadline: Int) {
   let remaining = deadline - time.monotonic()?
@@ -104,7 +104,18 @@ proc qmp_response(fd: Int, pending: Bytes, id: Int, deadline: Int) -> Result[Qmp
     continue when json.get(message, ["event"], null) != null
     if json.get(message, ["id"], null) != id { return Err(QmpError.Protocol("unexpected QMP response id")) }
     let failure = json.get(message, ["error"], null)
-    return Err(QmpError.Rejected(json.encode(failure)?)) when failure != null
+    if failure != null {
+      let kind = match json.get(failure, ["class"], "").require(Str) {
+        Ok(text) => text
+        Err(_) => ""
+      }
+      let detail = match json.get(failure, ["desc"], "").require(Str) {
+        Ok(text) => text
+        Err(_) => ""
+      }
+      return Err(QmpError.Rejected(class: kind, desc: detail))
+    }
+
     return {value: json.get(message, ["return"])?, pending: buffer}
   }
 }
@@ -164,7 +175,7 @@ export proc qmp_run_until(
             pending = reply.pending
             id += 1
           }
-          Err(QmpError.Rejected {message}) => return Err(QmpError.Rejected(message))
+          Err(QmpError.Rejected {class, desc}) => return Err(QmpError.Rejected(class:, desc:))
           Err(failure) => {
             return Err(QmpError.Indeterminate(execute)) when kind == QmpMutation
             return Err(failure)
@@ -175,6 +186,26 @@ export proc qmp_run_until(
   }
 
   Ok()
+}
+
+## Run one QMP command on a fresh Unix connection and return its parsed `return` value. Capability negotiation shares the same deadline, which covers connecting, greeting, capabilities, any interleaved async events and the reply; frames keep the 1 MiB limit. A QMP error reply is `QmpError.Rejected` with QEMU's error `class` and `desc`.
+export proc qmp_query(
+  socket: Path,
+  execute: Str,
+  arguments: Any,
+  timeout_ms: Int,
+) [net, process, time, error] -> Result[Any, Error] {
+  return Err(QmpError.Protocol("QMP timeout must be positive")) when timeout_ms <= 0
+  let deadline = time.monotonic()? + timeout_ms * 1000000
+  let remaining = deadline - time.monotonic()?
+  return Err(QmpError.Protocol("QMP deadline expired")) when remaining <= 0
+  let fd = unix.connect_stream(socket, timeout: time.millis((remaining + 999999) / 1000000))?
+  defer unix.close_fd(fd)
+  let greeting = qmp_frame(fd, b"", deadline)?
+  let _ = json.get(greeting.message, ["QMP"])?.require(Record)?
+  let capabilities = qmp_command(fd, greeting.pending, "qmp_capabilities", {}, 1, deadline)?
+  let reply = qmp_command(fd, capabilities.pending, execute, arguments, 2, deadline)?
+  Ok(reply.value)
 }
 
 ## The QEMU target for a host: the guest is the host's architecture, so the image runs under HVF on macOS and KVM on Linux.

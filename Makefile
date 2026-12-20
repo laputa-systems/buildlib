@@ -51,7 +51,7 @@ test-ci-filter:
 
 # The VM supervision module against a fake QEMU and a fake guest console; no guest is booted.
 test-vm:
-	cd src/buildlib/xsh && "$(XSHT)" check vm.xsh vm_test.xsh fixtures/vm/fake_console.xsh && "$(XSHT)" test ./vm_test.xsh
+	cd src/buildlib/xsh && "$(XSHT)" check vm.xsh vm_test.xsh fixtures/vm/fake_console.xsh fixtures/vm/fake_qmp.xsh && "$(XSHT)" test ./vm_test.xsh
 
 shootout:
 	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
