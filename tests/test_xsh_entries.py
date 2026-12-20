@@ -53,6 +53,16 @@ def test_launcher_runs_each_command_through_its_entry(tmp_path: Path, arguments:
     assert (MODULES / entry).is_file()
 
 
+def test_launcher_creates_a_missing_tmpdir(tmp_path: Path) -> None:
+    launcher, _, env = seeded_launcher(tmp_path)
+    tmpdir = tmp_path / "work/tmp"
+
+    subprocess.run([launcher, "tools", "install", "rg"], env={**env, "TMPDIR": str(tmpdir)}, capture_output=True,
+                   check=True)
+
+    assert tmpdir.is_dir()
+
+
 def replace_with_link(product: Path) -> None:
     moved = product.with_name("moved")
     product.rename(moved)
