@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-case "${BUILDLIB_EXECUTOR:-python}" in
-    python) exec "$here/buildlib" "$@" ;;
+case "${BUILDLIB_EXECUTOR:-xsh}" in
     xsh) exec "$here/../bootstrap/buildlib-xsh" "$@" ;;
+    python) exec "$here/buildlib" "$@" ;;
     *) printf 'buildlib setup: unknown executor %s (expected python or xsh)\n' "$BUILDLIB_EXECUTOR" >&2; exit 2 ;;
 esac
