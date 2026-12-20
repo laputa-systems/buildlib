@@ -292,3 +292,23 @@ result:
 own tests of its table. The action's `entry` output names the script that runs it, in any mode:
 `"$ENTRY" paths TABLE TODO.md src/main.rs`. The decision logic is pure and its
 XSH tests run with `make test-ci-filter XSHT=/path/to/xsht`.
+
+## Niceforge
+
+[`.niceforge/workflows/`](.niceforge/workflows) runs the same commands on a Niceforge runner, a linux/arm64
+VM, beside the unchanged GitHub workflows. `test` runs `make test`, `lint` runs `make lint`, and `xsh` runs
+`make test-xsh` on the pinned XSH runtime and then `make test-vm`, all on every push. `package` runs
+`uv build --out-dir .` on `main` and uploads `*.whl` and `*.tar.gz` as the artifact `dist`, which
+Niceforge's `scripts/forge-release-from-run.xsh` turns into a release.
+
+The pins are the repository's own: cpython from `.github/tools.lock.json`, installed and verified by
+`setup/run tools install`; XSH and xsht from `bootstrap/xsh-runtime.lock` and `bootstrap/xsht-runtime.lock`;
+uv from the wheel hash in `uv.lock`, which [`.niceforge/install_uv.py`](.niceforge/install_uv.py) checks
+before it unpacks. [`.niceforge/toolchain`](.niceforge/toolchain) installs them, and each workflow caches
+the result as one archive keyed by those four files. The VM image is Niceforge's, pinned by digest in
+[`.niceforge/runner.Smolfile`](.niceforge/runner.Smolfile) and `.niceforge/.smolworld.lock`.
+
+Not ported: `mutation` and `ci-filter` (a pull request base and full history), `setup.yml` (macOS, amd64
+and container matrix), `release.yml` (`workflow_run`) and `make shootout-check` (needs a Git work tree, and
+the sealed checkout has none). See the pattern and the full comparison in Niceforge's
+`docs/workflows.md`.
