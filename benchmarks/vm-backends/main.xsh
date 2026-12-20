@@ -3,7 +3,7 @@
 ## Runs one direct-boot Linux kernel + initramfs guest on QEMU q35, QEMU microvm
 ## and Firecracker, measures cold boot and snapshot restore at 1, 2, 4 and 8
 ## concurrent guests, repeats every cell, and records the host load average with
-## every repetition. Run it through `bench/vm-backends/run`, which pins the XSH
+## every repetition. Run it through `benchmarks/vm-backends/run`, which pins the XSH
 ## runtime and points XSH_MODULE_PATH at buildlib's vm.xsh.
 
 use vm
@@ -195,7 +195,7 @@ proc parse_options(argv: List[Str]) -> Result[Options, Error] {
   var states = ["cold", "restore"]
   var concs = [1, 2, 4, 8]
   var timeout_ms = 30000
-  var out_path = "bench/vm-backends/results.json"
+  var out_path = "benchmarks/vm-backends/results.json"
   var work = ".work/vm-bench"
   var at = 0
   while at < argv.len() {
@@ -264,7 +264,7 @@ proc sha256_text_of_file(image: Path) [fs, error] -> Result[Str, Error] {
 }
 
 proc build_guest(root: Path, image: Path) [fs, process, time, error] -> Result[Str, Error] {
-  let sources = fp"{root}/bench/vm-backends/guest"
+  let sources = fp"{root}/benchmarks/vm-backends/guest"
   let init_source = fp"{sources}/init.c"
   let workload_source = fp"{sources}/workload.c"
   let tests_source = fp"{sources}/tests.list"

@@ -88,12 +88,12 @@ kernel boot, and the whole validated workload through the same marker.
 From the repository root, one command:
 
 ```sh
-./bench/vm-backends/run
+./benchmarks/vm-backends/run
 ```
 
 It resolves buildlib's pinned XSH runtime from `bootstrap/xsh-runtime.lock`, executes
-`bench/vm-backends/main.xsh` with `XSH_MODULE_PATH=src/buildlib/xsh`, writes
-`bench/vm-backends/results.json`, and prints the table below. The full run took
+`benchmarks/vm-backends/main.xsh` with `XSH_MODULE_PATH=src/buildlib/xsh`, writes
+`benchmarks/vm-backends/results.json`, and prints the table below. The full run took
 1m55s on this host. Requirements: Linux x86-64 with `/dev/kvm`, QEMU
 `qemu-system-x86_64` 11.1.4 with `q35` and `microvm`, `/boot/vmlinuz-lts` matching
 the pinned SHA-256 (or set `VM_BENCH_KERNEL` to another kernel), `gcc`, `cpio`,

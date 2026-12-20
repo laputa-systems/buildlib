@@ -3,7 +3,7 @@
 #
 # Resolves buildlib's pinned XSH runtime from bootstrap/xsh-runtime.lock, exports
 # XSH_MODULE_PATH so main.xsh can `use vm`, and runs main.xsh from the repository
-# root so relative defaults (bench/vm-backends/results.json, .work/vm-bench) resolve
+# root so relative defaults (benchmarks/vm-backends/results.json, .work/vm-bench) resolve
 # against the checkout.
 set -eu
 [ -z "${TMPDIR-}" ] || mkdir -p -- "$TMPDIR"
