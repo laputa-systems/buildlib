@@ -1,0 +1,22 @@
+#!/bin/sh
+# One-command entry point for the VM backend benchmark.
+#
+# Resolves buildlib's pinned XSH runtime from bootstrap/xsh-runtime.lock, exports
+# XSH_MODULE_PATH so main.xsh can `use vm`, and runs main.xsh from the repository
+# root so relative defaults (benchmarks/vm-backends/results.json, .work/vm-bench) resolve
+# against the checkout.
+set -eu
+[ -z "${TMPDIR-}" ] || mkdir -p -- "$TMPDIR"
+buildlib_program=vm-bench
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo=${here%/*/*}
+# shellcheck source=buildlib-tasks
+. "$repo/bootstrap/buildlib-tasks"
+select_target
+parse_lock "$repo/bootstrap/xsh-runtime.lock"
+select_cache
+acquire_runtime "$cache"
+XSH_MODULE_PATH="$repo/src/buildlib/xsh"
+export XSH_MODULE_PATH
+cd "$repo"
+exec "$runtime_product" "$here/main.xsh" "$@"
