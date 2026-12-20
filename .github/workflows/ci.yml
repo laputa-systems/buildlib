@@ -54,6 +54,36 @@ jobs:
           SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm
           --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
 
+  # The native XSH executor on each Linux architecture: the pinned runtime and xsht from bootstrap/, no emulation.
+  xsh:
+    name: xsh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./setup
+        with:
+          tools: cpython
+          lock: .github/tools.lock.json
+          executor: xsh
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: 0.13.7
+      - name: Acquire the pinned XSH runtime and xsht
+        run: bootstrap/xsh-products "$RUNNER_TEMP/xsh-runtime.json" >> "$GITHUB_ENV"
+      - name: test-xsh
+        env:
+          XSH_PROVENANCE: ${{ runner.temp }}/xsh-runtime.json
+        run: uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
+
   # Runs each mode of the ci-filter action on this checkout, so the action, its bootstrap and the
   # pinned XSH runtime are proved where consumers run them. The XSH tests are `make test-ci-filter`.
   ci-filter:
@@ -101,24 +131,18 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      XSH_RELEASE: release-a9b1734fa817c90c79a9cfc93c350408751c9e1e
-      XSHT_SHA256: 6a9f42d9a3656fff41a62d63819ec165197d54b1d6b4708bdc60aca5d55c8ee0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Acquire the xsht that matches the pinned XSH runtime
-        run: |
-          read -r _ xsh_url _ xsh_sha256 _ < <(grep "^aarch64-unknown-linux-musl .*/$XSH_RELEASE/" bootstrap/xsh-runtime.lock)
-          mkdir "$RUNNER_TEMP/xsht"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/xsht/xsh" "$xsh_url"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/xsht/xsht" \
-            "https://github.com/laputa-systems/xsh/releases/download/$XSH_RELEASE/xsht-$XSH_RELEASE-aarch64-linux-musl"
-          printf '%s  %s\n' "$xsh_sha256" "$RUNNER_TEMP/xsht/xsh" "$XSHT_SHA256" "$RUNNER_TEMP/xsht/xsht" | sha256sum -c -
-          chmod 755 "$RUNNER_TEMP/xsht/xsh" "$RUNNER_TEMP/xsht/xsht"
+      - name: Acquire the pinned XSH runtime and xsht
+        run: bootstrap/xsh-products "$RUNNER_TEMP/xsh-runtime.json" >> "$GITHUB_ENV"
       - name: test-vm
-        run: make test-vm XSHT="$RUNNER_TEMP/xsht/xsht"
+        run: |
+          mkdir "$RUNNER_TEMP/xsht"
+          cp "$XSH" "$RUNNER_TEMP/xsht/xsh"
+          cp "$XSHT" "$RUNNER_TEMP/xsht/xsht"
+          make test-vm XSHT="$RUNNER_TEMP/xsht/xsht"
 
   ci-filter-result:
     name: ci-filter result

@@ -52,7 +52,7 @@ def check(lock: Path, selected: list[str]) -> None:
         origin = "planted"
     before = receipt.read_bytes()
     environment = dict(os.environ, PATH=f"{shadow.parent}{os.pathsep}{os.environ['PATH']}")
-    command = [str(ROOT / "setup" / "buildlib"), "tools", "receipt", *selected, "--lock", str(lock),
+    command = [str(ROOT / "setup" / "run"), "tools", "receipt", *selected, "--lock", str(lock),
                "--cache", str(cache), "--receipt", str(receipt)]
     result = subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
     if result.returncode != 1 or f"PATH selects {shadow.parent}{os.sep}" not in result.stderr:

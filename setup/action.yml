@@ -64,8 +64,8 @@ runs:
         path: |
           ${{ steps.key.outputs.cache-dir }}/*
           !${{ steps.key.outputs.receipt }}
-        key: laputa-tools-${{ hashFiles(inputs.lock) }}-${{ steps.key.outputs.key }}
-        restore-keys: laputa-tools-${{ hashFiles(inputs.lock) }}-
+        key: laputa-tools-${{ inputs.executor }}-${{ hashFiles(inputs.lock) }}-${{ steps.key.outputs.key }}
+        restore-keys: laputa-tools-${{ inputs.executor }}-${{ hashFiles(inputs.lock) }}-
     - name: Install tools
       shell: bash
       env:

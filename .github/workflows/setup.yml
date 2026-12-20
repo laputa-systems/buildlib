@@ -17,7 +17,7 @@ defaults:
 
 jobs:
   install:
-    name: install (${{ matrix.container && 'alpine' || matrix.os }})
+    name: install (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 10
@@ -28,16 +28,33 @@ jobs:
       matrix:
         include:
           - os: ubuntu-26.04-arm
+            executor: xsh
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: ubuntu-26.04
+            executor: xsh
+            tools: cpython node ffmpeg-runtime
+            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            executor: xsh
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04-arm
+            executor: python
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            executor: python
             tools: cpython node ffmpeg-runtime
             check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
+            executor: python
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
           - os: ubuntu-26.04
             container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            executor: python
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
     steps:
@@ -52,19 +69,32 @@ jobs:
         with:
           tools: ${{ matrix.tools }}
           lock: .github/setup-smoke.lock.json
-          executor: python
+          executor: ${{ matrix.executor }}
           install-musl-loader: 'true'
       - run: ${{ matrix.check }}
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: matrix.executor == 'xsh'
         env:
+          BUILDLIB_EXECUTOR: xsh
+          SMOKE_LOCK: .github/setup-smoke.lock.json
+          SMOKE_TOOLS: ${{ matrix.tools }}
+        run: python3 tests/fixtures/selection_smoke.py check
+      - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: matrix.executor == 'python'
+        env:
+          BUILDLIB_EXECUTOR: python
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
         run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
       - name: Leave a receipt entry that the tool cache must not carry to the cached job
+        if: matrix.executor == 'xsh'
+        run: python3 tests/fixtures/selection_smoke.py plant-stale
+      - name: Leave a receipt entry that the tool cache must not carry to the cached job
+        if: matrix.executor == 'python'
         run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py plant-stale
 
   cached:
-    name: cached (${{ matrix.container && 'alpine' || matrix.os }})
+    name: cached (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})
     needs: install
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -76,16 +106,33 @@ jobs:
       matrix:
         include:
           - os: ubuntu-26.04-arm
+            executor: xsh
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: ubuntu-26.04
+            executor: xsh
+            tools: cpython node ffmpeg-runtime
+            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            executor: xsh
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04-arm
+            executor: python
+            tools: gluon rg cpython node ffmpeg-runtime
+            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
+          - os: ubuntu-26.04
+            executor: python
             tools: cpython node ffmpeg-runtime
             check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
+            executor: python
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
           - os: ubuntu-26.04
             container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+            executor: python
             tools: gluon rg cpython node ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
     steps:
@@ -101,17 +148,27 @@ jobs:
         with:
           tools: ${{ matrix.tools }}
           lock: .github/setup-smoke.lock.json
-          executor: python
+          executor: ${{ matrix.executor }}
           install-musl-loader: 'true'
       - env:
           CACHE_HIT: ${{ steps.setup.outputs.cache-hit }}
         run: test "$CACHE_HIT" = true
       - run: ninja --version
       - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: matrix.executor == 'xsh'
         env:
+          BUILDLIB_EXECUTOR: xsh
+          SMOKE_LOCK: .github/setup-smoke.lock.json
+          SMOKE_TOOLS: ${{ matrix.tools }}
+        run: python3 tests/fixtures/selection_smoke.py check
+      - name: Check the selection receipt and refuse a copy ahead of the locked tools
+        if: matrix.executor == 'python'
+        env:
+          BUILDLIB_EXECUTOR: python
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
         run: BUILDLIB_SRC="$GITHUB_WORKSPACE/src" bootstrap/buildlib-run -- tests/fixtures/selection_smoke.py check
+
 
   # The Linux pilot must not wait for an unrelated legacy macOS runner.
   static-install:
