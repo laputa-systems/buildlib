@@ -223,6 +223,16 @@ test test_github_run_listings_decode_into_the_declared_records {
   )?.require(release_gate.RunPage)?
   assert page.workflow_runs[0].status == .InProgress
   assert page.workflow_runs[1].conclusion == .TimedOut
-  assert json.decode("""[{"name": "test", "status": "completed", "conclusion": "success", "databaseId": 4}]""")?.require(List[release_gate.Summary]) is Ok(_)
   assert json.decode("""[{"name": "test", "status": "teleported", "conclusion": null}]""")?.require(List[release_gate.Summary]) is Err(_)
+}
+
+test test_a_dispatched_release_passes_beside_its_own_unfinished_run {
+  let page = json.decode(
+    """{"total_count": 3, "workflow_runs": [
+    {"name": "release", "status": "in_progress", "conclusion": null, "id": 3},
+    {"name": "ci", "status": "completed", "conclusion": "success", "id": 2},
+    {"name": "lint", "status": "completed", "conclusion": "success", "id": 1}
+  ]}""",
+  )?.require(release_gate.SummaryPage)?
+  assert release_gate.decide(facts(green(), trigger: .Dispatched, others: page.workflow_runs))?.publish
 }
