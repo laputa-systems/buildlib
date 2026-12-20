@@ -149,7 +149,7 @@ XSH runtime that `bootstrap/buildlib-xsh` acquires, so it needs no Python. The c
 
 | Input | |
 | --- | --- |
-| `workflows` | Required. The workflow files that must pass, one per line, such as `.github/workflows/ci.yml`. |
+| `workflows` | Required. The workflow files that must pass, one per line, such as `.github/workflows/ci.yml` or `.niceforge/workflows/ci.yml`. |
 | `sha` | Required. The commit to release. |
 | `default-branch` | Required. The branch whose pushes count. |
 | `event-name` | Required. `workflow_run` or `workflow_dispatch`. |
@@ -168,6 +168,14 @@ then `run_attempt`, is the latest. The decision, in order:
 - On `workflow_dispatch`, every other run of the commit must also have passed, been skipped or
   been neutral, and at least one must exist. Runs of the calling workflow are not counted.
 - Otherwise `true`.
+
+A run's `path` is the file that produced it, so a run of `.github/workflows/NAME.yml` never
+satisfies `.niceforge/workflows/NAME.yml`, which is the path a Niceforge Core forge reports, and the
+reverse. Both are proved by the same rules. The entry queries through `gh`, which ignores
+`GITHUB_API_URL`: to gate on a forge that serves the GitHub REST API, set `GH_HOST` to its host and
+`GH_ENTERPRISE_TOKEN` to its token in the job's environment. `gh` sends `GH_TOKEN` only to github.com and
+`GH_ENTERPRISE_TOKEN` only to `GH_HOST`, and drops both when a redirect leaves the host
+(`tests/test_release_gate_run.py`). Without `GH_HOST` every request goes to github.com as before.
 
 `release_gate.decide` is pure over the facts the entry gathers; its XSH tests run with
 `make test-release-gate XSHT=/path/to/xsht`.

@@ -87,13 +87,14 @@ export pure release_tag(sha: Str) -> Str {
 }
 
 ## The required workflow files from newline-separated text: blanks are skipped, the rest must be
-## distinct `.github/workflows` files.
+## distinct `.github/workflows` or `.niceforge/workflows` files. A run reports the path of the
+## workflow file that produced it, so the two directories never satisfy each other.
 export pure parse_required(text: Str) -> Result[List[Str], Error] {
   var paths: List[Str] = []
   for line in text.lines() {
     let path = line.trim()
     continue when path.is_empty()
-    guard rx"^\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml$".matches(path) else {
+    guard rx"^\.(github|niceforge)/workflows/[A-Za-z0-9_.-]+\.ya?ml$".matches(path) else {
       fail f"invalid required workflow path: {path}"
     }
     guard path not in paths else { fail f"duplicate required workflow: {path}" }
