@@ -14,7 +14,6 @@
 use vm
 
 const VCPUS = 1
-const MEM_MIB = 256
 const KERNEL_PATH = "/boot/vmlinuz-lts"
 const KERNEL_SHA256 = "9c19c7d0ad43938714032751b48684d8af9346e79f57bc39d08588dbd388f625"
 const FIRECRACKER_VERSION = "v1.19.0"
@@ -34,7 +33,6 @@ const FAIL_MARKERS = [
 ## and Firecracker (no PCI); all three boot the same guest with these args.
 const BOOT_ARGS = "console=ttyS0 loglevel=3 rdinit=/init panic=-1 pci=off"
 const POLL_NS = 2000000
-const COMPILE_NOT_INCLUDED = "no static compiler is cheap enough to include in the initramfs; the guest ships only the compiled static workload binary"
 
 type Options = {
   reps: Int,
@@ -47,6 +45,9 @@ type Options = {
   timeout_ms: Int,
   out: Str,
   work: Str,
+  admit_load_max: Float,
+  admit_mem_pct: Float,
+  admit_wait_ms: Int,
 }
 
 type Paths = {
@@ -55,6 +56,9 @@ type Paths = {
   kernel: Path,
   kernel_source: Path,
   initramfs: Path,
+  guest: Str,
+  mem_mib: Int,
+  assets_manifest: Str,
   firecracker: Path,
   qemu: Path,
   cachectl: Path,
@@ -72,11 +76,13 @@ type WorkloadSpec = {
   name: Str,
   dispatch: Str,
   marker: Str,
+  guest: Str,
 }
 
-type NotIncluded = {
-  name: Str,
-  reason: Str,
+type Admission = {
+  load_one: Float,
+  mem_available_pct: Float,
+  waited_ms: Float,
 }
 
 type BackendConfig = {
@@ -213,6 +219,9 @@ type RepResult = {
   loadavg_fifteen: Float,
   loadavg_end_one: Float,
   busy: Bool,
+  admit_load_one: Float,
+  admit_mem_available_pct: Float,
+  admit_wait_ms: Float,
   wall_ms: Float,
   marker_wall_ms: Float,
   teardown_ms: Float,
@@ -294,9 +303,12 @@ type BenchOutput = {
   kernel_path: Str,
   kernel_sha256: Str,
   initramfs_sha256: Str,
+  guest: Str,
+  assets_manifest: Str,
   guest_workload_hash: Str,
   workloads_included: List[Str],
-  workloads_not_included: List[NotIncluded],
+  admit_load_max: Float,
+  admit_mem_pct: Float,
   qemu_version: Str,
   firecracker_version: Str,
   vcpus: Int,
@@ -332,12 +344,15 @@ proc parse_options(argv: List[Str]) -> Result[Options, Error] {
   var backends = ["q35", "microvm", "firecracker"]
   var states = ["cold", "restore"]
   var caches = ["warm", "cold"]
-  var workloads = ["fnv", "metadata", "ipc", "compile"]
+  var workloads = ["fnv", "metadata", "ipc"]
   var concs = [1, 2, 4, 8, 16, 32]
   var seed = 0
   var timeout_ms = 60000
   var out_path = "benchmarks/vm-backends/results.json"
   var work = ".work/vm-bench"
+  var admit_load_max = 6.0
+  var admit_mem_pct = 25.0
+  var admit_wait_ms = 21600000
   var at = 0
   while at < argv.len() {
     let flag = argv[at]
@@ -377,6 +392,18 @@ proc parse_options(argv: List[Str]) -> Result[Options, Error] {
     } else if flag == "--work" and at + 1 < argv.len() {
       at += 1
       work = argv[at]
+    } else if flag == "--admit-load-max" and at + 1 < argv.len() {
+      at += 1
+      admit_load_max = parse_float_value(argv[at], -1.0)
+      guard admit_load_max > 0.0 else { fail "--admit-load-max must be positive" }
+    } else if flag == "--admit-mem-pct" and at + 1 < argv.len() {
+      at += 1
+      admit_mem_pct = parse_float_value(argv[at], -1.0)
+      guard admit_mem_pct >= 0.0 and admit_mem_pct < 100.0 else { fail "--admit-mem-pct must be in [0, 100)" }
+    } else if flag == "--admit-wait-ms" and at + 1 < argv.len() {
+      at += 1
+      admit_wait_ms = parse_int_value(argv[at], -1)
+      guard admit_wait_ms >= 0 else { fail "--admit-wait-ms must not be negative" }
     } else {
       fail f"unknown or incomplete option: {flag}"
     }
@@ -392,17 +419,42 @@ proc parse_options(argv: List[Str]) -> Result[Options, Error] {
     guard cache in ["warm", "cold"] else { fail f"unknown cache state: {cache}" }
   }
   for workload in workloads {
-    guard workload in ["fnv", "metadata", "ipc", "compile"] else { fail f"unknown workload: {workload}" }
+    guard workload in ["fnv", "metadata", "ipc", "xsh-shard", "crabc-fixtures", "cargo-build"] else { fail f"unknown workload: {workload}" }
   }
-  Ok(Options(reps:, backends:, states:, caches:, workloads:, concs:, seed:, timeout_ms:, out: out_path, work:))
+  Ok(Options(reps:, backends:, states:, caches:, workloads:, concs:, seed:, timeout_ms:, out: out_path, work:, admit_load_max:, admit_mem_pct:, admit_wait_ms:))
 }
 
 proc workload_specs() -> Result[List[WorkloadSpec], Error] {
   Ok([
-    WorkloadSpec(name: "fnv", dispatch: "fnv", marker: "BENCH_WORK_OK id=fnv hash=5a7c9dc5"),
-    WorkloadSpec(name: "metadata", dispatch: "metadata", marker: "BENCH_WORK_OK id=metadata files=512 bytes=8192 hash=541b2645"),
-    WorkloadSpec(name: "ipc", dispatch: "ipc", marker: "BENCH_WORK_OK id=ipc messages=4096 checksum=136f6dc5"),
+    WorkloadSpec(name: "fnv", dispatch: "fnv", marker: "BENCH_WORK_OK id=fnv hash=5a7c9dc5", guest: "core"),
+    WorkloadSpec(name: "metadata", dispatch: "metadata", marker: "BENCH_WORK_OK id=metadata files=512 bytes=8192 hash=541b2645", guest: "core"),
+    WorkloadSpec(name: "ipc", dispatch: "ipc", marker: "BENCH_WORK_OK id=ipc messages=4096 checksum=136f6dc5", guest: "core"),
+    WorkloadSpec(name: "xsh-shard", dispatch: "xsh-shard", marker: "BENCH_WORK_OK id=xsh-shard modules=7 passed=131", guest: "xsh"),
+    WorkloadSpec(name: "crabc-fixtures", dispatch: "crabc-fixtures", marker: "BENCH_WORK_OK id=crabc-fixtures tests=125", guest: "crabc"),
+    WorkloadSpec(name: "cargo-build", dispatch: "cargo-build", marker: "BENCH_WORK_OK id=cargo-build example=hello output=HELLO-WORLD", guest: "cargo"),
   ])
+}
+
+## Guest RAM per image: the core guest is the matched 256 MiB one; the real
+## workloads need what their tools hold in memory.
+proc guest_mem_mib(guest: Str) -> Int {
+  if guest == "xsh" {
+    return 512
+  }
+  if guest == "cargo" {
+    return 1536
+  }
+  256
+}
+
+proc workload_guest(name: Str) -> Result[Str, Error] {
+  let specs = workload_specs()?
+  for spec in specs {
+    if spec.name == name {
+      return Ok(spec.guest)
+    }
+  }
+  fail f"unknown workload guest: {name}"
 }
 
 proc workload_marker(name: Str) -> Result[Str, Error] {
@@ -451,6 +503,12 @@ proc workload_code(workload: Str) -> Str {
   if workload == "ipc" {
     return "i"
   }
+  if workload == "crabc-fixtures" {
+    return "c"
+  }
+  if workload == "cargo-build" {
+    return "g"
+  }
   "x"
 }
 
@@ -463,7 +521,7 @@ proc sha256_text_of_file(image: Path) [fs, error] -> Result[Str, Error] {
   Ok(digest.hex())
 }
 
-proc build_guest(root: Path, image: Path) [fs, process, time, error] -> Result[Str, Error] {
+proc build_guest(root: Path, image: Path, guest: Str) [fs, process, time, error] -> Result[Str, Error] {
   let sources = fp"{root}/benchmarks/vm-backends/guest"
   let init_source = fp"{sources}/init.c"
   let workload_source = fp"{sources}/workload.c"
@@ -485,8 +543,17 @@ proc build_guest(root: Path, image: Path) [fs, process, time, error] -> Result[S
   let build_workload = run.capture --text --timeout=120s $cc -static -O2 -Wall -Wextra -o $workload_bin $workload_source
   guard build_workload.status.ok else { fail f"workload build failed: {build_workload.stderr.trim()}" }
   fp"{staging}/hold".write("")?
+  if guest != "core" {
+    let assets = fp"{image}/assets/{guest}/root"
+    guard assets.exists() else {
+      fail f"guest assets for {guest} are missing; run benchmarks/vm-backends/assets.sh {guest}"
+    }
+    let copy_script = f"cp -a '{assets.display()}/.' '{staging.display()}/'"
+    let overlay = run.capture --text --timeout=600s sh -c $copy_script
+    guard overlay.status.ok else { fail f"guest assets copy failed: {overlay.stderr.trim()}" }
+  }
   let output = fp"{image}/guest/initramfs.cpio.gz"
-  let script = f"cd '{staging.display()}' && printf '%s\\n' . init hold bin bin/workload | cpio -o -H newc --quiet | gzip -9 > '{output.display()}'"
+  let script = f"cd '{staging.display()}' && find . -print | LC_ALL=C sort | cpio -o -H newc -R 0:0 --quiet | gzip -6 > '{output.display()}'"
   let pack = run.capture --text --timeout=120s sh -c $script
   guard pack.status.ok else { fail f"initramfs pack failed: {pack.stderr.trim()}" }
   guard output.exists() and output.metadata()?.size > 0 else { fail "initramfs was not created" }
@@ -551,7 +618,7 @@ proc ensure_firecracker(work: Path) [fs, process, env, net, time, error] -> Resu
   Ok(bin)
 }
 
-proc prepare_paths(root: Path, work: Path) [fs, process, env, net, time, error] -> Result[Paths, Error] {
+proc prepare_paths(root: Path, work: Path, guest: Str) [fs, process, env, net, time, error] -> Result[Paths, Error] {
   let absolute_root = path.absolute(root)?
   let absolute_work = path.absolute(work)?
   absolute_work.mkdir(parents: true)?
@@ -582,7 +649,9 @@ proc prepare_paths(root: Path, work: Path) [fs, process, env, net, time, error] 
   let qemu_version_out = run.capture --text $qemu_path --version
   let qemu_version = if qemu_version_out.status.ok { qemu_version_out.stdout.lines()[0] } else { "unknown" }
   let initramfs = fp"{absolute_work}/guest/initramfs.cpio.gz"
-  let initramfs_digest = build_guest(absolute_root, absolute_work)?
+  let initramfs_digest = build_guest(absolute_root, absolute_work, guest)?
+  let manifest = fp"{absolute_work}/assets/{guest}/manifest.txt"
+  let assets_manifest = if guest != "core" and manifest.exists() { manifest.read_text()?.trim() } else { "" }
   let firecracker = ensure_firecracker(absolute_work)?
   let fc_version_out = run.capture --text $firecracker --version
   let fc_version = if fc_version_out.status.ok { fc_version_out.stdout.lines()[0] } else { "unknown" }
@@ -606,6 +675,9 @@ proc prepare_paths(root: Path, work: Path) [fs, process, env, net, time, error] 
     kernel: path.absolute(kernel)?,
     kernel_source: path.absolute(kernel_source)?,
     initramfs: path.absolute(initramfs)?,
+    guest:,
+    mem_mib: guest_mem_mib(guest),
+    assets_manifest:,
     firecracker: path.absolute(firecracker)?,
     qemu: path.absolute(qemu_path)?,
     cachectl: path.absolute(cachectl)?,
@@ -853,7 +925,7 @@ proc fc_call(api: Path, method: Str, endpoint: Str, body: Str, timeout_ms: Int) 
 }
 
 proc qemu_migration_status(qmp: Path) [net, process, time, error] -> Result[Str, Error] {
-  let reply = vm.qmp_query(qmp, "query-migrate", {}, 2000)?
+  let reply = vm.qmp_query(qmp, "query-migrate", {}, 10000)?
   let status_value = json.get(reply, ["status"], null)
   if status_value is Str {
     return Ok(status_value)
@@ -875,7 +947,7 @@ proc qemu_argv(backend: Str, state: Str, dir: Path, ctx: Paths) [fs, net, error]
     "-M", machine,
     "-cpu", "host",
     "-smp", f"{VCPUS}",
-    "-m", f"{MEM_MIB}",
+    "-m", f"{ctx.mem_mib}",
     "-kernel", ctx.kernel.display(),
     "-initrd", ctx.initramfs.display(),
     "-append", boot_args_for(backend),
@@ -1035,8 +1107,8 @@ proc firecracker_boot_source(ctx: Paths) -> Result[Str, Error] {
   })
 }
 
-proc firecracker_machine_config() -> Result[Str, Error] {
-  json.encode({vcpu_count: VCPUS, mem_size_mib: MEM_MIB, smt: false})
+proc firecracker_machine_config(ctx: Paths) -> Result[Str, Error] {
+  json.encode({vcpu_count: VCPUS, mem_size_mib: ctx.mem_mib, smt: false})
 }
 
 proc activate_cold_firecracker(conc: Int, metas: Map[Int, GuestMeta], ctx: Paths, deadline_ns: Int) [fs, net, process, time, error] -> Result[Unit, Error] {
@@ -1045,7 +1117,7 @@ proc activate_cold_firecracker(conc: Int, metas: Map[Int, GuestMeta], ctx: Paths
     wait_path_exists(meta.api, deadline_ns, "Firecracker API socket")?
   }
   let boot_source = firecracker_boot_source(ctx)?
-  let machine = firecracker_machine_config()?
+  let machine = firecracker_machine_config(ctx)?
   for i in range(conc) {
     let meta = metas.get(i)?
     let _ = fc_call(meta.api, "PUT", "/boot-source", boot_source, 5000)?
@@ -1091,7 +1163,7 @@ proc firecracker_snapshot_create(backend: Str, dir: Path, index: Int, ctx: Paths
     }
   }
   let boot_source = firecracker_boot_source(ctx)?
-  let machine = firecracker_machine_config()?
+  let machine = firecracker_machine_config(ctx)?
   let _ = fc_call(meta.api, "PUT", "/boot-source", boot_source, 5000)?
   let _ = fc_call(meta.api, "PUT", "/machine-config", machine, 5000)?
   let _ = fc_call(meta.api, "PUT", "/actions", json.encode({action_type: "InstanceStart"})?, 5000)?
@@ -1141,15 +1213,15 @@ proc qemu_snapshot_create(backend: Str, dir: Path, index: Int, ctx: Paths, state
       fail e.message
     }
   }
-  let _ = vm.qmp_run(meta.qmp, [vm.QmpExecute("stop", "{}", vm.QmpMutation)], 5000)?
+  let _ = vm.qmp_run(meta.qmp, [vm.QmpExecute("stop", "{}", vm.QmpMutation)], 30000)?
   let paused_console = if meta.console.exists()? { meta.console.read_bytes()? } else { b"" }
   if bytes.from_text(DONE_MARKER) in paused_console {
     let _ = stop_guest(backend, meta)
     fail "guest passed the snapshot barrier before it was paused"
   }
   let migrate_args = json.encode({uri: f"file:{state_path.display()}"})?
-  let _ = vm.qmp_run(meta.qmp, [vm.QmpExecute("migrate", migrate_args, vm.QmpMutation)], 5000)?
-  let migrate_deadline = time.monotonic()? + 30000000000
+  let _ = vm.qmp_run(meta.qmp, [vm.QmpExecute("migrate", migrate_args, vm.QmpMutation)], 30000)?
+  let migrate_deadline = time.monotonic()? + 120000000000
   var done = false
   loop {
     let status = qemu_migration_status(meta.qmp)?
@@ -1714,6 +1786,7 @@ proc make_rep(
   outcome: WaveOutcome,
   load_start: LoadAvg,
   load_end: LoadAvg,
+  admission: Admission,
 ) [fs, time, error] -> Result[RepResult, Error] {
   var latencies: List[Float] = []
   var barrier_to_dispatches: List[Float] = []
@@ -1817,6 +1890,9 @@ proc make_rep(
     loadavg_fifteen: load_start.fifteen,
     loadavg_end_one: load_end.one,
     busy:,
+    admit_load_one: admission.load_one,
+    admit_mem_available_pct: admission.mem_available_pct,
+    admit_wait_ms: admission.waited_ms,
     wall_ms:,
     marker_wall_ms:,
     teardown_ms:,
@@ -2042,6 +2118,25 @@ proc load_average_start() [process, error] -> Result[LoadAvg, Error] {
   unix.load_average()
 }
 
+## Hold a wave until the 1-minute load is below the limit and MemAvailable is above the floor, and return the values that admitted it.
+proc admit_wave(options: Options) [fs, process, time, error] -> Result[Admission, Error] {
+  let started = time.monotonic()?
+  let total = read_mem_total_bytes()?
+  loop {
+    let load = load_average_start()?
+    let available = read_mem_available_bytes()?
+    let pct = available.float() * 100.0 / total.float()
+    let waited_ms = (time.monotonic()? - started).float() / 1000000.0
+    if load.one < options.admit_load_max and pct > options.admit_mem_pct {
+      return Ok(Admission(load_one: load.one, mem_available_pct: pct, waited_ms:))
+    }
+    guard waited_ms < options.admit_wait_ms.float() else {
+      fail f"host not admitted after {waited_ms.format(precision: 0)} ms: load1={load.one.format(precision: 2)} (limit {options.admit_load_max.format(precision: 1)}), MemAvailable={pct.format(precision: 1)}% (floor {options.admit_mem_pct.format(precision: 1)}%)"
+    }
+    time.sleep(2000ms)?
+  }
+}
+
 proc next_rand(state: Int) -> Int {
   (state * 1103515245 + 12345) % 2147483648
 }
@@ -2079,7 +2174,7 @@ proc rotate_order(order: List[Str], shift: Int) -> List[Str] {
 
 proc check_budget(conc: Int, ctx: Paths) [fs, error] -> Result[Budget, Error] {
   let mem = read_mem_available_bytes()?
-  let required = conc * MEM_MIB * 1024 * 1024 * 3 / 2 + read_mem_total_bytes()? / 4
+  let required = conc * ctx.mem_mib * 1024 * 1024 * 3 / 2 + read_mem_total_bytes()? / 4
   var reasons: List[Str] = []
   if mem < required {
     reasons += [f"MemAvailable {mem} B < required {required} B"]
@@ -2106,7 +2201,7 @@ proc backend_configs(ctx: Paths) [fs, net, error] -> Result[List[BackendConfig],
     "--level", "Warning",
   ]
   let fc_boot = firecracker_boot_source(ctx)?
-  let fc_machine = firecracker_machine_config()?
+  let fc_machine = firecracker_machine_config(ctx)?
   Ok([
     BackendConfig(
       backend: "q35",
@@ -2154,30 +2249,31 @@ proc describe_bytes(value: Int) -> Str {
 
 proc run_options(options: Options) [fs, net, process, env, time, error] -> Result[BenchOutput, Error] {
   let root = fs.cwd()?
-  let ctx = prepare_paths(root, fp"{options.work}")?
+  guard !options.workloads.is_empty() else { fail "--workloads names no workload" }
+  let guest = workload_guest(options.workloads[0])?
+  for requested in options.workloads {
+    let requested_guest = workload_guest(requested)?
+    guard requested_guest == guest else {
+      fail f"workloads {options.workloads[0]} and {requested} need different guest images ({guest}, {requested_guest}); run them in separate invocations"
+    }
+  }
+  let ctx = prepare_paths(root, fp"{options.work}", guest)?
   let order_seed = if options.seed > 0 { options.seed } else { time.monotonic()? / 1000 % 2147483647 + 1 }
   print f"vm-bench: qemu={ctx.qemu_version} firecracker={ctx.firecracker_version}"
   print f"vm-bench: kernel={ctx.kernel_source} staged={ctx.kernel} sha256={ctx.kernel_sha256} initramfs_sha256={ctx.initramfs_sha256}"
-  print f"vm-bench: nproc={ctx.nproc} clk_tck={ctx.clk_tck} order_seed={order_seed}"
+  print f"vm-bench: guest={ctx.guest} memory_mib={ctx.mem_mib} nproc={ctx.nproc} clk_tck={ctx.clk_tck} order_seed={order_seed}"
   let specs = workload_specs()?
   var runnable_workloads: List[Str] = []
-  var workloads_not_included: List[NotIncluded] = [
-    NotIncluded(name: "compile", reason: COMPILE_NOT_INCLUDED),
-  ]
   for requested in options.workloads {
-    if requested == "compile" {
-      print f"vm-bench: workload compile not included: {COMPILE_NOT_INCLUDED}"
-    } else {
-      var known = false
-      for spec in specs {
-        if spec.name == requested {
-          known = true
-        }
+    var known = false
+    for spec in specs {
+      if spec.name == requested {
+        known = true
       }
-      guard known else { fail f"unknown workload: {requested}" }
-      if !(requested in runnable_workloads) {
-        runnable_workloads += [requested]
-      }
+    }
+    guard known else { fail f"unknown workload: {requested}" }
+    if !(requested in runnable_workloads) {
+      runnable_workloads += [requested]
     }
   }
   let configs = backend_configs(ctx)?
@@ -2262,12 +2358,13 @@ proc run_options(options: Options) [fs, net, process, env, time, error] -> Resul
               if backend in snapshots {
                 snapshot_value = snapshots.get(backend)?
               }
+              let admission = admit_wave(options)?
               let load_start = load_average_start()?
               print f"vm-bench: {state} cache={cache} workload={workload} c={conc} rep={rep}/{options.reps} order={position + 1}/{order.len()} {backend} load1={load_start.one.format(precision: 2)}"
               match run_wave(backend, state, workload, cache, conc, tag, snapshot_value, ctx, options.timeout_ms) {
                 Ok(outcome) => {
                   let load_end = load_average_start()?
-                  let row = make_rep(backend, state, cache, workload, conc, rep, order_seed, position, order, outcome, load_start, load_end)?
+                  let row = make_rep(backend, state, cache, workload, conc, rep, order_seed, position, order, outcome, load_start, load_end, admission)?
                   rows_by_backend = rows_by_backend.set(backend, rows_by_backend.get(backend)? + [row])
                   print f"vm-bench:   done={row.completed}/{conc} fail={row.failures} cache={row.cache_effective} wall_ms={row.wall_ms.format(precision: 1)} p50={row.p50_ms.format(precision: 1)} barrier_p50={row.barrier_to_dispatch_p50_ms.format(precision: 1)} vmm_cpu_s={row.vmm_cpu_seconds_per_guest.format(precision: 3)} sup_cpu_s={row.supervisor_cpu_seconds_per_guest.format(precision: 3)} pss_mib={(row.pss_bytes_per_guest / 1048576.0).format(precision: 1)} vmhwm_mib={(row.vmhwm_bytes_per_guest / 1048576.0).format(precision: 1)} load1_end={load_end.one.format(precision: 2)}"
                 }
@@ -2311,7 +2408,7 @@ proc run_options(options: Options) [fs, net, process, env, time, error] -> Resul
                     cache_before: empty_cache_probe(),
                     cache_after: empty_cache_probe(),
                   )
-                  let row = make_rep(backend, state, cache, workload, conc, rep, order_seed, position, order, outcome, load_start, load_end)?
+                  let row = make_rep(backend, state, cache, workload, conc, rep, order_seed, position, order, outcome, load_start, load_end, admission)?
                   rows_by_backend = rows_by_backend.set(backend, rows_by_backend.get(backend)? + [row])
                   print f"vm-bench:   FAILED {e.message}"
                 }
@@ -2343,20 +2440,23 @@ proc run_options(options: Options) [fs, net, process, env, time, error] -> Resul
     f"firecracker: {fc_args}",
   ]
   let output = BenchOutput(
-    schema: 2,
+    schema: 3,
     generated_unix_ns: time.now(),
     host: f"{system.uname()?.sysname} {system.uname()?.machine}",
     kernel_source_path: ctx.kernel_source.display(),
     kernel_path: ctx.kernel.display(),
     kernel_sha256: ctx.kernel_sha256,
     initramfs_sha256: ctx.initramfs_sha256,
+    guest: ctx.guest,
+    assets_manifest: ctx.assets_manifest,
     guest_workload_hash: "fnv:5a7c9dc5 metadata:541b2645 ipc:136f6dc5",
     workloads_included: runnable_workloads,
-    workloads_not_included:,
+    admit_load_max: options.admit_load_max,
+    admit_mem_pct: options.admit_mem_pct,
     qemu_version: ctx.qemu_version,
     firecracker_version: ctx.firecracker_version,
     vcpus: VCPUS,
-    memory_mib: MEM_MIB,
+    memory_mib: ctx.mem_mib,
     boot_args: BOOT_ARGS,
     boot_args_by_backend:,
     backend_configs: configs,
@@ -2396,9 +2496,6 @@ proc print_results(output: BenchOutput) [fs, time, error] -> Result[Unit, Error]
   }
   for skipped in output.skipped_cells {
     print f"SKIPPED {skipped.backend} {skipped.state} cache={skipped.cache} workload={skipped.workload} c={skipped.concurrency}: {skipped.reason}"
-  }
-  for item in output.workloads_not_included {
-    print f"NOT INCLUDED {item.name}: {item.reason}"
   }
   for cell in output.cells {
     let tput = f"{cell.throughput_per_hour.median.format(precision: 0)} ±{cell.throughput_per_hour.sd.format(precision: 0)} [{cell.throughput_per_hour.min.format(precision: 0)}-{cell.throughput_per_hour.max.format(precision: 0)}]"
