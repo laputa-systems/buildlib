@@ -1,0 +1,7 @@
+core/tests/test-cksum.xsh
+core/tests/test-cut.xsh
+core/tests/test-head.xsh
+core/tests/test-wc.xsh
+core/tests/test-tr.xsh
+core/tests/test-uniq.xsh
+core/tests/test-od.xsh

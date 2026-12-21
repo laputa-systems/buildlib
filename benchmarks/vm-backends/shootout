@@ -1,0 +1,64 @@
+#!/bin/sh
+# Run the full corrected backend shootout as a sequence of budgeted invocations.
+#
+#   shootout OUTDIR
+#
+# Every invocation of run goes through doas smolrunners-launcher into one
+# bench-class leaf, so the host's experimental cgroup tree enforces the memory
+# budget; exit 75 (budget busy) is retried. The harness itself holds each wave
+# until the 1-minute load is below 6 and MemAvailable is above 25%.
+# An invocation whose OUTDIR/NAME.json already exists is skipped, so an
+# interrupted run resumes. Prepare the guest assets first with assets.sh.
+set -eu
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo=${here%/*/*}
+out=${1:?output directory}
+leaf=${VM_BENCH_LEAF:-vmshootout}
+reps=${VM_BENCH_REPS:-5}
+seed=${VM_BENCH_SEED:-20261220}
+work=${VM_BENCH_WORK:-$repo/.work/vm-bench}
+cgroup=/sys/fs/cgroup/experimental/bench/$leaf
+
+mkdir -p "$out" "$repo/.work/tmp"
+
+budgeted() {
+    memory_max=$1
+    shift
+    doas smolrunners-launcher --cgroup "$cgroup" --memory-max "$memory_max" -- \
+        env HOME="$HOME" PATH="$PATH" TMPDIR="$repo/.work/tmp" "$here/run" "$@"
+}
+
+step() {
+    name=$1
+    memory=$2
+    shift 2
+    if [ -s "$out/$name.json" ]; then
+        printf 'shootout: %s already done\n' "$name"
+        return 0
+    fi
+    printf 'shootout: %s\n' "$name"
+    while :; do
+        status=0
+        budgeted "$memory" "$@" --reps "$reps" --seed "$seed" --timeout-ms 600000 \
+            --out "$out/$name.json" --work "$work" > "$out/$name.log" 2>&1 || status=$?
+        [ "$status" -eq 75 ] || break
+        printf 'shootout: budget busy, retrying %s in 60 s\n' "$name"
+        sleep 60
+    done
+    [ "$status" -eq 0 ] || { printf 'shootout: %s exited %s\n' "$name" "$status" >&2; return "$status"; }
+}
+
+cd "$repo"
+for profile in xsh crabc cargo; do
+    [ -d "$work/assets/$profile/root" ] || "$here/assets.sh" "$profile" "$work" > /dev/null
+done
+
+step core-fnv 10G --workloads fnv --states cold,restore --cache warm,cold --concurrency 1,2,4,8,16,32
+step core-metadata-ipc 10G --workloads metadata,ipc --states cold,restore --cache warm,cold --concurrency 1,8,32
+step xsh-shard 6G --workloads xsh-shard --states cold,restore --cache warm --concurrency 1,4,8
+step crabc-fixtures 5G --workloads crabc-fixtures --states cold,restore --cache warm --concurrency 1,4,8
+step cargo-build 9G --workloads cargo-build --states cold,restore --cache warm --concurrency 1,4
+step xsh-shard-coldcache 2G --workloads xsh-shard --states cold,restore --cache cold --concurrency 1
+step crabc-fixtures-coldcache 2G --workloads crabc-fixtures --states restore --cache cold --concurrency 1
+step cargo-build-coldcache 3G --workloads cargo-build --states restore --cache cold --concurrency 1
