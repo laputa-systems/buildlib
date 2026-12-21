@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+prefix=/opt/laputa
+archive=/cache/toolchain/laputa.tar.gz
+as_runner() { runuser -u node -- env HOME=/home/node "$@"; }
+started=$(date +%s)
+took() {
+    now=$(date +%s)
+    printf 'toolchain: %s took %ss\n' "$1" "$((now - started))"
+    started=$now
+}
+
+install_toolchain() {
+    install -d -o node -g node "$prefix"
+    fresh=true
+    if [ -f "$archive" ]; then
+        tar -C / -xzf "$archive"
+        fresh=false
+    fi
+    took restore
+
+    loader=/lib/ld-musl-$(uname -m).so.1
+    if [ ! -e "$loader" ]; then
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get install -y --no-install-recommends musl >/dev/null 2>&1 ||
+            { apt-get update -qq && apt-get install -y --no-install-recommends musl >/dev/null; }
+    fi
+    [ -e "$loader" ]
+    chown -R node:node "$root"
+    took musl
+
+    lock=$root/.github/tools.lock.json
+    dirs=$(as_runner "$root/setup/run" tools install cpython --lock "$lock" --cache "$prefix/tools")
+    as_runner "$root/setup/run" tools verify cpython --lock "$lock" --cache "$prefix/tools"
+    for dir in $dirs; do
+        ln -sf "$dir"/* /usr/local/bin/
+    done
+    took cpython
+
+    as_runner env PYTHONPATH="$root/src" python3 "$root/.niceforge/install_uv.py" "$root/uv.lock" "$prefix/downloads" "$prefix/bin"
+    ln -sf "$prefix"/bin/uv "$prefix"/bin/uvx /usr/local/bin/
+    took uv
+
+    (cd "$root" && as_runner uv sync --locked)
+    took dependencies
+
+    python3 --version
+    uv --version
+    printf 'fresh=%s\n' "$fresh" >> "$NICEFORGE_OUTPUT"
+}
+
+pack_toolchain() {
+    mkdir -p "$(dirname -- "$archive")"
+    tar -C / -czf "$archive" "${prefix#/}"
+    took pack
+}
+
+case "${1:?install or pack}" in
+    install) install_toolchain ;;
+    pack) pack_toolchain ;;
+    *) exit 2 ;;
+esac

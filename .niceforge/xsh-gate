@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname -- "$0")/.."
+work=${TMPDIR:-/tmp}/xsh-products
+mkdir -p "$work"
+products=$(bootstrap/xsh-products "$work/xsh-runtime.json")
+eval "$(printf '%s\n' "$products" | sed 's/^/export /')"
+case "${1:?test-xsh or test-vm}" in
+    test-xsh)
+        XSH_PROVENANCE=$work/xsh-runtime.json exec uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
+        ;;
+    test-vm)
+        mkdir -p "$work/xsht"
+        cp "$XSH" "$work/xsht/xsh"
+        cp "$XSHT" "$work/xsht/xsht"
+        exec make test-vm XSHT="$work/xsht/xsht"
+        ;;
+    *)
+        exit 2
+        ;;
+esac
