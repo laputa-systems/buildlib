@@ -285,7 +285,14 @@ and starts after the Python library is deleted (BLIB-19) and Laputa reaches SH1.
 Buildlib takes over Laputa's `pm/make.xsh`: typed compile, archive and link steps
 with declared inputs and outputs, compiler depfiles and command stamps. This extends
 Buildlib below the workflow level for C and C++ builds described as typed graphs.
-It doesn't parse Makefiles, and Cargo, Ninja and GN keep their own graphs.
+It doesn't parse Makefiles, and Cargo, Ninja and GN keep their own graphs. That is
+the scope of this campaign, not a permanent limit: Buildlib may later take over more
+of a large upstream's graph where that shows a clear benefit.
+
+**A Buildlib change that can alter an artifact must change its cache key** (owner,
+2026-12-22). Today Laputa's `BUILD_EPOCH` does this by hand, beside the module it
+protects. Once the module is a pinned dependency, recording Buildlib's revision as
+provenance does not stop a stale artifact from being reused. BLIB-23 has the design.
 
 Scope is that one module and two consumers, Laputa and git-build. Laputa keeps its
 package graph, fingerprints, execution and Kbuild code. BLIB-23 has the steps and
