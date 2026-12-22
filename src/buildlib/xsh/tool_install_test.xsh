@@ -242,6 +242,20 @@ proc fetch_appearing(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
       fp"{root}/bin/cmake".write("stale", mode: 0o755)?
     } else if mode == "invalid" {
       fp"{root}/bin".mkdir(parents: true)?
+    } else if mode == "swap" {
+      let parent = root.parent()
+      let base = parent.parent()
+      let moved = fp"{base}/moved"
+      let outside = fp"{base}/outside"
+      parent.rename(to: moved)?
+      if !outside.exists()? { outside.mkdir(parents: true)? }
+      for entry in fs.children(moved)? {
+        let unrelated = fp"{outside}/{entry.name}"
+        unrelated.mkdir(parents: true)?
+        fp"{unrelated}/sentinel".write("untouched")
+      }
+      fp"{outside}/sentinel".write("outside")
+      fs.symlink(outside, parent)?
     }
   }
   Ok()
@@ -257,6 +271,61 @@ proc check_action(ctx: TestContext, fixture: Fixture, action: Str, tools: List[S
 
 proc file_row(escaped: Str, data: Bytes, mode: Str = "0755") -> Result[Str, Error] {
   Ok(f"f {mode} {data.len()} {hash.sha256(data).hex()} {escaped}")
+}
+
+proc tree_snapshot(directory: Path, prefix: Str = "") -> Result[List[Str], Error] {
+  var rows: List[Str] = []
+  for entry in fs.children(directory)? |> sort-by { |item| item.name } |> collect() {
+    let relative = if prefix == "" { entry.name } else { f"{prefix}/{entry.name}" }
+    let info = fs.stat(entry.path, follow_symlinks: false)?
+    if info.kind == "dir" {
+      rows += [f"d {relative}"]
+      rows += tree_snapshot(entry.path, relative)?
+    } else if info.kind == "symlink" {
+      rows += [f"l {relative} {entry.path.readlink()?.display()}"]
+    } else {
+      rows += [f"f {relative} {hash.sha256(entry.path.read_bytes()?).hex()}"]
+    }
+  }
+  Ok(rows)
+}
+
+const CONCURRENT_INSTALL = r"""use tool_cache
+use tool_install
+
+proc blocking_fetch(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  let _ = size
+  let directory = env.get_or("INSTALL_FIXTURE", "")?
+  let id = env.get_or("CONCURRENT_CHILD", "")?
+  fp"{directory}/fetch-{id}".write(url)
+  var waited = 0
+  while !fp"{directory}/release".exists()? {
+    waited += 1
+    if waited > 3000 { return Err(tool_cache.CacheError.Unavailable("release marker never appeared")) }
+    time.sleep(10ms)?
+  }
+  let files = json.decode(fp"{directory}/urls.json".read_text()?)?.require(Map[Any])?
+  if url not in files {
+    return Err(tool_cache.CacheError.Unavailable("HTTP Error 404 Not Found"))
+  }
+  let _ = fs.copy_file(fp"{directory}/{files.get(url)?.require(Str)?}", dest)?
+  Ok()
+}
+
+let selected = tool_install.install(Path(args[0]), "rg", Path(args[1]), args[2], blocking_fetch)?
+print $selected
+"""
+
+proc spawn_concurrent(ctx: TestContext, fixture: Fixture, script: Path, cache: Path, id: Str,
+                      directory: Path) -> Result[ProcessHandle, Error] {
+  let out = fp"{directory}/out-{id}"
+  let err = fp"{directory}/err-{id}"
+  let handle = spawn process.command_argv(ctx.xsh_bin,
+    [ctx.xsh_bin.display(), script.display(), fixture.lock.display(), cache.display(), TRIPLE],
+    cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: fixture.directory.display(),
+                          INSTALL_FIXTURE: fixture.directory.display(), CONCURRENT_CHILD: id},
+    stdout: out, stderr: err, stdin: p"/dev/null")?
+  Ok(handle)
 }
 
 
@@ -341,6 +410,68 @@ test test_install_refuses_a_served_archive_larger_than_pinned { |ctx|
     else => fail "a served archive larger than pinned was accepted"
   }
   assert child_names(fp"{cache}/rg")? == []
+}
+
+test test_fetch_release_reports_real_http_failures { |ctx|
+  let directory = test.temp_dir(ctx, name: "fetch-release-http")?
+  let script = fp"{directory}/release.xsh"
+  script.write("""use tool_cache
+use tool_install
+let url = args[0]
+let size = args[1].parse_int()?
+let dest = Path(args[2])
+match tool_install.fetch_release(url, size, dest) {
+  Ok(_) => print "ok"
+  Err(tool_cache.CacheError.Unavailable {message}) => print f"unavailable {message}"
+  Err(NetError.Status {message, status}) => print f"status {status ?? -1} {message}"
+  Err(NetError.Redirect {message}) => print f"redirect {message}"
+  Err(NetError.Other {message}) => print f"other {message}"
+  Err(failure) => print f"error {failure.message}"
+}
+""")
+  let cases = [
+    {path: "/404",
+     response: bytes.from_text("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+     expected: "unavailable HTTP Error 404 Not Found"},
+    {path: "/big",
+     response: bytes.concat([bytes.from_text("HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n"), bytes.from_text("0123456789X")]),
+     expected: "other response body exceeds 10 bytes"},
+  ]
+  var index = 0
+  for item in cases {
+    let listener = net.listen("127.0.0.1", 0)?
+    let url = f"http://127.0.0.1:{listener.port}{item.path}"
+    let destination = fp"{directory}/dest-{index}"
+    let out = fp"{directory}/out-{index}"
+    let err = fp"{directory}/err-{index}"
+    let handle = spawn process.command_argv(ctx.xsh_bin,
+      [ctx.xsh_bin.display(), script.display(), url, "10", destination.display()],
+      cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: directory.display()},
+      stdout: out, stderr: err, stdin: p"/dev/null")?
+    let conn = match listener.accept(timeout: 10s) {
+      Ok(value) => value,
+      Err(failure) => {
+        let status = wait handle?
+        return test.fail(f"{item.path} did not connect: {failure.message}; child {status.shell_code()?}: {err.read_text()?}")
+      }
+    }
+    var request = bytes.from_text("")
+    var headers_done = false
+    while !headers_done {
+      let chunk = conn.recv(4096, timeout: 2s)?
+      if chunk.len() == 0 { break }
+      request = bytes.concat([request, chunk])
+      headers_done = "\r\n\r\n" in (request.utf8() ?? "")
+    }
+    conn.send(item.response)?
+    conn.shutdown(how: .Write)?
+    conn.close()?
+    listener.close()?
+    let status = wait handle?
+    assert status.shell_code()? == 0, f"{item.path}: {err.read_text()?}"
+    assert out.read_text()?.trim() == item.expected, f"{item.path}: {out.read_text()?}"
+    index += 1
+  }
 }
 
 test test_install_refuses_a_non_directory_cache_path_before_fetching { |ctx|
@@ -1478,6 +1609,97 @@ test test_install_reclaims_staging_left_by_a_killed_install { |ctx|
   assert child_names(selected.parent())? == [selected.name()]
 }
 
+test test_concurrent_installs_share_one_fetch_and_stage { |ctx|
+  let archive = make_archive(ctx, "concurrent-install", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\necho hi\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "concurrent-install", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let script = fp"{fixture.directory}/concurrent.xsh"
+  script.write(CONCURRENT_INSTALL)
+  let parent = fp"{cache}/rg"
+  let sha = hash.sha256(archive.read_bytes()?).hex()
+  let first = spawn_concurrent(ctx, fixture, script, cache, "0", fixture.directory)?
+  let started = fp"{fixture.directory}/fetch-0"
+  var waited = 0
+  while !started.exists()? {
+    waited += 1
+    assert waited < 2000, "the first install did not reach its fetch"
+    time.sleep(5ms)?
+  }
+  let second = spawn_concurrent(ctx, fixture, script, cache, "1", fixture.directory)?
+  let early = process.wait_timeout([second], time.millis(500))?
+  if let finished = early {
+    return test.fail(f"the second install finished before the first published: {finished.status.shell_code()?}")
+  }
+  let stage_names = child_names(parent)? |> where { |name| name.starts_with(".buildlib-stage-") } |> collect()
+  assert stage_names.len() == 1, stage_names.join(separator: " ")
+  let fetches = child_names(fixture.directory)? |> where { |name| name.starts_with("fetch-") } |> collect()
+  assert fetches == ["fetch-0"], fetches.join(separator: " ")
+  fp"{fixture.directory}/release".write("release")
+  let first_status = wait first?
+  let second_status = wait second?
+  assert first_status.shell_code()? == 0, fp"{fixture.directory}/err-0".read_text()?
+  assert second_status.shell_code()? == 0, fp"{fixture.directory}/err-1".read_text()?
+  let expected = f"{parent}/{sha}\n"
+  let first_out = fp"{fixture.directory}/out-0".read_text()?
+  let second_out = fp"{fixture.directory}/out-1".read_text()?
+  assert first_out == expected and second_out == expected, f"{first_out} | {second_out}"
+  assert (child_names(fixture.directory)? |> where { |name| name.starts_with("fetch-") } |> collect()) == ["fetch-0"]
+  assert child_names(parent)? == [sha]
+}
+
+test test_interrupted_publication_leaves_a_complete_or_absent_entry { |ctx|
+  let archive = make_archive(ctx, "publication-kill", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\necho hi\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "publication-kill", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let key = hash.sha256(archive.read_bytes()?).hex()
+  let reference_cache = fp"{fixture.directory}/reference"
+  let reference_bin = install_from(fixture, "rg", reference_cache, TRIPLE)?
+  let reference_snapshot = tree_snapshot(reference_bin)?
+  let source = fp"{ctx.core_dir}/tool_install.xsh".read_text()?
+  let quarantine = r"""      owned.rename(from: key, to: fp"{name}/invalid".require(RelPath)?)?"""
+  let publish = r"""  owned.rename(from: fp"{name}/payload".require(RelPath)?, to: key)?"""
+  assert source.split(quarantine).len() == 2, "the quarantine rename was not unique"
+  assert source.split(publish).len() == 2, "the publish rename was not unique"
+  for boundary in ["before-quarantine", "after-quarantine", "before-publish", "after-publish"] {
+    let parts = boundary.split("-", maxsplit: 1)
+    let timing = parts[0]
+    let step = parts[1]
+    let selected = if step == "quarantine" { quarantine } else { publish }
+    let indent = if step == "quarantine" { "      " } else { "  " }
+    let kill = indent + "process.kill(process.current_pid()?, signal: \"KILL\")?"
+    let mutated = if timing == "before" {
+      source.replace(selected, with: kill + "\n" + selected)
+    } else {
+      source.replace(selected, with: selected + "\n" + kill)
+    }
+    let cache = fp"{fixture.directory}/cache-{boundary}"
+    let entry = fp"{cache}/rg/{key}"
+    fp"{entry}/lib".mkdir(parents: true)?
+    fp"{entry}/lib/data".write("old entry")
+    let old_snapshot = tree_snapshot(entry)?
+    let run_dir = fp"{fixture.directory}/run-{boundary}"
+    run_dir.mkdir(parents: true)?
+    let script = fixture_install_script(ctx, run_dir)?
+    fp"{script.parent()}/tool_install.xsh".write(mutated)
+    let arguments = ["tools", "install", "rg", "--lock", fixture.lock.display(), "--cache", cache.display(),
+                     "--target", TRIPLE]
+    let killed = run_cli_fixture(ctx, fixture, arguments, run_dir)?
+    assert killed.code == 137, f"{boundary}: {killed.code} {killed.stderr}"
+    let stages = child_names(fp"{cache}/rg")? |> where { |name| name.starts_with(".buildlib-stage-") } |> collect()
+    assert stages.len() == 1, f"{boundary}: {stages.join(separator: " ")}"
+    if boundary == "before-quarantine" {
+      assert tree_snapshot(entry)? == old_snapshot, boundary
+    } else if boundary == "after-quarantine" or boundary == "before-publish" {
+      assert ! entry.exists()?, boundary
+    } else {
+      assert tree_snapshot(entry)? == reference_snapshot, boundary
+    }
+    let selected_dir = install_from(fixture, "rg", cache, TRIPLE)?
+    assert selected_dir == entry, boundary
+    assert child_names(fp"{cache}/rg")? == [key], boundary
+    assert tree_snapshot(entry)? == reference_snapshot, boundary
+  }
+}
+
 test test_failed_stage_cleanup_reports_path_and_preserves_warm_hit { |ctx|
   if (unix.id()?).euid == 0 {
     test.skip("root ignores file permission bits, so cleanup cannot fail this way")?
@@ -1504,7 +1726,7 @@ test test_failed_stage_cleanup_reports_path_and_preserves_warm_hit { |ctx|
   assert tool_cache.cached_directory(fixture.lock, "rg", cache, TRIPLE)? == selected
 }
 
-test test_install_cleanup_does_not_follow_a_replaced_cache_parent { |ctx|
+test test_install_refuses_a_symlinked_cache_parent { |ctx|
   let archive = make_archive(ctx, "replaced-parent", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
   let fixture = fixture_multi(ctx, "replaced-parent", [spec("rg", "t1", "", TRIPLE, archive)])?
   let cache = fp"{fixture.directory}/cache"
@@ -1517,6 +1739,36 @@ test test_install_cleanup_does_not_follow_a_replaced_cache_parent { |ctx|
     Ok(_) => fail "a symlinked cache parent was followed"
   }
   assert child_names(outside)? == []
+}
+
+test test_install_cleanup_does_not_follow_a_replaced_cache_parent { |ctx|
+  let archive = make_archive(ctx, "swapped-parent", [
+    archives.directory("cmake/"), archives.directory("cmake/bin/"),
+    archives.file("cmake/bin/cmake", bytes.from_text("#!/bin/sh\nexit 0\n"), 0o755),
+  ])?
+  let sha = hash.sha256(archive.read_bytes()?).hex()
+  let fixture = fixture_multi(ctx, "swapped-parent", [spec("cmake", "t1", "3.0", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let parent = fp"{cache}/cmake"
+  let final = fp"{parent}/{sha}"
+  let moved = fp"{cache}/moved"
+  let outside = fp"{cache}/outside"
+  let outcome = env ({INSTALL_FIXTURE: fixture.directory.display(), APPEAR_FINAL: final.display(),
+                      APPEAR_MODE: "swap"}) {
+    tool_install.install(fixture.lock, "cmake", cache, TRIPLE, fetch_appearing)
+  }?
+  match outcome {
+    Err(failure) => assert failure.message == f"cache directory {parent} changed during install", failure.message
+    Ok(_) => fail "a swapped cache parent was followed"
+  }
+  assert fp"{outside}/sentinel".read_text()? == "outside"
+  let children = child_names(outside)?
+  let stages = [name for name in children if name.starts_with(".buildlib-stage-")]
+  assert children.len() == 2 and stages.len() == 1, children.join(separator: " ")
+  assert fp"{outside}/{stages[0]}/sentinel".read_text()? == "untouched"
+  assert moved.exists()? and child_names(moved)? == []
+  assert parent.is_symlink()?
+  assert attempts(fixture)?.len() == 1
 }
 
 test test_install_cache_appears_during_install { |ctx|
