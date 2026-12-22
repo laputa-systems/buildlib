@@ -29,6 +29,29 @@ export proc check(value: Int) -> Result[Int, Error] {
 }
 """
 
+const GUARD_MODULE = """##! Sample module.
+
+## Check a bounded value.
+export proc check(value: Int) -> Result[Int, Error] {
+  guard value >= 0 else { fail "negative" }
+  guard value <= 100 else {
+    fail "large"
+  }
+  if value == 50 { fail "fifty" }
+  Ok(value)
+}
+"""
+
+const GUARD_TEST = """use sample
+
+test test_check_negative {
+  match sample.check(-1) {
+    Err(failure) => assert failure.message == "negative"
+    else => fail "negative was accepted"
+  }
+}
+"""
+
 const PASSING_TEST = """use sample
 
 test test_check_negative {
@@ -117,6 +140,14 @@ test test_survivor_is_unlisted_and_exits_one { |ctx|
   assert ran.stdout.lines() == [expected], ran.stdout
   assert "unlisted survivor" in ran.stderr, ran.stderr
   assert fp"{fixture.repo}/src/buildlib/xsh/sample.xsh".read_text()? == MODULE
+}
+
+test test_guards_and_fail_are_refusals { |ctx|
+  let fixture = repository(ctx, "mutate-guard", GUARD_MODULE, GUARD_TEST, "")?
+  let ran = run_mutation(ctx, fixture, ["--jobs", "2"])?
+  assert ran.code == 1, f"{ran.code}\n{ran.stderr}"
+  assert ran.stdout.lines() == ["sample.xsh:6 value <= 100", "sample.xsh:9 value == 50"], ran.stdout
+  assert "3 mutants, 1 killed, 2 survived" in ran.stderr, ran.stderr
 }
 
 test test_accepted_survivor_exits_zero { |ctx|

@@ -139,6 +139,24 @@ proc with_assert(lines: List[Str], after: Int, indent: Str, condition: Str, repl
   changed.join(separator: "\n")
 }
 
+# A refusal is a returned Err or a `fail`.
+proc refuses(text: Str) -> Bool {
+  text.starts_with("return Err") or text.starts_with("fail ")
+}
+
+# `guard CONDITION else { REFUSAL }`, on one line or with the refusal on the next one.
+proc guard_condition(trimmed: Str, next: Str) -> Str? {
+  if !trimmed.starts_with("guard ") or trimmed.starts_with("guard let ") {
+    return null
+  }
+  guard let at = trimmed.find(" else {") else { return null }
+  let body = trimmed.byte_slice(at + 7).trim()
+  if !refuses(if body == "" { next } else { body }) {
+    return null
+  }
+  trimmed.byte_slice(6, at - 6).trim()
+}
+
 proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
   let lines = text.split("\n")
   var found: List[Mutant] = []
@@ -147,7 +165,18 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
     let line = lines[index]
     let parts = line_parts(line)
     let trimmed = parts.trimmed
-    if trimmed.starts_with("return Err(") {
+    let next = if index + 1 < lines.len() { lines[index + 1].trim() } else { "" }
+    if let condition = guard_condition(trimmed, next) {
+      let suffix = trimmed.byte_slice(6 + condition.byte_len())
+      let wrapped = parts.indent + "guard true or (" + condition + ")" + suffix
+      let plain = parts.indent + "guard true or " + condition + suffix
+      let copy = lines[0..index] + [wrapped] + lines[index + 1..]
+      let spare = (lines[0..index] + [plain] + lines[index + 1..]).join(separator: "\n")
+      let after = close_line(lines, index)
+      let narrowed = with_assert(lines, after, parts.indent, f"!({condition})", wrapped, index)
+      let narrowed_plain = with_assert(lines, after, parts.indent, f"!({condition})", plain, index)
+      found += [Mutant(module:, line: index + 1, condition:, text: copy.join(separator: "\n"), fallback: spare, narrowed:, narrowed_plain:)]
+    } else if trimmed.starts_with("return Err(") {
       let at = trimmed.find(" when ")
       if at != null {
         let condition = trimmed.byte_slice(at + 6).trim()
@@ -164,8 +193,7 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
       }
     } else if trimmed.starts_with("if ") and !trimmed.starts_with("if let ") {
       if trimmed.ends_with("{") {
-        let next = if index + 1 < lines.len() { lines[index + 1].trim() } else { "" }
-        if next.starts_with("return Err") {
+        if refuses(next) {
           let condition = trimmed.byte_slice(3, trimmed.byte_len() - 5).trim()
           if condition != "" {
             let wrapped = parts.indent + "if false and (" + condition + ") {"
@@ -179,7 +207,8 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
           }
         }
       } else {
-        let marker = trimmed.find(" { return Err")
+        let returned = trimmed.find(" { return Err")
+        let marker = if returned == null { trimmed.find(" { fail ") } else { returned }
         if marker != null and trimmed.ends_with("}") {
           let condition = trimmed.byte_slice(3, marker - 3).trim()
           if condition != "" {
