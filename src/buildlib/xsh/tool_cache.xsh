@@ -237,9 +237,10 @@ proc raw_entries(source: Path) -> Result[Map[Any], Error] {
     }
     return Err(invalid(source, f"schema must be 1, found {found}"))
   }
-  match fields.get("tools")?.require(Map[Any]) {
-    Ok(object) => Ok(object)
-    Err(_) => Err(invalid(source, "tools must be an object"))
+  if let Ok(object) = fields.get("tools")?.require(Map[Any]) {
+    Ok(object)
+  } else {
+    Err(invalid(source, "tools must be an object"))
   }
 }
 
@@ -257,7 +258,7 @@ proc load(source: Path) -> Result[Lock, Error] {
 
 ## Return the validated lock after replacing one tool, without writing it.
 export proc updated_lock(source: Path, tool: Str, entry: Entry) -> Result[Lock, Error] {
-  let entries: Map[Any] = if source.exists()? { raw_entries(source)? } else { {} }
+  let entries: Map[Any] = if source.exists() { raw_entries(source)? } else { {} }
   validate(source, entries.set(tool, entry))
 }
 
