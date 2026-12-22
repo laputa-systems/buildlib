@@ -385,6 +385,7 @@ test test_load_lock_exact_additional_errors { |ctx|
     {text: BASE_LOCK.replace("\"product\":\"rg\"", with: "\"product\":5"), message: "tools.rg: product must be a nonempty string"},
     {text: BASE_LOCK.replace("\"name\":\"rg-aarch64-apple-darwin.tar.xz\"", with: "\"name\":5"), message: "tools.rg.assets.aarch64-apple-darwin: name must be a nonempty string"},
     {text: BASE_LOCK.replace("\"name\":\"rg-aarch64-apple-darwin.tar.xz\"", with: "\"name\":\"\""), message: "tools.rg.assets.aarch64-apple-darwin: name must be a nonempty string"},
+    {text: BASE_LOCK.replace("\"rg\":{", with: "\"bogus\":{"), message: "tools.bogus: unknown tool (known: ['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', 'ffmpeg-tools', 'forge', 'gh', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', 'oxish', 'rg', 'shuck', 'ssh', 'zig'])"},
   ]
   var index = 0
   for item in cases {

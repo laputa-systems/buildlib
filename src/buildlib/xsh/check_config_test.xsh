@@ -112,6 +112,10 @@ test test_load_rejects_additional_invalid_fields { |ctx|
   let texts = [
     base(project_extra: "jobs = true\n"),
     base(project_extra: "jobs = 1.5\n"),
+    base(project_extra: "env = \"x\"\n"),
+    base(project_extra: "env = []\n"),
+    base(project_extra: "tools = [\"\"]\n"),
+    base(project_extra: "tools = [\"rg\"]\nlock = 1\n"),
     base(project_extra: "[project.env]\nEMPTY = 1\n"),
     base(project_extra: "[project.env.nested]\nKEY = \"v\"\n"),
     base(profile: "checks = \"compile\""),

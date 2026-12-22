@@ -1746,3 +1746,30 @@ test test_install_kache_pairs_locked_binaries_linux_static { |ctx|
   assert second != first
   assert fp"{second}/kache-engine".read_text()? == "#!/bin/sh\necho updated engine\n"
 }
+
+test test_install_repairs_untraversable_cached_links { |ctx|
+  let archive = make_archive(ctx, "untraversable-link", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let sha = hash.sha256(archive.read_bytes()?).hex()
+  let fixture = fixture_multi(ctx, "untraversable-link", [spec("rg", "t1", "", TRIPLE, archive)])?
+  for target in ["missing/../real", "real/"] {
+    for absolute in [false, true] {
+      let cache = fp"{fixture.directory}/cache-{target.replace("/", with: "_")}-{absolute}"
+      let root = fp"{cache}/rg/{sha}"
+      root.mkdir(parents: true)?
+      let real = fp"{root}/real"
+      real.write("program", mode: 0o755)?
+      let program = fp"{root}/rg"
+      let link_target = if absolute { fp"{root}/{target}" } else { Path(target) }
+      fs.symlink(link_target, program)?
+      match tool_cache.cached_directory(fixture.lock, "rg", cache, TRIPLE) {
+        Err(failure) => assert "missing or not executable" in failure.message, failure.message
+        Ok(_) => fail f"{target} was cached"
+      }
+      let before = attempts(fixture)?.len()
+      assert install_from(fixture, "rg", cache, TRIPLE)? == root
+      assert ! (program.is_symlink() ?? false)
+      assert tool_cache.cached_directory(fixture.lock, "rg", cache, TRIPLE)? == root
+      assert attempts(fixture)?.len() == before + 1
+    }
+  }
+}
