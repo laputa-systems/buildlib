@@ -8,11 +8,11 @@ const LINUX_ARM = "aarch64-unknown-linux-musl"
 
 type PinRec = {name: Str, size: Int, sha256: Str}
 type EntryRec = {repository: Str, product: Str, tag: Str, version: Str, assets: Map[PinRec]}
-type ArchiveSpec = {tool: Str, tag: Str, version: Str, triple: Str, archive: Path, sha256: Str?, size: Int?}
+type ArchiveSpec = {tool: Str, tag: Str, version: Str, triple: Str, archive: Path, sha256: Str?, size: Int?, name: Str?}
 type Fixture = {lock: Path, directory: Path}
 
-proc spec(tool: Str, tag: Str, version: Str, triple: Str, archive: Path, sha256: Str? = null, size: Int? = null) -> ArchiveSpec {
-  ArchiveSpec(tool:, tag:, version:, triple:, archive:, sha256:, size:)
+proc spec(tool: Str, tag: Str, version: Str, triple: Str, archive: Path, sha256: Str? = null, size: Int? = null, name: Str? = null) -> ArchiveSpec {
+  ArchiveSpec(tool:, tag:, version:, triple:, archive:, sha256:, size:, name:)
 }
 
 proc fetch_fixture(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
@@ -36,7 +36,7 @@ proc fixture_multi(ctx: TestContext, name: Str, specs: List[ArchiveSpec]) -> Res
   var urls: Map[Str] = {}
   var index = 0
   for item in specs {
-    let asset = tool_cache.expected_asset(item.tool, item.version, item.triple)?
+    let asset = item.name ?? tool_cache.expected_asset(item.tool, item.version, item.triple)?
     let repository = tool_cache.release_rules(item.tool)?.repository
     let data = item.archive.read_bytes()?
     let sha = item.sha256 ?? hash.sha256(data).hex()
@@ -183,14 +183,21 @@ test test_install_wrapped_mold_and_git_layouts { |ctx|
   assert fp"{bindir}/cmake".is_file()?
   assert bindir.parent().name() == hash.sha256(cmake.read_bytes()?).hex()
   assert ! fp"{bindir.parent().parent()}/cmake-4.4.5-x".exists()?
-  let mold = make_archive(ctx, "mold", [
+  let members = [
     archives.directory("mold-3.0.0-aarch64-linux-musl/"),
     archives.directory("mold-3.0.0-aarch64-linux-musl/bin/"),
     archives.file("mold-3.0.0-aarch64-linux-musl/bin/mold", bytes.from_text("#!/bin/sh\n"), 0o700),
-  ])?
+  ]
+  let mold = make_archive(ctx, "mold", members)?
   let mold_fixture = fixture_multi(ctx, "mold", [spec("mold", "mold-musl-3.0.0", "3.0.0", LINUX_ARM, mold)])?
   let mold_bindir = install_from(mold_fixture, "mold", fp"{mold_fixture.directory}/cache", LINUX_ARM)?
   assert fp"{mold_bindir}/mold".is_file()?
+  let name = "mold-3.0.0-aarch64-linux-musl.tar.gz"
+  let old = archives.write_tar(fp"{ctx.temp_root}/{name}", members)?
+  let gzip = fixture_multi(ctx, "gzip", [spec("mold", "mold-musl-3.0.0", "3.0.0", LINUX_ARM, old, name:)])?
+  let legacy = install_from(gzip, "mold", fp"{gzip.directory}/cache", LINUX_ARM)?
+  assert fp"{legacy}/mold".read_text()? == "#!/bin/sh\n"
+  assert attempts(gzip)? == [f"https://github.com/joshuarli/mold/releases/download/mold-musl-3.0.0/{name}"]
   let git_flat = make_archive(ctx, "git-flat", [
     archives.file("git", bytes.from_text("#!/bin/sh\n"), 0o700),
     archives.hardlink("git-shell", "git"),

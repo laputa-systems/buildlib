@@ -183,12 +183,18 @@ test test_lock_entry_mold_releases { |ctx|
   assert entry.version == "3.0.0"
   assert entry.assets.keys() == [LINUX_AARCH64, LINUX_X86]
   assert entry.assets.get(LINUX_AARCH64)?.name == "mold-3.0.0-aarch64-linux-musl.tar.gz"
+  let path = fp"{directory}/mold.lock.json"
+  tool_lock.write_lock(path, "mold", entry)
+  assert tool_cache.installation_asset(path, "mold", LINUX_AARCH64)?.name == names[0]
+  assert tool_cache.installation_asset(path, "mold", LINUX_X86)?.name == names[1]
   let tag2 = "mold-musl-3.1.0-abcdef0"
   let names2 = ["mold-3.1.0-aarch64-linux-musl.tar.xz", "mold-3.1.0-x86_64-linux-musl.tar.xz"]
   let d2 = configured(ctx, "lock-mold-xz", "mold", tag2, sums_for(names2)?, api_for(names2, sizes: [10, 10])?)?
   let entry2 = lock_in(d2, "mold", tag2)?
   assert entry2.version == "3.1.0"
   assert entry2.assets.get(LINUX_AARCH64)?.name == "mold-3.1.0-aarch64-linux-musl.tar.xz"
+  tool_lock.write_lock(path, "mold", entry2)
+  assert tool_cache.installation_asset(path, "mold", LINUX_AARCH64)?.name == names2[0]
 }
 
 test test_lock_entry_ignores_extra_targets_and_encodes_urls { |ctx|
