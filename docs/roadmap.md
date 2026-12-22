@@ -15,7 +15,7 @@ Performance conclusion: native XSH readiness and installation measured on Linux 
 
 ## Campaign: One C build engine
 
-**Approved by the owner on 2026-12-22; queued, not started.** It is phase 2 of the north star and starts once Laputa reaches SH1; BLIB-23 in [TODO.md](../TODO.md) owns the design and acceptance.
+**Approved by the owner and started on 2026-12-22**, after Laputa reached SH1 and Buildlib's Python was deleted ([#145](https://github.com/laputa-systems/buildlib/pull/145)). It is phase 2 of the north star. First slice: the module and its build epoch in Buildlib, then Laputa consuming it. git-build follows. BLIB-23 in [TODO.md](../TODO.md) owns the design and acceptance.
 
 Buildlib takes over Laputa's `pm/make.xsh`: typed compile, archive and link steps with declared inputs and outputs, compiler depfiles and command stamps. This extends Buildlib below the workflow level for C and C++ builds described as typed graphs. It doesn't parse Makefiles, and Cargo, Ninja and GN keep their own graphs. That is the scope of this campaign, not a permanent limit: Buildlib may later take over more of a large upstream's graph where that shows a clear benefit.
 
