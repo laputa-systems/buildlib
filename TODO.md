@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 26
+Next: 27
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -18,6 +18,14 @@ Next: 26
 - **Fix with:** reference-parity
 - **Effort:** L
 - **Blocked by:** external: Laputa reaches SH1
+
+### BLIB-26 · P2 · An interrupted step can leave a background child that ignores INT or QUIT
+
+- **Area:** Task runner, XSH runtime
+- **Where:** `execute` in `src/buildlib/xsh/task_runner.xsh`; `test_an_interrupt_stops_the_running_step_starts_no_other_and_is_reported` in `tests/xsh/tasks_test.xsh`
+- **Problem:** A shell without job control starts background commands that ignore INT and QUIT. When the runner forwards one of them, the shell exits and its child can stay: 1 to 3 of 10 interrupts on macOS arm64 with release 88bad0d5. HUP and TERM left none. The defect is in XSH's `wait_managed`; XSH branch `fix/interrupted-run-descendants` (63ed0d193) fixes it. Running the step with `spawn` and `wait` does not help and loses status 127 for a program that cannot start.
+- **Recommendation:** Pin the first XSH release with the fix, then drop `ends_group` from the test so all four signals must leave no child.
+- **Effort:** S
 
 ### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
 
