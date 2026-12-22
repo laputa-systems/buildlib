@@ -159,6 +159,19 @@ test test_negative_program_header_offset_is_truncated { |ctx|
   }
 }
 
+test test_negative_dynamic_offset_with_zero_size_is_truncated { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-negative-dynamic")?
+  let image = bytes.concat([
+    elf_header(3, 62, 64, 56, 1)?,
+    program_header_segment(2, 0, high(100), 0, 0, 0)?,
+  ])
+  let path = place(dir, "negative-dynamic", image)?
+  match elf_file.read_header(path) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{path}: truncated dynamic section", message
+    else => fail "a negative dynamic section offset with zero size was accepted"
+  }
+}
+
 test test_oversized_dynamic_segment_is_truncated { |ctx|
   let dir = test.temp_dir(ctx, name: "elf-segment-limit")?
   let image = bytes.concat([
