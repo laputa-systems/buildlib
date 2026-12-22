@@ -25,7 +25,8 @@ producer from the source revision you intend to ship and supply the immutable
 HTTPS URL when you need lock rows for a consumer.
 
 ```sh
-python3 scripts/package_xsh.py buildlib-xsh.zip --url "$ASSET_URL" > xsh-library.lock
+XSH=path/to/pinned/xsh
+"$XSH" scripts/package_xsh.xsh -- --url "$ASSET_URL" buildlib-xsh.zip > xsh-library.lock
 ```
 
 The ZIP contains the top-level production modules as regular files with fixed

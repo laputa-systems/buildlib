@@ -396,8 +396,9 @@ class Consumer:
         shutil.copy2(ROOT / "bootstrap/buildlib-tasks", self.root / "bootstrap/buildlib-tasks")
         self.archive = base / "assets/buildlib-xsh.zip"
         self.archive.parent.mkdir()
+        assert XSH is not None
         rows = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/package_xsh.py"), str(self.archive), "--url", CONSUMER_ARCHIVE_URL],
+            [XSH, str(ROOT / "scripts/package_xsh.xsh"), "--", "--url", CONSUMER_ARCHIVE_URL, str(self.archive)],
             check=True, capture_output=True, text=True, timeout=60).stdout
         archive_row = rows.splitlines()[0].split()
         assert archive_row[:2] == ["archive", CONSUMER_ARCHIVE_URL]
