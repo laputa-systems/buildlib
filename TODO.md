@@ -55,15 +55,6 @@ Next: 24
 - **Fix with:** none
 - **Effort:** M
 
-### BLIB-20 · P3 · The XSH executor is unqualified on macOS
-
-- **Area:** setup
-- **Where:** setup.yml macOS rows and the macOS mutation job select executor: python (#123)
-- **Problem:** The default flip qualifies x86-64, arm64 and Alpine; macOS consumers keep the Python executor until a macOS run proves install, cached and receipt behavior with executor: xsh.
-- **Recommendation:** Run the setup workflow's xsh rows and the mutation job on macOS when the owner's laptop is available, then drop the python selection there.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-21 · P3 · The task runner keeps running independent steps after a failure
 
 - **Area:** tasks

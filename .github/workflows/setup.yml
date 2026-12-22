@@ -49,7 +49,7 @@ jobs:
             tools: cpython node ffmpeg-runtime
             check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
-            executor: python
+            executor: xsh
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
           - os: ubuntu-26.04
@@ -127,7 +127,7 @@ jobs:
             tools: cpython node ffmpeg-runtime
             check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
           - os: xcode-27
-            executor: python
+            executor: xsh
             tools: gluon rg ffmpeg-runtime
             check: ninja --version && meson --version && rg --version && ffmpeg -version
           - os: ubuntu-26.04
