@@ -613,11 +613,28 @@ def compare(xsh: Path, root: Path) -> str:
     mold_version = "2.40.1"
     mold_name = mold.asset_name(mold_version, triple).removesuffix(".xz") + ".gz"
     mold_body = archive("payload/bin/mold", packaged=True, gzip=True)
-    lock.write_text(json.dumps({"schema": 1, "tools": {"mold": {
-        "repository": mold.repository, "tag": RELEASE, "product": "mold", "version": mold_version,
-        "assets": {triple: {"name": mold_name, "size": len(mold_body), "sha256": hashlib.sha256(mold_body).hexdigest()}},
-    }}}))
     mold_path = tools._release_url(mold.repository, RELEASE, mold_name).removeprefix(GITHUB)
+
+    def lock_mold(name: str) -> None:
+        pin = {"name": name, "size": len(mold_body), "sha256": hashlib.sha256(mold_body).hexdigest()}
+        lock.write_text(json.dumps({"schema": 1, "tools": {"mold": {
+            "repository": mold.repository, "tag": RELEASE, "product": "mold", "version": mold_version,
+            "assets": {triple: pin},
+        }}}))
+
+    lock_mold(mold_name)
+    installed = []
+    for cli in (python_cli, lambda argv, origin, search: xsh_cli(xsh, argv, origin, search)):
+        with release_server({mold_path: mold_body}) as (mold_origin, seen):
+            result = cli(["tools", "install", "mold", *options], mold_origin, "")
+        if result[0] or seen != [mold_path]:
+            raise ValueError(f"legacy gzip mold install failed: {result!r}, {seen!r}")
+        installed.append((result, published_tree(cache / "mold")))
+        shutil.rmtree(cache / "mold")
+    if installed[0] != installed[1]:
+        raise ValueError(f"legacy gzip mold install differs: {installed!r}")
+
+    lock_mold(f"{mold_name}.bak")
     with release_server({mold_path: mold_body}) as (mold_origin, seen):
         check(["tools", "install", "mold", *options], 1, origin=mold_origin)
         if seen or (cache / "mold").exists():

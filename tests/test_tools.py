@@ -348,6 +348,32 @@ def test_lock_entry_mold_special_case(github: FakeGitHub) -> None:
     )
 
 
+def test_load_lock_mold_archive_suffixes(tmp_path: Path) -> None:
+    triple = "x86_64-unknown-linux-musl"
+    entry = lock_for("mold", MOLD_TAG, triple, b"mold", version="3.tar.xz")
+    path = write_lock(tmp_path, entry)
+    document = json.loads(path.read_text())
+    pin = document["tools"]["mold"]["assets"][triple]
+    for name in ("mold-3.tar.xz-x86_64-linux-musl.tar.xz", "mold-3.tar.xz-x86_64-linux-musl.tar.gz"):
+        pin["name"] = name
+        path.write_text(json.dumps(document))
+        assert tools.load_lock(path).entry("mold").asset_for(triple).name == name
+    for name in ("mold-3.tar.gz-x86_64-linux-musl.tar.gz", "mold-3.tar.xz-x86_64-linux-musl.tar.gz.bak"):
+        pin["name"] = name
+        path.write_text(json.dumps(document))
+        with pytest.raises(locks.LockError, match="name "):
+            tools.load_lock(path)
+
+
+def test_load_lock_gzip_suffix_is_only_for_mold(tmp_path: Path) -> None:
+    document = json.loads((FIXTURES / "tools.lock.json").read_text())
+    document["tools"]["gluon"]["assets"]["aarch64-apple-darwin"]["name"] = "gluon-aarch64-apple-darwin.tar.gz"
+    path = tmp_path / "tools.lock.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(locks.LockError, match="name "):
+        tools.load_lock(path)
+
+
 def test_lock_entry_mold_tar_xz_release(github: FakeGitHub) -> None:
     spec = tools.spec_for("mold")
     tag = "mold-musl-3.1.0-abcdef0"

@@ -304,7 +304,8 @@ def _entry(path: Path, tool: str, raw: object) -> ToolEntry:
         _require_keys(path, asset_where, pin_raw, _ASSET_KEYS)
         name = _text(path, asset_where, pin_raw, "name")
         expected = spec.asset_name(version, triple)
-        if name != expected:
+        legacy = expected.removesuffix(".xz") + ".gz" if spec.layout == "mold" else expected
+        if name not in {expected, legacy}:
             raise lock_error(path, f"{asset_where}: name {name!r} != {expected!r}")
         size = pin_raw.get("size")
         if type(size) is not int or size < 0:
