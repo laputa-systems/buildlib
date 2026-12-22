@@ -179,6 +179,15 @@ export proc write_tar(path: Path, members: List[Member], gzip: Bool = true) -> R
   Ok(path)
 }
 
+## Write an xz-compressed tar archive at `path`.
+export proc write_xz_tar(path: Path, members: List[Member]) -> Result[Path, Error] {
+  let raw = fs.temp_sibling(path)?
+  defer raw.remove(missing_ok: true)
+  raw.write(tar_bytes(members)?)
+  archive.compress(raw, path, format: .Xz)?
+  Ok(path)
+}
+
 ## Build the bytes of a zip archive with stored entries.
 export proc zip_bytes(entries: List[ZipMember]) -> Result[Bytes, Error] {
   var local = bytes.from_text("")
