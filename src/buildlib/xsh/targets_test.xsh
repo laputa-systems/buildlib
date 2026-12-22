@@ -99,4 +99,7 @@ test test_quoted_renders_strings_as_python_repr {
   assert targets.quoted("a'b\"") == "'a\\'b\"'"
   assert targets.quoted("a\nb\tc\r\\d") == "'a\\nb\\tc\\r\\\\d'"
   assert targets.quoted("café") == "'café'"
+  assert targets.quoted("\u{0}\u{7}\u{b}\u{c}\u{1b}\u{1f} ") == "'\\x00\\x07\\x0b\\x0c\\x1b\\x1f '"
+  assert targets.quoted("é😀\u{7f}\u{80}\u{9f}\u{a0}¡\u{ad}®") == "'é😀\\x7f\\x80\\x9f\\xa0¡\\xad®'"
+  assert targets.quoted("a'\u{b}") == "\"a'\\x0b\""
 }

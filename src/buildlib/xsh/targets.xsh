@@ -57,8 +57,24 @@ pure listed_triples() -> Str {
 ## Render a value the way Python's `repr` renders a string.
 export pure quoted(value: Str) -> Str {
   let quote = if "'" in value and !("\"" in value) { "\"" } else { "'" }
-  let escaped = value.replace("\\", with: "\\\\").replace("\n", with: "\\n").replace("\r", with: "\\r").replace("\t", with: "\\t")
-  quote + escaped.replace(quote, with: "\\" + quote) + quote
+  let digits = "0123456789abcdef"
+  let escaped = collect {
+    for ch in value {
+      let n = ch.ord() ?? 0
+      yield match ch {
+        "\n" => "\\n"
+        "\r" => "\\r"
+        "\t" => "\\t"
+        "\\" => "\\\\"
+        else => if ch == quote {
+          "\\" + ch
+        } else if n < 32 or (n >= 127 and n <= 160) or n == 173 {
+          "\\x" + digits[n / 16..n / 16 + 1] + digits[n % 16..n % 16 + 1]
+        } else { ch }
+      }
+    }
+  }
+  quote + escaped.join(separator: "") + quote
 }
 
 ## Return the description of a supported triple.
