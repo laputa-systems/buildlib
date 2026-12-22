@@ -162,6 +162,7 @@ test test_bad_receipt_is_unchanged { |ctx|
     "{\"schema\": true, \"tools\": {}}",
     "{\"schema\": 1, \"tools\": {}, \"extra\": 1}",
     "{\"schema\": 1, \"tools\": {\"rg\": {\"tag\": \"a\", \"version\": \"\", \"programs\": {\"rg\": 1}}}}",
+    "{\"schema\": 1, \"tools\": {\"rg\": {\"tag\": \"a\", \"version\": \"\", \"programs\": {}, \"extra\": 1}}}",
     "{\"schema\": 2, \"tools\": {}}",
     "{\"schema\": 1}",
     "{\"schema\": 1, \"tools\": []}",

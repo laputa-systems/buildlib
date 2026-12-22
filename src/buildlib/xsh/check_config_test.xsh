@@ -91,6 +91,15 @@ test test_load_rejects_unknown_profile { |ctx|
   assert check_config.load("missing", directory) is Err(_)
 }
 
+test test_load_rejects_a_native_check_without_an_operation { |ctx|
+  let directory = config(ctx, "config-native-operation",
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nkind = \"native\"\nnative_operation = \"\"\n"))?
+  match check_config.load("test", directory) {
+    Err(check_config.InvalidConfig.Invalid {message}) => assert message == "native check needs native_operation", message
+    else => fail "an empty native operation was accepted"
+  }
+}
+
 test test_load_uses_declared_check_order_for_graph { |ctx|
   let checks = "[checks.zeta]\ncommand = [\"/bin/true\"]\n[checks.alpha]\ncommand = [\"/bin/true\"]\nneeds = [\"zeta\"]\n"
   let directory = config(ctx, "config-order", base(profile: "checks = [\"alpha\"]", checks: checks))?

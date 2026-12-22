@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh test-native stage-xsh-release test-release-gate test-ci-filter test-vm
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh
 
 test:
 	uv run --locked pytest -q
@@ -40,6 +40,21 @@ test-native:
 	cp "$$XSH" "$$root/.work/tmp/xsht-pair/xsh"; \
 	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
 	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test _test.xsh
+
+JOBS ?= 4
+
+# Disable each refusal in the shipped XSH modules on scratch copies and run the native tests.
+mutate-xsh:
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/mutate-xsh-pair"; \
+	bootstrap/xsh-products "$$root/.work/tmp/mutate-xsh-provenance.json" > "$$root/.work/tmp/mutate-xsh-products.env"; \
+	. "$$root/.work/tmp/mutate-xsh-products.env"; \
+	cp "$$XSH" "$$root/.work/tmp/mutate-xsh-pair/xsh"; \
+	cp "$$XSHT" "$$root/.work/tmp/mutate-xsh-pair/xsht"; \
+	args="--jobs $(JOBS)"; \
+	if [ -n "$(BASE)" ]; then args="$$args --base \"$(BASE)\""; fi; \
+	cd "$$root" && eval TMPDIR="$$root/.work/tmp" XSH="$$root/.work/tmp/mutate-xsh-pair/xsh" XSHT="$$root/.work/tmp/mutate-xsh-pair/xsht" "$$root/.work/tmp/mutate-xsh-pair/xsh" "$$root/scripts/mutate_xsh.xsh" -- $$args
 
 stage-xsh-release:
 	@set -eu; \

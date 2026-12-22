@@ -442,6 +442,21 @@ test test_checksums_refuse_a_name_that_is_not_utf8 { |ctx|
   }
 }
 
+test test_archive_refuses_a_name_that_is_not_utf8 { |ctx|
+  let directory = test.temp_dir(ctx, name: "release-tree-bad-name")?
+  let tree = fp"{directory}/tree"
+  tree.mkdir()?
+  let raw = Path.parse_bytes(bytes.concat([bytes.from_text(tree.display() + "/bad-"), bytes.from_ints([255])?]))?
+  raw.write(bytes.from_text("x"), mode: 0o644)?
+  match release_assets.create_archive(tree, fp"{directory}/p.tar.xz", EPOCH) {
+    Err(release_assets.ReleaseError.Invalid {message}) => {
+      assert message == f"archive entry name is not UTF-8: {raw.name()}", message
+    }
+    else => fail "a non-UTF8 tree name was archived"
+  }
+  assert ! fp"{directory}/p.tar.xz".exists()?
+}
+
 test test_archive_sources_may_be_relative { |ctx|
   let directory = test.temp_dir(ctx, name: "release-relative")?
   fp"{directory}/tree/d".mkdir(parents: true)?

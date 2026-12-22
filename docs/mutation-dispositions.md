@@ -195,3 +195,9 @@ For checksum assets, undecodable POSIX names fail UTF-8 encoding regardless of o
 | `buildlib.tools.x__record_problem__mutmut_4` | Equivalent. CPython treats `follow_symlinks=None` as false. |
 | `buildlib.tools.x_install__mutmut_5` | Equivalent. `repair=None` and `repair=False` are both falsy in the install path. |
 | `buildlib.tools.x__install__mutmut_78` | Equivalent. The location passed to the verification is not part of the status that decides the branch. |
+
+## XSH native mutation check
+
+`make mutate-xsh` disables each refusal in the shipped `src/buildlib/xsh/*.xsh` modules one at a time on scratch copies and runs the native tests. `make mutate-xsh BASE=<rev>` checks only the modules changed since `<rev>`, and `JOBS=<n>` bounds parallelism (default 4). A refusal is a `return Err(...) when COND`, an `if COND {` whose next line returns an error, or a one-line `if COND { return Err(...) }`.
+
+Survivors print as `module:line condition`. Exit status is 0 when every survivor is listed in `scripts/mutate-xsh-accepted.txt`, 1 for an unlisted survivor or a stale accepted entry, and 2 for a usage, setup, compile, or baseline failure. Each accepted line is tab-separated: module, the exact condition text, and why no input can reach the check. Matching ignores line numbers.

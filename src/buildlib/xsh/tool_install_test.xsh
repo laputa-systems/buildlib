@@ -1,10 +1,13 @@
 use archives
+use release_assets
 use tool_cache
 use tool_install
 
 const TRIPLE = "aarch64-apple-darwin"
 const LINUX = "x86_64-unknown-linux-musl"
 const LINUX_ARM = "aarch64-unknown-linux-musl"
+
+type CommandRun = {code: Int, stdout: Str, stderr: Str}
 
 type PinRec = {name: Str, size: Int, sha256: Str}
 type EntryRec = {repository: Str, product: Str, tag: Str, version: Str, assets: Map[PinRec]}
@@ -88,6 +91,222 @@ proc child_names(directory: Path) -> Result[List[Str], Error] {
 proc make_archive(ctx: TestContext, name: Str, members: List[archives.Member]) -> Result[Path, Error] {
   let directory = test.temp_dir(ctx, name: f"archive-{name}")?
   archives.write_xz_tar(fp"{directory}/{name}.tar.xz", members)
+}
+
+proc verify_cli(ctx: TestContext, fixture: Fixture, tools: List[Str], cache: Path, triple: Str) -> Result[CommandRun, Error] {
+  let directory = fp"{fixture.directory}/cli"
+  directory.mkdir(parents: true)?
+  let out = fs.temp_sibling(fp"{directory}/out")?
+  let err = fs.temp_sibling(fp"{directory}/err")?
+  let environment: Map[Str] = {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: fixture.directory.display()}
+  let result = env (environment) {
+    let handle = spawn process.command_argv(ctx.xsh_bin,
+      [ctx.xsh_bin.display(), fp"{ctx.core_dir}/install.xsh".display(), "--", "tools", "verify", @tools,
+       "--lock", fixture.lock.display(), "--cache", cache.display(), "--target", triple],
+      cwd: directory, stdout: out, stderr: err, stdin: p"/dev/null")?
+    let status = wait handle?
+    let code = status.shell_code()?
+    let stdout = out.read_text()?
+    let stderr = err.read_text()?
+    out.remove(missing_ok: true)?
+    err.remove(missing_ok: true)?
+    CommandRun(code:, stdout:, stderr:)
+  }?
+  Ok(result)
+}
+
+proc exceed_fetch(url: Str, size: Int, dest: Path) -> Result[Unit, Error] {
+  let _ = url
+  let _ = dest
+  Err(NetError.Other(message: f"response body exceeds {size} bytes", status: null))
+}
+
+test test_install_rejects_an_invalid_manifest_escape { |ctx|
+  let archive = make_archive(ctx, "escape", [
+    archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700),
+    archives.file("a/b", bytes.from_text("payload"), 0o644),
+  ])?
+  let fixture = fixture_multi(ctx, "escape", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let bindir = install_from(fixture, "rg", cache, TRIPLE)?
+  let digest = hash.sha256(bytes.from_text("payload")).hex()
+  fp"{bindir}/.buildlib-manifest".write(f"buildlib-manifest 1\nf 0644 7 {digest} a%2Fb\nend 1\n")
+  assert ! check_from(fixture, ["rg"], cache, TRIPLE, false)?
+  let ran = verify_cli(ctx, fixture, ["rg"], cache, TRIPLE)?
+  assert ran.code == 1, ran.stderr
+  assert ran.stdout == f"rg failed {bindir}: .buildlib-manifest: not a buildlib manifest\n", ran.stdout
+  assert ran.stderr == "", ran.stderr
+}
+
+test test_install_rejects_a_malformed_manifest_row { |ctx|
+  let archive = make_archive(ctx, "row", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "row", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let bindir = install_from(fixture, "rg", cache, TRIPLE)?
+  let program = fp"{bindir}/rg"
+  let data = program.read_bytes()?
+  let digest = hash.sha256(data).hex()
+  fp"{bindir}/.buildlib-manifest".write(f"buildlib-manifest 1\nx 0755 {data.len()} {digest} rg\nend 1\n")
+  assert ! check_from(fixture, ["rg"], cache, TRIPLE, false)?
+  let ran = verify_cli(ctx, fixture, ["rg"], cache, TRIPLE)?
+  assert ran.code == 1, ran.stderr
+  assert ran.stdout == f"rg failed {bindir}: .buildlib-manifest: not a buildlib manifest\n", ran.stdout
+  assert ran.stderr == "", ran.stderr
+}
+
+test test_install_rejects_a_duplicate_manifest_name { |ctx|
+  let archive = make_archive(ctx, "duplicate-name", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "duplicate-name", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let bindir = install_from(fixture, "rg", cache, TRIPLE)?
+  let data = fp"{bindir}/rg".read_bytes()?
+  let digest = hash.sha256(data).hex()
+  let row = f"f 0755 {data.len()} {digest} rg"
+  fp"{bindir}/.buildlib-manifest".write(f"buildlib-manifest 1\n{row}\n{row}\nend 2\n")
+  assert ! check_from(fixture, ["rg"], cache, TRIPLE, false)?
+  let ran = verify_cli(ctx, fixture, ["rg"], cache, TRIPLE)?
+  assert ran.code == 1, ran.stderr
+  assert ran.stdout == f"rg failed {bindir}: .buildlib-manifest: not a buildlib manifest\n", ran.stdout
+  assert ran.stderr == "", ran.stderr
+}
+
+test test_install_refuses_a_fetched_body_over_the_pinned_size { |ctx|
+  let archive = make_archive(ctx, "fetch-over", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let suite = fixture_multi(ctx, "fetch-over", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{suite.directory}/cache"
+  let asset = tool_cache.expected_asset("rg", "", TRIPLE)?
+  let url = f"https://github.com/laputa-systems/rg/releases/download/t1/{asset}"
+  let pinned = archive.read_bytes()?.len()
+  match tool_install.install(suite.lock, "rg", cache, TRIPLE, exceed_fetch) {
+    Err(tool_cache.CacheError.Invalid {message}) => {
+      assert message == f"{asset}: no URL served the pinned bytes: {asset}: {url} served more than the pinned {pinned} bytes", message
+    }
+    else => fail "a body over the pinned size was accepted"
+  }
+  assert child_names(fp"{cache}/rg")? == []
+}
+
+test test_install_refuses_a_served_archive_larger_than_pinned { |ctx|
+  let archive = make_archive(ctx, "served-over", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let actual = archive.read_bytes()?.len()
+  let pinned = actual - 1
+  let fixture = fixture_multi(ctx, "served-over", [spec("rg", "t1", "", TRIPLE, archive, size: pinned)])?
+  let cache = fp"{fixture.directory}/cache"
+  let asset = tool_cache.expected_asset("rg", "", TRIPLE)?
+  let url = f"https://github.com/laputa-systems/rg/releases/download/t1/{asset}"
+  match install_from(fixture, "rg", cache, TRIPLE) {
+    Err(tool_cache.CacheError.Invalid {message}) => {
+      assert message == f"{asset}: no URL served the pinned bytes: {asset}: {url} served more than the pinned {pinned} bytes", message
+    }
+    else => fail "a served archive larger than pinned was accepted"
+  }
+  assert child_names(fp"{cache}/rg")? == []
+}
+
+test test_install_refuses_a_non_directory_cache_path_before_fetching { |ctx|
+  let archive = make_archive(ctx, "cache-file", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "cache-file", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let key = hash.sha256(archive.read_bytes()?).hex()
+  let final = fp"{cache}/rg/{key}"
+  final.parent().mkdir(parents: true)?
+  final.write("not a directory")
+  fp"{fixture.directory}/urls.json".write("{}")
+  match install_from(fixture, "rg", cache, TRIPLE) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == f"rg: cache path {final} is not a directory", message
+    else => fail "a file at the cache path was accepted"
+  }
+}
+
+test test_install_rejects_an_archive_manifest_member { |ctx|
+  let archive = make_archive(ctx, "manifest-member", [
+    archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700),
+    archives.file(".buildlib-manifest", bytes.from_text("forged"), 0o644),
+  ])?
+  let fixture = fixture_multi(ctx, "manifest-member", [spec("rg", "t1", "", TRIPLE, archive)])?
+  match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == "archive already has .buildlib-manifest", message
+    else => fail "an archive manifest was installed"
+  }
+}
+
+test test_parse_install_rejects_other_commands { |ctx|
+  let _ = ctx
+  match tool_install.parse_install(["bogus"]) {
+    Err(tool_cache.CacheError.Invalid {message}) => {
+      assert message == "usage: tools install TOOL... --lock PATH [--cache PATH] [--target TRIPLE]", message
+    }
+    else => fail "a non-install command was parsed"
+  }
+}
+
+test test_install_refuses_a_manifest_over_the_size_limit { |ctx|
+  let directory = test.temp_dir(ctx, name: "install-large-manifest")?
+  let tree = fp"{directory}/tree"
+  tree.mkdir()?
+  fp"{tree}/rg-{TRIPLE}".write("#!/bin/sh\n", mode: 0o700)?
+  let target = " ".repeat(4000)?
+  for index in range(1450) {
+    fs.symlink(Path(target), fp"{tree}/l{index}")?
+  }
+  let archive = release_assets.create_archive(tree, fp"{directory}/large.tar.xz", 0)?
+  let fixture = fixture_multi(ctx, "large-manifest", [spec("rg", "t1", "", TRIPLE, archive)])?
+  match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == ".buildlib-manifest: manifest too large", message
+    else => fail "an oversized manifest was written"
+  }
+}
+
+test test_cache_stage_enumeration_truncation_is_reported { |ctx|
+  let archive = make_archive(ctx, "truncated-stage", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "truncated-stage", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let parent = fp"{cache}/rg"
+  parent.mkdir(parents: true)?
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  let name = f".buildlib-stage-{host}-2147483647-{["a" for _ in range(32)].join(separator: "")}"
+  let stage = fp"{parent}/{name}"
+  stage.mkdir()?
+  stage.chmod(0o700)?
+  let made = run.capture --text /bin/sh -c r"""i=0; while [ $i -lt 65537 ]; do : > "$1/f$i"; i=$((i+1)); done""" sh stage.display()
+  assert made.status.ok, made.stderr
+  let _ = install_from(fixture, "rg", cache, TRIPLE)?
+  let counted = run.capture --text /bin/sh -c r"""ls -1 "$1" | wc -l""" sh stage.display()
+  assert counted.status.ok, counted.stderr
+  assert counted.stdout.trim() == "65537", counted.stdout
+}
+
+test test_cache_stage_listing_truncation_leaves_stale_stages { |ctx|
+  let archive = make_archive(ctx, "truncated-listing", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
+  let fixture = fixture_multi(ctx, "truncated-listing", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let cache = fp"{fixture.directory}/cache"
+  let parent = fp"{cache}/rg"
+  parent.mkdir(parents: true)?
+  let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
+  let name = f".buildlib-stage-{host}-2147483647-{["b" for _ in range(32)].join(separator: "")}"
+  let stage = fp"{parent}/{name}"
+  stage.mkdir()?
+  stage.chmod(0o700)?
+  let made = run.capture --text /bin/sh -c r"""i=0; while [ $i -lt 65536 ]; do : > "$1/f$i"; i=$((i+1)); done""" sh parent.display()
+  assert made.status.ok, made.stderr
+  let _ = install_from(fixture, "rg", cache, TRIPLE)?
+  assert stage.exists()?, "a truncated cache listing still reaped the stale stage"
+}
+
+test test_install_refuses_a_payload_with_truncated_enumeration { |ctx|
+  let directory = test.temp_dir(ctx, name: "install-many-payload")?
+  let tree = fp"{directory}/tree"
+  tree.mkdir()?
+  fp"{tree}/rg-{TRIPLE}".write("#!/bin/sh\n", mode: 0o700)?
+  for index in range(65536) {
+    fs.symlink(Path("."), fp"{tree}/s{index}")?
+  }
+  let archive = release_assets.create_archive(tree, fp"{directory}/many.tar.xz", 0)?
+  let fixture = fixture_multi(ctx, "many-payload", [spec("rg", "t1", "", TRIPLE, archive)])?
+  match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == "could not enumerate the staged cache payload", message
+    else => fail "a payload with truncated enumeration was accepted"
+  }
 }
 
 test test_install_downloads_extracts_and_caches { |ctx|

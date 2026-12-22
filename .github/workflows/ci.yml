@@ -72,6 +72,24 @@ jobs:
       - name: test-native
         run: make test-native
 
+  # Runs the native XSH mutation check over modules changed by a pull request; no Python step.
+  mutation-xsh:
+    if: github.event_name == 'pull_request'
+    name: mutation-xsh
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: mutate-xsh
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: make mutate-xsh BASE="$BASE"
+
   # The native XSH executor on each Linux architecture: the pinned runtime and xsht from bootstrap/, no emulation.
   xsh:
     name: xsh (${{ matrix.os }})

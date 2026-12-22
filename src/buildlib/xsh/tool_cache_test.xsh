@@ -175,6 +175,12 @@ test test_lock_validation_reports_numbers_syntax_and_files { |ctx|
     Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{cmake_path}: tools.cmake: version must be nonempty for cmake", message
     else => fail "an empty cmake version was accepted"
   }
+  let bad_version = write_doc(ctx, "tool-cache-bad-version",
+    empty_version.replace("\"version\":\"\"", with: "\"version\":\"1/2\""))?
+  match tool_cache.validated_entries(bad_version) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{bad_version}: invalid version for an asset name: '1/2'", message
+    else => fail "an unsafe version was accepted"
+  }
   let list_path = write_doc(ctx, "tool-cache-list", "[]")?
   match tool_cache.validated_entries(list_path) {
     Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{list_path}: expected a JSON object", message
