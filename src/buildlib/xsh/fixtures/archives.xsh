@@ -88,10 +88,13 @@ proc header_block(name: Str, mode: Int, size: Int, typeflag: Int, linkname: Str)
     bytes.from_text("ustar"),
     bytes.from_ints([0])?,
     bytes.from_text("00"),
-    bytes.zero(247)?,
+    bytes.zero(64)?,
+    octal_field(0, 8)?,
+    octal_field(0, 8)?,
+    bytes.zero(167)?,
   ])
   let filled = bytes.concat([before, bytes.zero(8)?, after])
-  var checksum = 0
+  var checksum = 256
   for index in range(filled.len()) {
     checksum += filled.byte_at(index) ?? 0
   }
