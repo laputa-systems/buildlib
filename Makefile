@@ -26,7 +26,14 @@ clean:
 # BASE names the comparison commit; SHARD is elf, macho, locks, release, or other.
 mutants-diff:
 	@test -n "$(BASE)" -a -n "$(SHARD)" || { printf '%s\n' 'set BASE and SHARD'; exit 2; }
-	uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"
+	@if [ "$(SHARD)" = xsh ]; then $(MAKE) mutants-xsh; else uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"; fi
+
+# XSH mutation check: disable one release-gate refusal at a time and require
+# its native xsht test to fail. With BASE set, only changed modules run.
+mutants-xsh:
+	@mkdir -p .work
+	@bootstrap/xsh-products .work/xsh-runtime.json > .work/xsh-env.txt
+	@set -a; . ./.work/xsh-env.txt; bootstrap/buildlib-xsh mutants-xsh
 
 PYTHON ?= python3.15
 
