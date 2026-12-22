@@ -78,10 +78,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_SHA }}
-      - uses: ./setup
-        with:
-          tools: cpython
-          lock: .github/tools.lock.json
       - name: Stage twice and require identical bytes
         run: |
           make stage-xsh-release REVISION="$RELEASE_SHA" OUT="$RUNNER_TEMP/stage-a"

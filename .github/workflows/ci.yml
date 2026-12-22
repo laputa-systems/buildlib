@@ -54,6 +54,24 @@ jobs:
           SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm
           --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
 
+  # Every native xsht test against the pinned runtime on each Linux architecture; no Python step.
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: test-native
+        run: make test-native
+
   # The native XSH executor on each Linux architecture: the pinned runtime and xsht from bootstrap/, no emulation.
   xsh:
     name: xsh (${{ matrix.os }})

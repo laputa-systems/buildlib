@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh stage-xsh-release test-release-gate test-ci-filter test-vm
+.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh test-native stage-xsh-release test-release-gate test-ci-filter test-vm
 
 test:
 	uv run --locked pytest -q
@@ -30,8 +30,24 @@ mutants-diff:
 
 PYTHON ?= python3.15
 
+# Runs every native XSH test under the pinned runtime and xsht, acquiring both without Python.
+test-native:
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/xsht-pair"; \
+	bootstrap/xsh-products "$$root/.work/tmp/test-native-provenance.json" > "$$root/.work/tmp/xsh-products.env"; \
+	. "$$root/.work/tmp/xsh-products.env"; \
+	cp "$$XSH" "$$root/.work/tmp/xsht-pair/xsh"; \
+	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test _test.xsh
+
 stage-xsh-release:
-	PYTHON="$(PYTHON)" sh scripts/stage_xsh_release.sh "$(REVISION)" "$(OUT)"
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp"; \
+	bootstrap/xsh-products "$$root/.work/tmp/stage-provenance.json" > "$$root/.work/tmp/stage-products.env"; \
+	. "$$root/.work/tmp/stage-products.env"; \
+	TMPDIR="$$root/.work/tmp" "$$XSH" "$$root/scripts/stage_xsh_release.xsh" -- "$(REVISION)" "$(OUT)"
 
 XSH ?=
 XSHT ?=
