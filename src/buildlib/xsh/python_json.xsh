@@ -52,13 +52,23 @@ pure indentation(depth: Int) -> Str {
   text
 }
 
+pure python_float(text: Str) -> Str {
+  let small = rx"^(-?)0\.0000([1-9])([0-9]*)$".captures(text)
+  if small.is_empty() {
+    rx"e([+-])([0-9])$".replace(text, with: r"""e${1}0${2}""")
+  } else {
+    let fraction = if small[3] == "" { "" } else { "." + small[3] }
+    small[1] + small[2] + fraction + "e-05"
+  }
+}
+
 ## Render `value` indented for nesting level `depth`, with object keys sorted.
 export proc render(value: Any, depth: Int = 0) -> Result[Str, Error] {
   match value {
     null => Ok("null")
     flag is Bool => Ok(if flag { "true" } else { "false" })
     number is Int => Ok(f"{number}")
-    number is Float => Ok(rx"e([+-])([0-9])$".replace(json.encode(number)?, with: r"""e${1}0${2}"""))
+    number is Float => Ok(python_float(json.encode(number)?))
     text is Str => json_string(text)
     items is List[Any] => {
       return Ok("[]") when items.len() == 0
