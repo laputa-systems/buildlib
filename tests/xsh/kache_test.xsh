@@ -44,7 +44,7 @@ test test_broken_gluon_cache_blocks_check_and_exec { |ctx|
     host.mkdir()?
     fp"{host}/ninja".write("#!/bin/sh\nexit 0\n", mode: 0o755)?
     fp"{work}/buildlib.toml".write("[project]\ntools = [\"gluon\"]\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\ncommand = [\"ninja\"]\n")
-    let extras: Map[Str] = {XDG_CACHE_HOME: fp"{work}/cache".display(), PATH: f"{host.display()}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
+    let extras: Map[Str] = {XDG_CACHE_HOME: fp"{work}/cache".display(), RUNNER_TEMP: "", PATH: f"{host.display()}:{env.get_or("PATH", "/usr/bin:/bin")?}"}
     for arguments in [["check", "test", "--json"], ["exec", "--require", "test", "--", "ninja"]] {
       let ran = run_buildlib(ctx, root, work, arguments, extras)?
       assert ran.code == 1, f"{mode} {arguments.join(separator: " ")}: {ran.code}"

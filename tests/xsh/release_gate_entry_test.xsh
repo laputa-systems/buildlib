@@ -37,7 +37,7 @@ test test_release_gate_run_wrapper_launches_the_xsh_module { |ctx|
   cache.chmod(0o700)?
   fp"{cache}/{digest}".write(runtime, mode: 0o700)?
   let arguments = ["owner/repo", ["0" for _ in range(40)].join(separator: ""), "main", "workflow_run", "release", ".github/workflows/ci.yml"]
-  let ran = run_shell(fp"{base}/release-gate/run", arguments, base, {XDG_CACHE_HOME: fp"{base}/cache".display()})?
+  let ran = run_shell(fp"{base}/release-gate/run", arguments, base, {XDG_CACHE_HOME: fp"{base}/cache".display(), RUNNER_TEMP: ""})?
   assert ran.code == 0, ran.stderr
   assert ran.stdout.lines() == [fp"{base}/src/buildlib/xsh/release_gate_run.xsh".display(), "--", @arguments]
 }
