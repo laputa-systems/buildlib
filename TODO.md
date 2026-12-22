@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 24
+Next: 26
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -61,5 +61,23 @@ Next: 24
 - **Where:** `vm.watch`; consumer Laputa `xinit/tests/fixtures/dhcp_vm_host.xsh` (`wait_for_count`)
 - **Problem:** `vm.watch` returns on the first match of a marker in the console log. A harness that waits for a marker's second occurrence, such as Laputa's DHCP `nic` scenario waiting for the second `VMMARK state bound` after a carrier flap, keeps a private polling loop (about 12 lines, laputa #86).
 - **Recommendation:** Add an occurrence count or a console byte offset to start from, and delete the consumer's loop.
+- **Fix with:** none
+- **Effort:** S
+
+### BLIB-24 · P3 · The setup workflow still runs two Python smoke scripts
+
+- **Area:** CI
+- **Where:** tests/fixtures/kache_smoke.py, tests/fixtures/selection_smoke.py; .github/workflows/setup.yml (six `python3` steps)
+- **Problem:** These are the last Python files in the repository. They check the published setup action from the consumer's side, so they were kept when the implementation was deleted.
+- **Recommendation:** Port both to XSH run by the runtime the action installs, keep every check, and delete the `python3` steps.
+- **Fix with:** none
+- **Effort:** S
+
+### BLIB-25 · P3 · The bootstrap launcher has three untested failure paths
+
+- **Area:** Bootstrap
+- **Where:** bootstrap/; tests/xsh/bootstrap_test.xsh
+- **Problem:** The audit before the Python removal found no native test for a cold download whose runtime digest does not match, two launchers publishing the runtime at the same time, or an unsupported host. The Python suite covered them for the retired launcher only.
+- **Recommendation:** Add one test for each: nothing is published and the exit is non-zero on a wrong digest; two concurrent cold starts both succeed with one published runtime; an unsupported host is refused before any download.
 - **Fix with:** none
 - **Effort:** S
