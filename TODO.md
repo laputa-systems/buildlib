@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 23
+Next: 24
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -17,6 +17,16 @@ Next: 23
 - **Recommendation:** Port consumers one repository per slice to `bootstrap/buildlib-xsh` plus XSH scripts using the existing XSH equivalents, starting with the build repos that share a pattern (zig/node/python/cmake/ffmpeg-build), then stuff's images and usr; move github-actions-report to a current pin. Delete the Python library when the last consumer is gone and rollback is proven against the released default.
 - **Fix with:** none
 - **Effort:** L
+
+### BLIB-23 · P2 · Laputa's C build module has one owner outside Buildlib, so git-build cannot use it
+
+- **Area:** Build graphs
+- **Where:** laputa pm/make.xsh (1,405 lines; imports only pm/env.xsh, for pkg-config settings) and its 32 recipe files; git-build scripts/build-tls.sh, Dockerfile; src/buildlib/xsh/check_graph.xsh
+- **Problem:** Laputa has a typed C and C++ build module with inputs, outputs, depfiles and command stamps. Buildlib's task runner has none of these, and git-build still builds curl and Git by running upstream configure and make from shell. The owner approved one shared engine on 2026-12-22 (docs/roadmap.md, One C build engine).
+- **Recommendation:** Move the module to Buildlib with its tests (laputa tests/pm/pm_make.xsh) and pass the pkg-config settings in instead of importing pm.env. Laputa consumes it through its pinned Buildlib release and deletes its copy. PM's executor provenance hashes only files under pm/, so add the Buildlib module's digest to it; artifact keys exclude the executor and must not change. Compare payloads of a small C package and the Linux package before and after. Then port libcurl's build in git-build, comparing the archive's symbols, the linked git-remote-http and the existing tests with the make build, and only then Git itself. Accept when both repositories build through the module and the replaced code is gone. Stop and report if git-build does not get simpler. Reuse check_graph's ordering if it fits, so there are not two schedulers.
+- **Fix with:** reference-parity
+- **Effort:** L
+- **Blocked by:** BLIB-19, external: Laputa reaches SH1
 
 ### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
 
@@ -69,4 +79,6 @@ Next: 23
 - **Where:** `vm.watch`; consumer Laputa `xinit/tests/fixtures/dhcp_vm_host.xsh` (`wait_for_count`)
 - **Problem:** `vm.watch` returns on the first match of a marker in the console log. A harness that waits for a marker's second occurrence, such as Laputa's DHCP `nic` scenario waiting for the second `VMMARK state bound` after a carrier flap, keeps a private polling loop (about 12 lines, laputa #86).
 - **Recommendation:** Add an occurrence count or a console byte offset to start from, and delete the consumer's loop.
+- **Fix with:** none
 - **Effort:** S
+

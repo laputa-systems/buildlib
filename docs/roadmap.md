@@ -213,6 +213,7 @@ baseline-XSH flags are optional future work in X4.
 | TASK1 | XSH task vertical slice and Buildlib pilot | Existing XSH graph and pinned bootstrap | Read-only validated plan; ordered lint; guarded cleanup through the old targets. |
 | TASK2 | Pinned consumer entry, Make parity and Stuff pilot | TASK1 | Consumer fixture runs the task CLI cold and warm offline without Python; old Make, new Make and direct runner agree for the selected targets and callsite modes. |
 | TASK3 | Reuse and measured rollout | TASK2 | Two consumers justify any common factory; matched performance and rollback evidence before fleet adoption. |
+| BLIB-23 | [One C build engine](#campaign-one-c-build-engine) from Laputa's `pm/make.xsh` | BLIB-19 and Laputa SH1 | Laputa and git-build build through Buildlib's module; the replaced code is deleted. |
 | X0 · M | Freeze references, add XSH contender admission and raw-score replay, and deliver one real `ready-one` pilot. Owns `benchmarks/shootout.py`, `selection.py`, `workloads.py`, `evidence.py`, shared tests/Make targets, and initial `xsh/` entry/library skeleton. | Existing Python harness and prepared XSH product. | Existing harness tests; `make test-xsh XSH_AREA=pilot`; `shootout-check` and three-block Change for `ready-one`; old and new bundles replay exactly. |
 | X1 · M | Config-driven readiness library and CLI, installed-tool lookup, graph/scaling parity. Owns `xsh/` readiness/config/graph modules, their native tests, and readiness differential cases. | X0. | `make test-xsh XSH_AREA=readiness`; `shootout-check` then selected Change/Scenario for `readiness,ready-layered,ready-closure`; all ten rows and required controls represented. |
 | X2 · M | Verified bare-tool installation and cache hits. Owns `xsh/` tool/fetch modules, `benchmarks/xsh/` local transport, and install differential cases. | X1 semantic and scope checkpoint; freeze its shared tool/graph interface first. | `make test-xsh XSH_AREA=install`; controls and Change for the three original install rows; exact bytes/layout/state and rejection controls. |
@@ -271,6 +272,21 @@ do not write a parallel Python task engine.
    from the measured baseline before rollout. Don't gate routine CI on noisy
    timing. Migrate only when overhead is acceptable and duplicate policy is
    actually removed. Coordinate fleet rollout with [Stuff's campaign](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#campaign-buildlib-tasks-and-thin-make-shims).
+
+## Campaign: One C build engine
+
+**Approved by the owner on 2026-12-22; queued, not started.** It is phase 2 of
+[Laputa's north star](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#north-star-owner-2026-12-22)
+and starts after the Python library is deleted (BLIB-19) and Laputa reaches SH1.
+
+Buildlib takes over Laputa's `pm/make.xsh`: typed compile, archive and link steps
+with declared inputs and outputs, compiler depfiles and command stamps. This extends
+Buildlib below the workflow level for C and C++ builds described as typed graphs.
+It doesn't parse Makefiles, and Cargo, Ninja and GN keep their own graphs.
+
+Scope is that one module and two consumers, Laputa and git-build. Laputa keeps its
+package graph, fingerprints, execution and Kbuild code. BLIB-23 has the steps and
+acceptance. Stop there if git-build does not get simpler.
 
 ## Campaign: XSH buildlib spike
 
