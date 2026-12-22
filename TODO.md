@@ -9,12 +9,12 @@ Next: 24
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-19 · P2 · About 20 consumers still import the Python library or run buildlib-run, blocking its deletion
+### BLIB-19 · P2 · Six consumers still need the Python library, blocking its deletion
 
 - **Area:** Migration
-- **Where:** from-buildlib importers: bun-build, cmake-build, ffmpeg-build, node-build, python-build, zig-build, chromium-build, manganese, img, pi-build, shck, tf, obscura, crabc, ctrs, niceforge, smolrunners, sc4; buildlib-run / python -m buildlib users: ctrs, ctrs-l1, niceforge, smolrunners, shck, img, sc4, ffmpeg-build, zig-build, node-build, manganese, stuff (docker/musl, docker/owned-tools, deploy/musl-linux images), usr (ci-pi.sh, check_driver.xsh); github-actions-report still runs buildlib v0.9.0's setup/buildlib
-- **Problem:** The XSH executor becomes the setup action's default (#123), but the Python implementation cannot be deleted while these repositories import `buildlib.hashing|release|locks|targets|elf|macho|tools|archive` or exec `bootstrap/buildlib-run` / `python -m buildlib`. Each keeps a CPython dependency in the fleet's build path.
-- **Recommendation:** Port consumers one repository per slice to `bootstrap/buildlib-xsh` plus XSH scripts using the existing XSH equivalents, starting with the build repos that share a pattern (zig/node/python/cmake/ffmpeg-build), then stuff's images and usr; move github-actions-report to a current pin. Delete the Python library when the last consumer is gone and rollback is proven against the released default.
+- **Where:** crabc (`docker/image`) and niceforge (inputs, images, smolrunners), both being ported; python-build (`buildsys/` imports hashing, locks, release, targets and macho); usr (`.niceforge/toolchain`, `tools/code-mode/ci-pi.sh`, `tools/checks/check_driver.xsh`, `check_registry.xsh`); stuff (`docker/owned-tools`, `docker/musl`, `deploy/musl-linux.Dockerfile`); tf (`campaign/fetch.py`, wheel 0.1.0). sc4's `scripts/setup-game-wine.py` is macOS-only and waits. zig-build's product tooling is ported, but `spike/ownership` and its lock files still use the wheel. chromium-build and manganese are paused by the owner. github-actions-report runs v0.9.0's setup command (BLIB-11). Counted on each default branch on 2026-12-22.
+- **Problem:** The XSH executor is the setup action's default (#123) and the build repositories run on it, but the Python implementation cannot be deleted while these repositories import `buildlib` or run `bootstrap/buildlib-run`.
+- **Recommendation:** Finish crabc and niceforge. python-build builds and tests Python, so its own tooling may stay Python: move the few helpers it uses into `buildsys/` and drop the wheel. Then usr, stuff's images and tf. Delete zig-build's leftover pins with its spike or move them into it. Published wheels stay available, so the paused repositories do not block deleting the source. Delete the Python library when the last active consumer is gone and rollback is proven against the released default.
 - **Fix with:** none
 - **Effort:** L
 
