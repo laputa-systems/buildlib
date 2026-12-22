@@ -170,9 +170,7 @@ certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have r
 pins. The installer handles every release layout in the tool table, including the
 `shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
 executor, select `executor: python` on the next run. The tool cache key includes the
-executor, so switching executors starts a cold cache once. macOS arm64 has a runtime pin
-but is not qualified for the XSH executor; the owner's laptop gates that, and a macOS job that
-needs the qualified path selects `executor: python`.
+executor, so switching executors starts a cold cache once.
 
 XSH verifies everything a script loads on each launch, so the launcher gives
 `tools cache-key`, `tools cached` and `tools install` entries of their own.

@@ -12,7 +12,7 @@ Python implementation once consumers reach parity. Finish the authoritative XSH
 task runner and thin Make shims under the fleet's Makefile contract (semantic
 parity required; GNU Make behavioral parity only where a caller depends on it).
 Performance targets such as the offline mise campaign do not gate this flip;
-macOS stays pending until the owner's laptop is connected. Evidence that the
+macOS arm64 qualified on 2026-12-22. Evidence that the
 Python default hurts consumers now: its musl CPython needs musl 1.2.5, so it fails
 in Ubuntu-based containers (musl 1.2.4); asterinas#20 had to set
 `executor: xsh`. Buildlib also owns the release and candidate-acquisition
@@ -35,8 +35,11 @@ for consumers. This overrides older Status items where they conflict.
   different module paths ([repro](https://github.com/laputa-systems/buildlib/pull/120#issuecomment-7871158943));
   earlier pins back to `a9b1734f` fail that check.
   The action and `setup/run` now default to `xsh`; `executor: python` is the rollback and
-  the setup workflow keeps its Python rows. The tool cache key includes the executor.
-  macOS stays pending: its jobs here select `python`. Remaining before the Python
+  the setup workflow keeps its Linux Python rows. The tool cache key includes the executor.
+  macOS arm64 followed on 2026-12-22: on an M1 Max with macOS 27.2, cold and cached
+  installs of `gluon`, `rg` and `ffmpeg-runtime` and a cold install of `cpython` select
+  the locked tools, a planted copy ahead of them is refused, and its jobs here use `xsh`.
+  Remaining before the Python
   implementation can go (local checkouts and Stuff's dependency inventory, 2026-12-19): 75
   repositories use the setup action and take `xsh` when they move their pin from
   `v0.15.0`; 17 pin the `laputa-buildlib` wheel, and about 20 import it, vendor

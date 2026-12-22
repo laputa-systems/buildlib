@@ -183,12 +183,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # macOS stays on the Python executor until the owner's laptop qualifies XSH there.
       - uses: ./setup
         with:
           tools: cpython
           lock: .github/tools.lock.json
-          executor: ${{ runner.os == 'macOS' && 'python' || 'xsh' }}
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: 0.13.7
