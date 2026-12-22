@@ -45,15 +45,10 @@ pure flag_text(flag: Flag) -> Str {
 
 # `Path.name()` is lossy, so a name that is not UTF-8 no longer matches the path's own bytes.
 pure spelled(location: Path, name: Str) -> Bool {
-  match location.bytes().utf8() {
-    Ok(_) => true
-    Err(_) => {
-      let full = location.bytes()
-      let leaf = bytes.from_text(name)
-      let tail = bytes.concat([bytes.from_text("/"), leaf])
-      full == leaf or (full.len() >= tail.len() and full.slice(full.len() - tail.len()) == tail)
-    }
-  }
+  let full = location.bytes()
+  let leaf = bytes.from_text(name)
+  let tail = bytes.concat([bytes.from_text("/"), leaf])
+  full == leaf or (full.len() >= tail.len() and full.slice(full.len() - tail.len()) == tail)
 }
 
 proc refuse(message: Str) -> Error {
@@ -175,15 +170,13 @@ proc not_utf8(text: Str) -> Error {
 
 proc tree(root: Path, prefix: Str) -> Result[List[Entry], Error] {
   var found: List[Entry] = []
-  let base = if prefix == "" { "" } else { f"{prefix}/" }
   for child in fs.children(root)? {
     let leaf = child.path.name()
     if !spelled(child.path, leaf) { return Err(not_utf8(leaf)) }
-    let name = f"{base}{leaf}"
+    let name = if prefix == "" { leaf } else { f"{prefix}/{leaf}" }
     let status = fs.stat(child.path, follow_symlinks: false)?
-    let kind = node(status.kind)
-    found += [Entry(name:, location: child.path, kind:, mode: status.mode, size: status.size)]
-    if kind == Folder {
+    found += [Entry(name:, location: child.path, kind: node(status.kind), mode: status.mode, size: status.size)]
+    if node(status.kind) == Folder {
       found += tree(child.path, name)?
     }
   }
@@ -204,80 +197,46 @@ proc ascii_field(text: Str, width: Int) -> Result[Bytes, Error] {
 }
 
 pure fits_octal(value: Int, width: Int) -> Bool {
-  let limit = if width == 7 { 262144 } else if width == 8 { 2097152 } else if width == 12 { 8589934592 } else { 0 }
+  var limit = 1
+  for _ in range(width - 1) {
+    limit = limit * 8
+  }
   value >= 0 and value < limit
 }
 
-pure octal_digit_sum(value: Int) -> Int {
-  value / 1073741824 % 8 + value / 134217728 % 8 + value / 16777216 % 8 +
-    value / 2097152 % 8 + value / 262144 % 8 + value / 32768 % 8 +
-    value / 4096 % 8 + value / 512 % 8 + value / 64 % 8 + value / 8 % 8 + value % 8
-}
-
 proc octal_field(value: Int, width: Int) -> Result[Bytes, Error] {
-  let digits = if width == 7 {
-    f"{value / 32768 % 8}{value / 4096 % 8}{value / 512 % 8}{value / 64 % 8}{value / 8 % 8}{value % 8}"
-  } else if width == 8 {
-    f"{value / 262144 % 8}{value / 32768 % 8}{value / 4096 % 8}{value / 512 % 8}{value / 64 % 8}{value / 8 % 8}{value % 8}"
-  } else {
-    f"{value / 1073741824 % 8}{value / 134217728 % 8}{value / 16777216 % 8}{value / 2097152 % 8}{value / 262144 % 8}{value / 32768 % 8}{value / 4096 % 8}{value / 512 % 8}{value / 64 % 8}{value / 8 % 8}{value % 8}"
+  var digits = ""
+  var rest = value
+  for _ in range(width - 1) {
+    digits = f"{rest % 8}{digits}"
+    rest = rest / 8
   }
   Ok(bytes.concat([bytes.from_text(digits), bytes.zero(1)?]))
 }
 
-pure byte_sum(text: Str) -> Int {
-  var total = 0
-  for byte in bytes.from_text(text) {
-    total += byte
-  }
-  total
-}
-
-# A symlink header whose name and target fit ustar; the common case avoids the
-# generic field and PAX checks.
-proc symlink_block(name: Str, linkname: Str, mtime: Int) -> Result[Bytes, Error] {
-  let nul = bytes.zero(1)?
-  let name_field = bytes.concat([bytes.from_text(name), bytes.zero(100 - name.byte_len())?])
-  let link_field = bytes.concat([bytes.from_text(linkname), bytes.zero(100 - linkname.byte_len())?])
-  let mtime_field = bytes.concat([bytes.from_text(f"{mtime / 1073741824 % 8}{mtime / 134217728 % 8}{mtime / 16777216 % 8}{mtime / 2097152 % 8}{mtime / 262144 % 8}{mtime / 32768 % 8}{mtime / 4096 % 8}{mtime / 512 % 8}{mtime / 64 % 8}{mtime / 8 % 8}{mtime % 8}"), nul])
-  let checksum = 256 + byte_sum(name) + 48 * 7 + 21 + 48 * 7 + 48 * 7 + 48 * 11 + 48 * 11 + octal_digit_sum(mtime) + 50 + byte_sum(linkname) + 559 + 96
-  let sum_field = bytes.concat([bytes.from_text(f"{checksum / 32768 % 8}{checksum / 4096 % 8}{checksum / 512 % 8}{checksum / 64 % 8}{checksum / 8 % 8}{checksum % 8}"), nul])
-  let flag = bytes.from_text("2")
-  Ok(bytes.concat([name_field, bytes.from_text("0000777"), nul, bytes.from_text("0000000"), nul, bytes.from_text("0000000"), nul,
-                   bytes.from_text("00000000000"), nul, mtime_field, sum_field, bytes.from_text(" "), flag, link_field,
-                   bytes.from_text("ustar"), nul, bytes.from_text("00"), bytes.zero(247)?]))
-}
-
-pure prefix_sum(data: Bytes) -> Int {
-  var total = 0
-  for byte in data {
-    if byte == 0 { break }
-    total += byte
-  }
-  total
-}
-
 proc ustar_block(header: Header) -> Result[Bytes, Error] {
-  let name_field = ascii_field(header.name, 100)?
-  let mode_field = octal_field(header.mode, 8)?
-  let uid_field = octal_field(0, 8)?
-  let gid_field = octal_field(0, 8)?
-  let size_field = octal_field(header.size, 12)?
-  let mtime_field = octal_field(header.mtime, 12)?
-  let flag_field = bytes.from_text(flag_text(header.typeflag))
-  let link_field = ascii_field(header.linkname, 100)?
-  let before = bytes.concat([name_field, mode_field, uid_field, gid_field, size_field, mtime_field])
+  let before = bytes.concat([
+    ascii_field(header.name, 100)?,
+    octal_field(header.mode, 8)?,
+    octal_field(0, 8)?,
+    octal_field(0, 8)?,
+    octal_field(header.size, 12)?,
+    octal_field(header.mtime, 12)?,
+  ])
   let after = bytes.concat([
-    flag_field,
-    link_field,
+    bytes.from_text(flag_text(header.typeflag)),
+    ascii_field(header.linkname, 100)?,
     bytes.from_text("ustar"),
     bytes.zero(1)?,
     bytes.from_text("00"),
     bytes.zero(BLOCK - 265)?,
   ])
-  let checksum = 256 + prefix_sum(name_field) + 48 * 7 + octal_digit_sum(header.mode) + 48 * 7 + 48 * 7 +
-    48 * 11 + octal_digit_sum(header.size) + 48 * 11 + octal_digit_sum(header.mtime) +
-    prefix_sum(flag_field) + prefix_sum(link_field) + 559 + 96
+  var checksum = 256
+  for part in [before, after] {
+    for index in range(part.len()) {
+      checksum += part.byte_at(index) ?? 0
+    }
+  }
   let field = bytes.concat([octal_field(checksum, 7)?, bytes.from_text(" ")])
   Ok(bytes.concat([before, field, after]))
 }
@@ -303,14 +262,7 @@ pure ascii(text: Str) -> Bool {
 }
 
 # The header blocks of one member, preceded by a PAX record block for whatever ustar cannot hold.
-pure short_ascii(text: Str) -> Bool {
-  text.byte_len() <= 100 and text.byte_len() == text.count_chars()
-}
-
 proc member_header(header: Header) -> Result[Bytes, Error] {
-  if header.typeflag == Sym and header.mtime >= 0 and header.mtime < 8589934592 and short_ascii(header.name) and short_ascii(header.linkname) {
-    return symlink_block(header.name, header.linkname, header.mtime)
-  }
   var records = ""
   if !ascii(header.name) or header.name.byte_len() > 100 {
     records += pax_record("path", header.name)
@@ -371,7 +323,7 @@ proc write_tar(entries: List[Entry], mtime: Int, destination: Path) -> Result[Un
     let blocks = member_header(header)?
     let _ = bytes.write_at(destination, offset, blocks)?
     offset += blocks.len()
-    if header.size > 0 {
+    if header.typeflag == Reg and header.size > 0 {
       let copied = bytes.copy_file(entry.location, destination, dest_offset: offset, length: header.size)?
       if copied.bytes != header.size {
         return Err(refuse(f"file changed while being archived: {entry.location}"))
