@@ -1,3 +1,4 @@
+use archive
 use archives
 use release_assets
 use tool_cache
@@ -440,8 +441,9 @@ test test_install_refuses_a_payload_with_truncated_enumeration { |ctx|
   for index in range(65536) {
     fs.symlink(Path("."), fp"{tree}/s{index}")?
   }
-  let archive = release_assets.create_archive(tree, fp"{directory}/many.tar.xz", 0)?
-  let fixture = fixture_multi(ctx, "many-payload", [spec("rg", "t1", "", TRIPLE, archive)])?
+  let archive_path = fp"{directory}/many.tar.xz"
+  archive.create(dest: archive_path, root: tree, entries: [Path(".")], format: .Tar, compression: .Xz)?
+  let fixture = fixture_multi(ctx, "many-payload", [spec("rg", "t1", "", TRIPLE, archive_path)])?
   match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE) {
     Err(tool_cache.CacheError.Invalid {message}) => assert message == "could not enumerate the staged cache payload", message
     else => fail "a payload with truncated enumeration was accepted"
