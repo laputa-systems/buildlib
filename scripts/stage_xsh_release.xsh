@@ -25,7 +25,7 @@ proc stage(arguments: List[Str]) -> Result[Unit, Error] {
   if (out.is_symlink() ?? false) or (out.exists() ?? false) {
     return fail(f"output already exists: {out}")
   }
-  let script = process.script_path()?.resolve()? 
+  let script = process.script_path()?.resolve()?
   let root = script.parent().parent()
   let verified = run.capture --text git -C $root rev-parse --verify (revision + "^{commit}")
   if verified.stdout.trim() != revision {

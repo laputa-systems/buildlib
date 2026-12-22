@@ -173,7 +173,7 @@ with the release ZIP's `archive` and `module` rows. It verifies the runtime and 
 byte count and SHA-256, extracts the modules with the pinned XSH runtime without Python,
 verifies every module digest, publishes the module directory atomically in the shared
 XSH cache, and reacquires a corrupt or partial cache. `bootstrap/buildlib-xsh` keeps its
-in-repo routes and shares the acquisition code. `scripts/stage_xsh_release.sh` puts the
+in-repo routes and shares the acquisition code. `scripts/stage_xsh_release.xsh` puts the
 combined consumer lock rows in the release notes. `tests/test_tasks.py` covers a consumer
 fixture cold from a local archive, warm offline, corrupt and partial cache reacquisition,
 a failing step status and an unknown task (2). Next: move Stuff's pilot to the entry and
