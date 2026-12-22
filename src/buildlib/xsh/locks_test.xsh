@@ -18,6 +18,7 @@ proc sample(name: Str, size: Int? = 2300, sha256: Str = DIGEST, urls: List[Str] 
 type DocCase = {document: Str, reason: Str}
 type BudgetCase = {document: Str, reason: Str}
 type Reply = {kind: Str, file: Str?, status: Int?, message: Str?}
+type DownloadCase = {path: Str, limit: Int?, response: Bytes, expected: Str}
 
 proc attempt_lines(directory: Path) -> Result[List[Str], Error] {
   let attempts = fp"{directory}/attempts"
@@ -621,4 +622,72 @@ assert path == destination
   let text = request.utf8() ?? ""
   assert "GET /large HTTP/1.1" in text, text
   assert "User-Agent: laputa-buildlib/0.1" in text, text
+}
+
+test test_download_reports_real_http_failures { |ctx|
+  let directory = test.temp_dir(ctx, name: "locks-http-errors")?
+  let script = fp"{directory}/download.xsh"
+  script.write("""use locks
+let url = args[0]
+let limit = if args[1] == "none" { null } else { args[1].parse_int()? }
+let destination = Path(args[2])
+match locks.download(url, limit, destination, 15s) {
+  Ok(_) => print "ok"
+  Err(NetError.Status {message, status}) => print f"status {status ?? -1} {message}"
+  Err(NetError.Redirect {message}) => print f"redirect {message}"
+  Err(NetError.Other {message}) => print f"other {message}"
+  Err(failure) => print f"error {failure.message}"
+}
+""")
+  let oversized = bytes.from_text("0123456789X")
+  let cases: List[DownloadCase] = [
+    DownloadCase(path: "/404", limit: null,
+      response: bytes.from_text("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found"),
+      expected: "status 404 HTTP status 404 Not Found"),
+    DownloadCase(path: "/599", limit: null,
+      response: bytes.from_text("HTTP/1.1 599 Unassigned\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+      expected: "status 599 HTTP status 599 Unassigned"),
+    DownloadCase(path: "/big", limit: 10,
+      response: bytes.concat([bytes.from_text("HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n"), oversized]),
+      expected: "other response body exceeds 10 bytes"),
+    DownloadCase(path: "/redirect", limit: null,
+      response: bytes.from_text("HTTP/1.1 302 Found\r\nLocation: https://[broken\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+      expected: "other invalid IPv6 host"),
+  ]
+  var index = 0
+  for item in cases {
+    let listener = net.listen("127.0.0.1", 0)?
+    let url = f"http://127.0.0.1:{listener.port}{item.path}"
+    let destination = fp"{directory}/dest-{index}"
+    let out = fp"{directory}/out-{index}"
+    let err = fp"{directory}/err-{index}"
+    let limit = if let bound = item.limit { f"{bound}" } else { "none" }
+    let handle = spawn process.command_argv(ctx.xsh_bin,
+      [ctx.xsh_bin.display(), script.display(), url, limit, destination.display()],
+      cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: directory.display()},
+      stdout: out, stderr: err, stdin: p"/dev/null")?
+    let conn = match listener.accept(timeout: 10s) {
+      Ok(value) => value,
+      Err(failure) => {
+        let status = wait handle?
+        return test.fail(f"{item.path} did not connect: {failure.message}; child {status.shell_code()?}: {err.read_text()?}")
+      }
+    }
+    var request = bytes.from_text("")
+    var headers_done = false
+    while !headers_done {
+      let chunk = conn.recv(4096, timeout: 2s)?
+      if chunk.len() == 0 { break }
+      request = bytes.concat([request, chunk])
+      headers_done = "\r\n\r\n" in (request.utf8() ?? "")
+    }
+    conn.send(item.response)?
+    conn.shutdown(how: .Write)?
+    conn.close()?
+    listener.close()?
+    let status = wait handle?
+    assert status.shell_code()? == 0, f"{item.path}: {err.read_text()?}"
+    assert out.read_text()?.trim() == item.expected, f"{item.path}: {out.read_text()?}"
+    index += 1
+  }
 }
