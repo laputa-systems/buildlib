@@ -191,7 +191,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, ubuntu-26.04-arm, xcode-27]
-        shard: [elf, macho, locks, release, other]
+        shard: [elf, macho, locks, release, other, xsh]
     env:
       PYTHON_CPU_COUNT: '2'
       BASE: ${{ github.event.pull_request.base.sha }}
