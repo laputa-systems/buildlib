@@ -135,12 +135,13 @@ test test_manifest_bytes_do_not_depend_on_extra_insertion_order { |ctx|
 
 test test_manifest_has_canonical_complete_bytes { |ctx|
   let directory = test.temp_dir(ctx, name: "release-canonical")?
-  let built = manifest(extra_of("{\"z\":[\"caf\\u00e9\",{\"b\":2,\"a\":1}],\"a\":null}")?)?
+  let built = manifest(extra_of("{\"z\":[\"caf\\u00e9\",{\"ratio\":-0.000012,\"b\":2,\"a\":1}],\"a\":null}")?)?
   let path = release_assets.write_manifest(directory, built)?
   let expected = "{\n  \"schema_version\": 1,\n  \"product\": \"cpython\",\n  \"version\": \"3.15.1\",\n" +
     "  \"target\": \"aarch64-apple-darwin\",\n" +
     f"  \"source_revision\": \"{REVISION}\",\n  \"sources_lock_sha256\": \"{LOCK_SHA}\",\n" +
-    "  \"a\": null,\n  \"z\": [\n    \"caf\\u00e9\",\n    {\n      \"a\": 1,\n      \"b\": 2\n    }\n  ]\n}\n"
+    "  \"a\": null,\n  \"z\": [\n    \"caf\\u00e9\",\n    {\n      \"a\": 1,\n      \"b\": 2,\n" +
+    "      \"ratio\": -1.2e-05\n    }\n  ]\n}\n"
   assert path.read_bytes()? == bytes.from_text(expected)
 }
 
