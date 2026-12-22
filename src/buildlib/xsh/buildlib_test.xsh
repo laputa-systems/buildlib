@@ -172,6 +172,25 @@ test test_native_check_publishes_target_and_leaves_no_capture { |ctx|
   assert (fs.children(scratch)? |> collect()).len() == 0
 }
 
+test test_exec_command_receives_sigterm { |ctx|
+  let directory = project(ctx, "buildlib-exec-term", "[checks.first]\ncommand = [\"/bin/true\"]\n")?
+  let handle = spawn process.command_argv(ctx.xsh_bin,
+    [ctx.xsh_bin.display(), script_path(ctx).display(), "--", "exec", "--require", "test", "--",
+     "/bin/sh", "-c", "echo $$ > launched.pid; exec sleep 30"],
+    cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display()}, stdout: p"/dev/null", stderr: p"/dev/null", stdin: p"/dev/null")?
+  let pid = fp"{directory}/launched.pid"
+  var waited = 0
+  while !pid.exists()? {
+    waited += 1
+    assert waited < 2000, "the command did not start"
+    time.sleep(5ms)?
+  }
+  process.kill(handle.pid, signal: "TERM")?
+  let maybe = process.wait_timeout([handle], time.millis(5000))?
+  guard let finished = maybe else { return test.fail("the exec command did not finish after SIGTERM") }
+  assert finished.status.signaled() and finished.status.signal_number()? == 15, f"{finished.status.shell_code()?}"
+}
+
 test test_interrupt_stops_running_check_and_preserves_signal { |ctx|
   let directory = project(ctx, "buildlib-interrupt",
     "[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 20 & echo $! > child.pid; wait\"]\ntimeout = 10\n")?

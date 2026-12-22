@@ -567,3 +567,58 @@ test test_only_alpine_cdn_apks_fall_back_and_the_mirror_is_tried_once { |ctx|
     index += 1
   }
 }
+
+test test_fetch_large_input_sends_buildlib_user_agent { |ctx|
+  let directory = test.temp_dir(ctx, name: "locks-http-large")?
+  let body = bytes.from_text("abcde").repeat(300000)?
+  let listener = net.listen("127.0.0.1", 0)?
+  let port = listener.port
+  let digest = hash.sha256(body).hex()
+  let url = f"http://127.0.0.1:{port}/large"
+  let script = fp"{directory}/fetch.xsh"
+  script.write("""use locks
+let item = locks.Input(name: "large", version: "1", sha256: args[3], size: args[2].parse_int()?, urls: [args[0]], role: null, target: null, license: null, purpose: null, extra: {})
+let destination = Path(args[1])
+let path = locks.fetch_input(item, destination)?
+assert path == destination
+""")
+  let destination = fp"{directory}/large"
+  let out = fp"{directory}/out"
+  let err = fp"{directory}/err"
+  let handle = spawn process.command_argv(ctx.xsh_bin,
+    [ctx.xsh_bin.display(), script.display(), url, destination.display(), f"{body.len()}", digest],
+    cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: directory.display()},
+    stdout: out, stderr: err, stdin: p"/dev/null")?
+  let conn = match listener.accept(timeout: 10s) {
+    Ok(value) => value,
+    Err(failure) => {
+      let status = wait handle?
+      return test.fail(f"fetch did not connect: {failure.message}; child {status.shell_code()?}: {err.read_text()?}")
+    }
+  }
+  var request = bytes.from_text("")
+  var headers_done = false
+  while !headers_done {
+    let chunk = conn.recv(4096, timeout: 2s)?
+    if chunk.len() == 0 { break }
+    request = bytes.concat([request, chunk])
+    headers_done = "\r\n\r\n" in (request.utf8() ?? "")
+  }
+  let header = f"HTTP/1.1 200 OK\r\nContent-Length: {body.len()}\r\nConnection: close\r\n\r\n"
+  conn.send(bytes.from_text(header))?
+  var offset = 0
+  while offset < body.len() {
+    let end = if offset + 65536 < body.len() { offset + 65536 } else { body.len() }
+    conn.send(body.slice(offset, end - offset))?
+    offset = end
+  }
+  conn.shutdown(how: .Write)?
+  conn.close()?
+  listener.close()?
+  let status = wait handle?
+  assert status.shell_code()? == 0, f"{status.shell_code()?}: {err.read_text()?}"
+  assert destination.read_bytes()? == body
+  let text = request.utf8() ?? ""
+  assert "GET /large HTTP/1.1" in text, text
+  assert "User-Agent: laputa-buildlib/0.1" in text, text
+}

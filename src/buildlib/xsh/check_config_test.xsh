@@ -107,3 +107,33 @@ test test_load_uses_declared_check_order_for_graph { |ctx|
   assert loaded.graph.order == ["zeta", "alpha"]
   assert loaded.graph.needs.get("alpha")? == ["zeta"]
 }
+
+test test_load_rejects_additional_invalid_fields { |ctx|
+  let texts = [
+    base(project_extra: "jobs = true\n"),
+    base(project_extra: "jobs = 1.5\n"),
+    base(project_extra: "[project.env]\nEMPTY = 1\n"),
+    base(project_extra: "[project.env.nested]\nKEY = \"v\"\n"),
+    base(profile: "checks = \"compile\""),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nresources = \"one\"\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nneeds = [false]\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nhint = 1\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nlevel = 1\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nkind = \"native\"\nnative_operation = 1\n"),
+    base(checks: "[checks.a]\ncommand = [\"\"]\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\ntimeout = -0.01\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\ntimeout = 3600.01\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\ntimeout = true\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\ntimeout = \"10\"\n"),
+    base(checks: "[checks.a]\ncommand = [\"/bin/true\"]\nkind = \"native\"\n"),
+  ]
+  var index = 0
+  for text in texts {
+    let directory = config(ctx, f"config-extra-invalid-{index}", text)?
+    match check_config.load("test", directory) {
+      Err(_) => {}
+      Ok(_) => fail f"invalid configuration {index} was accepted"
+    }
+    index += 1
+  }
+}

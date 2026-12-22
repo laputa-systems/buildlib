@@ -202,6 +202,61 @@ test test_clean_refuses_a_nonlocal_output_and_deletes_nothing { |ctx|
   }
 }
 
+proc child_gone(pid: Int) -> Bool {
+  for _ in range(50) {
+    match process.kill(pid, signal: "0") {
+      Err(failure) if failure.errno == 3 => { return true }
+      else => {}
+    }
+    time.sleep(100ms)?
+  }
+  false
+}
+
+test test_an_interrupt_stops_the_running_step_starts_no_other_and_is_reported { |ctx|
+  for item in [{name: "HUP", number: 1}, {name: "INT", number: 2},
+               {name: "QUIT", number: 3}, {name: "TERM", number: 15}] {
+    let root = repository(ctx, f"tasks-interrupt-{item.name}")?
+    let base = root.parent()
+    let started = fp"{base}/pid"
+    fp"{base}/bin/uv".write(f"""#!/bin/sh
+echo \"$3\" >> \"$CALLS\"
+sleep 30 &
+echo $! > \"{started}\"
+wait
+""", mode: 0o755)?
+    let out = fs.temp_sibling(fp"{base}/interrupt-out")?
+    let err = fs.temp_sibling(fp"{base}/interrupt-err")?
+    let handle = spawn process.command_argv(ctx.xsh_bin,
+      [ctx.xsh_bin.display(), fp"{root}/scripts/tasks.xsh".display(), "--", "run", "lint"],
+      cwd: root, stdout: out, stderr: err, stdin: p"/dev/null",
+      env: {
+        XSH_MODULE_PATH: fp"{root}/src/buildlib/xsh".display(),
+        PATH: f"{base}/bin:{env.get_or("PATH", "/usr/bin:/bin")?}",
+        CALLS: fp"{base}/calls".display(),
+        TMPDIR: base.display(),
+        INHERITED: "as given",
+      })?
+    var waited = 0
+    while !(started.exists()? and (started.read_text()?.ends_with("\n") ?? false)) {
+      waited += 1
+      assert waited < 4000, "the step did not start"
+      time.sleep(5ms)?
+    }
+    process.kill(handle.pid, signal: item.name)?
+    let maybe = process.wait_timeout([handle], time.millis(5000))?
+    guard let finished = maybe else { return test.fail("the runner did not finish after SIG" + item.name) }
+    assert finished.status.signaled(), f"{finished.status.shell_code()?}"
+    assert finished.status.signal_number()? == item.number, f"{finished.status.signal_number()?}"
+    assert err.read_text()? == f"buildlib: interrupted by SIG{item.name}\n", err.read_text()?
+    assert out.read_text()? == "uv run --locked ruff check\n", out.read_text()?
+    assert calls(root)? == ["ruff"], calls(root)?.join(separator: " ")
+    assert child_gone(started.read_text()?.trim().parse_int()?)
+    let leftovers = fs.children(base)? |> where { |entry| entry.name.starts_with(".buildlib-tasks.") } |> collect()
+    assert leftovers.len() == 0
+  }
+}
+
 test test_bad_arguments_and_declarations_are_refused { |ctx|
   let root = repository(ctx, "tasks-args")?
   for item in [

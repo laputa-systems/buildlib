@@ -151,6 +151,17 @@ test test_xsh_products_matches_pinned_products { |ctx|
   assert json.decode(provenance.read_text()?)? == json.decode(f"{{\"source\":\"{source}\",\"build\":\"release\",\"target\":\"{target}\",\"linkage\":\"static\",\"patch\":\"none\",\"sha256\":{{\"xsh\":\"{xsh_digest}\",\"xsht\":\"{xsht_digest}\"}}}}")?
 }
 
+test test_launcher_routes_tasks_to_scripts_tasks_sh { |ctx|
+  for command in ["tasks", "plan", "run"] {
+    let base = seeded_launcher(ctx, f"launcher-tasks-{command}")?
+    fp"{base}/scripts".mkdir(parents: true)?
+    fp"{base}/scripts/tasks.xsh".write("")
+    let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", [command, "lint"], base, launcher_env(base)?)?
+    assert ran.code == 0, ran.stderr
+    assert ran.stdout.lines() == [fp"{base}/scripts/tasks.xsh".display(), "--", command, "lint"]
+  }
+}
+
 type BuildlibRun = {base: Path, lock: Path, data: Path, bindir: Path, cache: Path}
 
 proc buildlib_run_fixture(ctx: TestContext, name: Str) -> Result[BuildlibRun, Error> {
