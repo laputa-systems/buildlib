@@ -138,7 +138,7 @@ jobs:
           BUILDLIB_EXECUTOR: python
         run: |
           set +e
-          output="$GITHUB_WORKSPACE/setup/run" tools cache-key --lock .github/setup-smoke.lock.json rg 2>&1
+          output=$("$GITHUB_WORKSPACE/setup/run" tools cache-key --lock .github/setup-smoke.lock.json rg 2>&1)
           status=$?
           set -e
           test "$status" = 2
