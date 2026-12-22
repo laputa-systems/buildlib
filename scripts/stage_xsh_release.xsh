@@ -49,7 +49,7 @@ proc stage(arguments: List[Str]) -> Result[Unit, Error] {
   let url = f"https://github.com/laputa-systems/buildlib/releases/download/{tag}/buildlib-xsh.zip"
   let zip = fp"{stage}/assets/buildlib-xsh.zip"
   let exe = applet.current_exe()?
-  let packaged = run.capture --text $exe "{source}/scripts/package_xsh.xsh" -- --url $url $zip
+  let packaged = run.capture --text $exe f"{source}/scripts/package_xsh.xsh" -- --url $url $zip
   if !packaged.status.ok {
     return fail(f"packaging failed: {packaged.stderr.trim()}")
   }

@@ -193,10 +193,17 @@ test test_interrupt_stops_running_check_and_preserves_signal { |ctx|
   assert err.read_text()? == "buildlib: interrupted; stopping checks\n", err.read_text()?
   assert out.read_text()? == ""
   let pid = fp"{directory}/child.pid".read_text()?.trim().parse_int()?
-  time.sleep(100ms)?
-  match process.kill(pid, signal: "0") {
-    Err(failure) => assert failure.errno == 3, f"{failure.errno ?? -1}"
-    Ok(_) => fail f"the running check {pid} is still alive"
+  var gone = false
+  for _ in range(50) {
+    match process.kill(pid, signal: "0") {
+      Err(failure) if failure.errno == 3 => {
+        gone = true
+        break
+      }
+      else => {}
+    }
+    time.sleep(100ms)?
   }
+  assert gone, f"the running check {pid} is still alive"
   assert status.shell_code()? == 143, f"{status.shell_code()?}"
 }

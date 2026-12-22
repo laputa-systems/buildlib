@@ -110,9 +110,6 @@ test test_timeout_terminates_process_group_and_descendants { |ctx|
   let report = readiness.check("test", directory)?
   assert report.results[0].evidence == "timed out"
   assert (time.monotonic()? - began) / 1000000000 < 5
-  fp"{directory}/buildlib.toml".write("[project]\ntools = []\njobs = 2\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 0.8; touch escaped\"]\ntimeout = 0.1\n")
-  let spawned = run.capture --text /bin/sh -c "sleep 0.8; touch escaped"
-  let _ = spawned
   fp"{directory}/buildlib.toml".write("[project]\ntools = []\njobs = 2\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"(sleep 0.8; touch escaped) & sleep 30\"]\ntimeout = 0.2\n")
   let second = readiness.check("test", directory)?
   assert second.results[0].evidence == "timed out"

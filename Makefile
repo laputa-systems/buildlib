@@ -39,7 +39,7 @@ test-native:
 	. "$$root/.work/tmp/xsh-products.env"; \
 	cp "$$XSH" "$$root/.work/tmp/xsht-pair/xsh"; \
 	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test _test.xsh
 
 stage-xsh-release:
 	@set -eu; \
