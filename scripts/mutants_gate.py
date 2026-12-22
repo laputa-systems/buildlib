@@ -32,6 +32,7 @@ GATE = frozenset({'Makefile', '.github/workflows/ci.yml', '.github/workflows/lin
                   'scripts/mutants_gate.py', 'scripts/test_mutants_gate.py', '.gitignore',
                   'scripts/package_xsh.py', 'scripts/stage_xsh_release.sh',
                   'scripts/package_xsh.xsh', 'scripts/stage_xsh_release.xsh',
+                  'scripts/mutate_xsh.xsh', 'scripts/mutate-xsh-accepted.txt',
                   'scripts/tasks.xsh', 'scripts/xsht-config.ini',
                   '.python-version', 'pytest.ini', 'tox.ini', 'setup.cfg', 'setup.py',
                   'MANIFEST.in', '.coveragerc'})
