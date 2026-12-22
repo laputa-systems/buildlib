@@ -23,7 +23,7 @@ clean:
 	done
 	rm -rf -- ./build ./dist ./.pytest_cache ./.ruff_cache
 
-# BASE names the comparison commit; SHARD is elf, macho, locks, release, or other.
+# BASE names the comparison commit; SHARD is elf, macho, locks, release, xsh, or other.
 mutants-diff:
 	@test -n "$(BASE)" -a -n "$(SHARD)" || { printf '%s\n' 'set BASE and SHARD'; exit 2; }
 	@if [ "$(SHARD)" = xsh ]; then $(MAKE) mutants-xsh; else uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"; fi
