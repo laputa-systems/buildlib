@@ -41,6 +41,7 @@ proc syntax_detail(text: Str, message: Str, offset: Int) -> Result[Str, Error] {
   } else { message }
   let rest = data.slice(boundary).utf8()?
   let comma = suffix_start(rx",[ \t\r\n]*$", prefix, offset)
+  let delimiter = if rx"^[ \t\r\n]*-?[0-9]".matches(text) { "Extra data" } else { "Expecting ',' delimiter" }
   let problem = match kind {
     "expected map key" => if rest.starts_with("}") and comma < offset {
       {message: "Illegal trailing comma before end of object", offset: comma}
@@ -50,13 +51,13 @@ proc syntax_detail(text: Str, message: Str, offset: Int) -> Result[Str, Error] {
     "expected colon" => {message: "Expecting ':' delimiter", offset: offset}
     "garbage after input" => {message: "Extra data", offset: offset}
     "expected a comma" | "unexpected end of seq" | "unexpected end of map" | "only a single leading 0 is allowed" => {
-      {message: "Expecting ',' delimiter", offset: offset}
+      {message: delimiter, offset: offset}
     }
     "expected a digit" => {
-      {message: "Expecting ',' delimiter", offset: suffix_start(rx"\.$", prefix, offset)}
+      {message: delimiter, offset: suffix_start(rx"\.$", prefix, offset)}
     }
     "expected digit after exponent" => {
-      {message: "Expecting ',' delimiter", offset: suffix_start(rx"[eE][+-]?[^\r\n]?$", prefix, offset)}
+      {message: delimiter, offset: suffix_start(rx"[eE][+-]?[\s\S]?$", prefix, offset)}
     }
     "unexpected character in string" => {message: "Invalid control character at", offset: boundary}
     "invalid hex escape" => {

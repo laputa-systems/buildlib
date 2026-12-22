@@ -211,6 +211,7 @@ test test_load_budgets_rejects_invalid_documents { |ctx|
   let directory = test.temp_dir(ctx, name: "locks-bad-budgets")?
   let path = fp"{directory}/release-budgets.json"
   let cases: List[BudgetCase] = [
+BudgetCase(document: "123e+\n", reason: "invalid JSON: Extra data: line 1 column 4 (char 3)"),
 BudgetCase(document: "{\"schema_version\": 1}", reason: "targets must be an object"),
 BudgetCase(document: "{\"schema_version\": 1, \"targets\": []}", reason: "targets must be an object"),
 BudgetCase(document: "{\"schema_version\": 1, \"targets\": {\"x86_64-linux-musl\": {}}}", reason: "targets: unsupported target 'x86_64-linux-musl'"),
