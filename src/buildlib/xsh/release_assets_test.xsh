@@ -4,9 +4,9 @@ use targets
 const REVISION = "0123456789abcdef0123456789abcdef01234567"
 const LOCK_SHA = "0c030586945fe504b604ecc2e875c38ede400cd5cd73da9730302162e6b02c6f"
 const EPOCH = 1700000000
-const PYTHON_TAR = "6337fc1d3377fdf1c37c228a7b0a47423b4263fcf336d47a0dd1fc97f93718b2"
-const NONE_TAR = "41cb02720cf8dbc1f2f3e7e55a3c7bd4cf6eee109a8d84b1f405a124720d0c19"
-const P_BIG_TAR = "3205bf981465f15870c027f6b6bb84f44da1d651333b25654b02522ba2a3058c"
+const PYTHON_TAR = "32ad9a3f6cd3707c13efbcfa6fc98e7379f1ca20c98a754827f316036a7571b7"
+const NONE_TAR = "92affd0c149c33f33d1b60b7e4f645b08b9e99eacdc766544b7d1b16620525f9"
+const P_BIG_TAR = "0893019d94892d0df2d6d30689d467a48ffe062938febdfc44bfe3ccc882f16f"
 
 proc manifest(extra: Map[Any] = {}) -> Result[Map[Any], Error] {
   release_assets.build_manifest("cpython", "3.15.1", "aarch64-apple-darwin", REVISION, LOCK_SHA, extra)
@@ -24,6 +24,9 @@ proc make_tree(root: Path) -> Result[Path, Error] {
     {name: "lib/a/inner", data: bytes.from_text("inner"), mode: 0o640},
     {name: "share/doc/LICENSE", data: bytes.from_text("licence é\n"), mode: 0o444},
     {name: "share/" + "long-name-".repeat(20)? + "/file", data: bytes.from_text("long"), mode: 0o644},
+    {name: "café", data: bytes.from_text("non-ascii name").repeat(100)?, mode: 0o644},
+    {name: "empty-file", data: bytes.from_text(""), mode: 0o644},
+    {name: "block", data: bytes.from_text("x").repeat(512)?, mode: 0o644},
   ] {
     let path = fp"{root}/{item.name}"
     path.parent().mkdir(parents: true)?
@@ -32,6 +35,7 @@ proc make_tree(root: Path) -> Result[Path, Error] {
   fs.symlink(p"libx.so", fp"{root}/lib/libx.so.1")?
   fp"{root}/empty".mkdir()?
   fs.symlink(p"lib", fp"{root}/linked-lib")?
+  fs.symlink(Path("target-".repeat(20)?), fp"{root}/long-link")?
   Ok(root)
 }
 
@@ -207,10 +211,18 @@ test test_archive_round_trip_normalizes_metadata { |ctx|
   assert linked.kind == .Symlink and linked.link_name?.display() == "lib"
   let link = member_named(found, "python/lib/libx.so.1")?
   assert link.kind == .Symlink and link.link_name?.display() == "libx.so" and link.mode == 511
+  let long_link = member_named(found, "python/long-link")?
+  assert long_link.kind == .Symlink and long_link.link_name?.display() == "target-".repeat(20)?
+  assert member_named(found, "python/café")?.kind == .File
+  assert member_named(found, "python/empty-file")?.kind == .File
+  assert member_named(found, "python/block")?.kind == .File
   let extracted = fp"{directory}/extracted"
   archive.extract(archive_path, extracted, .Tar, compression: .Xz, links: .Contained)?
   assert fp"{extracted}/python/lib/libx.so".read_bytes()? == fp"{tree}/lib/libx.so".read_bytes()?
   assert fp"{extracted}/python/share/doc/LICENSE".read_text()? == "licence é\n"
+  assert fp"{extracted}/python/café".read_bytes()? == bytes.from_text("non-ascii name").repeat(100)?
+  assert fp"{extracted}/python/empty-file".read_bytes()?.len() == 0
+  assert fp"{extracted}/python/block".read_bytes()?.len() == 512
   assert decompressed_sha(archive_path)? == PYTHON_TAR
 }
 
@@ -441,6 +453,21 @@ test test_checksums_refuse_a_name_that_is_not_utf8 { |ctx|
     Err(release_assets.ReleaseError.Invalid {message}) => assert "cannot be listed" in message, message
     else => fail "a non-UTF8 asset was listed"
   }
+}
+
+test test_archive_refuses_a_name_that_is_not_utf8 { |ctx|
+  let directory = test.temp_dir(ctx, name: "release-tree-bad-name")?
+  let tree = fp"{directory}/tree"
+  tree.mkdir()?
+  let raw = Path.parse_bytes(bytes.concat([bytes.from_text(tree.display() + "/bad-"), bytes.from_ints([255])?]))?
+  raw.write(bytes.from_text("x"), mode: 0o644)?
+  match release_assets.create_archive(tree, fp"{directory}/p.tar.xz", EPOCH) {
+    Err(release_assets.ReleaseError.Invalid {message}) => {
+      assert message == f"archive entry name is not UTF-8: {raw.name()}", message
+    }
+    else => fail "a non-UTF8 tree name was archived"
+  }
+  assert ! fp"{directory}/p.tar.xz".exists()?
 }
 
 test test_archive_sources_may_be_relative { |ctx|

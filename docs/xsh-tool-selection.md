@@ -12,12 +12,4 @@ paired Kache caches. The installer and receipt get their program names from
 `tool_cache`. The XSH executor in `setup` calls the same `tools receipt` command
 covered by these tests.
 
-```sh
-XSH_SELECTION=/absolute/path/to/xsh uv run --locked pytest -q tests/test_xsh_tool_selection.py
-```
-
-The fixture suite invokes `tools receipt` through `src/buildlib/xsh/install.xsh` and compares
-receipt bytes and failure state with Python `tools.record_selection`. It uses
-synthetic, disposable caches, including both executables in a paired Kache cache.
-The runtime must support the XSH module and filesystem operations at the pinned
-version used by the caller. No cold installation is performed by this component.
+The native suite `src/buildlib/xsh/tool_selection_test.xsh` covers selection, receipt bytes and failure state with synthetic, disposable caches, including both executables in a paired Kache cache. `install_test.xsh` exercises the same `tools receipt` command through `install.xsh`. Run both with `make test-native`. The runtime must support the XSH module and filesystem operations at the pinned version used by the caller. No cold installation is performed by this component.

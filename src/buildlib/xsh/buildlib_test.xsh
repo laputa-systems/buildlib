@@ -172,18 +172,39 @@ test test_native_check_publishes_target_and_leaves_no_capture { |ctx|
   assert (fs.children(scratch)? |> collect()).len() == 0
 }
 
+test test_exec_command_receives_sigterm { |ctx|
+  let directory = project(ctx, "buildlib-exec-term", "[checks.first]\ncommand = [\"/bin/true\"]\n")?
+  let handle = spawn process.command_argv(ctx.xsh_bin,
+    [ctx.xsh_bin.display(), script_path(ctx).display(), "--", "exec", "--require", "test", "--",
+     "/bin/sh", "-c", "echo $$ > launched.pid; exec sleep 30"],
+    cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display()}, stdout: p"/dev/null", stderr: p"/dev/null", stdin: p"/dev/null")?
+  let pid = fp"{directory}/launched.pid"
+  var waited = 0
+  while !pid.exists()? {
+    waited += 1
+    assert waited < 2000, "the command did not start"
+    time.sleep(5ms)?
+  }
+  process.kill(handle.pid, signal: "TERM")?
+  let maybe = process.wait_timeout([handle], time.millis(5000))?
+  guard let finished = maybe else { return test.fail("the exec command did not finish after SIGTERM") }
+  assert finished.status.signaled() and finished.status.signal_number()? == 15, f"{finished.status.shell_code()?}"
+}
+
 test test_interrupt_stops_running_check_and_preserves_signal { |ctx|
-  let directory = project(ctx, "buildlib-interrupt",
-    "[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 20 & echo $! > child.pid; wait\"]\ntimeout = 10\n")?
+  let checks = "[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 20 & echo $! > first.pid; wait\"]\ntimeout = 10\n" +
+    "[checks.second]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 20 & echo $! > second.pid; wait\"]\ntimeout = 10\n" +
+    "[checks.dependent]\ncommand = [\"/bin/sh\", \"-c\", \"touch dependent.ran\"]\nneeds = [\"first\", \"second\"]\ntimeout = 10\n"
+  let directory = project(ctx, "buildlib-interrupt", checks, "\"first\", \"second\", \"dependent\"")?
   let out = fs.temp_sibling(fp"{directory}/out")?
   let err = fs.temp_sibling(fp"{directory}/err")?
   let handle = spawn process.command_argv(ctx.xsh_bin,
       [ctx.xsh_bin.display(), script_path(ctx).display(), "--", "check", "test", "--json"],
       cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display()}, stdout: out, stderr: err, stdin: p"/dev/null")?
   var waited = 0
-  while ! fp"{directory}/child.pid".exists()? {
+  while ! fp"{directory}/first.pid".exists()? or ! fp"{directory}/second.pid".exists()? {
     waited += 1
-    assert waited < 2000, "the check did not start"
+    assert waited < 2000, "the two running checks did not start"
     time.sleep(5ms)?
   }
   process.kill(handle.pid, signal: "TERM")?
@@ -192,18 +213,24 @@ test test_interrupt_stops_running_check_and_preserves_signal { |ctx|
   let status = finished.status
   assert err.read_text()? == "buildlib: interrupted; stopping checks\n", err.read_text()?
   assert out.read_text()? == ""
-  let pid = fp"{directory}/child.pid".read_text()?.trim().parse_int()?
+  assert ! fp"{directory}/dependent.ran".exists()?, "a dependent check started after the interrupt"
+  let pids = [fp"{directory}/first.pid".read_text()?.trim().parse_int()?,
+              fp"{directory}/second.pid".read_text()?.trim().parse_int()?]
   var gone = false
   for _ in range(50) {
-    match process.kill(pid, signal: "0") {
-      Err(failure) if failure.errno == 3 => {
-        gone = true
-        break
+    let alive = pids |> any { |pid|
+      match process.kill(pid, signal: "0") {
+        Err(failure) => failure.errno != 3
+        Ok(_) => true
       }
-      else => {}
+    }
+    if !alive {
+      gone = true
+      break
     }
     time.sleep(100ms)?
   }
-  assert gone, f"the running check {pid} is still alive"
+  let shown = [f"{pid}" for pid in pids].join(separator: " ")
+  assert gone, f"a running check is still alive: {shown}"
   assert status.shell_code()? == 143, f"{status.shell_code()?}"
 }

@@ -150,6 +150,90 @@ test test_header_from_fifo_finishes_before_writer_closes { |ctx|
   assert elapsed_ms < 2000, f"header read waited {elapsed_ms} ms"
 }
 
+test test_negative_program_header_offset_is_truncated { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-negative-offset")?
+  let path = place(dir, "negative-offset", elf_header(3, 62, high(100), 56, 1)?)?
+  match elf_file.read_header(path) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{path}: truncated program headers", message
+    else => fail "a negative program header offset was accepted"
+  }
+}
+
+test test_negative_dynamic_offset_with_zero_size_is_truncated { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-negative-dynamic")?
+  let image = bytes.concat([
+    elf_header(3, 62, 64, 56, 1)?,
+    program_header_segment(2, 0, high(100), 0, 0, 0)?,
+  ])
+  let path = place(dir, "negative-dynamic", image)?
+  match elf_file.read_header(path) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{path}: truncated dynamic section", message
+    else => fail "a negative dynamic section offset with zero size was accepted"
+  }
+}
+
+test test_oversized_dynamic_segment_is_truncated { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-segment-limit")?
+  let image = bytes.concat([
+    elf_header(3, 62, 64, 56, 1)?,
+    program_header_segment(2, 0, 512, 0, 1073741825, 1073741825)?,
+  ])
+  let path = place(dir, "oversized-dynamic", image)?
+  match elf_file.read_header(path) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{path}: truncated dynamic section", message
+    else => fail "an oversized dynamic segment was accepted"
+  }
+}
+
+test test_sparse_segment_over_the_limit_is_truncated_before_reading { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-sparse-limit")?
+  let image = bytes.concat([
+    elf_header(3, 62, 64, 56, 1)?,
+    program_header_segment(3, 4, 512, 0, 1073741825, 1073741825)?,
+  ])
+  let path = place(dir, "sparse-segment", image)?
+  bytes.resize(path, 512 + 1073741825)?
+  match elf_file.interpreter(path) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{path}: truncated segment", message
+    else => fail "a sparse segment over the limit was read"
+  }
+}
+
+test test_fifo_positioned_read_keeps_the_io_error { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-fifo-error")?
+  let header = place(dir, "header", elf_header(3, 62, 64, 56, 1)?)?
+  let fifo = fp"{dir}/image.fifo"
+  fs.mkfifo(fifo, 0o600)?
+  let writer = spawn process.command_argv(
+    p"/bin/sh", ["sh", "-c", "sleep 0.15; exec 3>\"$2\"; cat \"$1\" >&3; sleep 3", "sh", header.display(), fifo.display()],
+    stdout: fp"{dir}/writer.out", stderr: fp"{dir}/writer.err",
+  )?
+  defer writer.cancel(signal: "TERM", kill_after: 1s)
+  match elf_file.read_header(fifo) {
+    Err(failure) => {
+      assert failure.errno == 29, f"{failure.errno ?? -1}: {failure.message}"
+      assert "truncated" not in failure.message, failure.message
+    }
+    Ok(_) => fail "a FIFO header with program headers was accepted"
+  }
+}
+
+test test_fifo_negative_program_offset_is_reported_as_truncated { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-fifo-negative")?
+  let header = place(dir, "header", elf_header(3, 62, high(100), 56, 1)?)?
+  let fifo = fp"{dir}/image.fifo"
+  fs.mkfifo(fifo, 0o600)?
+  let writer = spawn process.command_argv(
+    p"/bin/sh", ["sh", "-c", "sleep 0.15; exec 3>\"$2\"; cat \"$1\" >&3; sleep 3", "sh", header.display(), fifo.display()],
+    stdout: fp"{dir}/writer.out", stderr: fp"{dir}/writer.err",
+  )?
+  defer writer.cancel(signal: "TERM", kill_after: 1s)
+  match elf_file.read_header(fifo) {
+    Err(elf_file.ElfError.Unreadable {message}) => assert message == f"{fifo}: truncated program headers", message
+    else => fail "a negative program header offset on a FIFO was accepted"
+  }
+}
+
 test test_public_header_readers_reject_independent_malformed_images { |ctx|
   let dir = test.temp_dir(ctx, name: "elf-malformed")?
   let valid = bytes.concat([bytes.from_text("\u{7f}ELF"), bytes.from_ints([2, 1, 1, 0])?, bytes.zero(8)?,

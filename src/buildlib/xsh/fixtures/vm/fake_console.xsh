@@ -47,6 +47,11 @@ proc serve(fd: Int, mode: Str, line: Str) [net, process, time, error] -> Result[
         time.sleep(20ms)
       }
     }
+    "huge" => {
+      send(fd, "x".repeat(9000000)?)?
+      time.sleep(5s)
+      return
+    }
     else => {}
   }
 
@@ -77,6 +82,11 @@ proc main(socket: Path, mode: Str, record: Path) [fs, net, process, time, error]
   var lines: List[Str] = []
   loop {
     let peer = linux.accept(listener)?
+    if mode == "drop" {
+      let _ = unix.read_fd(peer.fd, 1024)
+      unix.close_fd(peer.fd)
+      continue
+    }
     let hung_up = mode == "hup" and "hangup" in unix.poll_fd(peer.fd, [], timeout_ms: 30)?
     let line = if hung_up { "" } else { read_line(peer.fd) ?? "" }
     lines += [line]
