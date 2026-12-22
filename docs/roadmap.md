@@ -276,7 +276,7 @@ do not write a parallel Python task engine.
 ## Campaign: One C build engine
 
 **Approved by the owner on 2026-12-22; queued, not started.** It is phase 2 of
-[Laputa's north star](https://github.com/laputa-systems/stuff/blob/main/docs/roadmap.md#north-star-owner-2026-12-22)
+[the north star](https://github.com/laputa-systems/stuff/blob/main/docs/north-star.md)
 and starts after the Python library is deleted (BLIB-19) and Laputa reaches SH1.
 
 Buildlib takes over Laputa's `pm/make.xsh`: typed compile, archive and link steps
