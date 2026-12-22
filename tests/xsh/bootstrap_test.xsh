@@ -62,6 +62,7 @@ proc launcher_env(base: Path) -> Result[Map[Str], Error> {
   Ok({
     PATH: env.get_or("PATH", "/usr/bin:/bin")?,
     XDG_CACHE_HOME: fp"{base}/cache".display(),
+    RUNNER_TEMP: "",
   })
 }
 
@@ -415,6 +416,7 @@ proc consumer_env(ctx: TestContext, consumer: Consumer, cold: Bool = false, extr
   var environment: Map[Str] = {
     PATH: f"{consumer.fakebin.display()}:{env.get_or("PATH", "/usr/bin:/bin")?}",
     XDG_CACHE_HOME: consumer.cache.display(),
+    RUNNER_TEMP: "",
     HOME: consumer.home.display(),
     TMPDIR: consumer.base.display(),
     BUILDLIB_TEST_LOG: consumer.log.display(),
