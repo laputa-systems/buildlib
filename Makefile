@@ -23,7 +23,7 @@ coverage:
 	. "$$root/.work/tmp/coverage-products.env"; \
 	cp "$$XSH" "$$root/.work/tmp/coverage-pair/xsh"; \
 	cp "$$XSHT" "$$root/.work/tmp/coverage-pair/xsht"; \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/coverage-pair/xsht" test --cov --cov-json "$$root/.work/coverage/coverage.json" _test.xsh
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/coverage-pair/xsht" test --cov --cov-json "$$root/.work/coverage/coverage.json" -j 1 _test.xsh
 
 clean:
 	@for artifact in ./build ./dist ./.work/coverage; do \
