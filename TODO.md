@@ -9,13 +9,13 @@ Next: 24
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-19 · P2 · Four consumers still need the Python library, blocking its deletion
+### BLIB-19 · P2 · The Python library has no active consumer and can be deleted once its tests are XSH
 
 - **Area:** Migration
-- **Where:** crabc (`docker/image`) and niceforge (inputs, images, smolrunners), both being ported; usr (`.niceforge/toolchain`, `tools/code-mode/ci-pi.sh`, `tools/checks/check_driver.xsh`, `check_registry.xsh`); stuff (`docker/owned-tools`, `docker/musl`, `deploy/musl-linux.Dockerfile`). These do not block, because each pins a published wheel that stays available: python-build (0.2.0, for hashing, locks, release, targets and macho; it builds and tests Python, so its tooling may stay Python) and tf's `campaign/fetch.py` (0.1.0). sc4's `scripts/setup-game-wine.py` is macOS-only and waits. zig-build's product tooling is ported, but `spike/ownership` and its lock files still use the wheel. chromium-build and manganese are paused by the owner. github-actions-report runs v0.9.0's setup command (BLIB-11). Counted on each default branch on 2026-12-22.
-- **Problem:** The XSH executor is the setup action's default (#123) and the build repositories run on it, but the Python implementation cannot be deleted while these repositories import `buildlib` or run `bootstrap/buildlib-run`.
-- **Recommendation:** Finish crabc and niceforge, then usr and stuff's images. If python-build ever needs a change in those helpers, move them into its `buildsys/` then. Delete zig-build's leftover pins with its spike or move them into it. The paused repositories pin published wheels too. Delete the Python library when the last active consumer is gone and rollback is proven against the released default.
-- **Fix with:** none
+- **Where:** `src/buildlib/*.py`, `tests/*.py`, `benchmarks/`, `scripts/`, `bootstrap/buildlib-run`, `bootstrap/python.lock`, `setup/buildlib`, `setup/action.yml` (`executor: python`), `pyproject.toml`, `uv.lock`
+- **Problem:** The build repositories, niceforge, usr and stuff's images run on the XSH modules (2026-12-22). crabc's port (crabc #63) waits for the owner to accept a new core image ID. The remaining users each pin a published wheel, which stays available after the source is gone: crabc and tf (0.1.0), python-build (0.2.0), sc4 (macOS-only), zig-build's `spike/ownership`, stuff's `docker/musl` (a commit-pinned source archive), and the paused chromium-build and manganese. github-actions-report runs v0.9.0's setup command (BLIB-11). But most XSH modules are tested only by pytest files, several of which compare them with the Python functions, so deleting the library now would delete that coverage.
+- **Recommendation:** First give every XSH module and shipped entry point native tests and package the release with XSH (branch `test/native-xsh-suite`). Then delete the Python library, its tests, the wheel, the `python` executor and the Python mutation lane in one release. A consumer rolls back by pinning the release before it. If python-build ever needs a change in its helpers, move them into its `buildsys/` then. Move stuff's `docker/musl` to the XSH installer when that image is next rebuilt.
+- **Fix with:** delete
 - **Effort:** L
 
 ### BLIB-23 · P2 · Laputa's C build module has one owner outside Buildlib, so git-build cannot use it
