@@ -222,9 +222,9 @@ test test_payload_fields_follow_image_byte_order { |ctx|
 test test_load_commands_respects_declared_table_extent { |ctx|
   let dir = test.temp_dir(ctx, name: "macho-extent")?
   let cases = [
-    {count: 1, table: 4, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(8, 4)?])},
-    {count: 1, table: 8, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(16, 4)?])},
-    {count: 2, table: 8, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(8, 4)?])},
+    {count: 1, table: 4, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(8, 4)?]), message: "load command 0 runs past the header"},
+    {count: 1, table: 8, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(16, 4)?]), message: "malformed load command size 16"},
+    {count: 2, table: 8, body: bytes.concat([binaries.le(30583, 4)?, binaries.le(8, 4)?]), message: "load command 1 runs past the header"},
   ]
   for item in cases {
     let image = bytes.concat([
@@ -232,7 +232,10 @@ test test_load_commands_respects_declared_table_extent { |ctx|
       binaries.le(item.count, 4)?, binaries.le(item.table, 4)?, binaries.le(0, 4)?, item.body,
     ])
     let path = place(dir, f"extent-{item.count}-{item.table}-{item.body.len()}", image)?
-    assert macho_file.load_commands(path) is Err(_)
+    match macho_file.load_commands(path) {
+      Err(macho_file.MachOError.Unreadable {message}) => assert message == f"{path}: {item.message}", message
+      Ok(_) => fail "a malformed command table was accepted"
+    }
   }
 }
 

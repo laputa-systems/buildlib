@@ -564,3 +564,77 @@ test test_qmp_query_deadline_covers_the_whole_call { |ctx|
   let waited = (time.monotonic()? - began) / MILLISECOND
   assert waited >= 300 and waited < 5000, f"returned after {waited} ms"
 }
+
+test test_qmp_rejects_nonpositive_timeouts_before_connecting { |ctx|
+  let missing = fp"{test.temp_dir(ctx, name: "qmp-timeout")?}/missing.sock"
+  match vm.qmp_query(missing, "query-status", {}, 0) {
+    Err(vm.QmpError.Protocol {message}) => assert message == "QMP timeout must be positive", message
+    else => fail "qmp_query accepted a zero timeout"
+  }
+  match vm.qmp_run(missing, [], 0) {
+    Err(vm.QmpError.Protocol {message}) => assert message == "QMP timeout must be positive", message
+    else => fail "qmp_run accepted a zero timeout"
+  }
+  match vm.qmp_run_until(missing, [], time.monotonic()? - SECOND) {
+    Err(vm.QmpError.Protocol {message}) => assert message == "QMP deadline expired", message
+    else => fail "qmp_run_until accepted an expired deadline"
+  }
+}
+
+test test_qmp_run_refuses_a_delay_past_its_deadline { |ctx|
+  let server = serve_qmp(ctx, "ok")?
+  defer unserve_qmp(server)
+  match vm.qmp_run(server.socket, [.QmpDelay(-1)], 5000) {
+    Err(vm.QmpError.Protocol {message}) => assert message == "QMP delay exceeds deadline", message
+    else => fail "a negative delay was accepted"
+  }
+}
+
+test test_qmp_run_marks_a_lost_mutation_indeterminate { |ctx|
+  let server = serve_qmp(ctx, "stall")?
+  defer unserve_qmp(server)
+  let steps: List[vm.QmpStep] = [.QmpExecute("stop", "{}", .QmpMutation)]
+  match vm.qmp_run(server.socket, steps, 300) {
+    Err(vm.QmpError.Indeterminate {operation}) => assert operation == "stop", operation
+    Err(problem) => fail f"unexpected error: {problem.message}"
+    Ok(_) => fail "a lost mutation reply was reported as successful"
+  }
+}
+
+test test_qmp_reports_closed_oversized_and_mismatched_frames { |ctx|
+  for item in [
+    {mode: "close", message: "QMP socket closed"},
+    {mode: "huge", message: "QMP frame exceeds 1 MiB"},
+    {mode: "flood", message: "QMP frame exceeds 1 MiB"},
+    {mode: "wrong-id", message: "unexpected QMP response id"},
+  ] {
+    let server = serve_qmp(ctx, item.mode)?
+    defer unserve_qmp(server)
+    match vm.qmp_query(server.socket, "query-status", {}, 3000) {
+      Err(vm.QmpError.Protocol {message}) => assert message == item.message, f"{item.mode}: {message}"
+      Ok(reply) => fail f"{item.mode} returned {json.encode(reply)?}"
+      Err(problem) => fail f"{item.mode}: {problem.message}"
+    }
+  }
+}
+
+test test_console_reply_limit_is_enforced { |ctx|
+  let console = serve(ctx, "huge")?
+  defer unserve(console)
+  match run_in(console, "true", 3000) {
+    Err(vm.VmError.Indeterminate {operation}) => assert operation == "true", operation
+    Err(problem) => fail f"unexpected error: {problem.message}"
+    Ok(reply) => fail f"an oversized reply was accepted: {reply.status}"
+  }
+}
+
+test test_console_send_reports_a_lost_connection_as_indeterminate { |ctx|
+  let console = serve(ctx, "drop")?
+  defer unserve(console)
+  let payload = "x".repeat(1000000)?
+  match vm.console_send(console.socket, payload) {
+    Err(vm.VmError.Indeterminate {operation}) => assert operation == "console_send", operation
+    Err(problem) => fail f"unexpected error: {problem.message}"
+    Ok(_) => fail "a dropped console send succeeded"
+  }
+}

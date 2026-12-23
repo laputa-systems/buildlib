@@ -16,8 +16,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UV_PYTHON_DOWNLOADS: never
-  UV_PYTHON_PREFERENCE: only-system
   RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
   RELEASE_TAG: release-${{ github.event.workflow_run.head_sha || github.sha }}
 

@@ -372,7 +372,8 @@ export proc download(url: Str, limit: Int?, dest: Path, timeout: Duration) -> Re
 }
 
 # XSH reports a body over `max_body_bytes` only as `NetError.Other` with this wording; a
-# changed wording falls through to the generic download failure and fails the fetch test.
+# changed wording falls through to the generic download failure and fails
+# test_download_reports_real_http_failures.
 pure over_limit(message: Str) -> Bool {
   message.starts_with("response body exceeds")
 }

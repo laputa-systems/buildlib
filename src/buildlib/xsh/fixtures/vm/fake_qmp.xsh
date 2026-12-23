@@ -50,6 +50,17 @@ proc serve(fd: Int, mode: Str, record: Path) [fs, net, process, time, error] -> 
       time.sleep(20ms)
       send(fd, json.encode({id: id, return: {events_skipped: true, value: 7}})? + "\n")?
     }
+    "close" => { return }
+    "wrong-id" => send(fd, json.encode({id: json.get(request, ["id"], 0).require(Int)? + 1, return: {}})? + "\n")?
+    "huge" => {
+      send(fd, "x".repeat(1048577)? + "\n")?
+      return
+    }
+    "flood" => {
+      send(fd, "x".repeat(1048577)?)?
+      time.sleep(100ms)
+      return
+    }
     "stall" => loop { time.sleep(50ms) },
     else => {},
   }
