@@ -187,6 +187,19 @@ test test_selection_excludes_unrelated_tasks_and_applies_nothing_past_a_failure 
   assert [[result.name, result.state] for result in results] == [["first", "failed"], ["child", "blocked"]]
 }
 
+test test_without_keep_going_a_failure_blocks_every_task_not_started {
+  let needs: Map[List[Str]] = {first: [], child: ["first"], other: []}
+  let tasks: Map[check_graph.Task] = {first: task(broken), child: task(satisfied), other: task(satisfied)}
+  let graph = check_graph.prepare(["first", "child", "other"], needs, ["first", "child", "other"])?
+  let stopped = check_graph.settle(graph, tasks, 1, keep_going: false)?
+  assert stopped.outcomes == [
+    outcome("first", "failed", "bad probe"),
+    outcome("other", "blocked", "not started after a failure"),
+    outcome("child", "blocked", "not started after a failure"),
+  ]
+  assert stopped.causes.keys() == ["first"]
+}
+
 test test_reconciling_tasks_apply_even_when_current { |ctx|
   let needs: Map[List[Str]] = {current: [], reconcile: []}
   let tasks: Map[check_graph.Task] = {

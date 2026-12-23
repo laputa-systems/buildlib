@@ -240,8 +240,8 @@ export proc reconcile(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[List[
   Ok(settle(graph, tasks, jobs)?.outcomes)
 }
 
-## Reconcile and keep each failure's error, for callers that decide by its type.
-export proc settle(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[Settlement, Error] {
+## Reconcile and keep each failure's error, for callers that decide by its type. Without KEEP_GOING, the first failure lets the running tasks finish and blocks every task that has not started.
+export proc settle(graph: Graph, tasks: Map[Task], jobs: Int, keep_going: Bool = true) -> Result[Settlement, Error] {
   if jobs < 1 {
     return Err(InvalidGraph.Invalid("jobs must be positive"))
   }
@@ -267,8 +267,16 @@ export proc settle(graph: Graph, tasks: Map[Task], jobs: Int) -> Result[Settleme
       busy = busy.remove(resource)
     }
     let failed = if item.state == "failed" { state.failed.add(item.name) } else { state.failed }
-    state = admit(graph, tasks, Admission(pending: state.pending, done: state.done.add(item.name), failed: failed,
-                                          busy: busy, finished: state.finished.set(item.name, item), start: []), running, jobs)?
+    var pending = state.pending
+    var finished = state.finished.set(item.name, item)
+    if failed.len() > 0 and !keep_going {
+      for name in pending {
+        finished = finished.set(name, Outcome(name: name, state: "blocked", detail: "not started after a failure"))
+      }
+      pending = set.empty()
+    }
+    state = admit(graph, tasks, Admission(pending: pending, done: state.done.add(item.name), failed: failed,
+                                          busy: busy, finished: finished, start: []), running, jobs)?
     running += state.start.len()
     for name in state.start {
       work.push(name)

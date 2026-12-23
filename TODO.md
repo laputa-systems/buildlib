@@ -36,15 +36,6 @@ Next: 28
 - **Fix with:** none
 - **Effort:** M
 
-### BLIB-21 · P3 · The task runner keeps running independent steps after a failure
-
-- **Area:** tasks
-- **Where:** `src/buildlib/xsh/task_runner.xsh`; stuff fleet/tasks.xsh lint graph (stuff #473 recorded the difference from Make)
-- **Problem:** When one step of a task graph fails, the runner still runs the remaining independent steps, where Make stops scheduling. Local lint runs take longer after a failure and print errors past the first.
-- **Recommendation:** Add a fail-fast option (default for interactive runs) that stops scheduling new steps after the first failure while letting running ones finish, with a test in `task_runner_test.xsh`.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-24 · P3 · The setup workflow still runs two Python smoke scripts
 
 - **Area:** CI

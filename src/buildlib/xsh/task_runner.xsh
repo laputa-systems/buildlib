@@ -40,7 +40,8 @@ type Selection = {plan: Plan, graph: check_graph.Graph}
 
 error TaskError = Invalid(message: Str) | Usage(message: Str) | Exited(status: Int) | Unstartable(program: Str)
 
-const USAGE = """usage: tasks --json | plan TASK --json [--jobs N] | run TASK [--jobs N]
+const USAGE = """usage: tasks --json | plan TASK --json [--jobs N] | run TASK [--jobs N] [--keep-going]
+The first failure starts no more steps; --keep-going still runs the steps that do not need a failed one.
 Ctrl-C or SIGTERM stops the running steps and starts no more, then ends the run by that signal
 (130 or 143 in a shell). A second signal kills the steps."""
 
@@ -196,15 +197,15 @@ proc succeeded(name: Str) -> Result[check_graph.Probe, Error] {
 }
 
 # Run the selected steps and return the status of the first one in plan order that failed. A
-# failure blocks the steps that need it. Every removal is checked before any step starts.
-proc run_task(catalog: Catalog, root: Path, selection: Selection, apply: check_graph.Apply) -> Result[Int, Error] {
+# failure starts no more steps, or with KEEP_GOING blocks only those that need it. Every removal is checked before any step starts.
+proc run_task(catalog: Catalog, root: Path, selection: Selection, keep_going: Bool, apply: check_graph.Apply) -> Result[Int, Error] {
   check_removals(root, [declared for step in selection.plan.steps for declared in step.removes])?
   var tasks: Map[check_graph.Task] = {}
   for step in selection.plan.steps {
     tasks = tasks.set(step.name, check_graph.Task(probe: not_yet, apply:, verify: succeeded,
                                                   resources: step.resources, reconcile: false))
   }
-  let settlement = check_graph.settle(selection.graph, tasks, selection.plan.arguments.jobs)?
+  let settlement = check_graph.settle(selection.graph, tasks, selection.plan.arguments.jobs, keep_going:)?
   for name in selection.graph.order {
     if name in settlement.causes {
       let cause = settlement.causes.get(name)?
@@ -221,7 +222,7 @@ proc run_task(catalog: Catalog, root: Path, selection: Selection, apply: check_g
   Ok(0)
 }
 
-type Invocation = {json: Bool, jobs: Int?, task: Str}
+type Invocation = {json: Bool, jobs: Int?, keep_going: Bool, task: Str}
 
 enum Request { Help, ListTasks, PlanTask(Invocation), RunTask(Invocation), Misuse }
 
@@ -229,6 +230,7 @@ proc invocation(command: Str, words: List[Str]) -> Result[Invocation, Error] {
   let parsed: Invocation = cli.parse(words, {
     json: {kind: "Bool"},
     jobs: {kind: "Int", required: false},
+    keep_going: {kind: "Bool"},
     task: {kind: "Str", positional: true, required: true},
   }, f"tasks {command}")?
   Ok(parsed)
@@ -243,7 +245,7 @@ proc parse_request(arguments: List[Str]) -> Result[Request, Error] {
   }
   if arguments.len() > 0 and arguments[0] == "plan" {
     let wanted = invocation("plan", arguments[1..])?
-    return Ok(if wanted.json { PlanTask(wanted) } else { Misuse })
+    return Ok(if wanted.json and !wanted.keep_going { PlanTask(wanted) } else { Misuse })
   }
   if arguments.len() > 0 and arguments[0] == "run" {
     let wanted = invocation("run", arguments[1..])?
@@ -266,7 +268,7 @@ proc perform(catalog: Catalog, root: Path, request: Request, apply: check_graph.
       print ${json.encode(select(catalog, wanted.task, wanted.jobs ?? JOBS.default)?.plan)?}
       Ok(0)
     }
-    RunTask(wanted) => run_task(catalog, root, select(catalog, wanted.task, wanted.jobs ?? JOBS.default)?, apply)
+    RunTask(wanted) => run_task(catalog, root, select(catalog, wanted.task, wanted.jobs ?? JOBS.default)?, wanted.keep_going, apply)
     Misuse => {
       eprint $USAGE
       Ok(2)
