@@ -5,9 +5,9 @@ work=${TMPDIR:-/tmp}/xsh-products
 mkdir -p "$work"
 products=$(bootstrap/xsh-products "$work/xsh-runtime.json")
 eval "$(printf '%s\n' "$products" | sed 's/^/export /')"
-case "${1:?test-xsh or test-vm}" in
-    test-xsh)
-        XSH_PROVENANCE=$work/xsh-runtime.json exec uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
+case "${1:?test-native or test-vm}" in
+    test-native)
+        exec make test-native
         ;;
     test-vm)
         mkdir -p "$work/xsht"

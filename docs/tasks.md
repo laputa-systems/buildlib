@@ -10,9 +10,7 @@ bootstrap/buildlib-xsh run lint
 bootstrap/buildlib-xsh run clean
 ```
 
-`lint` runs `uv run --locked ruff check`, then `uv run --locked ty check`. `clean` removes
-`build`, `dist`, `.pytest_cache` and `.ruff_cache`. Both act on the checkout that holds the
-script, from any working directory.
+`lint` runs `make lint`, which acquires the pinned `xsht` and checks the XSH sources. `clean` removes `build`, `dist` and `.work/coverage`. Both act on the checkout that holds the script, from any working directory.
 
 The launcher downloads the pinned XSH runtime on first use, so the first run needs network
 access, and it supports the hosts listed in [`bootstrap/xsh-runtime.lock`](../bootstrap/xsh-runtime.lock).
@@ -95,8 +93,4 @@ consumer copies the entry and the lock.
 
 ## Tests
 
-`tests/test_tasks.py` runs the runner on copies of this layout. It needs the pinned runtime:
-
-```sh
-XSH_LIBRARY=/path/to/xsh make test
-```
+`src/buildlib/xsh/task_runner_test.xsh` and `tests/xsh/tasks_test.xsh` run the runner and this catalog on copies of the layout. `make test-native` runs them with the pinned runtime.

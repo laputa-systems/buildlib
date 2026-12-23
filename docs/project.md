@@ -1,19 +1,13 @@
 # Project readiness
 
-`python -m buildlib check PROFILE --json` evaluates the selected checks
-and their prerequisites. Run it in the project root, which must contain
-`buildlib.toml`. `python -m buildlib exec --require PROFILE -- COMMAND
-ARGS...` resolves the same tools and runs the checks before replacing itself with
-the command in the same directory and environment. A failed, blocked, missing,
-or empty selection prevents execution. Checks execute their commands and must be
-safe to run whenever readiness is requested.
-
-The XSH entry point accepts the same configuration, commands and report format:
+The XSH entry [src/buildlib/xsh/buildlib.xsh](../src/buildlib/xsh/buildlib.xsh) evaluates the selected checks and their prerequisites. Run it with the pinned XSH runtime in the project root, which must contain `buildlib.toml`:
 
 ```sh
 xsh /path/to/buildlib/src/buildlib/xsh/buildlib.xsh -- check dev --json
 xsh /path/to/buildlib/src/buildlib/xsh/buildlib.xsh -- exec --require dev -- make test
 ```
+
+The `exec` form resolves the same tools and runs the checks before replacing itself with the command in the same directory and environment. A failed, blocked, missing, or empty selection prevents execution. Checks execute their commands and must be safe to run whenever readiness is requested.
 
 It sends a native reporter's standard output to a private temporary file, so any process
 left in the reporter's group after it exits counts as holding the output open.
@@ -44,7 +38,7 @@ both checks and the requested command. Required executables in each locked produ
 inherited environment for tool cache resolution, every check, and the requested command.
 Names must match `[A-Za-z_][A-Za-z0-9_]*`; values cannot contain NUL. `PATH` is reserved
 to preserve locked tool precedence. Do not put secrets in this tracked configuration.
-Readiness never installs tools; prepare them explicitly with `buildlib tools install`. Jobs defaults to 4 and must be 1–64; timeout defaults to 30 seconds
+Readiness never installs tools; prepare them explicitly with `setup/run tools install`. Jobs defaults to 4 and must be 1–64; timeout defaults to 30 seconds
 and must be greater than zero and no more than 3600 seconds. Checks sharing a
 resource do not overlap. Commands execute without a shell; dependencies must
 pass before their dependents start. Results appear in dependency order, including

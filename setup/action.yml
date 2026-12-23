@@ -11,7 +11,7 @@ inputs:
     description: Directory holding the content-addressed tool cache; empty selects $RUNNER_TEMP/laputa-tools
     default: ''
   executor:
-    description: Tool installer and selection executor (xsh, or python as the rollback)
+    description: Tool installer and selection executor (xsh; python was removed after v0.16.1)
     default: xsh
   install-musl-loader:
     description: Install the distro musl loader when missing on Linux. Set 'false' for static-only jobs or images that already provide it.

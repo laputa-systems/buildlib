@@ -6,16 +6,14 @@ let root = process.script_path()?.resolve()?.parent().parent()
 
 let catalog = task_runner.Catalog(
   steps: [
-    task_runner.Step(name: "ruff", needs: [], resources: ["uv-environment"], effects: [.Write, .Network],
-                     action: .Argv(["uv", "run", "--locked", "ruff", "check"])),
-    task_runner.Step(name: "ty", needs: ["ruff"], resources: ["uv-environment"], effects: [.Write, .Network],
-                     action: .Argv(["uv", "run", "--locked", "ty", "check"])),
+    task_runner.Step(name: "lint", needs: [], resources: ["xsh-lint"], effects: [.Write, .Network],
+                     action: .Argv(["make", "lint"])),
     task_runner.Step(name: "build-outputs", needs: [], resources: ["build-outputs"], effects: [.Delete],
-                     action: .Remove(["./build", "./dist", "./.pytest_cache", "./.ruff_cache"])),
+                     action: .Remove(["./build", "./dist", "./.work/coverage"])),
   ],
   tasks: [
-    task_runner.Task(name: "lint", summary: "ruff check, then ty check", targets: ["ty"]),
-    task_runner.Task(name: "clean", summary: "remove root build outputs and tool caches", targets: ["build-outputs"]),
+    task_runner.Task(name: "lint", summary: "check the XSH sources with the pinned xsht", targets: ["lint"]),
+    task_runner.Task(name: "clean", summary: "remove root build outputs and coverage", targets: ["build-outputs"]),
   ],
 )
 

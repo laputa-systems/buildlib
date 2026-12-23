@@ -162,6 +162,7 @@ test test_bad_receipt_is_unchanged { |ctx|
     "{\"schema\": true, \"tools\": {}}",
     "{\"schema\": 1, \"tools\": {}, \"extra\": 1}",
     "{\"schema\": 1, \"tools\": {\"rg\": {\"tag\": \"a\", \"version\": \"\", \"programs\": {\"rg\": 1}}}}",
+    "{\"schema\": 1, \"tools\": {\"rg\": {\"tag\": \"a\", \"version\": \"\", \"programs\": {}, \"extra\": 1}}}",
     "{\"schema\": 2, \"tools\": {}}",
     "{\"schema\": 1}",
     "{\"schema\": 1, \"tools\": []}",
@@ -275,4 +276,35 @@ test test_program_names_table { |_|
   for entry in expected {
     assert tool_cache.program_names(entry.key)? == entry.value, entry.key
   }
+}
+
+test test_record_selection_writes_exact_receipt_bytes { |ctx|
+  let directory = test.temp_dir(ctx, name: "selection-exact")?
+  let lock = standard_lock(ctx, "selection-exact-lock")?
+  let cache = fp"{directory}/cache"
+  let rg = install_programs(fp"{cache}/rg/{DIGEST_RG}", "", ["rg"])?
+  let cpython = install_programs(fp"{cache}/cpython/{DIGEST_CPY}", "bin", ["python3"])?
+  let receipt = fp"{directory}/selected.json"
+  let _ = tool_selection.record_selection(lock, ["rg", "cpython"], cache, receipt, TRIPLE,
+    f"{rg.display()}:{cpython.display()}")?
+  let expected = "{\n  \"schema\": 1,\n  \"tools\": {\n    \"cpython\": {\n      \"programs\": {\n        \"python3\": \"" +
+    f"{cpython.display()}/python3" + "\"\n      },\n      \"tag\": \"release-cpython\",\n      \"version\": \"3.15.1\"\n    },\n    \"rg\": {\n      \"programs\": {\n        \"rg\": \"" +
+    f"{rg.display()}/rg" + "\"\n      },\n      \"tag\": \"release-rg\",\n      \"version\": \"\"\n    }\n  }\n}\n"
+  assert receipt.read_text()? == expected, receipt.read_text()?
+}
+
+test test_record_selection_records_relative_installs_by_absolute_path { |ctx|
+  let directory = test.temp_dir(ctx, name: "selection-relative")?
+  let lock = standard_lock(ctx, "selection-relative-lock")?
+  let root = fp"{directory}/cache"
+  let _ = install_programs(fp"{root}/rg/{DIGEST_RG}", "", ["rg"])?
+  let receipt = fp"{directory}/selected.json"
+  let search = f"cache/rg/{DIGEST_RG}"
+  let outcome = cd (directory) {
+    tool_selection.record_selection(lock, ["rg"], Path("cache"), receipt, TRIPLE, search)
+  }
+  let selected = outcome?
+  let programs = selected.get("rg")?.programs
+  let expected_programs: Map[Str] = {rg: f"{root}/rg/{DIGEST_RG}/rg"}
+  assert programs == expected_programs, json.encode(programs)?
 }
