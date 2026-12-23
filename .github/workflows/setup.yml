@@ -67,6 +67,9 @@ jobs:
         run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- check'
       - name: Leave a receipt entry that the tool cache must not carry to the cached job
         run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- plant-stale'
+      - name: Run the tool install and task runner tests on macOS
+        if: runner.os == 'macOS'
+        run: make test-native TESTS="./tool_install_test.xsh ../../../tests/xsh/tasks_test.xsh"
 
   cached:
     name: cached (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})

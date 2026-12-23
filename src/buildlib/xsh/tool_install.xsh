@@ -7,6 +7,7 @@ let MANIFEST: RelPath = p".buildlib-manifest"
 let HEADER = "buildlib-manifest 1"
 let HEX = "0123456789ABCDEF"
 let LIMIT = 16777216
+let MAX_ENTRIES = 65536
 
 enum ManifestCheck { Verified, Unverifiable, Failed(Str), Repaired }
 
@@ -359,8 +360,8 @@ proc require_cache_directory(parent: Path, root: FsRoot) -> Result[Unit, Error] 
   }
 }
 
-proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath) -> Result[List[Str], Error] {
-  let entries = source.children(from)?
+proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath, max_entries: Int) -> Result[List[Str], Error] {
+  let entries = source.children(from, max_entries:)?
   if !entries.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid("could not enumerate the staged cache payload"))
   }
@@ -374,7 +375,7 @@ proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath) -> Result[List[S
     match info.kind {
       "dir" => {
         cache.mkdir(child)?
-        rows += copy_payload(source, cache, child)?
+        rows += copy_payload(source, cache, child, max_entries)?
         cache.chmod(child, info.mode.bit_and(0o7777))?
       }
       "symlink" => {
@@ -393,7 +394,7 @@ proc copy_payload(source: FsRoot, cache: FsRoot, from: RelPath) -> Result[List[S
   Ok(rows)
 }
 
-proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
+proc remove_tree(root: FsRoot, directory: RelPath, max_entries: Int) -> Result[Unit, Error] {
   let named = root.stat(directory, follow_symlinks: false)?
   if named.kind != "dir" {
     return Err(tool_cache.CacheError.Invalid(f"cache stage directory {directory} was replaced"))
@@ -408,13 +409,13 @@ proc remove_tree(root: FsRoot, directory: RelPath) -> Result[Unit, Error] {
   if mode.bit_and(0o300) != 0o300 {
     opened.chmod(p".", mode.bit_or(0o300))?
   }
-  let children = opened.children(p".")?
+  let children = opened.children(p".", max_entries:)?
   if !children.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid(f"could not enumerate cache stage {directory}"))
   }
   for child in children.children {
     if (opened.stat(child, follow_symlinks: false)?).kind == "dir" {
-      remove_tree(opened, child)?
+      remove_tree(opened, child, max_entries)?
     } else {
       opened.remove(child)?
     }
@@ -426,8 +427,8 @@ proc warn_stage_cleanup(location: Path, failure: Error) {
   eprint f"buildlib: could not clean cache staging at {location}: {failure.message}"
 }
 
-proc discard_stage(root: FsRoot, parent: Path, name: RelPath) {
-  match remove_tree(root, name) {
+proc discard_stage(root: FsRoot, parent: Path, name: RelPath, max_entries: Int) {
+  match remove_tree(root, name, max_entries) {
     Err(failure) => warn_stage_cleanup(fp"{parent}/{name}", failure)
     Ok(_) => {}
   }
@@ -445,8 +446,8 @@ proc stage_owner_gone(name: Str, host: Str) -> Bool {
   }
 }
 
-proc reap_stages(root: FsRoot, parent: Path, host: Str) -> Result[Unit, Error] {
-  let names = root.children(p".")?
+proc reap_stages(root: FsRoot, parent: Path, host: Str, max_entries: Int) -> Result[Unit, Error] {
+  let names = root.children(p".", max_entries:)?
   if !names.enumeration_succeeded {
     return Err(tool_cache.CacheError.Invalid("could not enumerate cache stages"))
   }
@@ -455,7 +456,7 @@ proc reap_stages(root: FsRoot, parent: Path, host: Str) -> Result[Unit, Error] {
     if !stage_owner_gone(name.name(), host) { continue }
     match root.stat(name, follow_symlinks: false) {
       Ok(info) if info.kind == "dir" and info.mode.bit_and(0o777) == 0o700 and info.uid == owner => {
-        discard_stage(root, parent, name)
+        discard_stage(root, parent, name, max_entries)
       }
       Err(failure) if failure.errno != 2 => warn_stage_cleanup(fp"{parent}/{name}", failure)
       else => {}
@@ -464,7 +465,7 @@ proc reap_stages(root: FsRoot, parent: Path, host: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Unit, Error] {
+proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fetch, max_entries: Int) -> Result[Unit, Error] {
   # net.download only takes ambient paths. Keep its scratch outside the cache until xsh#142.
   let temporary = fs.tempdir()?
   defer { temporary.close()? }
@@ -474,7 +475,7 @@ proc prepare_cache_stage(stage: FsRoot, plan: tool_cache.InstallPlan, fetch: Fet
   stage.mkdir(p"payload")?
   let destination = stage.open_root(p"payload")?
   defer { destination.close()? }
-  let rows = copy_payload(source, destination, p".")?
+  let rows = copy_payload(source, destination, p".", max_entries)?
   write_manifest(destination, rows)?
   destination.chmod(p".", (source.stat(p".")?).mode.bit_and(0o7777))
 }
@@ -500,7 +501,7 @@ proc verify_one(final: Path, tool: Str) -> Result[ManifestCheck, Error] {
   }
 }
 
-proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair: Bool) -> Result[Installation, Error] {
+proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair: Bool, max_entries: Int = MAX_ENTRIES) -> Result[Installation, Error] {
   let tool = plan.tool
   let parent = fp"{cache}/{tool}"
   let final = fp"{parent}/{plan.key}"
@@ -514,7 +515,7 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair
   defer fs.unlock(publication)
   require_cache_directory(parent, owned)?
   let host = hash.sha256(bytes.from_text(system.hostname()?)).hex()
-  match reap_stages(owned, parent, host) {
+  match reap_stages(owned, parent, host, max_entries) {
     Err(failure) => warn_stage_cleanup(parent, failure)
     Ok(_) => {}
   }
@@ -528,10 +529,10 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair
   let pid = process.current_pid()?
   let name = fp".buildlib-stage-{host}-{pid}-{nonce}".require(RelPath)?
   owned.mkdir(name, mode: 0o700)?
-  defer discard_stage(owned, parent, name)
+  defer discard_stage(owned, parent, name, max_entries)
   let stage = owned.open_root(name)?
   defer { stage.close()? }
-  prepare_cache_stage(stage, plan, fetch)?
+  prepare_cache_stage(stage, plan, fetch, max_entries)?
   require_cache_directory(parent, owned)?
   if let installed = installed_directory(tool, final)? {
     return Ok(Installation(directory: installed, published: false)) when !repair
@@ -557,10 +558,18 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair
   Ok(Installation(directory: program_dir(final, plan.primary), published: true))
 }
 
-## Install one locked tool and return its program directory.
-export proc install(lock: Path, tool: Str, cache: Path, triple: Str, fetch: Fetch) -> Result[Path, Error] {
+## Install one locked tool and return its program directory. A payload or cache directory with more
+## than `max_entries` entries is refused.
+export proc install(
+  lock: Path,
+  tool: Str,
+  cache: Path,
+  triple: Str,
+  fetch: Fetch,
+  max_entries: Int = MAX_ENTRIES,
+) -> Result[Path, Error] {
   let plans = tool_cache.installation_plans(lock, [tool], triple)?
-  Ok(install_one(cache, plans[0]?, fetch, false)?.directory)
+  Ok(install_one(cache, plans[0]?, fetch, false, max_entries)?.directory)
 }
 
 ## Parse install, verify or repair operands, preserving the runtime's usage exit status.

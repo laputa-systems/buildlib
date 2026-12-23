@@ -45,11 +45,3 @@ Next: 28
 - **Fix with:** none
 - **Effort:** S
 
-### BLIB-27 · P3 · Four tool_install tests cannot pass on macOS
-
-- **Area:** Tests
-- **Where:** `src/buildlib/xsh/tool_install_test.xsh`
-- **Problem:** On a Mac, both before and after #153, `test_install_refuses_a_manifest_over_the_size_limit` fails because it creates 4,000-character symlink targets and macOS allows 1,023 ("File name too long"). `test_cache_stage_listing_truncation_leaves_stale_stages`, `test_cache_stage_enumeration_truncation_is_reported` and `test_install_refuses_a_payload_with_truncated_enumeration` hit the 2-minute limit on a loaded host. Hosted CI does not run them on macOS.
-- **Recommendation:** Use symlink targets of at most 1,000 bytes and more links, and make the enumeration limit injectable so the tests need few files.
-- **Fix with:** none
-- **Effort:** S

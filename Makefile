@@ -33,7 +33,9 @@ clean:
 	done
 	rm -rf -- ./build ./dist ./.work/coverage
 
-# Runs every native XSH test under the pinned runtime and xsht, acquiring both without Python.
+# Runs every native XSH test, or the files TESTS names from src/buildlib/xsh, under the pinned runtime
+# and xsht, acquiring both without Python.
+TESTS ?= _test.xsh
 test-native:
 	@set -eu; \
 	root=$$PWD; \
@@ -42,7 +44,7 @@ test-native:
 	. "$$root/.work/tmp/xsh-products.env"; \
 	cp "$$XSH" "$$root/.work/tmp/xsht-pair/xsh"; \
 	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test _test.xsh
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test $(TESTS)
 
 JOBS ?= 4
 
