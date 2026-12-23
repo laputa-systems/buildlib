@@ -69,6 +69,25 @@ test test_baseline_fails {
 }
 """
 
+const NULLABLE_GUARD_MODULE = """##! Sample module.
+
+## The value after VALUE.
+export proc after(value: Int?) -> Result[Int, Error] {
+  guard value != null else { fail "missing" }
+  Ok(value + 1)
+}
+"""
+
+const NULLABLE_GUARD_TEST = """use sample
+
+test test_after_missing {
+  match sample.after(null) {
+    Err(failure) => assert failure.message == "missing"
+    else => fail "a missing value was accepted"
+  }
+}
+"""
+
 type Run = {code: Int, stdout: Str, stderr: Str}
 type Fixture = {base: Path, repo: Path}
 
@@ -148,6 +167,13 @@ test test_guards_and_fail_are_refusals { |ctx|
   assert ran.code == 1, f"{ran.code}\n{ran.stderr}"
   assert ran.stdout.lines() == ["sample.xsh:6 value <= 100", "sample.xsh:9 value == 50"], ran.stdout
   assert "3 mutants, 1 killed, 2 survived" in ran.stderr, ran.stderr
+}
+
+test test_guard_that_narrows_its_value_compiles_without_the_refusal { |ctx|
+  let fixture = repository(ctx, "mutate-nullable-guard", NULLABLE_GUARD_MODULE, NULLABLE_GUARD_TEST, "")?
+  let ran = run_mutation(ctx, fixture, ["--jobs", "1"])?
+  assert ran.code == 0, f"{ran.code}\n{ran.stderr}"
+  assert "1 mutants, 1 killed, 0 survived" in ran.stderr, ran.stderr
 }
 
 test test_accepted_survivor_exits_zero { |ctx|
