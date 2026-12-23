@@ -2008,6 +2008,32 @@ test test_install_kache_pairs_locked_binaries_linux_static { |ctx|
   assert fp"{second}/kache-engine".read_text()? == "#!/bin/sh\necho updated engine\n"
 }
 
+test test_install_kache_keeps_each_products_notices_apart { |ctx|
+  var specs: List[ArchiveSpec] = []
+  for product in ["kache", "kache-engine"] {
+    let name = f"{product}-{LINUX}-static"
+    let archive = make_archive(ctx, f"{product}-notices", [
+      archives.file("LICENSE", bytes.from_text(f"{product} license\n"), 0o644),
+      archives.file("THIRD-PARTY-NOTICES.txt", bytes.from_text(f"{product} notices\n"), 0o644),
+      archives.file(name, bytes.from_text(f"#!/bin/sh\necho {product}\n"), 0o755),
+      archives.file(f"{name}.spdx.json", bytes.from_text(f"{product} sbom\n"), 0o644),
+    ])?
+    specs += [spec(product, "release-kache", "", LINUX, archive)]
+  }
+  let fixture = fixture_multi(ctx, "kache-notices", specs)?
+  let bindir = install_from(fixture, "kache", fp"{fixture.directory}/cache", LINUX)?
+  assert (child_names(bindir)? |> sort |> collect()) == [".buildlib-manifest", "kache", "kache-engine", "share"]
+  let manifest = fp"{bindir}/.buildlib-manifest".read_text()?
+  for product in ["kache", "kache-engine"] {
+    let kept = f"share/licenses/{product}"
+    assert fp"{bindir}/{kept}/LICENSE".read_text()? == f"{product} license\n"
+    assert fp"{bindir}/{kept}/THIRD-PARTY-NOTICES.txt".read_text()? == f"{product} notices\n"
+    assert fp"{bindir}/{kept}/{product}-{LINUX}-static.spdx.json".read_text()? == f"{product} sbom\n"
+    assert mode_of(fp"{bindir}/{kept}/LICENSE")? == 0o644
+    assert f"{kept}/LICENSE" in manifest
+  }
+}
+
 test test_install_repairs_untraversable_cached_links { |ctx|
   let archive = make_archive(ctx, "untraversable-link", [archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700)])?
   let sha = hash.sha256(archive.read_bytes()?).hex()
