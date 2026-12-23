@@ -513,6 +513,43 @@ test test_markers_are_found_past_the_first_read_of_a_long_log { |ctx|
   }
 }
 
+test test_overlay_backs_a_new_image_with_a_base_it_never_replaces { |ctx|
+  let dir = test.temp_dir(ctx, name: "vm-overlay")?
+  let bin_dir = fp"{dir}/bin"
+  bin_dir.mkdir()
+  let argv = fp"{dir}/argv"
+  fp"{bin_dir}/qemu-img".write(r"""#!/bin/sh
+printf '%s\n' "$@" > "$X_TEST_ARGV"
+printf 'no space left\n' >&2
+exit "$X_TEST_STATUS"
+""", mode: 0o755)
+  let base = fp"{dir}/base.qcow2"
+  let dest = fp"{dir}/overlay.qcow2"
+  base.write("base")
+  let path = f"{bin_dir}:{e"PATH"?}"
+  env ({PATH: path, X_TEST_ARGV: argv.display(), X_TEST_STATUS: "0"}) {
+    vm.overlay(base, dest)?
+    assert argv.read_lines()? == ["create", "-f", "qcow2", "-b", base.display(), "-F", "qcow2", dest.display()]
+    argv.remove()
+    for item in [
+      {base: dir, dest, message: f"overlay base is not a file: {dir}"},
+      {base, dest: base, message: "overlay destination is its base"},
+    ] {
+      match vm.overlay(item.base, item.dest) {
+        Ok(_) => fail f"the overlay was accepted; expected: {item.message}"
+        Err(failure) => assert failure.message == item.message
+      }
+      assert !argv.exists()?, "qemu-img ran for a refused overlay"
+    }
+  }?
+  env ({PATH: path, X_TEST_ARGV: argv.display(), X_TEST_STATUS: "1"}) {
+    match vm.overlay(base, dest) {
+      Ok(_) => fail "a failed qemu-img was accepted"
+      Err(failure) => assert failure.message == "qemu-img create failed: no space left"
+    }
+  }?
+}
+
 test test_firmware_names_the_images_qemu_ships_for_each_architecture { |ctx|
   let root = test.temp_dir(ctx, name: "firmware")?
   fp"{root}/share/qemu".mkdir()
