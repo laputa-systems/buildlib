@@ -220,7 +220,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   Ok(Entry(repository:, product:, tag:, version:, assets:))
 }
 
-proc load(source: Path) -> Result[Lock, Error] {
+proc raw_entries(source: Path) -> Result[Map[Any], Error] {
   let value = read_lock(source)?
   let fields = match value.require(Map[Any]) {
     Ok(object) => object
@@ -237,15 +237,29 @@ proc load(source: Path) -> Result[Lock, Error] {
     }
     return Err(invalid(source, f"schema must be 1, found {found}"))
   }
-  let entries = match fields.get("tools")?.require(Map[Any]) {
-    Ok(object) => object
-    Err(_) => { return Err(invalid(source, "tools must be an object")) }
+  if let Ok(object) = fields.get("tools")?.require(Map[Any]) {
+    Ok(object)
+  } else {
+    Err(invalid(source, "tools must be an object"))
   }
+}
+
+proc validate(source: Path, entries: Map[Any]) -> Result[Lock, Error] {
   var tools: Map[Entry] = {}
   for item in entries {
     tools = tools.set(item.key, read_entry(source, item.key, item.value)?)
   }
   Ok(Lock(schema: 1, tools:))
+}
+
+proc load(source: Path) -> Result[Lock, Error] {
+  validate(source, raw_entries(source)?)
+}
+
+## Return the validated lock after replacing one tool, without writing it.
+export proc updated_lock(source: Path, tool: Str, entry: Entry) -> Result[Lock, Error] {
+  let entries: Map[Any] = if source.exists() { raw_entries(source)? } else { {} }
+  validate(source, entries.set(tool, entry))
 }
 
 ## Validate the lock at `source` and return its entries by tool name.
