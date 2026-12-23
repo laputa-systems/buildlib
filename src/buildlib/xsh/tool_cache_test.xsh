@@ -441,3 +441,19 @@ test test_flat_fallback_is_limited_to_git { |ctx|
     index += 1
   }
 }
+
+test test_mold_lock { |ctx|
+  let name = "mold-3.tar.xz-x86_64-linux-musl.tar.gz"
+  let pin = {name, sha256: ["a" for _ in range(64)].join(""), size: 10}
+  let entry = {product: "mold", repository: "joshuarli/mold", tag: "v3", version: "3.tar.xz", assets: {[LINUX]: pin}}
+  let text = json.encode({schema: 1, tools: {mold: entry}})?
+  let path = write_doc(ctx, "mold", text)?
+  assert tool_cache.installation_asset(path, "mold", LINUX)?.name == name
+  for wrong in ["mold-3.tar.gz-x86_64-linux-musl.tar.gz", "mold-3.tar.xz-aarch64-linux-musl.tar.gz",
+                "mold-3.tar.xz-x86_64-linux-musl.tar.gz.bak"] {
+    path.write(text.replace(name, with: wrong))
+    assert tool_cache.validated_entries(path) is Err(tool_cache.CacheError.Invalid)
+  }
+  path.write(BASE_LOCK.replace(".tar.xz", with: ".tar.gz"))
+  assert tool_cache.validated_entries(path) is Err(tool_cache.CacheError.Invalid)
+}

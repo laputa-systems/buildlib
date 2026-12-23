@@ -30,7 +30,7 @@ example `ffmpeg-runtime` versus `ffmpeg-play-sdk`, `llvm` versus `llvm-dev`,
 `ssh` versus `oxish`). `forge` from laputa-systems/forge installs the `forge` executable
 with its codegen backend in the payload's `lib/`, beside `bin/`. mold publishes
 `checksums` and uses `<arch>-linux-musl` asset names. Its older releases shipped
-`.tar.gz` assets. Tool locks require the `.tar.xz` asset name.
+`.tar.gz` assets, and a mold lock may name either; the version must match.
 `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
 the name under which shuck runs its ShellCheck compatibility mode. `gh` from joshuarli/gh
 locks the three supported targets and ignores the release's Intel macOS archive.
