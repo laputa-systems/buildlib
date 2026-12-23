@@ -545,6 +545,10 @@ proc prepare_task_dirs(task: MakeTask) {
 proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask] {
   prepare_task_dirs(task)
 
+  if has_path(task.stamp) {
+    task.stamp.remove()
+  }
+
   for output in task.outputs {
     output.remove()
   }
@@ -621,7 +625,7 @@ pure should_log_dynamic_progress(tasks_count: Int, event_count: Int, running_cou
   running_count < jobs_count
 }
 
-## Run every task that is out of date, at most `jobs_count` at once. A failure cancels running peers, and stamps are written only after the whole graph succeeds.
+## Run every task that is out of date, at most `jobs_count` at once. A failure cancels running peers. A task's stamp is removed before its command starts and written only after the whole graph succeeds, so a later run never trusts the output of a command that failed or was killed.
 export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   var task_by_name: Map[MakeTask] = {}

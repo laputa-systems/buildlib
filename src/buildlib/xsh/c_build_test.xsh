@@ -192,6 +192,51 @@ error.fail("task fixture failed")?
   assert ! failure.stamp.exists()?
 }
 
+test make_tasks_rerun_after_a_rerun_that_failed_or_was_killed_with_partial_output [fs, process, env, time, error] { |ctx|
+  for {ending, last_command} in [{ending: "failed", last_command: "exit 3"}, {ending: "killed", last_command: "kill -9 $PPID; sleep 5"}] {
+    let root = test.temp_dir(ctx, name: f"{ending} rerun")?
+    let input = fp"{root}/input"
+    let output = fp"{root}/output"
+    let interrupted = fp"{root}/interrupted"
+    let build = fp"{root}/build.xsh"
+    input.write("first\n")
+    build.write(f"""use c_build as make
+let root = fp"{{args[0]}}"
+let command: make.MakeTask = {{
+  name: "output",
+  outputs: [fp"{{root}}/output"],
+  inputs: [fp"{{root}}/input"],
+  deps: [],
+  argv: ["/bin/sh", "-c", "if test -e interrupted; then printf partial > output; {last_command}; fi; cat input > output"],
+  cwd: root,
+  env: {{PATH: "/usr/bin:/bin"}},
+  depfile: p"",
+  stamp: fp"{{root}}/output.cmd",
+}}
+make.run_tasks([command], 1)?
+""")
+    let command = process.command_argv(
+      ctx.xsh_bin,
+      [ctx.xsh_bin, build, "--", root],
+      path.absolute(p".")?,
+      {XSH_MODULE_PATH: path.absolute(p".")?.display()},
+      timeout: 30s,
+    )
+    assert process.run(command)?.ok
+    assert output.read_text()? == "first\n"
+
+    time.sleep(20ms)
+    input.write("second\n")
+    interrupted.write("")
+    assert ! process.run(command)?.ok
+    assert output.read_text()? == "partial"
+
+    interrupted.remove()
+    assert process.run(command)?.ok
+    assert output.read_text()? == "second\n", f"partial output of a {ending} rerun passed as current"
+  }
+}
+
 test make_task_argv_accepts_only_text_and_path_words [error] {
   assert make.argv_text(["cc", p"src/main.c", "-o", p"out dir/main"])? == ["cc", "src/main.c", "-o", "out dir/main"]
   match make.argv_text(["cc", 2]) {
