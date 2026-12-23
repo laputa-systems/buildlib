@@ -262,3 +262,66 @@ test test_lock_entry_reports_disagreeing_versions { |ctx|
     else => fail "disagreeing versions were locked"
   }
 }
+
+test test_lock_entry_reports_cmake_disagreeing_versions { |ctx|
+  let names = [f"cmake-2.0-{LINUX_X86}.tar.xz", f"cmake-1.0-{DARWIN}.tar.xz", f"cmake-1.0-{LINUX_AARCH64}.tar.xz"]
+  let directory = configured(ctx, "lock-versions-cmake", "cmake", "t1", sums_for(names)?, api_for(names)?)?
+  match lock_in(directory, "cmake", "t1") {
+    Err(tool_cache.CacheError.Unavailable {message}) => {
+      assert message == "cmake t1: assets disagree on version: ['1.0', '2.0']", message
+    }
+    else => fail "disagreeing versions were locked"
+  }
+}
+
+test test_lock_entry_exact_sums_errors { |ctx|
+  let repository = tool_cache.release_rules("rg")?.repository
+  let zeros = ["0" for _ in range(64)].join(separator: "")
+  let ones = ["1" for _ in range(64)].join(separator: "")
+  for item in [
+    {name: "malformed", body: f"{zeros}  ok.tar.xz\nbad\n", line: 2, detail: "malformed checksum line 'bad'"},
+    {name: "duplicate", body: f"{zeros}  a.tar.xz\n{ones}  a.tar.xz\n", line: 2, detail: "duplicate asset 'a.tar.xz'"},
+  ] {
+    let directory = configured(ctx, f"lock-sums-{item.name}", "rg", "t1", item.body, null)?
+    let url = f"https://github.com/{repository}/releases/download/t1/SHA256SUMS"
+    match lock_in(directory, "rg", "t1") {
+      Err(tool_cache.CacheError.Invalid {message}) => {
+        assert message == f"{url}: line {item.line}: {item.detail}", message
+      }
+      else => fail f"{item.name} checksums were accepted"
+    }
+  }
+  let empty_dir = configured(ctx, "lock-sums-empty", "rg", "t1", "", null)?
+  let url = f"https://github.com/{repository}/releases/download/t1/SHA256SUMS"
+  match lock_in(empty_dir, "rg", "t1") {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{url}: checksum file lists no assets", message
+    else => fail "empty checksums were accepted"
+  }
+}
+
+test test_lock_entry_exact_api_errors { |ctx|
+  let repository = tool_cache.release_rules("rg")?.repository
+  let name = f"rg-{DARWIN}.tar.xz"
+  let zeros = ["0" for _ in range(64)].join(separator: "")
+  let sums = f"{zeros}  {name}\n"
+  let missing = configured(ctx, "lock-api-missing", "rg", "t1", sums, null)?
+  match lock_in(missing, "rg", "t1") {
+    Err(tool_cache.CacheError.Unavailable {message}) => {
+      assert message == f"rg: cannot fetch release API for {repository}@t1: HTTP Error 404 Not Found", message
+    }
+    else => fail "a missing release API was accepted"
+  }
+  for item in [
+    {label: "empty", body: "[]"},
+    {label: "string-size", body: "{\"assets\":[{\"name\":\"" + name + "\",\"size\":\"big\"}]}"},
+    {label: "bool-size", body: "{\"assets\":[{\"name\":\"" + name + "\",\"size\":true}]}"},
+  ] {
+    let directory = configured(ctx, f"lock-api-{item.label}", "rg", "t1", sums, item.body)?
+    match lock_in(directory, "rg", "t1") {
+      Err(tool_cache.CacheError.Unavailable {message}) => {
+        assert message == f"rg: release API has no size for asset '{name}'", message
+      }
+      else => fail f"{item.label} release API was accepted"
+    }
+  }
+}

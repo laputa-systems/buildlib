@@ -1,41 +1,37 @@
-.PHONY: test lint coverage clean mutants-diff shootout shootout-list shootout-check campaign test-xsh test-native stage-xsh-release test-release-gate test-ci-filter test-vm
+.PHONY: test lint coverage clean test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh
 
-test:
-	uv run --locked pytest -q
+test: test-native
 
 lint:
-	uv run --locked ruff check
-	uv run --locked ty check
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/lint-pair"; \
+	bootstrap/xsh-products "$$root/.work/tmp/lint-provenance.json" > "$$root/.work/tmp/lint-products.env"; \
+	. "$$root/.work/tmp/lint-products.env"; \
+	cp "$$XSH" "$$root/.work/tmp/lint-pair/xsh"; \
+	cp "$$XSHT" "$$root/.work/tmp/lint-pair/xsht"; \
+	xsht="$$root/.work/tmp/lint-pair/xsht"; \
+	(cd "$$root/src/buildlib/xsh" && "$$xsht" check .); \
+	(cd "$$root/scripts" && "$$xsht" check tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh); \
+	(cd "$$root/tests/xsh" && "$$xsht" check .)
 
 coverage:
-	mkdir -p .work/coverage
-	uv run --locked coverage erase
-	uv run --locked coverage run -m pytest -q
-	uv run --locked coverage combine
-	uv run --locked coverage report
-	uv run --locked coverage json -o .work/coverage/coverage.json
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/coverage-pair" "$$root/.work/coverage"; \
+	bootstrap/xsh-products "$$root/.work/tmp/coverage-provenance.json" > "$$root/.work/tmp/coverage-products.env"; \
+	. "$$root/.work/tmp/coverage-products.env"; \
+	cp "$$XSH" "$$root/.work/tmp/coverage-pair/xsh"; \
+	cp "$$XSHT" "$$root/.work/tmp/coverage-pair/xsht"; \
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/coverage-pair/xsht" test --cov --cov-json "$$root/.work/coverage/coverage.json" -j 1 _test.xsh
 
 clean:
-	@for artifact in ./build ./dist ./.pytest_cache ./.ruff_cache; do \
+	@for artifact in ./build ./dist ./.work/coverage; do \
 	  if test -L "$$artifact" || { test -e "$$artifact" && ! test -d "$$artifact"; }; then \
 	    printf '%s\n' "make clean: $$artifact must be a local build directory" >&2; exit 1; \
 	  fi; \
 	done
-	rm -rf -- ./build ./dist ./.pytest_cache ./.ruff_cache
-
-# BASE names the comparison commit; SHARD is elf, macho, locks, release, xsh, or other.
-mutants-diff:
-	@test -n "$(BASE)" -a -n "$(SHARD)" || { printf '%s\n' 'set BASE and SHARD'; exit 2; }
-	@if [ "$(SHARD)" = xsh ]; then $(MAKE) mutants-xsh; else uv run --locked python scripts/mutants_gate.py "$(BASE)" "$(SHARD)"; fi
-
-# XSH mutation check: disable one release-gate refusal at a time and require
-# its native xsht test to fail. With BASE set, only changed modules run.
-mutants-xsh:
-	@mkdir -p .work
-	@bootstrap/xsh-products .work/xsh-runtime.json > .work/xsh-env.txt
-	@set -a; . ./.work/xsh-env.txt; bootstrap/buildlib-xsh mutants-xsh
-
-PYTHON ?= python3.15
+	rm -rf -- ./build ./dist ./.work/coverage
 
 # Runs every native XSH test under the pinned runtime and xsht, acquiring both without Python.
 test-native:
@@ -48,6 +44,21 @@ test-native:
 	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
 	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test _test.xsh
 
+JOBS ?= 4
+
+# Disable each refusal in the shipped XSH modules on scratch copies and run the native tests.
+mutate-xsh:
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/mutate-xsh-pair"; \
+	bootstrap/xsh-products "$$root/.work/tmp/mutate-xsh-provenance.json" > "$$root/.work/tmp/mutate-xsh-products.env"; \
+	. "$$root/.work/tmp/mutate-xsh-products.env"; \
+	cp "$$XSH" "$$root/.work/tmp/mutate-xsh-pair/xsh"; \
+	cp "$$XSHT" "$$root/.work/tmp/mutate-xsh-pair/xsht"; \
+	args="--jobs $(JOBS)"; \
+	if [ -n "$(BASE)" ]; then args="$$args --base \"$(BASE)\""; fi; \
+	cd "$$root" && eval TMPDIR="$$root/.work/tmp" XSH="$$root/.work/tmp/mutate-xsh-pair/xsh" XSHT="$$root/.work/tmp/mutate-xsh-pair/xsht" "$$root/.work/tmp/mutate-xsh-pair/xsh" "$$root/scripts/mutate_xsh.xsh" -- $$args
+
 stage-xsh-release:
 	@set -eu; \
 	root=$$PWD; \
@@ -58,11 +69,6 @@ stage-xsh-release:
 
 XSH ?=
 XSHT ?=
-XSH_AREA ?= pilot
-XSH_PROVENANCE ?= .work/xsh-runtime.json
-
-test-xsh:
-	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/xsh_check.py --xsh "$(XSH)" --xsht "$(XSHT)" --area "$(XSH_AREA)" --provenance "$(XSH_PROVENANCE)"
 
 # The pure release-gate decision; XSHT is the xsht matching bootstrap/xsh-runtime.lock.
 test-release-gate:
@@ -75,16 +81,3 @@ test-ci-filter:
 # The VM supervision module against a fake QEMU and a fake guest console; no guest is booted.
 test-vm:
 	cd src/buildlib/xsh && "$(XSHT)" check vm.xsh vm_test.xsh fixtures/vm/fake_console.xsh fixtures/vm/fake_qmp.xsh && "$(XSHT)" test ./vm_test.xsh
-
-shootout:
-	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py $(SHOOTOUT_ARGS)
-
-shootout-list:
-	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --list $(SHOOTOUT_ARGS)
-
-shootout-check:
-	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/shootout.py --controls-only $(SHOOTOUT_ARGS)
-
-# Acquires the pinned xsh and mise, then measures every beat-mise gate on this host.
-campaign:
-	PYTHONPATH="$(CURDIR)/src" "$(PYTHON)" benchmarks/campaign.py $(CAMPAIGN_ARGS)

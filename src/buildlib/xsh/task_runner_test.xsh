@@ -35,6 +35,7 @@ let catalogs: Map[task_runner.Catalog] = {
   "unselected-missing": catalog_of([shell("act", "touch acted"), shell("x", ":", needs: ["gone"])], ["act"]),
   "duplicate-resource": catalog_of([shell("act", "touch acted", resources: ["one", "one"])], ["act"]),
   "no-program": catalog_of([task_runner.Step(name: "act", needs: [], resources: [], effects: [], action: .Argv([]))], ["act"]),
+  "no-remove": catalog_of([remove("wipe", [])], ["wipe"]),
   "parent-escape": catalog_of([shell("first", "touch acted"), remove("wipe", ["./kept", "../outside"], needs: ["first"])], ["wipe"]),
   "absolute-escape": catalog_of([remove("wipe", ["./kept", f"{root}/kept"])], ["wipe"]),
   "root-itself": catalog_of([remove("wipe", ["./kept", "./."])], ["wipe"]),
@@ -120,6 +121,16 @@ test test_bad_declarations_anywhere_refuse_plan_and_run { |ctx|
       assert ran.stdout == ""
     }
     assert ! fp"{root}/acted".exists()?, item.name
+  }
+}
+
+test test_empty_removal_is_refused { |ctx|
+  let root = test.temp_dir(ctx, name: "task-no-remove")?
+  for arguments in [["plan", "go", "--json"], ["run", "go"]] {
+    let ran = scenario(ctx, "no-remove", root, arguments)?
+    assert ran.code == 1, f"{ran.code}"
+    assert ran.stdout == ""
+    assert ran.stderr == "buildlib: step wipe: nothing to remove\n", ran.stderr
   }
 }
 

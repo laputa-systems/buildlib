@@ -1,8 +1,6 @@
 # Owned tools from pinned releases
 
-`buildlib.tools` installs owned tools from their GitHub releases, verified against
-a consumer-pinned lock. The [tool table](../src/buildlib/tools.py) lists the
-supported products and their producers.
+The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
 ## The lock
 
@@ -42,12 +40,12 @@ release the two Linux musl targets (the `triples` of its tool-table entry).
 ## CLI
 
 ```sh
-python -m buildlib tools lock gluon --tag release-<sha> [--lock tools.lock.json]
-python -m buildlib tools install gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
-python -m buildlib tools cache-key gluon ffmpeg-runtime --lock tools.lock.json [--target TRIPLE]
-python -m buildlib tools receipt gluon ffmpeg-runtime --lock tools.lock.json --receipt selected.json [--cache DIR] [--target TRIPLE]
-python -m buildlib tools verify gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
-python -m buildlib tools repair gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
+sh setup/run tools lock gluon --tag release-<sha> [--lock tools.lock.json]
+sh setup/run tools install gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
+sh setup/run tools cache-key gluon ffmpeg-runtime --lock tools.lock.json [--target TRIPLE]
+sh setup/run tools receipt gluon ffmpeg-runtime --lock tools.lock.json --receipt selected.json [--cache DIR] [--target TRIPLE]
+sh setup/run tools verify gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
+sh setup/run tools repair gluon ffmpeg-runtime --lock tools.lock.json [--cache DIR] [--target TRIPLE]
 ```
 
 `lock` fetches the release's checksum file and the GitHub release API (for asset
@@ -113,15 +111,7 @@ entry, both on cache hits and before publication. A per-tool lock covers cache s
 cleanup, the recheck of any concurrent winner, and publication. Install
 refuses a symlink or non-directory at the entry root.
 
-Every new entry includes a `.buildlib-manifest` at its root. Both installers
-write the same versioned UTF-8 format with relative paths, octal modes, byte
-sizes, and SHA-256 digests for shipped files, plus the targets of shipped
-symlinks. The format supports up to 16 MiB, the limit of XSH's rooted
-regular-file reader. Verification checks the recorded paths and permits
-additional files created by tools at runtime. Ordinary cache hits still check
-the declared executables without reading the manifest or hashing the payload.
-XSH verifies file hashes through a rooted copy, using temporary space for one
-file at a time. The integrity of the manifest depends on the local cache.
+Every new entry includes a `.buildlib-manifest` at its root. The installer writes a versioned UTF-8 format with relative paths, octal modes, byte sizes, and SHA-256 digests for shipped files, plus the targets of shipped symlinks. The format supports up to 16 MiB, the limit of XSH's rooted regular-file reader. Verification checks the recorded paths and permits additional files created by tools at runtime. Ordinary cache hits still check the declared executables without reading the manifest or hashing the payload. XSH verifies file hashes through a rooted copy, using temporary space for one file at a time. The integrity of the manifest depends on the local cache.
 
 Replacement moves the old entry out of the way before publishing the complete
 staged directory. An interruption can leave the old entry, the complete new
@@ -139,19 +129,12 @@ pathname was swapped and restored during XSH lock acquisition. The cache path
 must still name the opened directory at publication.
 [XSH #143](https://github.com/laputa-systems/xsh/issues/143)
 
-To run buildlib
-itself without an installed Python 3.15, vendor `bootstrap/` as described in
-[bootstrap.md](bootstrap.md); inside this repository `setup/buildlib` wraps
-`bootstrap/buildlib-run` and runs the CLI from `src/`.
+Within a checkout, `bootstrap/buildlib-xsh` acquires the pinned XSH runtime and runs the CLI from `src/buildlib/xsh`; `setup/run` uses it for the setup action. Other repositories vendor the XSH bootstrap files described in [bootstrap.md](bootstrap.md).
 
 ## GitHub action
 
-`laputa-systems/buildlib/setup@<sha>` is a composite action. Its default
-executor is XSH and needs no package registry or Python. The Python executor stays
-selectable as the rollback: `setup/buildlib` bootstraps a pinned Python 3.15 through
-`bootstrap/buildlib-run` (which needs `curl`, CA certificates, `tar`, `xz`, `sha256sum`
-and, on Linux, a musl 1.2.5 loader, so it fails in Ubuntu containers that ship 1.2.4) and then
-runs buildlib from the action checkout's `src/`, dropping the pinned wheel from `sys.path`.
+`laputa-systems/buildlib/setup@<sha>` is a composite action. It runs on the XSH
+executor and needs no package registry or Python.
 
 ```yaml
 - uses: laputa-systems/buildlib/setup@<sha> # vX.Y.Z
@@ -159,54 +142,47 @@ runs buildlib from the action checkout's `src/`, dropping the pinned wheel from 
     tools: gluon ffmpeg-runtime
     lock: tools.lock.json        # default; relative to the workspace
     cache-dir: ''                # default: $RUNNER_TEMP/laputa-tools
-    executor: xsh                # default; python is the rollback
+    executor: xsh                # accepted; python was removed after v0.16.1
     install-musl-loader: 'true'  # default; false skips Linux host package installation
 ```
 
-With the default `executor: xsh`, the action verifies and caches the pinned XSH executable
-under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key, install, and receipt
-steps from the action checkout. Bootstrapping XSH requires POSIX `sh`, `curl`, CA
-certificates, and `sha256sum`. Linux x86-64, Linux arm64, and macOS arm64 have runtime
-pins. The installer handles every release layout in the tool table, including the
-`shellcheck` link for `shuck`. An XSH failure stops setup. To use the Python
-executor, select `executor: python` on the next run. The tool cache key includes the
-executor, so switching executors starts a cold cache once.
+With `executor: xsh` (also the default), the action verifies and caches the pinned
+XSH executable under `$RUNNER_TEMP/buildlib-xsh` and runs the same cache-key,
+install, and receipt steps from the action checkout. Bootstrapping XSH requires POSIX
+`sh`, `curl`, CA certificates, and `sha256sum`. Linux x86-64, Linux arm64, and
+macOS arm64 have runtime pins. The installer handles every release layout in the
+tool table, including the `shellcheck` link for `shuck`. An XSH failure stops setup.
+The action still accepts `executor: xsh`; `executor: python` is refused with a
+message naming v0.16.1, the last release that contains the Python executor.
 
 XSH verifies everything a script loads on each launch, so the launcher gives
 `tools cache-key`, `tools cached` and `tools install` entries of their own.
 Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
 arguments unparsed after a second `--`. `install.xsh` still answers every command.
 
-The pinned runtime is XSH `88bad0d5`. The setup workflow exercises both executors
-on hosted Linux x86-64 and arm64 and in the Alpine container, and the static kache tool lock with
-runner package installation disabled and an exact tool-cache restore check. A previous check
-replayed the install and cached legs of `setup.yml` by hand on Linux x86-64, on the host
-and in the Alpine container, with `gluon rg cpython node ffmpeg-runtime`, and the `kache`
-job's tools on the host. Both executors computed the same cache key. Dynamic tools
-still need a loader, which `install-musl-loader` provides.
+The pinned runtime is XSH `88bad0d5`. The setup workflow exercises the XSH executor
+on hosted Linux x86-64 and arm64, macOS arm64, and in the Alpine container, and the
+static kache tool lock with runner package installation disabled and an exact
+tool-cache restore check. Dynamic tools still need a loader, which
+`install-musl-loader` provides.
 
-The XSH entry point also supports an offline lookup of an installed tool. It
-prints the same directory as `buildlib.tools.cached` and checks that the locked
-programs are present, executable, and contained in the cache payload.
+The XSH entry point also supports an offline lookup of an installed tool. It prints
+the cache directory and checks that the locked programs are present, executable,
+and contained in the cache payload.
 
 ```sh
-xsh src/buildlib/xsh/install.xsh -- tools lock rg --tag release-<sha> --lock .github/tools.lock.json
-xsh src/buildlib/xsh/install.xsh -- tools cached rg --lock .github/tools.lock.json
-xsh src/buildlib/xsh/install.xsh -- tools verify rg --lock .github/tools.lock.json
-xsh src/buildlib/xsh/install.xsh -- tools repair rg --lock .github/tools.lock.json
+bootstrap/buildlib-xsh tools lock rg --tag release-<sha> --lock .github/tools.lock.json
+bootstrap/buildlib-xsh tools cached rg --lock .github/tools.lock.json
+bootstrap/buildlib-xsh tools verify rg --lock .github/tools.lock.json
+bootstrap/buildlib-xsh tools repair rg --lock .github/tools.lock.json
 ```
 
-All three commands accept `--cache` and `--target` and use the same defaults as
+All of these commands accept `--cache` and `--target` and use the same defaults as
 `tools install`. `bootstrap/xsh-products` acquires the XSH runtime and `xsht` that
 `bootstrap/xsh-runtime.lock` and `bootstrap/xsht-runtime.lock` pin for the host,
-verified by size and SHA-256, and writes the provenance record the gate needs. Run the
-XSH gate, the consumer CLI differential gate included, with them; `ci.yml` runs
-`XSH_AREA=all` on Linux x86-64 and arm64 this way.
-
-```sh
-eval "$(bootstrap/xsh-products .work/xsh-runtime.json | sed 's/^/export /')"
-uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all XSH_PROVENANCE=.work/xsh-runtime.json
-```
+verified by size and SHA-256, and writes the provenance record the test gates use.
+Run `make test-native`, `make lint`, `make coverage` and `make mutate-xsh` with
+them; `ci.yml` runs the native tests on Linux x86-64 and arm64.
 
 The action computes `cache-key` for the locked pins, restores `cache-dir` through
 `actions/cache`, runs `install`, and appends each printed bin directory to
@@ -244,28 +220,27 @@ the [kache](../README.md#persist-kache-in-github-actions) and
 [Forge](../README.md#persist-the-forge-store-in-github-actions) stores.
 
 python-build's macOS cpython targets macOS 27 (`minos 27.0`), so run it on the
-fleet's `xcode-27` runners. `bootstrap/buildlib-run` refuses to run on older macOS
-with an error naming that requirement instead of letting the interpreter crash.
+fleet's `xcode-27` runners.
 
 ## Docker and scripts
 
-The same module drives non-GitHub paths. `setup/buildlib` wraps
-`bootstrap/buildlib-run`, so a checkout of this repository is enough — no
-registry, no installed Python 3.15:
+The same entry drives non-GitHub paths. `setup/run` wraps `bootstrap/buildlib-xsh`,
+so a checkout of this repository is enough — no registry, no installed Python:
 
 ```dockerfile
 COPY tools.lock.json /src/tools.lock.json
 RUN git clone --depth 1 https://github.com/laputa-systems/buildlib /opt/buildlib \
- && sh /opt/buildlib/setup/buildlib tools install cmake \
+ && sh /opt/buildlib/setup/run tools install cmake \
       --lock /src/tools.lock.json --cache /opt/laputa-tools > /opt/laputa-bindir \
  && ln -sfn "$(cat /opt/laputa-bindir)" /opt/laputa-bin
 ENV PATH="/opt/laputa-bin:${PATH}"
 ```
 
 `install` prints one bin directory per tool; the symlink gives `PATH` a stable
-entry across lock updates (rebuild the image to pick them up). The runner needs `curl`, CA certificates, `tar`, `xz`, and `sha256sum`
-(see [bootstrap.md](bootstrap.md)). Scripts and Makefiles call
-`python -m buildlib tools install …` with any Python 3.15.
+entry across lock updates (rebuild the image to pick them up). The runner needs
+POSIX `sh`, `curl`, CA certificates, and `sha256sum` (see [bootstrap.md](bootstrap.md)).
+Scripts and Makefiles call `setup/run tools install …` or run the XSH entry with
+the pinned runtime.
 
 ## Local development
 
@@ -275,14 +250,10 @@ unless `--cache` names another directory. Put the printed directories first on `
 check the selection with `receipt`, as the setup action does:
 
 ```sh
-dirs=$(python -m buildlib tools install cpython git --lock .github/tools.lock.json)
+dirs=$(sh setup/run tools install cpython git --lock .github/tools.lock.json)
 PATH="$(printf '%s\n' "$dirs" | paste -sd: -):$PATH"
-python -m buildlib tools receipt cpython git --lock .github/tools.lock.json --receipt .work/selected.json
+sh setup/run tools receipt cpython git --lock .github/tools.lock.json --receipt .work/selected.json
 make test
 ```
 
-`make test` then runs on the releases CI selects. Name only tools that have an asset for the
-host. Without `--target`, `install` picks the host's triple and fails for a tool that has none.
-Stuff's [`scripts/dev-tools`](https://github.com/laputa-systems/stuff/blob/main/scripts/dev-tools)
-runs this for every tool in its lock that has a host asset, and its
-[`scripts/setup-dev`](https://github.com/laputa-systems/stuff/blob/main/scripts/setup-dev) calls it.
+`make test` then runs on the releases CI selects. Name only tools that have an asset for the host. Without `--target`, `install` picks the host's triple and fails for a tool that has none.
