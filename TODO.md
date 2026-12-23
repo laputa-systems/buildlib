@@ -1,5 +1,5 @@
 Prefix: BLIB
-Next: 27
+Next: 28
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup
@@ -9,12 +9,12 @@ Next: 27
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-23 · P2 · Laputa's C build module has one owner outside Buildlib, so git-build cannot use it
+### BLIB-23 · P2 · git-build still builds curl and Git with configure and make from shell
 
 - **Area:** Build graphs
-- **Where:** laputa pm/make.xsh (1,405 lines; imports only pm/env.xsh, for pkg-config settings) and its 32 recipe files; git-build scripts/build-tls.sh, Dockerfile; src/buildlib/xsh/check_graph.xsh
-- **Problem:** Laputa has a typed C and C++ build module with inputs, outputs, depfiles and command stamps. Buildlib's task runner has none of these, and git-build still builds curl and Git by running upstream configure and make from shell. The owner approved one shared engine on 2026-12-22 (docs/roadmap.md, One C build engine).
-- **Recommendation:** Move the module to Buildlib with its tests (laputa tests/pm/pm_make.xsh) and pass the pkg-config settings in instead of importing pm.env. Laputa consumes it through its pinned Buildlib release and deletes its copy. Carry cache invalidation with the module. Laputa's artifact keys leave out the executor, and a person bumps `pm/policy.xsh::BUILD_EPOCH` when a build change can alter payloads; a Buildlib release cannot bump it. So the module exports its own build-semantics epoch, Laputa puts that epoch in the artifact key of every package whose recipe uses the module, and a Buildlib test over fixture graphs fails when the generated commands or outputs change without a new epoch. Prove it with a test in Laputa: a module change that alters a payload must miss the cache, and one that cannot must hit it. Also add the module's digest to PM's executor provenance, which hashes only files under pm/; that is a record, not a safeguard. Adding the epoch changes the keys of those packages once. Compare payloads of a small C package and the Linux package before and after. Then port libcurl's build in git-build, comparing the archive's symbols, the linked git-remote-http and the existing tests with the make build, and only then Git itself. Accept when both repositories build through the module and the replaced code is gone. Stop and report if git-build does not get simpler. Reuse check_graph's ordering if it fits, so there are not two schedulers.
+- **Where:** git-build scripts/build-tls.sh, Dockerfile; src/buildlib/xsh/c_build.xsh
+- **Problem:** The owner approved one shared C build engine on 2026-12-22 (docs/roadmap.md, One C build engine). The module moved here from Laputa as `c_build.xsh`, and Laputa's branch `refactor/buildlib-make` consumes it; that branch needs a Buildlib release with the module before it can merge. git-build still builds curl and Git by running upstream configure and make from shell.
+- **Recommendation:** Release Buildlib with the module and move Laputa's pin to that release. Then port libcurl's build in git-build, comparing the archive's symbols, the linked git-remote-http and the existing tests with the make build, and only then Git itself. A change to the module that can alter generated commands or outputs raises its `BUILD_EPOCH`, which Laputa puts in the artifact key of every package whose recipe imports the module; `c_build_test.xsh` fails when the recorded build changes under the same epoch. `check_graph` keeps its own ordering: it reports cycles before running anything and orders by height, while the module keeps input order and runs ready work first. Accept when both repositories build through the module and the replaced code is gone. Stop and report if git-build does not get simpler.
 - **Fix with:** reference-parity
 - **Effort:** L
 
@@ -68,5 +68,14 @@ Next: 27
 - **Where:** bootstrap/; tests/xsh/bootstrap_test.xsh
 - **Problem:** The audit before the Python removal found no native test for a cold download whose runtime digest does not match, two launchers publishing the runtime at the same time, or an unsupported host. The Python suite covered them for the retired launcher only.
 - **Recommendation:** Add one test for each: nothing is published and the exit is non-zero on a wrong digest; two concurrent cold starts both succeed with one published runtime; an unsupported host is refused before any download.
+- **Fix with:** none
+- **Effort:** S
+
+### BLIB-27 · P3 · Four tool_install tests cannot pass on macOS
+
+- **Area:** Tests
+- **Where:** `src/buildlib/xsh/tool_install_test.xsh`
+- **Problem:** On a Mac, both before and after #153, `test_install_refuses_a_manifest_over_the_size_limit` fails because it creates 4,000-character symlink targets and macOS allows 1,023 ("File name too long"). `test_cache_stage_listing_truncation_leaves_stale_stages`, `test_cache_stage_enumeration_truncation_is_reported` and `test_install_refuses_a_payload_with_truncated_enumeration` hit the 2-minute limit on a loaded host. Hosted CI does not run them on macOS.
+- **Recommendation:** Use symlink targets of at most 1,000 bytes and more links, and make the enumeration limit injectable so the tests need few files.
 - **Fix with:** none
 - **Effort:** S
