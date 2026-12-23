@@ -65,6 +65,90 @@ proc launcher_env(base: Path) -> Result[Map[Str], Error> {
   })
 }
 
+type ColdLauncher = {base: Path, cache: Path, fetches: Path, environment: Map[Str]}
+
+proc cold_launcher(ctx: TestContext, name: Str, launchers: Int = 1) -> Result[ColdLauncher, Error] {
+  let base = seeded_launcher(ctx, name)?
+  let cache = fp"{base}/cache/buildlib-xsh"
+  let entries = fs.children(cache)? |> collect()
+  let served = fp"{base}/served"
+  entries[0].path.rename(to: served)?
+  cache.remove()?
+  let fetches = fp"{base}/fetches"
+  fetches.mkdir()
+  let bin = fp"{base}/bin"
+  bin.mkdir()
+  let curl = """#!/bin/sh
+while [ "$#" -gt 1 ]; do
+    [ "$1" != --output ] || output=$2
+    shift
+done
+: > "$BUILDLIB_TEST_FETCHES/$$"
+tries=0
+while set -- "$BUILDLIB_TEST_FETCHES"/*; [ "$#" -lt "$BUILDLIB_TEST_LAUNCHERS" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 600 ] || exit 1
+    sleep 0.05
+done
+cp "$BUILDLIB_TEST_SERVED" "$output"
+"""
+  fp"{bin}/curl".write(curl, mode: 0o755)?
+  var environment = launcher_env(base)?
+  environment = environment.set("PATH", f"{bin}:{env.get_or("PATH", "/usr/bin:/bin")?}")
+  environment = environment.set("BUILDLIB_XSH_RUNTIME_ASSET", "")
+  environment = environment.set("BUILDLIB_TEST_FETCHES", fetches.display())
+  environment = environment.set("BUILDLIB_TEST_SERVED", served.display())
+  environment = environment.set("BUILDLIB_TEST_LAUNCHERS", f"{launchers}")
+  Ok(ColdLauncher(base:, cache:, fetches:, environment:))
+}
+
+test test_launcher_publishes_nothing_when_the_download_has_a_wrong_digest { |ctx|
+  let cold = cold_launcher(ctx, "launcher-wrong-digest")?
+  let served = fp"{cold.base}/served"
+  let expected = served.read_text()?
+  served.write(expected.replace("printf", with: "prinTf"))
+  assert fs.stat(served)?.size == expected.byte_len()
+  let ran = run_script(fp"{cold.base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], cold.base, cold.environment)?
+  assert ran.code == 1 and ran.stdout == "", ran.stderr
+  assert "runtime size or SHA-256 mismatch" in ran.stderr, ran.stderr
+  assert (fs.children(cold.fetches)? |> collect()).len() == 1
+  assert (fs.children(cold.cache)? |> collect()).len() == 0
+}
+
+test test_concurrent_cold_launchers_publish_one_runtime { |ctx|
+  let cold = cold_launcher(ctx, "launcher-concurrent", launchers: 2)?
+  let launcher = fp"{cold.base}/bootstrap/buildlib-xsh"
+  let digest = hashing.sha256_file(fp"{cold.base}/served")?
+  let argv = [launcher.display(), "tools", "cached", "rg"]
+  env (cold.environment) {
+    let first = spawn process.command_argv(launcher, argv, cwd: cold.base, stdout: fp"{cold.base}/out-1", stderr: fp"{cold.base}/err-1", stdin: p"/dev/null")?
+    let second = spawn process.command_argv(launcher, argv, cwd: cold.base, stdout: fp"{cold.base}/out-2", stderr: fp"{cold.base}/err-2", stdin: p"/dev/null")?
+    let first_status = wait first?
+    let second_status = wait second?
+    assert first_status.shell_code()? == 0, fp"{cold.base}/err-1".read_text()?
+    assert second_status.shell_code()? == 0, fp"{cold.base}/err-2".read_text()?
+  }
+  let entry = fp"{cold.base}/src/buildlib/xsh/tools_cached.xsh".display()
+  for output in ["out-1", "out-2"] {
+    assert fp"{cold.base}/{output}".read_text()?.lines() == ["--startup", entry, "--", "--", "tools", "cached", "rg"]
+  }
+  assert (fs.children(cold.fetches)? |> collect()).len() == 2
+  assert [child.name for child in fs.children(cold.cache)?] == [digest]
+}
+
+test test_launcher_refuses_an_unsupported_host_before_any_download { |ctx|
+  for host in [{system: "Linux", machine: "riscv64"}, {system: "Darwin", machine: "x86_64"}, {system: "FreeBSD", machine: "arm64"}] {
+    let cold = cold_launcher(ctx, f"launcher-host-{host.system}")?
+    let uname = f"#!/bin/sh\ncase \"$1\" in -s) echo {host.system} ;; -m) echo {host.machine} ;; esac\n"
+    fp"{cold.base}/bin/uname".write(uname, mode: 0o755)?
+    let ran = run_script(fp"{cold.base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], cold.base, cold.environment)?
+    assert ran.code == 1 and ran.stdout == "", ran.stderr
+    assert f"unsupported host {host.system}:{host.machine}" in ran.stderr, ran.stderr
+    assert (fs.children(cold.fetches)? |> collect()).len() == 0
+    assert ! cold.cache.exists()?
+  }
+}
+
 test test_launcher_runs_each_command_through_its_entry { |ctx|
   for item in [
     {arguments: ["tools", "cache-key", "rg"], entry: "tools_cache_key.xsh", separators: ["--", "--"]},
