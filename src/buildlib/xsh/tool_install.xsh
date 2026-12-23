@@ -313,6 +313,13 @@ proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch
   Ok(payload)
 }
 
+proc keep_notices(payload: Path, pair: Path, product: Str) -> Result[Unit, Error] {
+  return Ok() when (fs.children(payload)? |> collect()).len() == 0
+  let licenses = fp"{pair}/share/licenses"
+  licenses.mkdir(parents: true)?
+  payload.rename(to: fp"{licenses}/{product}", overwrite: false)?
+}
+
 proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let primary = stage_asset(staging, plan.tool, plan.primary, fetch)?
   guard let engine = plan.engine else { return Ok(primary) }
@@ -321,6 +328,8 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   pair.mkdir()?
   fp"{primary}/kache".rename(to: fp"{pair}/kache", overwrite: false)?
   fp"{engine_payload}/kache-engine".rename(to: fp"{pair}/kache-engine", overwrite: false)?
+  keep_notices(primary, pair, "kache")?
+  keep_notices(engine_payload, pair, "kache-engine")?
   for name in plan.primary.programs {
     let executable = fp"{pair}/{name}"
     let stat = fs.stat(executable, follow_symlinks: false)?

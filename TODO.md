@@ -9,15 +9,6 @@ Next: 28
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-23 · P2 · git-build still builds curl and Git with configure and make from shell
-
-- **Area:** Build graphs
-- **Where:** git-build scripts/build-tls.sh, Dockerfile; src/buildlib/xsh/c_build.xsh
-- **Problem:** The owner approved one shared C build engine on 2026-12-22 (docs/roadmap.md, One C build engine). The module moved here from Laputa as `c_build.xsh`, and Laputa's branch `refactor/buildlib-make` consumes it; that branch needs a Buildlib release with the module before it can merge. git-build still builds curl and Git by running upstream configure and make from shell.
-- **Recommendation:** Release Buildlib with the module and move Laputa's pin to that release. Then port libcurl's build in git-build, comparing the archive's symbols, the linked git-remote-http and the existing tests with the make build, and only then Git itself. A change to the module that can alter generated commands or outputs raises its `BUILD_EPOCH`, which Laputa puts in the artifact key of every package whose recipe imports the module; `c_build_test.xsh` fails when the recorded build changes under the same epoch. `check_graph` keeps its own ordering: it reports cycles before running anything and orders by height, while the module keeps input order and runs ready work first. Accept when both repositories build through the module and the replaced code is gone. Stop and report if git-build does not get simpler.
-- **Fix with:** reference-parity
-- **Effort:** L
-
 ### BLIB-26 · P2 · An interrupted step can leave a background child that ignores INT or QUIT
 
 - **Area:** Task runner, XSH runtime

@@ -34,6 +34,9 @@ with its codegen backend in the payload's `lib/`, beside `bin/`. mold publishes
 `shuck` from joshuarli/shck installs `shuck` and a `shellcheck` link to it,
 the name under which shuck runs its ShellCheck compatibility mode. `gh` from joshuarli/gh
 locks the three supported targets and ignores the release's Intel macOS archive.
+`kache` installs `kache` and `kache-engine` side by side. Every other file in their
+archives, such as the license and third-party notices, is kept under
+`share/licenses/kache/` and `share/licenses/kache-engine/` in the same directory.
 Each tool releases every supported target except `llvm`, `llvm-dev` and `mold`, which
 release the two Linux musl targets (the `triples` of its tool-table entry).
 
