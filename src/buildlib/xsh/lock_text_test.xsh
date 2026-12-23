@@ -51,6 +51,13 @@ test test_decode_json_reports_python_diagnostics { |ctx|
     ["[\"\\u123", "invalid JSON: Invalid \\uXXXX escape: line 1 column 4 (char 3)"],
     ["[1.e]", "invalid JSON: Expecting ',' delimiter: line 1 column 3 (char 2)"],
     ["[1e-]", "invalid JSON: Expecting ',' delimiter: line 1 column 3 (char 2)"],
+    ["0.", "invalid JSON: Extra data: line 1 column 2 (char 1)"],
+    ["  -01", "invalid JSON: Extra data: line 1 column 5 (char 4)"],
+    ["-2.75E+", "invalid JSON: Extra data: line 1 column 6 (char 5)"],
+    ["[-01]", "invalid JSON: Expecting ',' delimiter: line 1 column 4 (char 3)"],
+    ["[1e\n]", "invalid JSON: Expecting ',' delimiter: line 1 column 3 (char 2)"],
+    ["{\"é\":-1e-\r\n}", "invalid JSON: Expecting ',' delimiter: line 1 column 8 (char 7)"],
+    ["{\"💡\":\n0e-}", "invalid JSON: Expecting ',' delimiter: line 2 column 2 (char 7)"],
     ["[true false]", "invalid JSON: Expecting ',' delimiter: line 1 column 7 (char 6)"],
     ["[\"abc\\", "invalid JSON: Unterminated string starting at: line 1 column 2 (char 1)"],
   ]
