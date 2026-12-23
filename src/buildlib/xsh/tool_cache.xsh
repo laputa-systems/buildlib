@@ -105,7 +105,7 @@ export proc release_rules(tool: Str) -> Result[ReleaseRules, Error] {
   Ok(ReleaseRules(repository: spec.repository, layout: spec.layout, triples: spec.triples))
 }
 
-## The asset name a lock entry must carry for `tool` at `version` on `triple`.
+## The canonical asset name. Older mold releases can also carry a .tar.gz suffix.
 export proc expected_asset(tool: Str, version: Str, triple: Str) -> Result[Str, Error] {
   Ok(asset_name(tool, TOOLS.get(tool)?, version, triple))
 }
@@ -204,7 +204,8 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
     check_fields(source, location, pin, ["name", "sha256", "size"])?
     let name = text_field(source, location, pin, "name")?
     let expected = asset_name(tool, spec, version, asset.key)
-    if name != expected {
+    let accepted = name == expected or (spec.layout == Mold and name == rx"\.tar\.xz$".replace(expected, with: ".tar.gz"))
+    if !accepted {
       return Err(invalid(source, f"{location}: name {targets.quoted(name)} != {targets.quoted(expected)}"))
     }
     let size = pin.get("size")?.require(Int) ?? -1
@@ -220,7 +221,7 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
   Ok(Entry(repository:, product:, tag:, version:, assets:))
 }
 
-proc load(source: Path) -> Result[Lock, Error] {
+proc raw_entries(source: Path) -> Result[Map[Any], Error] {
   let value = read_lock(source)?
   let fields = match value.require(Map[Any]) {
     Ok(object) => object
@@ -237,15 +238,29 @@ proc load(source: Path) -> Result[Lock, Error] {
     }
     return Err(invalid(source, f"schema must be 1, found {found}"))
   }
-  let entries = match fields.get("tools")?.require(Map[Any]) {
-    Ok(object) => object
-    Err(_) => { return Err(invalid(source, "tools must be an object")) }
+  if let Ok(object) = fields.get("tools")?.require(Map[Any]) {
+    Ok(object)
+  } else {
+    Err(invalid(source, "tools must be an object"))
   }
+}
+
+proc validate(source: Path, entries: Map[Any]) -> Result[Lock, Error] {
   var tools: Map[Entry] = {}
   for item in entries {
     tools = tools.set(item.key, read_entry(source, item.key, item.value)?)
   }
   Ok(Lock(schema: 1, tools:))
+}
+
+proc load(source: Path) -> Result[Lock, Error] {
+  validate(source, raw_entries(source)?)
+}
+
+## Return the validated lock after replacing one tool, without writing it.
+export proc updated_lock(source: Path, tool: Str, entry: Entry) -> Result[Lock, Error] {
+  let entries: Map[Any] = if source.exists() { raw_entries(source)? } else { {} }
+  validate(source, entries.set(tool, entry))
 }
 
 ## Validate the lock at `source` and return its entries by tool name.

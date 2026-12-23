@@ -26,24 +26,6 @@ Next: 27
 - **Recommendation:** Pin the first XSH release with the fix, then drop `ends_group` from the test so all four signals must leave no child.
 - **Effort:** S
 
-### BLIB-14 · P3 · The mold layout says `.tar.gz` releases still match, and lock validation rejects them
-
-- **Area:** tools, lock validation, mold
-- **Where:** `asset_version` in `src/buildlib/xsh/tool_lock.xsh` accepts `.tar.gz` for mold releases, while `asset_name` and `read_entry` in `src/buildlib/xsh/tool_cache.xsh` require the `.tar.xz` asset name; `docs/tools.md` says older releases shipped `.tar.gz` assets and locks require `.tar.xz`
-- **Problem:** `tool_lock.lock_entry` accepts a mold release with `.tar.gz` assets, but the resulting lock is rejected by `tool_cache` validation: a lock that pins a `.tar.gz` mold release fails with `tools.mold.assets.<triple>: name 'mold-3.0.0-<arch>-linux-musl.tar.gz' != '...tar.xz'`. A consumer locking an older mold release gets a lock that every command rejects, while `asset_version`'s `.tar.gz` branch makes that lock look supported.
-- **Recommendation:** Make the two rules agree: either validation accepts whichever of the two suffixes the locked asset carries (and extraction handles both), or `asset_version` and the documentation drop `.tar.gz`. Cover the chosen rule with a `tool_cache.validated_entries` test on a `.tar.gz` mold entry.
-- **Fix with:** single-source-of-truth
-- **Effort:** S
-
-### BLIB-15 · P3 · `tools lock` cannot replace a locked entry that the current version rejects
-
-- **Area:** tools, lock generation, CLI
-- **Where:** `write_lock` in `src/buildlib/xsh/tool_lock.xsh`, which calls `tool_cache.validated_entries(destination)` on the existing file before writing the regenerated entry
-- **Problem:** `buildlib tools lock TOOL --tag TAG --lock FILE` validates the whole existing lock before replacing TOOL's entry. When the entry to be replaced is the one the new buildlib version rejects, the command fails with that entry's validation error and cannot perform the migration it exists for. Observed on 2026-12-05 moving usr's mold pin to the `.tar.xz` release under 0.13.0 with the Python CLI; the XSH writer kept the same validation and `tool_lock_test.xsh` pins the refusal.
-- **Recommendation:** When regenerating TOOL, do not validate TOOL's existing entry (validate every other entry as now), or validate the result instead of the input. Add a test that relocks a tool whose current entry is invalid.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-17 · P3 · An archive can redirect a symlink that was already in the destination
 
 - **Area:** archive extraction, XSH safe_extract

@@ -174,14 +174,13 @@ export proc lock_entry(tool: Str, tag: Str, fetch: Fetch) -> Result[LockedEntry,
   Ok(LockedEntry(repository: rules.repository, product: tool, tag:, version: versions.to_list()[0], assets: pins))
 }
 
-## Add or replace the entry for `tool` in the lock at `destination`, then validate the result.
+## Add or replace the entry for `tool` in the lock at `destination`.
 ##
-## The existing lock must be valid. The file is written atomically with sorted keys.
+## The document must parse and use integer tokens. Validate the replacement and
+## every retained entry before publishing sorted JSON atomically with mode 0644.
 export proc write_lock(destination: Path, tool: Str, entry: LockedEntry) -> Result[Unit, Error] {
-  var entries: Map[Any] = if destination.exists()? { tool_cache.validated_entries(destination)? } else { {} }
-  entries = entries.set(tool, entry)
-  let document: Map[Any] = {schema: 1, tools: entries}
-  let text = python_json.render(document)? + "\n"
+  let lock = tool_cache.updated_lock(destination, tool, entry)?
+  let text = python_json.render(lock)? + "\n"
   destination.parent().mkdir(parents: true)?
   let staged = fs.temp_sibling(destination)?
   defer staged.remove(missing_ok: true)
@@ -189,6 +188,5 @@ export proc write_lock(destination: Path, tool: Str, entry: LockedEntry) -> Resu
   fs.fsync(staged)?
   staged.chmod(0o644)?
   staged.rename(to: destination, overwrite: true)?
-  let _ = tool_cache.validated_entries(destination)?
   Ok()
 }

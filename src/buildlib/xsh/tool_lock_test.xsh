@@ -183,12 +183,18 @@ test test_lock_entry_mold_releases { |ctx|
   assert entry.version == "3.0.0"
   assert entry.assets.keys() == [LINUX_AARCH64, LINUX_X86]
   assert entry.assets.get(LINUX_AARCH64)?.name == "mold-3.0.0-aarch64-linux-musl.tar.gz"
+  let path = fp"{directory}/mold.lock.json"
+  tool_lock.write_lock(path, "mold", entry)
+  assert tool_cache.installation_asset(path, "mold", LINUX_AARCH64)?.name == names[0]
+  assert tool_cache.installation_asset(path, "mold", LINUX_X86)?.name == names[1]
   let tag2 = "mold-musl-3.1.0-abcdef0"
   let names2 = ["mold-3.1.0-aarch64-linux-musl.tar.xz", "mold-3.1.0-x86_64-linux-musl.tar.xz"]
   let d2 = configured(ctx, "lock-mold-xz", "mold", tag2, sums_for(names2)?, api_for(names2, sizes: [10, 10])?)?
   let entry2 = lock_in(d2, "mold", tag2)?
   assert entry2.version == "3.1.0"
   assert entry2.assets.get(LINUX_AARCH64)?.name == "mold-3.1.0-aarch64-linux-musl.tar.xz"
+  tool_lock.write_lock(path, "mold", entry2)
+  assert tool_cache.installation_asset(path, "mold", LINUX_AARCH64)?.name == names2[0]
 }
 
 test test_lock_entry_ignores_extra_targets_and_encodes_urls { |ctx|
@@ -318,4 +324,39 @@ test test_lock_entry_exact_api_errors { |ctx|
       else => fail f"{item.label} release API was accepted"
     }
   }
+}
+
+test test_relock { |ctx|
+  let directory = test.temp_dir(ctx, name: "lock-relock")?
+  let path = fp"{directory}/tools.lock.json"
+  let fd = tool_lock.LockedEntry(repository: "laputa-systems/fd", product: "fd", tag: "t2", version: "",
+    assets: {[DARWIN]: tool_lock.Pin(name: "fd-aarch64-apple-darwin.tar.xz", size: 2, sha256: DIGEST_B)})
+  let obsolete = tool_lock.LockedEntry(repository: "laputa-systems/rg", product: "rg", tag: "old", version: "",
+    assets: {[DARWIN]: tool_lock.Pin(name: "rg-obsolete.tar.xz", size: 1, sha256: DIGEST_A)})
+  let before = json.encode({schema: 1, tools: {fd, rg: obsolete}})?
+  path.write(before)
+  assert tool_lock.write_lock(path, "fd", fd) is Err(tool_cache.CacheError.Invalid)
+  assert path.read_text()? == before
+  let replacement = tool_lock.LockedEntry(repository: "laputa-systems/rg", product: "rg", tag: "t3", version: "",
+    assets: {[DARWIN]: tool_lock.Pin(name: "rg-aarch64-apple-darwin.tar.xz", size: 1, sha256: DIGEST_A)})
+  tool_lock.write_lock(path, "rg", replacement)
+  let entries = tool_cache.validated_entries(path)?
+  assert entries.get("rg")?.require(tool_lock.LockedEntry)? == replacement
+  assert entries.get("fd")?.require(tool_lock.LockedEntry)? == fd
+}
+
+test test_write_lock_refuses_invalid_entries_before_publication { |ctx|
+  let path = fp"{ctx.temp_root}/tools.lock.json"
+  let invalid = tool_lock.LockedEntry(repository: "laputa-systems/rg", product: "rg", tag: "bad", version: "",
+    assets: {[DARWIN]: tool_lock.Pin(name: "rg-wrong.tar.xz", size: 1, sha256: DIGEST_A)})
+  assert tool_lock.write_lock(path, "rg", invalid) is Err(tool_cache.CacheError.Invalid)
+  assert !path.exists()?
+  let before = "{\"schema\": 1, \"tools\": {}}\n"
+  path.write(before)
+  if let Err(tool_cache.CacheError.Invalid {message}) = tool_lock.write_lock(path, "rg", invalid) {
+    assert message.starts_with(f"{path}: tools.rg.assets.{DARWIN}: name ")
+  } else {
+    fail "an invalid replacement was accepted"
+  }
+  assert path.read_text()? == before
 }
