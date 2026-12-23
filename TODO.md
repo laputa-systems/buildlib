@@ -45,15 +45,6 @@ Next: 28
 - **Fix with:** none
 - **Effort:** S
 
-### BLIB-22 · P3 · `vm.watch` reports only the first occurrence of a marker
-
-- **Area:** vm.xsh
-- **Where:** `vm.watch`; consumer Laputa `xinit/tests/fixtures/dhcp_vm_host.xsh` (`wait_for_count`)
-- **Problem:** `vm.watch` returns on the first match of a marker in the console log. A harness that waits for a marker's second occurrence, such as Laputa's DHCP `nic` scenario waiting for the second `VMMARK state bound` after a carrier flap, keeps a private polling loop (about 12 lines, laputa #86).
-- **Recommendation:** Add an occurrence count or a console byte offset to start from, and delete the consumer's loop.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-24 · P3 · The setup workflow still runs two Python smoke scripts
 
 - **Area:** CI
