@@ -105,7 +105,7 @@ export proc release_rules(tool: Str) -> Result[ReleaseRules, Error] {
   Ok(ReleaseRules(repository: spec.repository, layout: spec.layout, triples: spec.triples))
 }
 
-## The asset name a lock entry must carry for `tool` at `version` on `triple`.
+## The canonical asset name. Older mold releases can also carry a .tar.gz suffix.
 export proc expected_asset(tool: Str, version: Str, triple: Str) -> Result[Str, Error] {
   Ok(asset_name(tool, TOOLS.get(tool)?, version, triple))
 }
@@ -204,7 +204,8 @@ proc read_entry(source: Path, tool: Str, raw: Any) -> Result[Entry, Error] {
     check_fields(source, location, pin, ["name", "sha256", "size"])?
     let name = text_field(source, location, pin, "name")?
     let expected = asset_name(tool, spec, version, asset.key)
-    if name != expected {
+    let accepted = name == expected or (spec.layout == Mold and name == rx"\.tar\.xz$".replace(expected, with: ".tar.gz"))
+    if !accepted {
       return Err(invalid(source, f"{location}: name {targets.quoted(name)} != {targets.quoted(expected)}"))
     }
     let size = pin.get("size")?.require(Int) ?? -1
