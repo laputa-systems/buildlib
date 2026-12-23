@@ -1,0 +1,515 @@
+== discovered
+main.c
+util/list.c
+util/z.c
+== graph
+{"argv":["cc","relative words","-o","@/out/custom/tool"],"cwd":"@/src","depfile":"","deps":["@/out/bin/program"],"env":{"CUSTOM_FLAG":"a literal value"},"inputs":["@/src/main.c"],"name":"custom","outputs":["@/out/custom/tool"],"stamp":"@/out/custom/tool.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/main.c","-o","@/out/program/main.o","-MMD","-MP","-MF","@/out/program/main.o.d"],"cwd":".","depfile":"@/out/program/main.o.d","deps":["@/out/lib/libstatic.a"],"env":{},"inputs":["@/src/main.c"],"name":"@/out/program/main.o","outputs":["@/out/program/main.o"],"stamp":"@/out/program/main.o.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/util/list.c","-o","@/out/program/util_list.o","-MMD","-MP","-MF","@/out/program/util_list.o.d"],"cwd":".","depfile":"@/out/program/util_list.o.d","deps":["@/out/lib/libstatic.a"],"env":{},"inputs":["@/src/util/list.c"],"name":"@/out/program/util_list.o","outputs":["@/out/program/util_list.o"],"stamp":"@/out/program/util_list.o.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/util/z.c","-o","@/out/program/util_z.o","-MMD","-MP","-MF","@/out/program/util_z.o.d"],"cwd":".","depfile":"@/out/program/util_z.o.d","deps":["@/out/lib/libstatic.a"],"env":{},"inputs":["@/src/util/z.c"],"name":"@/out/program/util_z.o","outputs":["@/out/program/util_z.o"],"stamp":"@/out/program/util_z.o.cmd"}
+{"argv":["cc","-target","x86_64-linux-musl","@/out/program/main.o","@/out/program/util_list.o","@/out/program/util_z.o","@/out/lib/libstatic.a","-static","-o","@/out/bin/program"],"cwd":".","depfile":"","deps":["@/out/program/main.o","@/out/program/util_list.o","@/out/program/util_z.o"],"env":{},"inputs":["@/out/program/main.o","@/out/program/util_list.o","@/out/program/util_z.o","@/out/lib/libstatic.a"],"name":"@/out/bin/program","outputs":["@/out/bin/program"],"stamp":"@/out/bin/program.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-O2","-DMODE=1","-I","@/include","@/src/util/list.c","-o","@/out/shared/util_list.lo","-MMD","-MP","-MF","@/out/shared/util_list.lo.d"],"cwd":".","depfile":"@/out/shared/util_list.lo.d","deps":[],"env":{},"inputs":["@/src/util/list.c"],"name":"@/out/shared/util_list.lo","outputs":["@/out/shared/util_list.lo"],"stamp":"@/out/shared/util_list.lo.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-O2","-DMODE=1","-I","@/include","@/src/util/z.c","-o","@/out/shared/util_z.lo","-MMD","-MP","-MF","@/out/shared/util_z.lo.d"],"cwd":".","depfile":"@/out/shared/util_z.lo.d","deps":[],"env":{},"inputs":["@/src/util/z.c"],"name":"@/out/shared/util_z.lo","outputs":["@/out/shared/util_z.lo"],"stamp":"@/out/shared/util_z.lo.cmd"}
+{"argv":["cc","-target","x86_64-linux-musl","-shared","-Wl,-soname,libshared.so.1","-Wl,-z,now","@/out/shared/util_list.lo","@/out/shared/util_z.lo","-o","@/out/lib/libshared.so"],"cwd":".","depfile":"","deps":["@/out/shared/util_list.lo","@/out/shared/util_z.lo"],"env":{},"inputs":["@/out/shared/util_list.lo","@/out/shared/util_z.lo"],"name":"@/out/lib/libshared.so","outputs":["@/out/lib/libshared.so"],"stamp":"@/out/lib/libshared.so.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Os","-I","@/include","@/src/util/z.c","-o","@/out/static/util_z.lo","-MMD","-MP","-MF","@/out/static/util_z.lo.d"],"cwd":".","depfile":"@/out/static/util_z.lo.d","deps":[],"env":{},"inputs":["@/src/util/z.c"],"name":"@/out/static/util_z.lo","outputs":["@/out/static/util_z.lo"],"stamp":"@/out/static/util_z.lo.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Os","-I","@/include","@/src/util/list.c","-o","@/out/static/util_list.lo","-MMD","-MP","-MF","@/out/static/util_list.lo.d"],"cwd":".","depfile":"@/out/static/util_list.lo.d","deps":[],"env":{},"inputs":["@/src/util/list.c"],"name":"@/out/static/util_list.lo","outputs":["@/out/static/util_list.lo"],"stamp":"@/out/static/util_list.lo.cmd"}
+{"argv":["ar","rcs","@/out/lib/libstatic.a","@/out/static/util_z.lo","@/out/static/util_list.lo"],"cwd":".","depfile":"","deps":["@/out/static/util_z.lo","@/out/static/util_list.lo"],"env":{},"inputs":["@/out/static/util_z.lo","@/out/static/util_list.lo"],"name":"@/out/lib/libstatic.a","outputs":["@/out/lib/libstatic.a"],"stamp":"@/out/lib/libstatic.a.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O1","-fno-common","-DMODE=1","-DUTIL","-I","@/include","@/src/util/list.c","-o","@/out/multi/util/util_list.o","-MMD","-MP","-MF","@/out/multi/util/util_list.o.d"],"cwd":".","depfile":"@/out/multi/util/util_list.o.d","deps":[],"env":{},"inputs":["@/src/util/list.c"],"name":"@/out/multi/util/util_list.o","outputs":["@/out/multi/util/util_list.o"],"stamp":"@/out/multi/util/util_list.o.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/window.cxx","-o","@/out/gui/window.o","-MMD","-MP","-MF","@/out/gui/window.o.d"],"cwd":".","depfile":"@/out/gui/window.o.d","deps":[],"env":{},"inputs":["@/src/gui/window.cxx"],"name":"@/out/gui/window.o","outputs":["@/out/gui/window.o"],"stamp":"@/out/gui/window.o.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/draw.cpp","-o","@/out/gui/draw.o","-MMD","-MP","-MF","@/out/gui/draw.o.d"],"cwd":".","depfile":"@/out/gui/draw.o.d","deps":[],"env":{},"inputs":["@/src/gui/draw.cpp"],"name":"@/out/gui/draw.o","outputs":["@/out/gui/draw.o"],"stamp":"@/out/gui/draw.o.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/font.cc","-o","@/out/gui/font.o","-MMD","-MP","-MF","@/out/gui/font.o.d"],"cwd":".","depfile":"@/out/gui/font.o.d","deps":[],"env":{},"inputs":["@/src/gui/font.cc"],"name":"@/out/gui/font.o","outputs":["@/out/gui/font.o"],"stamp":"@/out/gui/font.o.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","@/src/main.c","-o","@/out/multi/plain/main.o","-MMD","-MP","-MF","@/out/multi/plain/main.o.d"],"cwd":".","depfile":"@/out/multi/plain/main.o.d","deps":[],"env":{},"inputs":["@/src/main.c"],"name":"@/out/multi/plain/main.o","outputs":["@/out/multi/plain/main.o"],"stamp":"@/out/multi/plain/main.o.cmd"}
+{"argv":["cc","-target","x86_64-linux-musl","@/out/multi/util/util_list.o","@/out/multi/plain/main.o","-o","@/out/bin/plain"],"cwd":".","depfile":"","deps":["@/out/multi/util/util_list.o","@/out/multi/plain/main.o"],"env":{},"inputs":["@/out/multi/util/util_list.o","@/out/multi/plain/main.o"],"name":"@/out/bin/plain","outputs":["@/out/bin/plain"],"stamp":"@/out/bin/plain.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","@/out/multi/util/util_list.o","@/out/gui/window.o","@/out/gui/draw.o","@/out/gui/font.o","@/out/lib/libshared.so","-pie","-o","@/out/bin/window"],"cwd":".","depfile":"","deps":["@/out/lib/libshared.so","@/out/multi/util/util_list.o","@/out/gui/window.o","@/out/gui/draw.o","@/out/gui/font.o"],"env":{},"inputs":["@/out/multi/util/util_list.o","@/out/gui/window.o","@/out/gui/draw.o","@/out/gui/font.o","@/out/lib/libshared.so"],"name":"@/out/bin/window","outputs":["@/out/bin/window"],"stamp":"@/out/bin/window.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","@/src/gui/window.cxx","-o","@/out/multi/own/gui_window.o","-MMD","-MP","-MF","@/out/multi/own/gui_window.o.d"],"cwd":".","depfile":"@/out/multi/own/gui_window.o.d","deps":[],"env":{},"inputs":["@/src/gui/window.cxx"],"name":"@/out/multi/own/gui_window.o","outputs":["@/out/multi/own/gui_window.o"],"stamp":"@/out/multi/own/gui_window.o.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","@/out/multi/own/gui_window.o","-o","@/out/bin/own"],"cwd":".","depfile":"","deps":["@/out/multi/own/gui_window.o"],"env":{},"inputs":["@/out/multi/own/gui_window.o"],"name":"@/out/bin/own","outputs":["@/out/bin/own"],"stamp":"@/out/bin/own.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Wa,--noexecstack","-I","@/include","@/src/arch/start.S","-o","@/out/asm/arch_start.lo"],"cwd":".","depfile":"","deps":[],"env":{},"inputs":["@/src/arch/start.S"],"name":"@/out/asm/arch_start.lo","outputs":["@/out/asm/arch_start.lo"],"stamp":"@/out/asm/arch_start.lo.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Wa,--noexecstack","-I","@/include","@/src/arch/stop.s","-o","@/out/asm/arch_stop.lo"],"cwd":".","depfile":"","deps":[],"env":{},"inputs":["@/src/arch/stop.s"],"name":"@/out/asm/arch_stop.lo","outputs":["@/out/asm/arch_stop.lo"],"stamp":"@/out/asm/arch_stop.lo.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O2","gui/font.cc","-o","out/gui_font.o","-MMD","-MP","-MF","out/gui_font.o.d"],"cwd":".","depfile":"out/gui_font.o.d","deps":[],"env":{},"inputs":["gui/font.cc"],"name":"out/gui_font.o","outputs":["out/gui_font.o"],"stamp":"out/gui_font.o.cmd"}
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","src/main.c","-o","out/src_main.o","-MMD","-MP","-MF","out/src_main.o.d"],"cwd":".","depfile":"out/src_main.o.d","deps":["headers"],"env":{},"inputs":["src/main.c"],"name":"out/src_main.o","outputs":["out/src_main.o"],"stamp":"out/src_main.o.cmd"}
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O2","gui/draw.cpp","-o","out/gui_draw.o","-MMD","-MP","-MF","out/gui_draw.o.d"],"cwd":".","depfile":"out/gui_draw.o.d","deps":["headers"],"env":{},"inputs":["gui/draw.cpp"],"name":"out/gui_draw.o","outputs":["out/gui_draw.o"],"stamp":"out/gui_draw.o.cmd"}
+== first build
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+@/out/static/util_z.lo
+@/out/static/util_list.lo
+@/out/multi/util/util_list.o
+@/out/gui/window.o
+@/out/gui/draw.o
+@/out/gui/font.o
+@/out/multi/plain/main.o
+@/out/multi/own/gui_window.o
+@/out/asm/arch_start.lo
+@/out/asm/arch_stop.lo
+@/out/lib/libshared.so
+@/out/lib/libstatic.a
+@/out/bin/plain
+@/out/bin/own
+@/out/bin/window
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
+@/out/bin/program
+@/out/custom/tool
+== files
+-- @/out/asm/arch_start.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-Wa,--noexecstack
+-I
+@/include
+@/src/arch/start.S
+-o
+@/out/asm/arch_start.lo
+-- @/out/asm/arch_start.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Wa,--noexecstack","-I","@/include","@/src/arch/start.S","-o","@/out/asm/arch_start.lo"],"cwd":".","env":{}}
+-- @/out/asm/arch_stop.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-Wa,--noexecstack
+-I
+@/include
+@/src/arch/stop.s
+-o
+@/out/asm/arch_stop.lo
+-- @/out/asm/arch_stop.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Wa,--noexecstack","-I","@/include","@/src/arch/stop.s","-o","@/out/asm/arch_stop.lo"],"cwd":".","env":{}}
+-- @/out/bin/own
+c++
+-target
+x86_64-linux-musl
+@/out/multi/own/gui_window.o
+-o
+@/out/bin/own
+-- @/out/bin/own.cmd
+{"argv":["c++","-target","x86_64-linux-musl","@/out/multi/own/gui_window.o","-o","@/out/bin/own"],"cwd":".","env":{}}
+-- @/out/bin/plain
+cc
+-target
+x86_64-linux-musl
+@/out/multi/util/util_list.o
+@/out/multi/plain/main.o
+-o
+@/out/bin/plain
+-- @/out/bin/plain.cmd
+{"argv":["cc","-target","x86_64-linux-musl","@/out/multi/util/util_list.o","@/out/multi/plain/main.o","-o","@/out/bin/plain"],"cwd":".","env":{}}
+-- @/out/bin/program
+cc
+-target
+x86_64-linux-musl
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
+@/out/lib/libstatic.a
+-static
+-o
+@/out/bin/program
+-- @/out/bin/program.cmd
+{"argv":["cc","-target","x86_64-linux-musl","@/out/program/main.o","@/out/program/util_list.o","@/out/program/util_z.o","@/out/lib/libstatic.a","-static","-o","@/out/bin/program"],"cwd":".","env":{}}
+-- @/out/bin/window
+c++
+-target
+x86_64-linux-musl
+@/out/multi/util/util_list.o
+@/out/gui/window.o
+@/out/gui/draw.o
+@/out/gui/font.o
+@/out/lib/libshared.so
+-pie
+-o
+@/out/bin/window
+-- @/out/bin/window.cmd
+{"argv":["c++","-target","x86_64-linux-musl","@/out/multi/util/util_list.o","@/out/gui/window.o","@/out/gui/draw.o","@/out/gui/font.o","@/out/lib/libshared.so","-pie","-o","@/out/bin/window"],"cwd":".","env":{}}
+-- @/out/custom/tool
+cc
+relative words
+-o
+@/out/custom/tool
+-- @/out/custom/tool.cmd
+{"argv":["cc","relative words","-o","@/out/custom/tool"],"cwd":"@/src","env":{"CUSTOM_FLAG":"a literal value"}}
+-- @/out/gui/draw.o
+c++
+-target
+x86_64-linux-musl
+-c
+-O1
+-DMODE=1
+-I
+@/include
+-Igui
+@/src/gui/draw.cpp
+-o
+@/out/gui/draw.o
+-MMD
+-MP
+-MF
+@/out/gui/draw.o.d
+-- @/out/gui/draw.o.cmd
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/draw.cpp","-o","@/out/gui/draw.o","-MMD","-MP","-MF","@/out/gui/draw.o.d"],"cwd":".","env":{}}
+-- @/out/gui/draw.o.d
+@/out/gui/draw.o: @/src/gui/draw.cpp \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/gui/font.o
+c++
+-target
+x86_64-linux-musl
+-c
+-O1
+-DMODE=1
+-I
+@/include
+-Igui
+@/src/gui/font.cc
+-o
+@/out/gui/font.o
+-MMD
+-MP
+-MF
+@/out/gui/font.o.d
+-- @/out/gui/font.o.cmd
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/font.cc","-o","@/out/gui/font.o","-MMD","-MP","-MF","@/out/gui/font.o.d"],"cwd":".","env":{}}
+-- @/out/gui/font.o.d
+@/out/gui/font.o: @/src/gui/font.cc \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/gui/window.o
+c++
+-target
+x86_64-linux-musl
+-c
+-O1
+-DMODE=1
+-I
+@/include
+-Igui
+@/src/gui/window.cxx
+-o
+@/out/gui/window.o
+-MMD
+-MP
+-MF
+@/out/gui/window.o.d
+-- @/out/gui/window.o.cmd
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","-Igui","@/src/gui/window.cxx","-o","@/out/gui/window.o","-MMD","-MP","-MF","@/out/gui/window.o.d"],"cwd":".","env":{}}
+-- @/out/gui/window.o.d
+@/out/gui/window.o: @/src/gui/window.cxx \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/lib/libshared.so
+cc
+-target
+x86_64-linux-musl
+-shared
+-Wl,-soname,libshared.so.1
+-Wl,-z,now
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+-o
+@/out/lib/libshared.so
+-- @/out/lib/libshared.so.cmd
+{"argv":["cc","-target","x86_64-linux-musl","-shared","-Wl,-soname,libshared.so.1","-Wl,-z,now","@/out/shared/util_list.lo","@/out/shared/util_z.lo","-o","@/out/lib/libshared.so"],"cwd":".","env":{}}
+-- @/out/lib/libstatic.a
+ar
+rcs
+@/out/lib/libstatic.a
+@/out/static/util_z.lo
+@/out/static/util_list.lo
+-- @/out/lib/libstatic.a.cmd
+{"argv":["ar","rcs","@/out/lib/libstatic.a","@/out/static/util_z.lo","@/out/static/util_list.lo"],"cwd":".","env":{}}
+-- @/out/multi/own/gui_window.o
+c++
+-target
+x86_64-linux-musl
+-c
+-O1
+-DMODE=1
+-I
+@/include
+@/src/gui/window.cxx
+-o
+@/out/multi/own/gui_window.o
+-MMD
+-MP
+-MF
+@/out/multi/own/gui_window.o.d
+-- @/out/multi/own/gui_window.o.cmd
+{"argv":["c++","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","@/src/gui/window.cxx","-o","@/out/multi/own/gui_window.o","-MMD","-MP","-MF","@/out/multi/own/gui_window.o.d"],"cwd":".","env":{}}
+-- @/out/multi/own/gui_window.o.d
+@/out/multi/own/gui_window.o: @/src/gui/window.cxx \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/multi/plain/main.o
+cc
+-target
+x86_64-linux-musl
+-c
+-O1
+-DMODE=1
+-I
+@/include
+@/src/main.c
+-o
+@/out/multi/plain/main.o
+-MMD
+-MP
+-MF
+@/out/multi/plain/main.o.d
+-- @/out/multi/plain/main.o.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O1","-DMODE=1","-I","@/include","@/src/main.c","-o","@/out/multi/plain/main.o","-MMD","-MP","-MF","@/out/multi/plain/main.o.d"],"cwd":".","env":{}}
+-- @/out/multi/plain/main.o.d
+@/out/multi/plain/main.o: @/src/main.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/multi/util/util_list.o
+cc
+-target
+x86_64-linux-musl
+-c
+-O1
+-fno-common
+-DMODE=1
+-DUTIL
+-I
+@/include
+@/src/util/list.c
+-o
+@/out/multi/util/util_list.o
+-MMD
+-MP
+-MF
+@/out/multi/util/util_list.o.d
+-- @/out/multi/util/util_list.o.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O1","-fno-common","-DMODE=1","-DUTIL","-I","@/include","@/src/util/list.c","-o","@/out/multi/util/util_list.o","-MMD","-MP","-MF","@/out/multi/util/util_list.o.d"],"cwd":".","env":{}}
+-- @/out/multi/util/util_list.o.d
+@/out/multi/util/util_list.o: @/src/util/list.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/program/main.o
+cc
+-target
+x86_64-linux-musl
+-c
+-O2
+-DMODE=1
+-I
+@/include
+@/src/main.c
+-o
+@/out/program/main.o
+-MMD
+-MP
+-MF
+@/out/program/main.o.d
+-- @/out/program/main.o.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/main.c","-o","@/out/program/main.o","-MMD","-MP","-MF","@/out/program/main.o.d"],"cwd":".","env":{}}
+-- @/out/program/main.o.d
+@/out/program/main.o: @/src/main.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/program/util_list.o
+cc
+-target
+x86_64-linux-musl
+-c
+-O2
+-DMODE=1
+-I
+@/include
+@/src/util/list.c
+-o
+@/out/program/util_list.o
+-MMD
+-MP
+-MF
+@/out/program/util_list.o.d
+-- @/out/program/util_list.o.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/util/list.c","-o","@/out/program/util_list.o","-MMD","-MP","-MF","@/out/program/util_list.o.d"],"cwd":".","env":{}}
+-- @/out/program/util_list.o.d
+@/out/program/util_list.o: @/src/util/list.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/program/util_z.o
+cc
+-target
+x86_64-linux-musl
+-c
+-O2
+-DMODE=1
+-I
+@/include
+@/src/util/z.c
+-o
+@/out/program/util_z.o
+-MMD
+-MP
+-MF
+@/out/program/util_z.o.d
+-- @/out/program/util_z.o.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","-DMODE=1","-I","@/include","@/src/util/z.c","-o","@/out/program/util_z.o","-MMD","-MP","-MF","@/out/program/util_z.o.d"],"cwd":".","env":{}}
+-- @/out/program/util_z.o.d
+@/out/program/util_z.o: @/src/util/z.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/shared/util_list.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-O2
+-DMODE=1
+-I
+@/include
+@/src/util/list.c
+-o
+@/out/shared/util_list.lo
+-MMD
+-MP
+-MF
+@/out/shared/util_list.lo.d
+-- @/out/shared/util_list.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-O2","-DMODE=1","-I","@/include","@/src/util/list.c","-o","@/out/shared/util_list.lo","-MMD","-MP","-MF","@/out/shared/util_list.lo.d"],"cwd":".","env":{}}
+-- @/out/shared/util_list.lo.d
+@/out/shared/util_list.lo: @/src/util/list.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/shared/util_z.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-O2
+-DMODE=1
+-I
+@/include
+@/src/util/z.c
+-o
+@/out/shared/util_z.lo
+-MMD
+-MP
+-MF
+@/out/shared/util_z.lo.d
+-- @/out/shared/util_z.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-O2","-DMODE=1","-I","@/include","@/src/util/z.c","-o","@/out/shared/util_z.lo","-MMD","-MP","-MF","@/out/shared/util_z.lo.d"],"cwd":".","env":{}}
+-- @/out/shared/util_z.lo.d
+@/out/shared/util_z.lo: @/src/util/z.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/static/util_list.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-Os
+-I
+@/include
+@/src/util/list.c
+-o
+@/out/static/util_list.lo
+-MMD
+-MP
+-MF
+@/out/static/util_list.lo.d
+-- @/out/static/util_list.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Os","-I","@/include","@/src/util/list.c","-o","@/out/static/util_list.lo","-MMD","-MP","-MF","@/out/static/util_list.lo.d"],"cwd":".","env":{}}
+-- @/out/static/util_list.lo.d
+@/out/static/util_list.lo: @/src/util/list.c \
+ @/include/api.h
+
+@/include/api.h:
+-- @/out/static/util_z.lo
+cc
+-target
+x86_64-linux-musl
+-c
+-fPIC
+-DPIC
+-Os
+-I
+@/include
+@/src/util/z.c
+-o
+@/out/static/util_z.lo
+-MMD
+-MP
+-MF
+@/out/static/util_z.lo.d
+-- @/out/static/util_z.lo.cmd
+{"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-fPIC","-DPIC","-Os","-I","@/include","@/src/util/z.c","-o","@/out/static/util_z.lo","-MMD","-MP","-MF","@/out/static/util_z.lo.d"],"cwd":".","env":{}}
+-- @/out/static/util_z.lo.d
+@/out/static/util_z.lo: @/src/util/z.c \
+ @/include/api.h
+
+@/include/api.h:
+== unchanged build
+== newer header
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+@/out/static/util_z.lo
+@/out/static/util_list.lo
+@/out/multi/util/util_list.o
+@/out/gui/window.o
+@/out/gui/draw.o
+@/out/gui/font.o
+@/out/multi/plain/main.o
+@/out/multi/own/gui_window.o
+@/out/lib/libshared.so
+@/out/lib/libstatic.a
+@/out/bin/plain
+@/out/bin/own
+@/out/bin/window
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
+@/out/bin/program
+@/out/custom/tool
+== changed define
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+@/out/multi/util/util_list.o
+@/out/gui/window.o
+@/out/gui/draw.o
+@/out/gui/font.o
+@/out/multi/plain/main.o
+@/out/multi/own/gui_window.o
+@/out/lib/libshared.so
+@/out/bin/plain
+@/out/bin/own
+@/out/bin/window
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
+@/out/bin/program
+@/out/custom/tool
+== missing object
+@/out/shared/util_z.lo
+@/out/lib/libshared.so
+@/out/bin/window
+== installed headers
+@/headers/api.h 420 include/api.h
+@/headers/sys/types.h 420 include/sys/types.h

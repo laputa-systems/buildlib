@@ -1,5 +1,6 @@
-##! Typed task scheduling, argv, stamp reuse and failed-peer cleanup.
+##! Typed task scheduling, argv, stamp reuse, failed-peer cleanup, and the recording that ties the build epoch to generated commands and outputs.
 use c_build as make
+use c_build_recording
 
 type TaskOutput = {arguments: List[Str], environment: Str}
 
@@ -261,4 +262,25 @@ test make_multi_program_refuses_duplicate_and_missing_source_groups [error] {
   assert make.c_multi_program(program([group], ["core"]))?.outputs.get("app")? == p"out/app"
   assert make.c_multi_program(program([group, group], ["core"])) is Err(make.MakeError.DuplicateTask {..})
   assert make.c_multi_program(program([group], ["absent"])) is Err(make.MakeError.MissingDependency {..})
+}
+
+proc first_difference(expected: Str, actual: Str) -> Str {
+  let want = expected.lines()
+  let have = actual.lines()
+  for index, line in want {
+    if index >= have.len() { return f"line {index + 1} is missing: {line}" }
+    if have[index] != line { return f"line {index + 1}\n  recorded: {line}\n  now:      {have[index]}" }
+  }
+  f"{have.len() - want.len()} lines were added after line {want.len()}"
+}
+
+test make_commands_and_outputs_match_the_recording_of_the_build_epoch [fs, process, env, error] { |ctx|
+  let recordings = fp"{ctx.file.parent}/fixtures/c_build".glob("epoch-*.txt")? |> collect()
+  assert [recording.name for recording in recordings] == [f"epoch-{make.BUILD_EPOCH}.txt"], f"fixtures/c_build must hold one recording, epoch-{make.BUILD_EPOCH}.txt; after a new BUILD_EPOCH, replace the old one with the output of fixtures/c_build/record.xsh"
+  let root = test.temp_dir(ctx, name: "epoch")?
+  let actual = c_build_recording.recording(root, ctx.xsh_bin)?
+  let expected = recordings[0].read_text()?
+  if actual != expected {
+    test.fail(f"the fixture build differs from epoch {make.BUILD_EPOCH} at {first_difference(expected, actual)}\nConsumers would reuse artifacts built the old way: raise BUILD_EPOCH in c_build.xsh and record the new epoch, or undo the change")
+  }
 }

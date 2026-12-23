@@ -1,5 +1,8 @@
 ##! Typed C and C++ build graphs: tasks with declared inputs, outputs, depfiles and command stamps, helpers that generate compile and link commands, and the scheduler that runs what is out of date.
 
+## The build-semantics epoch. A consumer that caches artifacts hashes it into the key of every artifact this module builds, so raise it with any change to the commands, outputs or rebuild decisions of an unchanged graph. `c_build_test.xsh` compares those with the recording for this epoch.
+export const BUILD_EPOCH = 1
+
 ## Why a graph was refused or a build failed. `CommandFailed` names the task whose command exited nonzero.
 export error MakeError =
   InvalidJobs : InvalidData |
