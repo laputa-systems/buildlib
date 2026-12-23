@@ -163,7 +163,7 @@ XSH verifies everything a script loads on each launch, so the launcher gives
 Each is a `cli` entry, which XSH prunes to what it reaches, and receives the
 arguments unparsed after a second `--`. `install.xsh` still answers every command.
 
-The pinned runtime is XSH `88bad0d5`. The setup workflow exercises the XSH executor
+The pinned runtime is XSH `57ee69f9`. The setup workflow exercises the XSH executor
 on hosted Linux x86-64 and arm64, macOS arm64, and in the Alpine container, and the
 static kache tool lock with runner package installation disabled and an exact
 tool-cache restore check. Dynamic tools still need a loader, which

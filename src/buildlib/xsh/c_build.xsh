@@ -281,7 +281,7 @@ pure parse_jobs(value: Str, source: Str) -> Result[Int] {
   parsed
 }
 
-pure makeflags_jobs(flags: Str) -> Result[Int] {
+pure makeflags_jobs(flags: Str, cpus: Int) -> Result[Int] {
   let words = flags.words()
 
   for index, word in words {
@@ -302,16 +302,14 @@ pure makeflags_jobs(flags: Str) -> Result[Int] {
     }
   }
 
-  cpu.count()
+  cpus
 }
 
 ## The job count from `MAKEFLAGS`, or the CPU count when it names none.
 export proc jobs() [env, error] -> Result[Int, Error] {
   let value = e"MAKEFLAGS" ?? ""
 
-  return cpu.count() when value == ""
-
-  makeflags_jobs(value)?
+  makeflags_jobs(value, cpu.count())?
 }
 
 ## The process words `run_tasks` executes and stamps for a task.

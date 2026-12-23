@@ -9,14 +9,6 @@ Next: 28
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-26 · P2 · An interrupted step can leave a background child that ignores INT or QUIT
-
-- **Area:** Task runner, XSH runtime
-- **Where:** `execute` in `src/buildlib/xsh/task_runner.xsh`; `test_an_interrupt_stops_the_running_step_starts_no_other_and_is_reported` in `tests/xsh/tasks_test.xsh`
-- **Problem:** A shell without job control starts background commands that ignore INT and QUIT. When the runner forwards one of them, the shell exits and its child can stay: 1 to 3 of 10 interrupts on macOS arm64 with release 88bad0d5. HUP and TERM left none. The defect is in XSH's `wait_managed`; XSH branch `fix/interrupted-run-descendants` (63ed0d193) fixes it. Running the step with `spawn` and `wait` does not help and loses status 127 for a program that cannot start.
-- **Recommendation:** Pin the first XSH release with the fix, then drop `ends_group` from the test so all four signals must leave no child.
-- **Effort:** S
-
 ### BLIB-17 · P3 · An archive can redirect a symlink that was already in the destination
 
 - **Area:** archive extraction, XSH safe_extract
@@ -44,15 +36,6 @@ Next: 28
 - **Fix with:** none
 - **Effort:** S
 
-### BLIB-24 · P3 · The setup workflow still runs two Python smoke scripts
-
-- **Area:** CI
-- **Where:** tests/fixtures/kache_smoke.py, tests/fixtures/selection_smoke.py; .github/workflows/setup.yml (six `python3` steps)
-- **Problem:** These are the last Python files in the repository. They check the published setup action from the consumer's side, so they were kept when the implementation was deleted.
-- **Recommendation:** Port both to XSH run by the runtime the action installs, keep every check, and delete the `python3` steps.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-25 · P3 · The bootstrap launcher has three untested failure paths
 
 - **Area:** Bootstrap
@@ -62,11 +45,3 @@ Next: 28
 - **Fix with:** none
 - **Effort:** S
 
-### BLIB-27 · P3 · Four tool_install tests cannot pass on macOS
-
-- **Area:** Tests
-- **Where:** `src/buildlib/xsh/tool_install_test.xsh`
-- **Problem:** On a Mac, both before and after #153, `test_install_refuses_a_manifest_over_the_size_limit` fails because it creates 4,000-character symlink targets and macOS allows 1,023 ("File name too long"). `test_cache_stage_listing_truncation_leaves_stale_stages`, `test_cache_stage_enumeration_truncation_is_reported` and `test_install_refuses_a_payload_with_truncated_enumeration` hit the 2-minute limit on a loaded host. Hosted CI does not run them on macOS.
-- **Recommendation:** Use symlink targets of at most 1,000 bytes and more links, and make the enumeration limit injectable so the tests need few files.
-- **Fix with:** none
-- **Effort:** S

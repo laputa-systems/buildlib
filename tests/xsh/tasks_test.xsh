@@ -247,9 +247,7 @@ wait
     assert err.read_text()? == f"buildlib: interrupted by SIG{item.name}\n", err.read_text()?
     assert out.read_text()? == "make lint\n", out.read_text()?
     assert calls(root)? == ["lint"], calls(root)?.join(separator: " ")
-    # The shell's background child ignores INT and QUIT, and the pinned runtime can leave it (BLIB-26).
-    let ends_group = item.name in ["HUP", "TERM"]
-    assert ! ends_group or child_gone(started.read_text()?.trim().parse_int()?)
+    assert child_gone(started.read_text()?.trim().parse_int()?)
     let leftovers = fs.children(base)? |> where { |entry| entry.name.starts_with(".buildlib-tasks.") } |> collect()
     assert leftovers.len() == 0
   }
