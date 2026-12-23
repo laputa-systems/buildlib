@@ -77,5 +77,6 @@ test test_decode_json_accepts_documents_and_lists_quoted_names { |ctx|
   let document = lock_text.decode_json(path, text)?.require(Map[Any])?
   assert document.get("name")? == "café"
   assert lock_text.listed(["a", "b'c"]) == "['a', \"b'c\"]"
+  assert lock_text.listed(["file\u{0}", "café\u{1b}"]) == "['file\\x00', 'café\\x1b']"
   assert lock_text.listed([]) == "[]"
 }
