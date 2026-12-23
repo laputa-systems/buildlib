@@ -650,14 +650,55 @@ pure should_log_dynamic_progress(tasks_count: Int, event_count: Int, running_cou
   running_count < jobs_count
 }
 
-## Run every task that is out of date, at most `jobs_count` at once. A failure cancels running peers. A task's stamp is removed before its command starts and written only after the whole graph succeeds, so a later run never trusts the output of a command that failed or was killed.
+# How many tasks the longest chain of dependents has, the task itself included. A task that leads into a cycle has none.
+pure chain_lengths(tasks: List[MakeTask], dependents: Map[List[Str]]) -> Map[Int] {
+  let no_names: List[Str] = []
+  var deps: Map[List[Str]] = {}
+  var waiting: Map[Int] = {}
+  var ordered: List[Str] = []
+  for task in tasks {
+    let count = (dependents.get(task.name) ?? no_names).len()
+    deps[task.name] = task.deps
+    waiting[task.name] = count
+    if count == 0 {
+      ordered += [task.name]
+    }
+  }
+
+  var lengths: Map[Int] = {}
+  var index = 0
+  while index < ordered.len() {
+    let name = ordered[index]
+    index += 1
+    var longest = 0
+    for dependent in dependents.get(name) ?? no_names {
+      let length = lengths.get(dependent) ?? 0
+      if length > longest {
+        longest = length
+      }
+    }
+    lengths[name] = longest + 1
+    for dep in deps.get(name) ?? no_names {
+      let count = (waiting.get(dep) ?? 0) - 1
+      waiting[dep] = count
+      if count == 0 {
+        ordered += [dep]
+      }
+    }
+  }
+  lengths
+}
+
+## Run every task that is out of date, at most `jobs_count` at once. Of the tasks that can start, the one with the longest chain of dependents goes first; equal ones start in the order they became ready. A failure cancels running peers. A task's stamp is removed before its command starts and written when the command has succeeded and every output exists, so a later run never trusts the output of a command that failed or was killed.
 export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   var task_by_name: Map[MakeTask] = {}
   var dependents: Map[List[Str]] = {}
   var remaining_deps: Map[Int] = {}
-  var ready = []
-  var ready_index = 0
+  var ready: List[List[Str]] = [[] for _ in range(tasks.len() + 1)]
+  var started = [0 for _ in range(tasks.len() + 1)]
+  var ready_count = 0
+  var longest = 0
   var done: Set[Str] = set.empty()
   var rebuilt: Set[Str] = set.empty()
   var scheduled: Map[Bool] = {}
@@ -674,21 +715,33 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
     task_by_name[task.name] = task
     remaining_deps[task.name] = task.deps.len()
 
-    if task.deps.is_empty() {
-      ready += [task.name]
-    }
-
     for dep in task.deps {
       dependents[dep] = (dependents.get(dep) ?? no_dependents).push(task.name)
+    }
+  }
+
+  let chain = chain_lengths(tasks, dependents)
+  for task in tasks {
+    if task.deps.is_empty() {
+      let length = chain.get(task.name) ?? 0
+      ready[length] += [task.name]
+      ready_count += 1
+      if length > longest {
+        longest = length
+      }
     }
   }
 
   make_progress(f"xsh-make-dynamic-start tasks {tasks.len()} jobs {jobs_count}")
 
   while done_count < tasks.len() {
-    while running.len() < jobs_count and ready_index < ready.len() {
-      let task_name = ready[ready_index]
-      ready_index += 1
+    while running.len() < jobs_count and ready_count > 0 {
+      while started[longest] == ready[longest].len() {
+        longest -= 1
+      }
+      let task_name = ready[longest][started[longest]]
+      started[longest] += 1
+      ready_count -= 1
 
       if ! (scheduled.get(task_name) ?? false) {
         let task = task_by_name.get(task_name)?
@@ -707,7 +760,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
               "spawn",
               tasks.len(),
               done_count,
-              ready.len() - ready_index,
+              ready_count,
               running.len(),
               jobs_count,
               peak_running,
@@ -725,7 +778,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
               "skip",
               tasks.len(),
               done_count,
-              ready.len() - ready_index,
+              ready_count,
               running.len(),
               jobs_count,
               peak_running,
@@ -739,7 +792,12 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
             remaining_deps[dependent] = remaining
 
             if remaining == 0 {
-              ready += [dependent]
+              let length = chain.get(dependent) ?? 0
+              ready[length] += [dependent]
+              ready_count += 1
+              if length > longest {
+                longest = length
+              }
             }
           }
         }
@@ -752,12 +810,12 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
       return Err(MakeError.DependencyCycle("cycle in make task graph"))
     }
 
-    let wait_is_idle = running.len() < jobs_count and ready_index >= ready.len()
+    let wait_is_idle = running.len() < jobs_count and ready_count == 0
     emit_dynamic_state(
       "wait",
       tasks.len(),
       done_count,
-      ready.len() - ready_index,
+      ready_count,
       running.len(),
       jobs_count,
       peak_running,
@@ -802,66 +860,11 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
         remaining_deps[dependent] = remaining
 
         if remaining == 0 {
-          ready += [dependent]
-        }
-      }
-
-      while running.len() < jobs_count and ready_index < ready.len() {
-        let task_name = ready[ready_index]
-        ready_index += 1
-
-        if ! (scheduled.get(task_name) ?? false) {
-          let task = task_by_name.get(task_name)?
-          scheduled[task.name] = true
-
-          if dependencies_rebuilt(task, rebuilt) or should_run(task) {
-            forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
-            running += [spawn_task(task)?]
-            spawn_count += 1
-            if running.len() > peak_running {
-              peak_running = running.len()
-            }
-
-            if should_log_dynamic_progress(tasks.len(), spawn_count, running.len(), jobs_count) {
-              emit_dynamic_state(
-                "spawn",
-                tasks.len(),
-                done_count,
-                ready.len() - ready_index,
-                running.len(),
-                jobs_count,
-                peak_running,
-                idle_intervals,
-                task.name,
-              )
-            }
-          } else {
-            done = done.add(task.name)
-            done_count += 1
-            skip_count += 1
-
-            if should_log_dynamic_progress(tasks.len(), skip_count, running.len(), jobs_count) {
-              emit_dynamic_state(
-                "skip",
-                tasks.len(),
-                done_count,
-                ready.len() - ready_index,
-                running.len(),
-                jobs_count,
-                peak_running,
-                idle_intervals,
-                task.name,
-              )
-            }
-
-            for dependent in dependents.get(task.name) ?? no_dependents {
-              let remaining = (remaining_deps.get(dependent) ?? 0) - 1
-              remaining_deps[dependent] = remaining
-
-              if remaining == 0 {
-                ready += [dependent]
-              }
-            }
+          let length = chain.get(dependent) ?? 0
+          ready[length] += [dependent]
+          ready_count += 1
+          if length > longest {
+            longest = length
           }
         }
       }
@@ -872,7 +875,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
         "complete",
         tasks.len(),
         done_count,
-        ready.len() - ready_index,
+        ready_count,
         running.len(),
         jobs_count,
         peak_running,
@@ -885,7 +888,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
     "summary",
     tasks.len(),
     done_count,
-    ready.len() - ready_index,
+    ready_count,
     running.len(),
     jobs_count,
     peak_running,
