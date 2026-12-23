@@ -103,7 +103,7 @@ test make_scheduler_contract_ready_task_runs_before_disconnected_cycle [fs, proc
     Err(problem) => assert problem.message == "cycle in make task graph"
   }
   assert output.read_text()? == "completed"
-  assert ! ready.stamp.exists()?
+  assert ready.stamp.exists()?
 }
 
 test make_tasks_preserve_typed_argv_dependencies_and_stamp_reuse [fs, process, env, error] { |ctx|
@@ -234,6 +234,62 @@ make.run_tasks([command], 1)?
     interrupted.remove()
     assert process.run(command)?.ok
     assert output.read_text()? == "second\n", f"partial output of a {ending} rerun passed as current"
+  }
+}
+
+test make_tasks_killed_after_one_step_keep_it_and_run_the_steps_that_depend_on_it [fs, process, env, time, error] { |ctx|
+  for {second_stamp, first_runs} in [{second_stamp: "second.cmd", first_runs: "xx"}, {second_stamp: "", first_runs: "xxx"}] {
+    let root = test.temp_dir(ctx, name: "killed graph")?
+    let input = fp"{root}/input"
+    let second = fp"{root}/second"
+    let other = fp"{root}/other"
+    let interrupted = fp"{root}/interrupted"
+    let build = fp"{root}/build.xsh"
+    input.write("old\n")
+    build.write(f"""use c_build as make
+let root = fp"{{args[0]}}"
+proc step(name: Str, inputs: List[Path], deps: List[Str], script: Str, stamp: Path) -> make.MakeTask {{
+  let made: make.MakeTask = {{
+    name: name, outputs: [root / name], inputs: inputs, deps: deps, argv: ["/bin/sh", "-c", script], cwd: root,
+    env: {{PATH: "/usr/bin:/bin"}}, depfile: p"", stamp: stamp,
+  }}
+  made
+}}
+let first = step("first", [root / "input"], [], "printf x >> first-runs; cat input > first", root / "first.cmd")
+let other = step(
+  "other", [root / "input"], [],
+  "if test -e interrupted; then printf partial > other; kill -9 $PPID; sleep 5; fi; cat input > other", root / "other.cmd",
+)
+let second = step(
+  "second", [], ["first"], "cat first > second",
+  {if second_stamp == "" { "p\"\"" } else { f"root / \"{second_stamp}\"" }},
+)
+make.run_tasks([first, other, second], 1)?
+""")
+    let command = process.command_argv(
+      ctx.xsh_bin,
+      [ctx.xsh_bin, build, "--", root],
+      path.absolute(p".")?,
+      {XSH_MODULE_PATH: path.absolute(p".")?.display()},
+      timeout: 30s,
+    )
+    assert process.run(command)?.ok
+    assert second.read_text()? == "old\n"
+
+    time.sleep(20ms)
+    input.write("new\n")
+    interrupted.write("")
+    assert ! process.run(command)?.ok
+    assert other.read_text()? == "partial"
+    assert ! fp"{root}/other.cmd".exists()?, "an incomplete output has a stamp"
+    assert fp"{root}/first".read_text()? == "new\n"
+    assert second.read_text()? == "old\n"
+
+    interrupted.remove()
+    assert process.run(command)?.ok
+    assert second.read_text()? == "new\n", "the step after the finished one kept an old output"
+    assert other.read_text()? == "new\n"
+    assert fp"{root}/first-runs".read_text()? == first_runs
   }
 }
 

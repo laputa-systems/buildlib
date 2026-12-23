@@ -557,6 +557,33 @@ proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask]
   {task: task, handle: handle}
 }
 
+# A dependent of a task that runs must run too, also when this build is killed in between and the next one finds the task complete.
+proc forget_stamps(names: List[Str], tasks: Map[MakeTask]) {
+  for name in names {
+    let task = tasks.get(name)?
+    if has_path(task.stamp) {
+      task.stamp.remove()
+    }
+  }
+}
+
+# A task without a stamp has nothing to forget, so only the missing stamp of its dependency makes it run again.
+pure all_stamped(names: List[Str], tasks: Map[MakeTask]) -> Result[Bool] {
+  for name in names {
+    return false unless has_path(tasks.get(name)?.stamp)
+  }
+  true
+}
+
+proc publish_stamp(task: MakeTask) [fs, env, error] -> Result[Unit, Error] {
+  return Ok() when ! has_path(task.stamp) or output_missing(task)?
+
+  match task.stamp.write_atomic(command_signature(task)?) {
+    Ok(_) => {}
+    Err(_) => {}
+  }
+}
+
 pure completed_index_key(index: Int) -> Str {
   f"{index}"
 }
@@ -668,6 +695,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
         scheduled[task.name] = true
 
         if dependencies_rebuilt(task, rebuilt) or should_run(task) {
+          forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
           running += [spawn_task(task)?]
           spawn_count += 1
           if running.len() > peak_running {
@@ -760,7 +788,11 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
     running = remove_running_indices(running, completed_indices)
 
     for row in completed_tasks {
-      pending_stamps += [row]
+      if all_stamped(dependents.get(row.task.name) ?? no_dependents, task_by_name)? {
+        publish_stamp(row.task)?
+      } else {
+        pending_stamps += [row]
+      }
       rebuilt = rebuilt.add(row.task.name)
       done = done.add(row.task.name)
       done_count += 1
@@ -783,6 +815,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
           scheduled[task.name] = true
 
           if dependencies_rebuilt(task, rebuilt) or should_run(task) {
+            forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
             running += [spawn_task(task)?]
             spawn_count += 1
             if running.len() > peak_running {
@@ -860,12 +893,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
   )
 
   for row in pending_stamps {
-    if has_path(row.task.stamp) {
-      match row.task.stamp.write_atomic(command_signature(row.task)?) {
-        Ok(_) => {}
-        Err(_) => {}
-      }
-    }
+    publish_stamp(row.task)?
   }
 }
 
