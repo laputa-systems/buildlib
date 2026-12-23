@@ -106,6 +106,41 @@ test make_scheduler_contract_ready_task_runs_before_disconnected_cycle [fs, proc
   assert ready.stamp.exists()?
 }
 
+pure logging_task(root: Path, tool: Path, name: Str, deps: List[Str] = []) -> make.MakeTask {
+  task(name, root, [tool, fp"{root}/log.xsh", "--", fp"{root}/log", name], [], deps:)
+}
+
+test make_tasks_start_the_longest_chain_of_dependents_first [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "make order")?
+  let tool = ctx.xsh_bin
+  let script = fp"{root}/log.xsh"
+  let log = fp"{root}/log"
+  script.write(r"""let log = fp"{args[0]}"
+log.write((log.read_text() ?? "") + args[1] + " ")?
+""")
+  make.run_tasks([
+    logging_task(root, tool, "alone-1"),
+    logging_task(root, tool, "alone-2"),
+    logging_task(root, tool, "pair-1"),
+    logging_task(root, tool, "pair-2", ["pair-1"]),
+    logging_task(root, tool, "three-3", ["three-2"]),
+    logging_task(root, tool, "three-2", ["three-1"]),
+    logging_task(root, tool, "three-1"),
+  ], 1)
+  assert log.read_text()? == "three-1 pair-1 three-2 alone-1 alone-2 pair-2 three-3 ", log.read_text()?
+
+  log.write("")
+  match make.run_tasks([
+    logging_task(root, tool, "b", ["a", "c"]),
+    logging_task(root, tool, "a"),
+    logging_task(root, tool, "c", ["b"]),
+  ], 1) {
+    Ok(_) => test.fail("cycle accepted")
+    Err(problem) => assert problem.message == "cycle in make task graph"
+  }
+  assert log.read_text()? == "a "
+}
+
 test make_tasks_preserve_typed_argv_dependencies_and_stamp_reuse [fs, process, env, error] { |ctx|
   let root = test.temp_dir(ctx, name: "make task argv")?
   let script = fp"{root}/task runner.xsh"
