@@ -59,9 +59,15 @@ proc fixture_multi(ctx: TestContext, name: Str, specs: List[ArchiveSpec]) -> Res
   Ok(Fixture(lock:, directory:))
 }
 
-proc install_from(fixture: Fixture, tool: Str, cache: Path, triple: Str) -> Result[Path, Error] {
+proc install_from(
+  fixture: Fixture,
+  tool: Str,
+  cache: Path,
+  triple: Str,
+  max_entries: Int = 65536,
+) -> Result[Path, Error] {
   let inner = env ({INSTALL_FIXTURE: fixture.directory.display()}) {
-    tool_install.install(fixture.lock, tool, cache, triple, fetch_fixture)
+    tool_install.install(fixture.lock, tool, cache, triple, fetch_fixture, max_entries:)
   }?
   inner
 }
@@ -516,8 +522,8 @@ test test_install_refuses_a_manifest_over_the_size_limit { |ctx|
   let tree = fp"{directory}/tree"
   tree.mkdir()?
   fp"{tree}/rg-{TRIPLE}".write("#!/bin/sh\n", mode: 0o700)?
-  let target = " ".repeat(4000)?
-  for index in range(1450) {
+  let target = " ".repeat(1000)?
+  for index in range(5800) {
     fs.symlink(Path(target), fp"{tree}/l{index}")?
   }
   let archive = release_assets.create_archive(tree, fp"{directory}/large.tar.xz", 0)?
@@ -539,12 +545,9 @@ test test_cache_stage_enumeration_truncation_is_reported { |ctx|
   let stage = fp"{parent}/{name}"
   stage.mkdir()?
   stage.chmod(0o700)?
-  let made = run.capture --text /bin/sh -c r"""i=0; while [ $i -lt 65537 ]; do : > "$1/f$i"; i=$((i+1)); done""" sh stage.display()
-  assert made.status.ok, made.stderr
-  let _ = install_from(fixture, "rg", cache, TRIPLE)?
-  let counted = run.capture --text /bin/sh -c r"""ls -1 "$1" | wc -l""" sh stage.display()
-  assert counted.status.ok, counted.stderr
-  assert counted.stdout.trim() == "65537", counted.stdout
+  for index in range(9) { fp"{stage}/f{index}".write("")? }
+  let _ = install_from(fixture, "rg", cache, TRIPLE, max_entries: 8)?
+  assert child_names(stage)?.len() == 9, "a stage over the entry limit was partly reaped"
 }
 
 test test_cache_stage_listing_truncation_leaves_stale_stages { |ctx|
@@ -558,9 +561,8 @@ test test_cache_stage_listing_truncation_leaves_stale_stages { |ctx|
   let stage = fp"{parent}/{name}"
   stage.mkdir()?
   stage.chmod(0o700)?
-  let made = run.capture --text /bin/sh -c r"""i=0; while [ $i -lt 65536 ]; do : > "$1/f$i"; i=$((i+1)); done""" sh parent.display()
-  assert made.status.ok, made.stderr
-  let _ = install_from(fixture, "rg", cache, TRIPLE)?
+  for index in range(8) { fp"{parent}/f{index}".write("")? }
+  let _ = install_from(fixture, "rg", cache, TRIPLE, max_entries: 8)?
   assert stage.exists()?, "a truncated cache listing still reaped the stale stage"
 }
 
@@ -569,13 +571,13 @@ test test_install_refuses_a_payload_with_truncated_enumeration { |ctx|
   let tree = fp"{directory}/tree"
   tree.mkdir()?
   fp"{tree}/rg-{TRIPLE}".write("#!/bin/sh\n", mode: 0o700)?
-  for index in range(65536) {
+  for index in range(8) {
     fs.symlink(Path("."), fp"{tree}/s{index}")?
   }
   let archive_path = fp"{directory}/many.tar.xz"
   archive.create(dest: archive_path, root: tree, entries: [Path(".")], format: .Tar, compression: .Xz)?
   let fixture = fixture_multi(ctx, "many-payload", [spec("rg", "t1", "", TRIPLE, archive_path)])?
-  match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE) {
+  match install_from(fixture, "rg", fp"{fixture.directory}/cache", TRIPLE, max_entries: 8) {
     Err(tool_cache.CacheError.Invalid {message}) => assert message == "could not enumerate the staged cache payload", message
     else => fail "a payload with truncated enumeration was accepted"
   }

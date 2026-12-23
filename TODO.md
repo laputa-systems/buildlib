@@ -24,6 +24,7 @@ Next: 28
 - **Where:** `execute` in `src/buildlib/xsh/task_runner.xsh`; `test_an_interrupt_stops_the_running_step_starts_no_other_and_is_reported` in `tests/xsh/tasks_test.xsh`
 - **Problem:** A shell without job control starts background commands that ignore INT and QUIT. When the runner forwards one of them, the shell exits and its child can stay: 1 to 3 of 10 interrupts on macOS arm64 with release 88bad0d5. HUP and TERM left none. The defect is in XSH's `wait_managed`; XSH branch `fix/interrupted-run-descendants` (63ed0d193) fixes it. Running the step with `spawn` and `wait` does not help and loses status 127 for a program that cannot start.
 - **Recommendation:** Pin the first XSH release with the fix, then drop `ends_group` from the test so all four signals must leave no child.
+- **Fix with:** none
 - **Effort:** S
 
 ### BLIB-17 · P3 · An archive can redirect a symlink that was already in the destination
@@ -68,14 +69,5 @@ Next: 28
 - **Where:** bootstrap/; tests/xsh/bootstrap_test.xsh
 - **Problem:** The audit before the Python removal found no native test for a cold download whose runtime digest does not match, two launchers publishing the runtime at the same time, or an unsupported host. The Python suite covered them for the retired launcher only.
 - **Recommendation:** Add one test for each: nothing is published and the exit is non-zero on a wrong digest; two concurrent cold starts both succeed with one published runtime; an unsupported host is refused before any download.
-- **Fix with:** none
-- **Effort:** S
-
-### BLIB-27 · P3 · Four tool_install tests cannot pass on macOS
-
-- **Area:** Tests
-- **Where:** `src/buildlib/xsh/tool_install_test.xsh`
-- **Problem:** On a Mac, both before and after #153, `test_install_refuses_a_manifest_over_the_size_limit` fails because it creates 4,000-character symlink targets and macOS allows 1,023 ("File name too long"). `test_cache_stage_listing_truncation_leaves_stale_stages`, `test_cache_stage_enumeration_truncation_is_reported` and `test_install_refuses_a_payload_with_truncated_enumeration` hit the 2-minute limit on a loaded host. Hosted CI does not run them on macOS.
-- **Recommendation:** Use symlink targets of at most 1,000 bytes and more links, and make the enumeration limit injectable so the tests need few files.
 - **Fix with:** none
 - **Effort:** S
