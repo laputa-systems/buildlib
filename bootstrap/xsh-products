@@ -1,6 +1,6 @@
 #!/bin/sh
 # Acquires the XSH runtime and the xsht that bootstrap/xsh-runtime.lock and bootstrap/xsht-runtime.lock pin
-# for this host, both verified like the runtime, and writes the provenance record `make test-xsh` requires.
+# for this host, both verified like the runtime, and writes the provenance record the native test gates use.
 # Usage: xsh-products PROVENANCE.json; prints XSH=PATH and XSHT=PATH.
 set -eu
 buildlib_program=xsh-products

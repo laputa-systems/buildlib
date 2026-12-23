@@ -175,6 +175,12 @@ test test_lock_validation_reports_numbers_syntax_and_files { |ctx|
     Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{cmake_path}: tools.cmake: version must be nonempty for cmake", message
     else => fail "an empty cmake version was accepted"
   }
+  let bad_version = write_doc(ctx, "tool-cache-bad-version",
+    empty_version.replace("\"version\":\"\"", with: "\"version\":\"1/2\""))?
+  match tool_cache.validated_entries(bad_version) {
+    Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{bad_version}: invalid version for an asset name: '1/2'", message
+    else => fail "an unsafe version was accepted"
+  }
   let list_path = write_doc(ctx, "tool-cache-list", "[]")?
   match tool_cache.validated_entries(list_path) {
     Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{list_path}: expected a JSON object", message
@@ -357,4 +363,81 @@ test test_cached_resolves_program_directories_for_layouts { |ctx|
   fp"{flat_root}/git".remove()?
   fp"{flat_root}/bin/git".write("#!/bin/sh\nexit 0\n", mode: 0o755)?
   assert tool_cache.cached_directory(git_lock, "git", cache, DARWIN)? == fp"{flat_root}/bin"
+}
+
+test test_load_lock_reads_fixture { |ctx|
+  let root = ctx.core_dir.parent().parent().parent()
+  let entries = tool_cache.validated_entries(fp"{root}/tests/fixtures/tools.lock.json")?
+  let gluon = entries.get("gluon")?.require(Map[Any])?
+  assert gluon.get("repository")? == "laputa-systems/gluon"
+  assert gluon.get("product")? == "gluon" and gluon.get("version")? == ""
+  let assets = gluon.get("assets")?.require(Map[Any])?
+  assert assets.keys() == ["aarch64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]
+  let darwin = assets.get("aarch64-apple-darwin")?.require(Map[Any])?
+  assert darwin.get("name")? == "gluon-aarch64-apple-darwin.tar.xz" and darwin.get("size")? == 860740
+}
+
+test test_load_lock_exact_additional_errors { |ctx|
+  let cases = [
+    {text: BASE_LOCK.replace("\"version\":\"\",", with: ""), message: "tools.rg: missing ['version']"},
+    {text: "{\"schema\":1,\"tools\":{\"rg\":{\"repository\":\"laputa-systems/rg\",\"tag\":\"t1\",\"product\":\"rg\",\"version\":\"\"}}}", message: "tools.rg: missing ['assets']"},
+    {text: BASE_LOCK.replace("\"repository\":\"laputa-systems/rg\"", with: "\"repository\":5"), message: "tools.rg: repository must be a nonempty string"},
+    {text: BASE_LOCK.replace("\"product\":\"rg\"", with: "\"product\":5"), message: "tools.rg: product must be a nonempty string"},
+    {text: BASE_LOCK.replace("\"name\":\"rg-aarch64-apple-darwin.tar.xz\"", with: "\"name\":5"), message: "tools.rg.assets.aarch64-apple-darwin: name must be a nonempty string"},
+    {text: BASE_LOCK.replace("\"name\":\"rg-aarch64-apple-darwin.tar.xz\"", with: "\"name\":\"\""), message: "tools.rg.assets.aarch64-apple-darwin: name must be a nonempty string"},
+    {text: BASE_LOCK.replace("\"rg\":{", with: "\"bogus\":{"), message: "tools.bogus: unknown tool (known: ['ast-grep', 'bun', 'cmake', 'cpython', 'fd', 'ffmpeg-fixtures', 'ffmpeg-play-sdk', 'ffmpeg-runtime', 'ffmpeg-tools', 'forge', 'gh', 'git', 'gluon', 'jaq', 'kache', 'kache-engine', 'llvm', 'llvm-dev', 'mold', 'node', 'oxish', 'rg', 'shuck', 'ssh', 'zig'])"},
+  ]
+  var index = 0
+  for item in cases {
+    let directory = test.temp_dir(ctx, name: f"tool-cache-extra-error-{index}")?
+    let path = fp"{directory}/tools.lock.json"
+    path.write(item.text)
+    match tool_cache.validated_entries(path) {
+      Err(tool_cache.CacheError.Invalid {message}) => assert message == f"{path}: {item.message}", message
+      else => fail f"case {index} was accepted"
+    }
+    index += 1
+  }
+}
+
+test test_cached_resolves_the_pair_for_an_explicit_target { |ctx|
+  let document = "{\"schema\":1,\"tools\":{\"kache\":{\"repository\":\"joshuarli/kache\",\"tag\":\"t1\",\"product\":\"kache\",\"version\":\"\",\"assets\":{\"x86_64-unknown-linux-musl\":{\"name\":\"kache-x86_64-unknown-linux-musl-static.tar.xz\",\"size\":10,\"sha256\":\"1111111111111111111111111111111111111111111111111111111111111111\"}}},\"kache-engine\":{\"repository\":\"joshuarli/kache\",\"tag\":\"t1\",\"product\":\"kache-engine\",\"version\":\"\",\"assets\":{\"x86_64-unknown-linux-musl\":{\"name\":\"kache-engine-x86_64-unknown-linux-musl-static.tar.xz\",\"size\":20,\"sha256\":\"2222222222222222222222222222222222222222222222222222222222222222\"}}}}}"
+  let lock = write_doc(ctx, "tool-cache-kache-pair", document)?
+  let cache = fp"{test.temp_dir(ctx, name: "tool-cache-kache-pair-cache")?}/cache"
+  let key = tool_cache.cache_key(lock, ["kache"], LINUX)?
+  let root = fp"{cache}/kache/{key}"
+  let _ = installed_tool(root, "", ["kache", "kache-engine"])?
+  assert tool_cache.cached_directory(lock, "kache", cache, LINUX)? == root
+}
+
+test test_flat_fallback_is_limited_to_git { |ctx|
+  let bare = ["gluon", "rg", "fd", "jaq", "ast-grep", "gh", "shuck", "kache", "kache-engine"]
+  let names = ["gluon", "rg", "fd", "jaq", "ast-grep", "gh", "shuck", "bun", "kache", "kache-engine",
+               "git", "ssh", "oxish", "cmake", "node", "cpython", "llvm", "llvm-dev", "zig", "forge",
+               "ffmpeg-runtime", "ffmpeg-tools", "ffmpeg-play-sdk", "ffmpeg-fixtures", "mold"]
+  let zeros = ["0" for _ in range(64)].join(separator: "")
+  var index = 0
+  for tool in names {
+    let repository = tool_cache.release_rules(tool)?.repository
+    let version = if tool in bare { "" } else { "1.0" }
+    let name = tool_cache.expected_asset(tool, version, LINUX)?
+    var tools_json = "\"" + tool + "\":{\"repository\":\"" + repository + "\",\"tag\":\"t\",\"product\":\"" + tool + "\",\"version\":\"" + version + "\",\"assets\":{\"" + LINUX + "\":{\"name\":\"" + name + "\",\"size\":1,\"sha256\":\"" + zeros + "\"}}}"
+    if tool == "kache" or tool == "kache-engine" {
+      let other = if tool == "kache" { "kache-engine" } else { "kache" }
+      let other_name = tool_cache.expected_asset(other, "", LINUX)?
+      tools_json += ",\"" + other + "\":{\"repository\":\"" + tool_cache.release_rules(other)?.repository + "\",\"tag\":\"t\",\"product\":\"" + other + "\",\"version\":\"\",\"assets\":{\"" + LINUX + "\":{\"name\":\"" + other_name + "\",\"size\":1,\"sha256\":\"" + zeros + "\"}}}"
+    }
+    let document = "{\"schema\":1,\"tools\":{" + tools_json + "}}"
+    let lock = write_doc(ctx, f"tool-cache-flat-{index}", document)?
+    if tool == "kache" {
+      let plans = tool_cache.installation_plans(lock, ["kache"], LINUX)?
+      let primary = plans[0]?.primary
+      assert primary.flat_fallback == false and primary.name == name, tool
+    } else {
+      let asset = tool_cache.installation_asset(lock, tool, LINUX)?
+      assert asset.flat_fallback == (tool == "git"), tool
+      assert asset.name == name, tool
+    }
+    index += 1
+  }
 }

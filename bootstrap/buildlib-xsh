@@ -25,9 +25,6 @@ XSH_MODULE_PATH=${here%/*}/src/buildlib/xsh
 export XSH_MODULE_PATH
 # The hot commands have entries of their own, which XSH prunes to what they reach. Such a `cli`
 # entry takes the arguments unparsed after a second `--`.
-case "${1-}" in
-    'mutants-xsh') exec "$product" "${here%/*}/scripts/xsh_mutants.xsh" -- -- "$@" ;;
-esac
 case "${1-} ${2-}" in
     'tools cache-key') exec "$product" "$XSH_MODULE_PATH/tools_cache_key.xsh" -- -- "$@" ;;
     'tools cached') exec "$product" "$XSH_MODULE_PATH/tools_cached.xsh" -- -- "$@" ;;

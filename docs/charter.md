@@ -6,7 +6,7 @@ Buildlib turns pinned tools, source inputs, and task dependencies into reproduci
 
 - **Authenticate before use.** Check the locked bytes before extracting into private staging; publish only complete outputs. A cache is transport, not authority. Separate runner setup, image construction, and the consumer build so a receipt identifies what actually ran.
 - **Put shared build policy in one place.** Keep tasks inspectable as a graph and leave thin Make shims where callers need them. Reuse existing mechanisms and generalize after a second real consumer. Builds may be described here as typed graphs; don't parse Makefiles, and don't become a package manager or a collection of runner tricks.
-- **Earn the cutover.** Move live behavior to XSH without changing the contract or stranding bootstrap. Preserve the rollback until real consumers match outputs, failures, and offline behavior on the targets they use. Report cache benefits only from matched builds.
+- **Keep the contract.** Move live behavior to XSH without changing outputs, failures, offline behavior or the consumer contract. Report cache benefits only from matched builds. A breaking change ships in its own release with the rollback documented in the release notes.
 
 Buildlib's part of the [north star](https://github.com/laputa-systems/stuff/blob/main/docs/north-star.md): own how artifacts are built from verified inputs, for Laputa and the rest of the fleet, without depending on Laputa.
 

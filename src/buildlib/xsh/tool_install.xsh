@@ -16,19 +16,18 @@ pure mode_text(mode: Int) -> Str {
 }
 
 proc escape(value: Str) -> Result[Str, Error] {
-  let data = bytes.from_text(value)
-  var result = ""
-  var start = 0
-  for offset in range(data.len()) {
-    let byte = bytes.unpack_be(data.slice(offset, 1), 1)?
-    if byte <= 32 or byte == 37 or byte == 127 {
-      let high = byte / 16
-      let low = byte % 16
-      result += data.slice(start, offset - start).utf8()? + "%" + HEX[high..high + 1] + HEX[low..low + 1]
-      start = offset + 1
+  if !rx"[\x00-\x20%\x7f]".matches(value) { return Ok(value) }
+  var result = value
+  if "%" in result { result = result.replace("%", with: "%25") }
+  for byte in range(33) {
+    let ch = bytes.from_ints([byte])?.utf8()?
+    if ch in result {
+      result = result.replace(ch, with: "%" + HEX[byte / 16..byte / 16 + 1] + HEX[byte % 16..byte % 16 + 1])
     }
   }
-  Ok(result + data.slice(start, data.len() - start).utf8()?)
+  let delete = bytes.from_ints([127])?.utf8()?
+  if delete in result { result = result.replace(delete, with: "%7F") }
+  Ok(result)
 }
 
 proc unescape(value: Str) -> Result[Str, Error] {
