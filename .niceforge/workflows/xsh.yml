@@ -4,10 +4,6 @@ workflow:
   name: xsh
   timeout: 30m
   env:
-    UV_PYTHON_DOWNLOADS: never
-    UV_PYTHON_PREFERENCE: only-system
-    UV_LINK_MODE: copy
-    UV_CACHE_DIR: /opt/laputa/uv-cache
     XDG_CACHE_HOME: /opt/laputa/cache
 
 on:
@@ -41,7 +37,6 @@ jobs:
             - .github/tools.lock.json
             - bootstrap/xsh-runtime.lock
             - bootstrap/xsht-runtime.lock
-            - uv.lock
           dimensions:
             - runner.platform
       - id: toolchain
@@ -50,11 +45,11 @@ jobs:
         timeout: 10m
         run: sh .niceforge/toolchain install
         outputs: [fresh]
-      - id: test-xsh
-        name: make test-xsh with the pinned XSH runtime
+      - id: test-native
+        name: make test-native with the pinned XSH runtime
         shell: bash
         timeout: 15m
-        run: runuser -u node -- env HOME=/home/node sh .niceforge/xsh-gate test-xsh
+        run: runuser -u node -- env HOME=/home/node sh .niceforge/xsh-gate test-native
       - id: test-vm
         name: make test-vm with the pinned xsht
         shell: bash
@@ -77,6 +72,5 @@ jobs:
             - .github/tools.lock.json
             - bootstrap/xsh-runtime.lock
             - bootstrap/xsht-runtime.lock
-            - uv.lock
           dimensions:
             - runner.platform

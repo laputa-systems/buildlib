@@ -4,10 +4,6 @@ workflow:
   name: lint
   timeout: 30m
   env:
-    UV_PYTHON_DOWNLOADS: never
-    UV_PYTHON_PREFERENCE: only-system
-    UV_LINK_MODE: copy
-    UV_CACHE_DIR: /opt/laputa/uv-cache
     XDG_CACHE_HOME: /opt/laputa/cache
 
 on:
@@ -41,7 +37,6 @@ jobs:
             - .github/tools.lock.json
             - bootstrap/xsh-runtime.lock
             - bootstrap/xsht-runtime.lock
-            - uv.lock
           dimensions:
             - runner.platform
       - id: toolchain
@@ -72,6 +67,5 @@ jobs:
             - .github/tools.lock.json
             - bootstrap/xsh-runtime.lock
             - bootstrap/xsht-runtime.lock
-            - uv.lock
           dimensions:
             - runner.platform

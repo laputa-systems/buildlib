@@ -49,11 +49,13 @@ test test_native_judgement_matches_python { |_|
     NativeCase(label: "checks-empty", text: NATIVE_REPORT.replace(checks, with: "[]"), ready: false, report: false),
     NativeCase(label: "checks-duplicate", text: NATIVE_REPORT.replace(checks, with: duplicate), ready: false, report: false),
     NativeCase(label: "status-warn", text: NATIVE_REPORT.replace("\"status\":\"pass\"", with: "\"status\":\"warn\""), ready: false, report: false),
+    NativeCase(label: "status-skipped", text: NATIVE_REPORT.replace("\"status\":\"pass\"", with: "\"status\":\"skipped\""), ready: false, report: true),
     NativeCase(label: "name-empty", text: NATIVE_REPORT.replace("\"name\":\"auth\"", with: "\"name\":\"\""), ready: false, report: false),
     NativeCase(label: "hint-long", text: NATIVE_REPORT.replace("\"hint\":\"\"", with: "\"hint\":\"" + "x".repeat(1025)? + "\""), ready: false, report: false),
     NativeCase(label: "hint-unicode", text: NATIVE_REPORT.replace("\"hint\":\"\"", with: "\"hint\":\"" + "é".repeat(1024)? + "\""), ready: true, report: true),
     NativeCase(label: "evidence-list", text: NATIVE_REPORT.replace("\"evidence\":{\"public_read\":\"pass\"}", with: "\"evidence\":[]"), ready: false, report: false),
     NativeCase(label: "evidence-fail", text: NATIVE_REPORT.replace("\"public_read\":\"pass\"", with: "\"public_read\":\"fail\""), ready: false, report: true),
+    NativeCase(label: "evidence-unverified", text: NATIVE_REPORT.replace("\"public_read\":\"pass\"", with: "\"public_read\":\"unverified\""), ready: false, report: true),
     NativeCase(label: "ready-string", text: NATIVE_REPORT.replace("\"ready\":true", with: "\"ready\":\"yes\""), ready: false, report: true),
     NativeCase(label: "observed-bool", text: NATIVE_REPORT.replace("\"observed_at\":1.5", with: "\"observed_at\":true"), ready: false, report: false),
   ]
@@ -248,6 +250,67 @@ test test_locked_tool_precedes_path_and_missing_tool_is_reported { |ctx|
   }
 }
 
+test test_checks_with_unverified_evidence_or_failure_are_not_ready { |ctx|
+  let directory = project_config(ctx, "readiness-not-ready",
+    "[checks.first]\ncommand = [\"/bin/cat\", \"native.json\"]\nkind = \"native\"\nnative_operation = \"read\"\nlevel = \"public_read\"\n")?
+  fp"{directory}/native.json".write(NATIVE_REPORT)
+  let base = "[project]\ntools = []\njobs = 1\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\nkind = \"native\"\nnative_operation = \"read\"\nlevel = \"public_read\"\ncommand = "
+  fp"{directory}/buildlib.toml".write(base + "[\"/bin/sh\", \"-c\", \"cat native.json; exit 1\"]\n")
+  let failed = readiness.check("test", directory)?
+  assert ! failed.ready and failed.results[0].state == "failed"
+  assert failed.results[0].evidence == "native evidence not ready", failed.results[0].evidence
+  fp"{directory}/native.json".write(NATIVE_REPORT.replace("\"public_read\":\"pass\"", with: "\"public_read\":\"unverified\""))
+  fp"{directory}/buildlib.toml".write(base + "[\"/bin/cat\", \"native.json\"]\n")
+  let unverified = readiness.check("test", directory)?
+  assert ! unverified.ready and unverified.results[0].state == "failed"
+  assert unverified.results[0].evidence == "native evidence not ready", unverified.results[0].evidence
+}
+
+test test_a_failed_run_stops_the_checks_still_running { |ctx|
+  let directory = test.temp_dir(ctx, name: "readiness-failed-run")?
+  let scratch = fp"{directory}/scratch"
+  scratch.mkdir()?
+  fp"{scratch}/keep".write("x")
+  fp"{directory}/buildlib.toml".write("[project]\ntools = []\njobs = 2\n[profiles.test]\nchecks = [\"first\", \"second\"]\n[checks.first]\ncommand = [\"/bin/sh\", \"-c\", \"echo $$ > sleeper.pid; exec sleep 30\"]\n[checks.second]\ncommand = [\"/bin/sh\", \"-c\", \"sleep 1; rm -rf " + scratch.display() + "/* " + scratch.display() + "/.[!.]*; sleep 2\"]\nkind = \"native\"\nnative_operation = \"read\"\nlevel = \"public_read\"\n")
+  let outcome = env ({TMPDIR: scratch.display()}) { readiness.check("test", directory) }?
+  assert outcome is Err(_), "a failed run left the check session running"
+  let pid = fp"{directory}/sleeper.pid".read_text()?.trim().parse_int()?
+  var gone = false
+  for _ in range(50) {
+    match process.kill(pid, signal: "0") {
+      Err(failure) if failure.errno == 3 => {
+        gone = true
+        break
+      }
+      else => {}
+    }
+    time.sleep(100ms)?
+  }
+  assert gone, f"the running check {pid} is still alive"
+}
+
+test test_locked_tool_home_override_precedes_path { |ctx|
+  let triple = tool_cache.native_target()?
+  if triple == null { test.skip("this host has no tool target")? }
+  let selected = triple ?? ""
+  let sha = ["e" for _ in range(64)].join(separator: "")
+  let directory = test.temp_dir(ctx, name: "readiness-tools-home")?
+  let cache_home = fp"{directory}/cache"
+  let tool_dir = fp"{cache_home}/.cache/laputa-tools/rg/{sha}"
+  tool_dir.mkdir(parents: true)?
+  fp"{tool_dir}/rg".write("#!/bin/sh\nexit 0\n", mode: 0o755)?
+  let decoy = fp"{directory}/decoy"
+  decoy.mkdir()?
+  fp"{decoy}/rg".write("#!/bin/sh\nexit 1\n", mode: 0o755)?
+  let lock_path = fp"{directory}/custom.lock"
+  lock_path.write("{\"schema\":1,\"tools\":{\"rg\":{\"repository\":\"laputa-systems/rg\",\"tag\":\"probe\",\"product\":\"rg\",\"version\":\"\",\"assets\":{\"" + selected + "\":{\"name\":\"rg-" + selected + ".tar.xz\",\"size\":1,\"sha256\":\"" + sha + "\"}}}}}")
+  fp"{directory}/buildlib.toml".write("[project]\ntools = [\"rg\"]\nlock = \"custom.lock\"\njobs = 1\n[project.env]\nHOME = \"" + cache_home.display() + "\"\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\ncommand = [\"rg\"]\n")
+  let checked = env ({PATH: f"{decoy.display()}:/usr/bin:/bin", XDG_CACHE_HOME: "", HOME: fp"{directory}/wrong"}) {
+    readiness.check("test", directory)
+  }?
+  assert checked.ready, checked.results[0].evidence
+}
+
 test test_invalid_configuration_is_reported_as_json { |ctx|
   let directory = project_config(ctx, "readiness-invalid",
     "[checks.first]\ncommand = [\"/bin/true\"]\n")?
@@ -260,4 +323,72 @@ test test_invalid_configuration_is_reported_as_json { |ctx|
   assert readiness.check("test", directory) is Err(_)
   fp"{directory}/buildlib.toml".write("[project]\ntools = []\n[profiles.test]\nchecks = [\"first\"]\n[checks.first]\ncommand = [\"/bin/true\"]\nneeds = [\"missing\"]\n")
   assert readiness.check("test", directory) is Err(_)
+}
+
+test test_native_rejects_additional_malformed_reports {
+  let base = NATIVE_REPORT
+  var cases: List[Str] = [
+    base.replace("{\"registry\":\"cargo\",\"bucket\":null}", with: "{\"key\":1}"),
+    base.replace("{\"registry\":\"cargo\",\"bucket\":null}", with: "{\"key\":\"\\u001f\"}"),
+    base.replace("[{\"name\":\"auth\",\"status\":\"pass\",\"target\":\"\",\"hint\":\"\"}]", with: "{}"),
+    base.replace("[{\"name\":\"auth\",\"status\":\"pass\",\"target\":\"\",\"hint\":\"\"}]", with: "[{\"name\":\"auth\"}]"),
+    base.replace("\"status\":\"pass\"", with: "\"status\":\"yes\""),
+    base.replace("\"name\":\"auth\"", with: "\"name\":1"),
+    base.replace("\"status\":\"pass\",\"target\":\"\"", with: "\"status\":\"pass\",\"target\":1"),
+    base.replace("\"target\":\"\",\"hint\":\"\"", with: "\"target\":\"\",\"hint\":1"),
+    base.replace("\"observed_at\":1.5", with: "\"observed_at\":\"1\""),
+    "[]", "{}", "[",
+  ]
+  let many_checks: List[Str] = ["{\"name\":\"c" + f"{index}" + "\",\"status\":\"pass\",\"target\":\"\",\"hint\":\"\"}" for index in range(65)]
+  let checks = "[{\"name\":\"auth\",\"status\":\"pass\",\"target\":\"\",\"hint\":\"\"}]"
+  cases += [base.replace(checks, with: "[" + many_checks.join(separator: ",") + "]")]
+  let long_key = "k".repeat(1025)?
+  cases += [base.replace("{\"registry\":\"cargo\",\"bucket\":null}", with: f"{{\"{long_key}\":\"public\"}}")]
+  for text in cases {
+    let result = readiness.native_result(bytes.from_text(text), "public_read", "read")
+    match result {
+      Ok(value) => assert !value.ready and json.encode(value.report)? == "{}", text
+      Err(_) => fail f"{text} returned an error result"
+    }
+  }
+  match readiness.native_result(bytes.from_ints([255])?, "public_read", "read") {
+    Ok(value) => assert !value.ready and json.encode(value.report)? == "{}"
+    Err(_) => fail "non-UTF8 output returned an error result"
+  }
+  var target_fields: List[Str] = []
+  let spaces = " ".repeat(1024)?
+  for index in range(16) {
+    target_fields += [f"\"{index}\":\"{spaces}\""]
+  }
+  var wide_checks: List[Str] = []
+  for index in range(64) {
+    wide_checks += [f"{{\"name\":\"{index}\",\"status\":\"pass\",\"target\":\"\",\"hint\":\"\"}}"]
+  }
+  let boundary = base
+    .replace("{\"registry\":\"cargo\",\"bucket\":null}", with: "{" + target_fields.join(separator: ",") + "}")
+    .replace(checks, with: "[" + wide_checks.join(separator: ",") + "]")
+  let accepted = readiness.native_result(bytes.from_text(boundary), "public_read", "read")?
+  assert accepted.ready and json.encode(accepted.report)? != "{}"
+}
+
+test test_check_report_shape_matches_contract { |ctx|
+  let directory = test.temp_dir(ctx, name: "readiness-shape")?
+  fp"{directory}/buildlib.toml".write("[project]\ntools = []\njobs = 4\n[profiles.dev]\nchecks = [\"publish\", \"lint\"]\n[checks.compile]\ncommand = [\"/bin/sh\", \"-c\", \"exit 3\"]\nhint = \"fix compile\"\n[checks.publish]\ncommand = [\"/bin/true\"]\nneeds = [\"compile\"]\n[checks.lint]\ncommand = [\"/bin/true\"]\n")
+  let prepared = readiness.prepare("dev", directory, operation: .Exec)?
+  let report = prepared.report
+  assert !report.ready and report.operation == "exec"
+  assert prepared.additions.keys() == []
+  assert report.observed_at.ends_with("+00:00"), report.observed_at
+  assert report.target.cwd == directory.display()
+  assert report.target.tool_target == tool_cache.native_target()?
+  let rows = report.results
+  assert [row.name for row in rows] == ["compile", "lint", "publish"]
+  let compile = rows[0]
+  let lint = rows[1]
+  let publish = rows[2]
+  assert compile.state == "failed" and compile.root == ["compile"] and compile.prerequisites == []
+  assert compile.hint == "fix compile" and compile.level == "local" and compile.evidence == "failed"
+  assert lint.state == "passed" and lint.root == [] and lint.evidence == "passed"
+  assert publish.state == "blocked" and publish.root == ["compile"] and publish.prerequisites == ["compile"]
+  assert publish.evidence == "prerequisite failed" and publish.duration_seconds == 0.0
 }

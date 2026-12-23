@@ -151,6 +151,17 @@ test test_a_malformed_table_is_rejected_with_its_line {
   assert changes.parse_table("@groups a b\nx/* a,b\ny/* *\nz/* -\n") is Ok(_)
 }
 
+test test_a_rule_before_groups_reports_groups_after_rules {
+  match changes.parse_table("x/* a\n") {
+    Err(changes.TableError.GroupsAfterRules {line}) => assert line == 1, f"{line}"
+    else => fail "a rule before @groups was misreported"
+  }
+  match changes.parse_table("@groups a\nx/* a\n@groups b\n") {
+    Err(changes.TableError.BadGroups {line}) => assert line == 3, f"{line}"
+    else => fail "a repeated @groups was misreported"
+  }
+}
+
 test test_the_workflow_is_named_by_the_ref_of_this_repository {
   assert changes.workflow_path(WORKFLOW_REF, REPO) == WORKFLOW
   assert changes.workflow_path("o/r/.github/workflows/lint.yml@refs/pull/7/merge", REPO) == OTHER_WORKFLOW

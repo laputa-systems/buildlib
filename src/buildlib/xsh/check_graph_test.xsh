@@ -110,8 +110,14 @@ test test_graph_diagnostics_match_buildlib_dag {
   assert refusal(["a", "tail"], {a: ["a"], tail: ["a"]}, ["tail"]) == "task dependency cycle: ['a', 'a']"
   let graph = check_graph.prepare(["available"], {available: []}, ["available"])?
   let tasks: Map[check_graph.Task] = {available: task(satisfied)}
-  assert check_graph.reconcile(graph, tasks, 0) is Err(_)
-  assert check_graph.inspect(graph, tasks, 0) is Err(_)
+  match check_graph.reconcile(graph, tasks, 0) {
+    Err(failure) => assert failure.message == "jobs must be positive", failure.message
+    Ok(_) => fail "reconcile accepted zero jobs"
+  }
+  match check_graph.inspect(graph, tasks, 0) {
+    Err(failure) => assert failure.message == "jobs must be positive", failure.message
+    Ok(_) => fail "inspect accepted zero jobs"
+  }
 }
 
 test test_inspection_probes_without_applying {

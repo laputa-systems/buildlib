@@ -11,49 +11,11 @@ concurrency:
   group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
   cancel-in-progress: true
 
-env:
-  UV_PYTHON_DOWNLOADS: never
-  UV_PYTHON_PREFERENCE: only-system
-
 defaults:
   run:
     shell: bash -euo pipefail {0}
 
 jobs:
-  test:
-    name: test
-    runs-on: ubuntu-26.04-arm
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./setup
-        with:
-          tools: cpython
-          lock: .github/tools.lock.json
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: 0.13.7
-      - name: test
-        run: make test
-      - name: Enable user namespaces for the offline smoke
-        if: runner.os == 'Linux'
-        run: |
-          key=kernel.apparmor_restrict_unprivileged_userns
-          if sysctl "$key" 2>/dev/null; then
-            sudo sysctl -w "$key=0"
-            sysctl "$key"
-          else
-            echo "$key is unavailable"
-          fi
-      - name: Offline shootout controls (no timings)
-        run: >-
-          make shootout-check
-          SHOOTOUT_ARGS='--baseline-source . --allow-aa --tier edit --workloads lock-scale-32,fetch-state-warm
-          --python-provenance repository-pinned-cpython --host-details GitHub-ubuntu-26.04-arm'
-
   # Every native xsht test against the pinned runtime on each Linux architecture; no Python step.
   native:
     name: native (${{ matrix.os }})
@@ -72,35 +34,23 @@ jobs:
       - name: test-native
         run: make test-native
 
-  # The native XSH executor on each Linux architecture: the pinned runtime and xsht from bootstrap/, no emulation.
-  xsh:
-    name: xsh (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+  # Runs the native XSH mutation check over modules changed by a pull request; no Python step.
+  mutation-xsh:
+    if: github.event_name == 'pull_request'
+    name: mutation-xsh
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: ./setup
-        with:
-          tools: cpython
-          lock: .github/tools.lock.json
-          executor: xsh
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: 0.13.7
-      - name: Acquire the pinned XSH runtime and xsht
-        run: bootstrap/xsh-products "$RUNNER_TEMP/xsh-runtime.json" >> "$GITHUB_ENV"
-      - name: test-xsh
+      - name: mutate-xsh
         env:
-          XSH_PROVENANCE: ${{ runner.temp }}/xsh-runtime.json
-        run: uv run --locked make test-xsh PYTHON="$PWD/.venv/bin/python" XSH_AREA=all
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: make mutate-xsh BASE="$BASE"
 
   # Runs each mode of the ci-filter action on this checkout, so the action, its bootstrap and the
   # pinned XSH runtime are proved where consumers run them. The XSH tests are `make test-ci-filter`.
@@ -179,39 +129,3 @@ jobs:
         with:
           mode: aggregate
           needs: ${{ toJSON(needs) }}
-
-  mutation:
-    if: github.event_name == 'pull_request'
-    name: mutation (${{ matrix.os }}, ${{ matrix.shard }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 22
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm, xcode-27]
-        shard: [elf, macho, locks, release, other]
-    env:
-      PYTHON_CPU_COUNT: '2'
-      BASE: ${{ github.event.pull_request.base.sha }}
-      SHARD: ${{ matrix.shard }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./setup
-        with:
-          tools: cpython
-          lock: .github/tools.lock.json
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: 0.13.7
-      - run: mkdir -p .work/tmp
-      - name: Gate selftests
-        run: TMPDIR="$PWD/.work/tmp" uv run --locked python -m unittest discover -s scripts -p 'test_mutants_gate.py'
-      - name: Mutation gate
-        env:
-          TMPDIR: ${{ github.workspace }}/.work/tmp
-        run: make mutants-diff

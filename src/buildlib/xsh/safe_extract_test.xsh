@@ -697,3 +697,66 @@ test test_removes_every_escaping_link_when_one_is_past_the_system_limit { |ctx|
   assert outcome is Err(_), "a link past the system limit was extracted"
   assert ! (fp"{destination}/w".is_symlink() ?? false)
 }
+
+test test_a_path_too_long_to_resolve_cannot_hide_where_a_link_leads { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-long-link")?
+  let names = ["d".repeat(247)? for _ in range(16)]
+  let hop = names.join(separator: "/") + "/" + "s".repeat(110)?
+  var entries: List[archives.Member] = []
+  for depth in range(1, names.len() + 1) {
+    entries += [archives.directory(names[0..depth].join(separator: "/"))]
+  }
+  entries += [archives.symlink(hop, "../".repeat(13)?), archives.symlink("escape", f"{hop}/../escaped"),
+              archives.file("escape", bytes.from_text("x"))]
+  let source = archives.write_tar(fp"{directory}/a.tar.gz", entries, gzip: false)?
+  let destination = fp"{directory}/out"
+  destination.mkdir()?
+  let failed = cd (directory) {
+    match safe_extract.extract(source, Path("out")) {
+      Err(_) => true,
+      Ok(_) => false
+    }
+  }?
+  assert failed, "a link through a too-long path was extracted"
+  assert ! fp"{directory}/escaped".exists()?
+}
+
+test test_xsh_extracts_into_a_mount_point { |ctx|
+  if !(run.capture --text /bin/sh -c "command -v unshare").status.ok {
+    test.skip("needs unshare")?
+  }
+  let directory = test.temp_dir(ctx, name: "extract-mount")?
+  let destination = fp"{directory}/mounted"
+  destination.mkdir()?
+  let source = archives.write_tar(fp"{directory}/a.tar", [archives.file("f", bytes.from_text("payload"), 0o644)], gzip: false)?
+  let script = fp"{directory}/extract.xsh"
+  script.write("""use safe_extract
+let source = Path(args[0])
+let destination = Path(args[1])
+let _ = safe_extract.extract(source, destination)
+""")
+  let path_env = env.get_or("PATH", "/usr/bin:/bin")?
+  let probe_out = fs.temp_sibling(fp"{directory}/probe-out")?
+  let probe_err = fs.temp_sibling(fp"{directory}/probe-err")?
+  let probe = spawn process.command_argv("unshare",
+    ["unshare", "-rm", "sh", "-c", "mount -t tmpfs tmpfs \"$1\" && shift && exec \"$@\"", "sh",
+     destination.display(), "true"],
+    cwd: directory, env: {PATH: path_env}, stdout: probe_out, stderr: probe_err, stdin: p"/dev/null")?
+  let probe_status = wait probe?
+  probe_out.remove(missing_ok: true)?
+  probe_err.remove(missing_ok: true)?
+  if !probe_status.exited_with(0) {
+    test.skip("needs an unprivileged mount namespace")?
+  }
+  let out = fs.temp_sibling(fp"{directory}/mount-out")?
+  let err = fs.temp_sibling(fp"{directory}/mount-err")?
+  let script_command = "d=$1; shift; mount -t tmpfs tmpfs \"$d\" && \"$@\" && cat \"$d/f\""
+  let handle = spawn process.command_argv("unshare",
+    ["unshare", "-rm", "sh", "-c", script_command, "sh", destination.display(),
+     ctx.xsh_bin.display(), script.display(), "--", source.display(), destination.display()],
+    cwd: directory, env: {XSH_MODULE_PATH: ctx.core_dir.display(), PATH: path_env},
+    stdout: out, stderr: err, stdin: p"/dev/null")?
+  let status = wait handle?
+  assert status.exited_with(0), err.read_text()?
+  assert out.read_text()? == "payload", out.read_text()?
+}
