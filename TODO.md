@@ -36,15 +36,6 @@ Next: 28
 - **Fix with:** none
 - **Effort:** S
 
-### BLIB-24 · P3 · The setup workflow still runs two Python smoke scripts
-
-- **Area:** CI
-- **Where:** tests/fixtures/kache_smoke.py, tests/fixtures/selection_smoke.py; .github/workflows/setup.yml (six `python3` steps)
-- **Problem:** These are the last Python files in the repository. They check the published setup action from the consumer's side, so they were kept when the implementation was deleted.
-- **Recommendation:** Port both to XSH run by the runtime the action installs, keep every check, and delete the `python3` steps.
-- **Fix with:** none
-- **Effort:** S
-
 ### BLIB-25 · P3 · The bootstrap launcher has three untested failure paths
 
 - **Area:** Bootstrap
