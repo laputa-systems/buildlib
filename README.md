@@ -19,6 +19,7 @@ The shipped implementation is the modules under [`src/buildlib/xsh/`](src/buildl
 | [`task_runner.xsh`](src/buildlib/xsh/task_runner.xsh) | Declared task catalogs with dependencies, exclusive resources, guarded removal and signal handling. Buildlib's own [`scripts/tasks.xsh`](scripts/tasks.xsh) declares `lint` and `clean`. See [Tasks](docs/tasks.md). |
 | [`release_gate.xsh`](src/buildlib/xsh/release_gate.xsh), [`release_gate_run.xsh`](src/buildlib/xsh/release_gate_run.xsh) | Exact-green release decision and its `gh` entry. See [Release each exact green commit](#release-each-exact-green-commit). |
 | [`ci_filter.xsh`](src/buildlib/xsh/ci_filter.xsh) | Path filtering, result aggregation and release selection for fleet workflows. See [Filter CI by changed paths](#filter-ci-by-changed-paths). |
+| [`ci_reuse.xsh`](src/buildlib/xsh/ci_reuse.xsh) | Finds the pull request run that already passed a pushed tree. See [Skip jobs a pull request already passed](#skip-jobs-a-pull-request-already-passed). |
 | [`vm.xsh`](src/buildlib/xsh/vm.xsh) | Supervision of QEMU guests for the fleet: starts a consumer's QEMU argv bound to its supervisor (refused on a host that has `/sys/fs/cgroup/experimental` unless the caller runs inside it), watches console logs for markers, runs commands over the serial console, drives QMP, and stops the guest. Hosted here until it needs compiled code, guest images or guest-booting CI. Tests run against a fake QEMU with `make test-vm XSHT=/path/to/xsht`. |
 
 The entry points are `src/buildlib/xsh/install.xsh` (`tools lock|install|cached|receipt|cache-key|verify|repair`) and `src/buildlib/xsh/buildlib.xsh` (`check`, `exec --require`). In a checkout, `bootstrap/buildlib-xsh` acquires the pinned XSH runtime and launches them; `setup/run` uses the same launcher for the setup action.
@@ -234,6 +235,44 @@ result:
 ```
 
 `paths TABLE PATH...` prints the `changes` result for a change of exactly those paths, for a repository's own tests of its table. The action's `entry` output names the script that runs it, in any mode: `"$ENTRY" paths TABLE TODO.md src/main.rs`. The decision logic is pure and its XSH tests run with `make test-ci-filter XSHT=/path/to/xsht`.
+
+## Skip jobs a pull request already passed
+
+`ci-reuse` lets a push skip the jobs a pull request run already passed on the same tree. It runs [`ci_reuse.xsh`](src/buildlib/xsh/ci_reuse.xsh), needs `gh` and `git`, `actions: read`, and a checkout with `fetch-depth: 2`.
+
+A pull request run uploads an artifact named `PREFIX-TREE` for the merge it tested. On a push, the `run` output is the ID of a run that uploaded that name for the pushed tree, tested the pushed commit or one of its parents, came from a branch of the same repository, passed, and passed every job in `require`. Otherwise `run` is empty and the jobs run: a failed query, a squash or rebase merge, a fork, and every event but a push give no run.
+
+```yaml
+changes:
+  runs-on: ubuntu-26.04-arm
+  permissions: {contents: read, actions: read}
+  outputs:
+    reused: ${{ steps.reuse.outputs.run }}
+  steps:
+    - uses: actions/checkout@FULL_SHA
+      with: {persist-credentials: false, fetch-depth: 2}
+    - id: reuse
+      uses: laputa-systems/buildlib/ci-reuse@BUILDLIB_SHA
+      with:
+        workflow: .github/workflows/ci.yml
+        prefix: test-tree
+        require: |
+          build (x86_64)
+          build (aarch64)
+    - if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@FULL_SHA
+      with:
+        name: test-tree-${{ steps.reuse.outputs.tree }}
+        path: .github/workflows/ci.yml
+        retention-days: 3
+        overwrite: true
+build:
+  needs: changes
+  if: needs.changes.outputs.reused == ''
+  # ...
+```
+
+List every job a reuse skips in `require`, by the name GitHub shows. Allow those skips in the result job only when `reused` is set, and print the run there. Do not skip a job that publishes, that later runs take artifacts from, or whose result depends on anything but the tree: an unpinned image or package, a live service, a secret or the time.
 
 ## Niceforge
 

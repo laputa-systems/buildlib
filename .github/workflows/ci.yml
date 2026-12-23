@@ -89,6 +89,19 @@ jobs:
       - name: Require the decision
         if: ${{ steps.since.outputs.skip != 'true' && steps.since.outputs.skip != 'false' }}
         run: echo '::error::release-since reported no decision' && exit 1
+      # A push also queries this repository's runs; nothing uploads a tree record, so it finds none.
+      - name: Name the tree with the ci-reuse action
+        id: reuse
+        uses: ./ci-reuse
+        with:
+          workflow: .github/workflows/ci.yml
+          prefix: test-tree
+          require: ci-filter
+      - name: Require the checked-out tree and no run
+        env:
+          TREE: ${{ steps.reuse.outputs.tree }}
+          RUN: ${{ steps.reuse.outputs.run }}
+        run: test "$TREE" = "$(git rev-parse 'HEAD^{tree}')" && test -z "$RUN"
 
   # The VM supervision tests run against a fake QEMU and a fake guest console; no guest is booted.
   # bootstrap/xsh-runtime.lock pins xsh but not the xsht of the same release, so xsht's release and

@@ -1,0 +1,39 @@
+name: CI reuse
+description: Name the checked-out tree, and on a push find the pull request run that already passed it
+inputs:
+  workflow:
+    description: The calling workflow's file, for example .github/workflows/ci.yml
+    required: true
+  prefix:
+    description: The artifact name's part before the tree; a pull request run uploads PREFIX-TREE
+    required: true
+  require:
+    description: Newline-separated names of the jobs that run must have passed, at least every job a reuse skips
+    required: true
+  token:
+    description: Token that reads Actions runs and artifacts of this repository
+    default: ${{ github.token }}
+outputs:
+  tree:
+    description: The checked-out commit's tree
+    value: ${{ steps.tree.outputs.tree }}
+  run:
+    description: The run a push may rely on; empty when the jobs must run, and for every event but a push
+    value: ${{ steps.find.outputs.run }}
+runs:
+  using: composite
+  steps:
+    - name: Name the tree
+      id: tree
+      shell: sh
+      run: '"$GITHUB_ACTION_PATH/run" tree >> "$GITHUB_OUTPUT"'
+    - name: Find a passing pull request run of this tree
+      id: find
+      if: ${{ github.event_name == 'push' }}
+      shell: sh
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REUSE_WORKFLOW: ${{ inputs.workflow }}
+        REUSE_PREFIX: ${{ inputs.prefix }}
+        REUSE_REQUIRE: ${{ inputs.require }}
+      run: '"$GITHUB_ACTION_PATH/run" find "$GITHUB_REPOSITORY" "$REUSE_WORKFLOW" "$REUSE_PREFIX" --require "$REUSE_REQUIRE" >> "$GITHUB_OUTPUT"'
