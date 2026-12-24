@@ -34,6 +34,12 @@ proc accept_all(members: List[Member]) -> Result[Unit, Error] {
   Ok()
 }
 
+## The most an archive may unpack to: `output` bytes, headers included, and `members` members. Null keeps XSH's
+## own limit.
+export type Limits = {output: UInt?, members: UInt?}
+
+const NO_LIMITS = Limits(output: null, members: null)
+
 type Source = {path: Path, label: Str, format: archive.Format, wrapper: archive.Compression}
 
 proc unsafe_archive(message: Str) -> Error {
@@ -130,8 +136,9 @@ pure unsupported_type(source: Source, kind: archive.EntryKind) -> Str {
 }
 
 # Listing is lazy, so a damaged archive fails while its entries are collected.
-proc entries_of(source: Source) -> Result[List[ArchiveEntry], Error] {
-  let entries = archive.list(source.path, source.format, compression: source.wrapper)? |> collect()
+proc entries_of(source: Source, limits: Limits) -> Result[List[ArchiveEntry], Error] {
+  let entries = archive.list(source.path, source.format, compression: source.wrapper, max_output: limits.output,
+                             max_entries: limits.members)? |> collect()
   Ok(entries)
 }
 
@@ -150,8 +157,8 @@ proc bare_header(source: Source, size: Int, name: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-proc read_members(source: Source) -> Result[List[Member], Error] {
-  let listed = match entries_of(source) {
+proc read_members(source: Source, limits: Limits) -> Result[List[Member], Error] {
+  let listed = match entries_of(source, limits) {
     Ok(entries) => entries
     Err(failure) => { return Err(unreadable(source, failure.message)) }
   }
@@ -543,10 +550,12 @@ proc discard(staging: Path) -> Result[Unit, Error] {
 ##
 ## The archive is read more than once, so it must not change during the call. Files are first
 ## unpacked beside `destination`, whose parent therefore has to be writable. A hardlink must
-## name an earlier member of the archive, not a file that was already in `destination`.
-export proc extract(location: Path, destination: Path, accept: Accept = accept_all) -> Result[Unit, Error] {
+## name an earlier member of the archive, not a file that was already in `destination`. An archive over
+## `limits` is refused before anything is written.
+export proc extract(location: Path, destination: Path, accept: Accept = accept_all,
+                    limits: Limits = NO_LIMITS) -> Result[Unit, Error] {
   let source = identify(location)?
-  let members = read_members(source)?
+  let members = read_members(source, limits)?
   accept(members)?
   check_links(source, members)?
   check_repeats(source, members)?
@@ -558,7 +567,8 @@ export proc extract(location: Path, destination: Path, accept: Accept = accept_a
   # which works for every directory mode; merging into an existing directory does not.
   defer discard(staging)
   match archive.extract(source.path, staging, source.format, compression: source.wrapper,
-                        collision: .Replace, links: .Contained, modes: .Plain) {
+                        collision: .Replace, links: .Contained, modes: .Plain, max_output: limits.output,
+                        max_entries: limits.members) {
     Ok(_) => {}
     Err(failure) => { return Err(unreadable(source, failure.message)) }
   }

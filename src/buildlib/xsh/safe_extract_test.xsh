@@ -114,6 +114,21 @@ proc readlink_of(path: Path) -> Result[Str, Error] {
   Ok(path.readlink()?.display())
 }
 
+test test_an_archive_over_a_limit_is_refused_before_writing { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-limits")?
+  let source = archives.write_tar(fp"{directory}/a.tar.gz", [
+    archives.file("a", bytes.zero(100000)?), archives.file("b", bytes.from_text("b")),
+  ])?
+  let enough = safe_extract.Limits(output: 200000, members: 2)
+  for limits in [safe_extract.Limits(output: 90000, members: 2), safe_extract.Limits(output: 200000, members: 1)] {
+    let message = unsafe_message(safe_extract.extract(source, fp"{directory}/out", limits:))?
+    assert "Limit: " in message, message
+    assert child_names(directory)? == ["a.tar.gz"]
+  }
+  safe_extract.extract(source, fp"{directory}/out", limits: enough)?
+  assert child_names(fp"{directory}/out")? == ["a", "b"]
+}
+
 test test_extracts_tar_files_links_and_hardlink_copies { |ctx|
   let directory = test.temp_dir(ctx, name: "extract-tar")?
   let source = archives.write_tar(fp"{directory}/a.tar.gz", [
