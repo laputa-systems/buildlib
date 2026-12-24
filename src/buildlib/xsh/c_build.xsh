@@ -13,7 +13,7 @@ export error MakeError =
   DependencyCycle : Dependency |
   CommandFailed : ProcessFailure
 
-## One command with its declared inputs and outputs. An empty `depfile` or `stamp` path means the task has none; a stamp records argv, cwd and env, so a changed command reruns the task.
+## One command with its declared inputs and outputs. An empty `depfile` or `stamp` path means the task has none; a stamp records argv, cwd and env, and the declared access of a confined task, so a change to any of them reruns the task.
 export type MakeTask = {
   name: Str,
   outputs: List[Path],
@@ -516,28 +516,33 @@ proc input_newer(task: MakeTask) -> Result[Bool] {
   false
 }
 
-proc command_signature(task: MakeTask) [fs, env, error] -> Result[Str] {
-  json.encode({
+proc command_signature(task: MakeTask, access: TaskAccess?) [fs, env, error] -> Result[Str] {
+  let command = {
     argv: effective_task_argv(task.argv, task.env)?,
     cwd: task.cwd.display(),
     env: effective_task_env(task.argv, task.env)?,
+  }
+  return json.encode(command)? when access == null
+  json.encode({
+    ...command,
+    access: {read: [entry.display() for entry in access.read], write: [entry.display() for entry in access.write]},
   })?
 }
 
-proc stamp_changed(task: MakeTask) -> Result[Bool] {
+proc stamp_changed(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
   guard has_path(task.stamp) else {
     return false
   }
 
   return true unless task.stamp.exists()
 
-  task.stamp.read_text()? != command_signature(task)?
+  task.stamp.read_text()? != command_signature(task, access)?
 }
 
-proc should_run(task: MakeTask) -> Result[Bool] {
+proc should_run(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
   return true when output_missing(task)
 
-  return true when stamp_changed(task)
+  return true when stamp_changed(task, access)
 
   return true when has_path(task.depfile) and ! task.depfile.exists()
 
@@ -615,10 +620,10 @@ pure all_stamped(names: List[Str], tasks: Map[MakeTask]) -> Result[Bool] {
   true
 }
 
-proc publish_stamp(task: MakeTask) [fs, env, error] -> Result[Unit, Error] {
+proc publish_stamp(task: MakeTask, access: TaskAccess?) [fs, env, error] -> Result[Unit, Error] {
   return Ok() when ! has_path(task.stamp) or output_missing(task)?
 
-  match task.stamp.write_atomic(command_signature(task)?) {
+  match task.stamp.write_atomic(command_signature(task, access)?) {
     Ok(_) => {}
     Err(_) => {}
   }
@@ -796,7 +801,7 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
 ##
 ## `early` names, for a task, those of its `deps` whose early output is enough for it to start. Such a dependency needs a stamp. Its command writes one byte to the `early_signal` FIFO of that stamp when the early output is complete; without that byte the task starts when the dependency has ended. A task is finished when its command has ended and every task it started early on is finished. Tasks that depend on all of it wait for that, and so does its stamp. Its `inputs` must not list what such a dependency writes later.
 ##
-## A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It can also open `pool` and, when a task starts early on it, its `early_signal` FIFO. It needs Linux with Landlock ABI 6 and fails anywhere else. The stamp does not record confinement, so a finished task does not run again for it.
+## A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It can also open `pool` and, when a task starts early on it, its `early_signal` FIFO. It needs Linux with Landlock ABI 6 and fails anywhere else. Its stamp records the access, so it runs again when the access changes and when it starts or stops being confined.
 export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}, confinement: Confinement? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   let no_names: List[Str] = []
@@ -865,7 +870,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       if name in rebuilt {
         let task = task_by_name.get(name)?
         if all_stamped(waiting, task_by_name)? {
-          publish_stamp(task)?
+          publish_stamp(task, accesses.get(name) ?? null)?
         } else {
           pending_stamps += [task]
         }
@@ -905,7 +910,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       ready_count -= 1
 
       let access = accesses.get(task.name) ?? null
-      let runs = dependencies_rebuilt(task, rebuilt) or should_run(task)?
+      let runs = dependencies_rebuilt(task, rebuilt) or should_run(task, access)?
       if runs {
         forget_stamps(dependents.get(task.name) ?? no_names, task_by_name)?
         var fifos: List[Path] = if pool == null { [] } else { [pool] }
@@ -1058,7 +1063,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
   }
 
   for task in pending_stamps {
-    publish_stamp(task)?
+    publish_stamp(task, accesses.get(task.name) ?? null)?
   }
 }
 

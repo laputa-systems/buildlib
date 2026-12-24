@@ -561,7 +561,6 @@ linux.connect(linux.socket(c.AF_INET, c.SOCK_STREAM)?, {{family: "inet", address
     {label: "a TCP connection", access: connect},
   ] {
     run_step(ctx, w, access + write, false)?
-    (w.root / "step.cmd").remove()?
     match run_step(ctx, w, access + write, true) {
       Ok(_) => test.fail(f"{label} was allowed")
       Err(problem) => {
@@ -573,6 +572,35 @@ linux.connect(linux.socket(c.AF_INET, c.SOCK_STREAM)?, {{family: "inet", address
   }
   run_step(ctx, w, f"let _ = p\"{w.declared}/input\".read_text()?\n" + write, true)?
   assert (w.out / "result").read_text()? == "done"
+}
+
+type StampStep = {label: Str, confinement: make.Confinement?, reruns: Bool}
+
+test make_task_stamps_record_confinement { |ctx|
+  return when landlock_missing()?
+  let root = test.temp_dir(ctx, name: "confined stamp")?
+  let log = root / "log"
+  log.write("")
+  let step = shell_task("step", root, f"echo run >> '{log}'; touch step")
+  let wider = root / "wider"
+  wider.mkdir()
+  let system = system_paths(ctx)?
+  let narrow = confine(ctx, {step: make.TaskAccess(read: system, write: [])})?
+  let changed = confine(ctx, {step: make.TaskAccess(read: [@system, wider], write: [])})?
+  var runs = 0
+  let steps: List[StampStep] = [
+    {label: "first run", confinement: null, reruns: true},
+    {label: "still unconfined", confinement: null, reruns: false},
+    {label: "newly confined", confinement: narrow, reruns: true},
+    {label: "same access", confinement: narrow, reruns: false},
+    {label: "changed access", confinement: changed, reruns: true},
+    {label: "no longer confined", confinement: null, reruns: true},
+  ]
+  for {label, confinement, reruns} in steps {
+    make.run_tasks([step], 1, confinement:)?
+    runs += 1 when reruns
+    assert log.read_text()?.count_lines() == runs, label
+  }
 }
 
 test make_confined_tasks_reach_the_pool_and_their_early_signal_and_nothing_beside_them { |ctx|
