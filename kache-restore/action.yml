@@ -26,7 +26,7 @@ runs:
         scope="${prefix}${KACHE_LOCK_HASH}-"
         store="$RUNNER_TEMP/kache-store"
         printf 'key=%s\nscope=%s\nprefix=%s\nstore=%s\n' "${scope}${GITHUB_SHA}" "$scope" "$prefix" "$store" >> "$GITHUB_OUTPUT"
-        printf 'RUSTC_WRAPPER=kache\nKACHE_CACHE_DIR=%s\n' "$store" >> "$GITHUB_ENV"
+        printf 'RUSTC_WRAPPER=kache\nKACHE_CACHE_DIR=%s\nBUILDLIB_KACHE_SCOPE=%s\n' "$store" "$scope" >> "$GITHUB_ENV"
     - name: Restore kache store
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

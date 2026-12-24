@@ -18,7 +18,6 @@ runs:
       shell: bash
       env:
         KACHE_CONTAINER: ${{ inputs.container }}
-        KACHE_KEY: ${{ inputs.key }}
       run: |
         KACHE_STORE="$RUNNER_TEMP/kache-store"
         case "$KACHE_CONTAINER" in
@@ -29,7 +28,6 @@ runs:
         file="$(find "$KACHE_STORE/store" -type f -size +0c -print -quit)"
         [[ -n "$file" ]] || { echo "::error::kache stored no compiler output"; exit 1; }
         echo "path=$KACHE_STORE" >> "$GITHUB_OUTPUT"
-        echo "scope=${KACHE_KEY%"$GITHUB_SHA"}" >> "$GITHUB_OUTPUT"
     - name: Look for a store this pull request can already restore
       id: existing
       if: inputs.cache-hit != 'true' && github.event_name == 'pull_request'
@@ -37,7 +35,7 @@ runs:
       with:
         path: ${{ steps.store.outputs.path }}
         key: ${{ inputs.key }}
-        restore-keys: ${{ steps.store.outputs.scope }}
+        restore-keys: ${{ env.BUILDLIB_KACHE_SCOPE }}
         lookup-only: true
     - name: Save kache store
       if: inputs.cache-hit != 'true' && !steps.existing.outputs.cache-matched-key

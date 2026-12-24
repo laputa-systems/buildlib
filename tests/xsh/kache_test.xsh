@@ -128,9 +128,10 @@ test test_kache_action_yaml_contract { |ctx|
   assert "if: inputs.cache-hit != 'true' && !steps.existing.outputs.cache-matched-key" in save
   assert "if: inputs.cache-hit != 'true' && github.event_name == 'pull_request'" in save
   assert "lookup-only: true" in save
-  assert r"""scope=${KACHE_KEY%"$GITHUB_SHA"}""" in save
+  assert r"""restore-keys: ${{ env.BUILDLIB_KACHE_SCOPE }}""" in save
   let restore = fp"{root}/kache-restore/action.yml".read_text()?
   assert "RUSTC_WRAPPER=kache" in restore
+  assert "BUILDLIB_KACHE_SCOPE=%s\\n' \"$store\" \"$scope\" >> \"$GITHUB_ENV\"" in restore
   assert "prefix=" in restore
   assert r"""kache-${GITHUB_JOB}-${RUNNER_OS}-${RUNNER_ARCH}-${KACHE_TARGET}-""" in restore
   assert "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0" in restore
