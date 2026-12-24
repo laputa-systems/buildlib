@@ -223,6 +223,7 @@ test test_release_rules_and_expected_assets { |_|
   assert tool_cache.expected_asset("shuck", "", "x86_64-unknown-linux-musl")? == "shuck-x86_64-unknown-linux-musl-static.tar.xz"
   assert tool_cache.expected_asset("shuck", "", "aarch64-apple-darwin")? == "shuck-aarch64-apple-darwin.tar.xz"
   assert tool_cache.expected_asset("mold", "3.1.0", "x86_64-unknown-linux-musl")? == "mold-3.1.0-x86_64-linux-musl.tar.xz"
+  assert tool_cache.expected_asset("mold", "3.1.0", DARWIN)? == "mold-3.1.0-arm64-macos.tar.xz"
   assert tool_cache.expected_asset("cmake", "4.4.5", "aarch64-apple-darwin")? == "cmake-4.4.5-aarch64-apple-darwin.tar.xz"
 }
 
@@ -449,6 +450,7 @@ test test_mold_lock { |ctx|
   let text = json.encode({schema: 1, tools: {mold: entry}})?
   let path = write_doc(ctx, "mold", text)?
   assert tool_cache.installation_asset(path, "mold", LINUX)?.name == name
+  assert tool_cache.installation_asset(path, "mold", DARWIN) is Err(tool_cache.CacheError.Unavailable)
   for wrong in ["mold-3.tar.gz-x86_64-linux-musl.tar.gz", "mold-3.tar.xz-aarch64-linux-musl.tar.gz",
                 "mold-3.tar.xz-x86_64-linux-musl.tar.gz.bak"] {
     path.write(text.replace(name, with: wrong))
