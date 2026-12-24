@@ -106,6 +106,41 @@ test make_scheduler_contract_ready_task_runs_before_disconnected_cycle [fs, proc
   assert ready.stamp.exists()?
 }
 
+pure logging_task(root: Path, tool: Path, name: Str, deps: List[Str] = []) -> make.MakeTask {
+  task(name, root, [tool, fp"{root}/log.xsh", "--", fp"{root}/log", name], [], deps:)
+}
+
+test make_tasks_start_the_longest_chain_of_dependents_first [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "make order")?
+  let tool = ctx.xsh_bin
+  let script = fp"{root}/log.xsh"
+  let log = fp"{root}/log"
+  script.write(r"""let log = fp"{args[0]}"
+log.write((log.read_text() ?? "") + args[1] + " ")?
+""")
+  make.run_tasks([
+    logging_task(root, tool, "alone-1"),
+    logging_task(root, tool, "alone-2"),
+    logging_task(root, tool, "pair-1"),
+    logging_task(root, tool, "pair-2", ["pair-1"]),
+    logging_task(root, tool, "three-3", ["three-2"]),
+    logging_task(root, tool, "three-2", ["three-1"]),
+    logging_task(root, tool, "three-1"),
+  ], 1)
+  assert log.read_text()? == "three-1 pair-1 three-2 alone-1 alone-2 pair-2 three-3 ", log.read_text()?
+
+  log.write("")
+  match make.run_tasks([
+    logging_task(root, tool, "b", ["a", "c"]),
+    logging_task(root, tool, "a"),
+    logging_task(root, tool, "c", ["b"]),
+  ], 1) {
+    Ok(_) => test.fail("cycle accepted")
+    Err(problem) => assert problem.message == "cycle in make task graph"
+  }
+  assert log.read_text()? == "a "
+}
+
 test make_tasks_preserve_typed_argv_dependencies_and_stamp_reuse [fs, process, env, error] { |ctx|
   let root = test.temp_dir(ctx, name: "make task argv")?
   let script = fp"{root}/task runner.xsh"
@@ -293,6 +328,174 @@ make.run_tasks([first, other, second], 1)?
   }
 }
 
+# The caller's descriptors keep the pool, and the tokens in it, alive.
+proc open_pool(file: Path, tokens: Int) [fs, process, net, error] -> Result[Unit, Error] {
+  fs.mkfifo(file, 0o600)?
+  let _ = unix.open_fd(file, nonblock: true)?
+  let _ = unix.open_fd(file, write: true, nonblock: true)?
+  file.write("+".repeat(tokens)?)?
+}
+
+# The extra byte keeps the read from blocking on an empty pool. The tokens go back afterwards.
+proc count_tokens(file: Path) -> Result[Int, Error] {
+  file.write("+")?
+  let count = (run.bytes dd if=$file bs=64 count=1 2> /dev/null).len() - 1
+  file.write("+".repeat(count)?) when count > 0
+  count
+}
+
+pure shell_task(name: Str, root: Path, script: Str, deps: List[Str] = []) -> make.MakeTask {
+  let made = task(name, root, ["/bin/sh", "-c", script], [fp"{root}/{name}"], deps: deps)
+  {...made, env: {PATH: "/usr/bin:/bin"}}
+}
+
+test make_tasks_hand_a_token_to_the_next_task_before_a_waiting_tool_gets_it [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "token handover")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 1)?
+  let first = shell_task("first", root, "touch started; sleep 0.5; echo first >> order; touch first")
+  let second = shell_task("second", root, "echo second >> order; touch second", ["first"])
+  let third = shell_task("third", root, "echo third >> order; touch third", ["second"])
+  let tool = spawn process.command_argv(
+    "/bin/sh",
+    ["sh", "-c", "while ! test -e started; do sleep 0.02; done; dd if=pool of=token bs=1 count=1 2>/dev/null; echo tool >> order; cat token > pool"],
+    cwd: root,
+  )?
+  make.run_tasks([third, second, first], 1, pool: pool)?
+  assert process.wait_ready([tool])?[0].status.ok
+  assert fp"{root}/order".read_text()? == "first\nsecond\nthird\ntool\n"
+  assert count_tokens(pool)? == 1
+}
+
+test make_tasks_start_no_more_tasks_than_the_pool_has_tokens_left [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "token limit")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 2)?
+  let script = "mkdir running.$$; ls -d running.* | wc -l >> seen; sleep 0.1; rmdir running.$$; touch"
+  let tasks = [shell_task(f"task{index}", root, f"{script} task{index}") for index in range(5)]
+  make.run_tasks(tasks, 4, pool: pool)?
+  for count in fp"{root}/seen".read_text()?.lines() {
+    assert count.trim().parse_int()? <= 2
+  }
+  assert count_tokens(pool)? == 2
+  make.run_tasks(tasks, 4, pool: pool)?
+  assert fp"{root}/seen".read_text()?.lines().len() == 5
+  assert count_tokens(pool)? == 2
+}
+
+test make_tasks_return_every_token_when_a_task_fails_or_cannot_start [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "tokens after failure")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 2)?
+  let peer = shell_task("peer", root, "touch started; sleep 5; touch peer")
+  let failure = shell_task("failure", root, "while ! test -e started; do sleep 0.02; done; printf + > pool; sleep 0.1; exit 3")
+  let waiting = shell_task("waiting", root, "touch waiting")
+  # This `dd` still runs when the failure is seen, with the token it took.
+  let slow_dd = fp"{root}/bin/dd"
+  slow_dd.parent.mkdir()
+  slow_dd.write("#!/bin/sh\n/bin/dd \"$@\"\nexec sleep 0.3\n")
+  slow_dd.chmod(0o755)
+  env ({PATH: f"{slow_dd.parent}:/usr/bin:/bin"}) {
+    match make.run_tasks([peer, failure, waiting], 3, pool: pool) {
+      Ok(_) => test.fail("a failed command completed its task graph")
+      Err(problem) => assert problem.message == "make task 'failure' failed"
+    }
+  }
+  assert ! fp"{root}/waiting".exists()?
+  assert count_tokens(pool)? == 3, "a waiting request kept the token that the failed task's tool gave back"
+
+  let missing = task("missing", root, [fp"{root}/no such program"], [fp"{root}/missing"])
+  match make.run_tasks([missing], 1, pool: pool) {
+    Ok(_) => test.fail("a missing program ran")
+    Err(_) => {}
+  }
+  assert count_tokens(pool)? == 3
+}
+
+const EARLY_PRODUCER = r"""echo early >> order
+if test -e silent; then sleep 0.1; else echo > producer.cmd.early; while ! test -e user; do sleep 0.02; done; sleep 0.1; fi
+if test -e user.cmd; then echo 'stamp before the producer ended' >> order; fi
+if test -e broken; then exit 3; fi
+echo whole >> order
+touch producer
+"""
+
+# `program` depends on `user` only, but needs all of what `user` depends on.
+pure early_tasks(root: Path) -> List[make.MakeTask] {
+  [
+    shell_task("program", root, "echo program >> order; touch program", ["user"]),
+    shell_task("user", root, "echo user >> order; touch user", ["producer"]),
+    shell_task("producer", root, EARLY_PRODUCER),
+  ]
+}
+
+test make_tasks_start_on_an_early_output_and_finish_with_its_producer [fs, process, env, error] { |ctx|
+  for {name, first} in [
+    {name: "signals", first: "early\nuser\nwhole\nprogram\n"}, {name: "silent", first: "early\nwhole\nuser\nprogram\n"},
+  ] {
+    let root = test.temp_dir(ctx, name:)?
+    let order = fp"{root}/order"
+    fp"{root}/{name}".write("")
+    let tasks = early_tasks(root)
+    make.run_tasks(tasks, 2, early: {user: ["producer"]})
+    assert order.read_text()? == first, name
+    make.run_tasks(tasks, 2, early: {user: ["producer"]})
+    assert order.read_text()? == first, f"{name}: nothing changed"
+  }
+}
+
+test make_tasks_with_an_early_output_still_wait_for_their_other_dependencies [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early and whole")?
+  let order = fp"{root}/order"
+  let user = shell_task("user", root, "echo user >> order; touch user", ["quick", "slow"])
+  let tasks = [
+    {...user, stamp: p""},
+    shell_task("quick", root, "echo > quick.cmd.early; sleep 0.1; echo quick >> order; touch quick"),
+    shell_task("slow", root, "sleep 0.4; echo slow >> order; touch slow"),
+  ]
+  make.run_tasks(tasks, 3, early: {user: ["quick"]})
+  assert order.read_text()? == "quick\nslow\nuser\n"
+
+  fp"{root}/quick.cmd".remove()
+  make.run_tasks(tasks, 3, early: {user: ["quick"]})
+  assert order.read_text()?.count_lines() == 5, "a dependent without a stamp did not run again"
+}
+
+test make_tasks_that_started_early_run_again_after_their_producer_failed [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early failure")?
+  let order = fp"{root}/order"
+  let broken = fp"{root}/broken"
+  let tasks = early_tasks(root)
+  broken.write("")
+  match make.run_tasks(tasks, 2, early: {user: ["producer"]}) {
+    Ok(_) => test.fail("a failed producer completed its graph")
+    Err(problem) => assert problem.message == "make task 'producer' failed"
+  }
+  assert order.read_text()? == "early\nuser\n"
+  assert ! fp"{root}/user.cmd".exists()?
+  broken.remove()
+  order.remove()
+  make.run_tasks(tasks, 2, early: {user: ["producer"]})
+  assert order.read_text()? == "early\nuser\nwhole\nprogram\n"
+}
+
+test make_tasks_refuse_an_early_dependency_that_the_graph_does_not_have [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early names")?
+  let tasks = early_tasks(root)
+  let unstamped = [tasks[0], tasks[1], {...tasks[2], stamp: p""}]
+  let no_stamp = "make task 'producer' has an early output but no stamp"
+  for {graph, name, message} in [
+    {graph: tasks, name: "missing", message: "no make task 'missing' to start early"},
+    {graph: tasks, name: "program", message: "make task 'program' does not depend on 'producer'"},
+    {graph: unstamped, name: "user", message: no_stamp},
+  ] {
+    match make.run_tasks(graph, 2, early: {[name]: ["producer"]}) {
+      Ok(_) => test.fail(f"accepted: {message}")
+      Err(problem) => assert problem.message == message
+    }
+  }
+}
+
 type Workspace = {root: Path, declared: Path, outside: Path, out: Path}
 
 proc confined_workspace(ctx: TestContext, name: Str) [fs, error] -> Result[Workspace] {
@@ -305,6 +508,14 @@ proc confined_workspace(ctx: TestContext, name: Str) [fs, error] -> Result[Works
   w
 }
 
+proc system_paths(ctx: TestContext) [fs, error] -> Result[List[Path], Error] {
+  [ctx.xsh_bin, @[dir for dir in [p"/bin", p"/usr", p"/lib", p"/lib64"] if dir.exists()?]]
+}
+
+proc confine(ctx: TestContext, tasks: Map[make.TaskAccess]) [fs, error] -> Result[make.Confinement, Error] {
+  make.Confinement(xsh: ctx.xsh_bin, runner: path.absolute(ctx.file)?.parent() / "confined_task.xsh", tasks:)
+}
+
 proc run_step(ctx: TestContext, w: Workspace, script: Str, confined: Bool) [fs, process, net, env, error] -> Result[Unit, Error] {
   let source = w.declared / "step.xsh"
   source.write(script)
@@ -312,12 +523,7 @@ proc run_step(ctx: TestContext, w: Workspace, script: Str, confined: Bool) [fs, 
     ...task("step", w.root, [ctx.xsh_bin, source, "--", w.out / "result"], [w.out / "result"], inputs: [w.declared]),
     env: {XSH_MODULE_PATH: ""},
   }
-  let system = [dir for dir in [p"/bin", p"/usr", p"/lib", p"/lib64"] if dir.exists()?]
-  let confinement = make.Confinement(
-    xsh: ctx.xsh_bin,
-    runner: path.absolute(ctx.file)?.parent() / "confined_task.xsh",
-    tasks: {step: make.TaskAccess(read: [ctx.xsh_bin, @system], write: [])},
-  )
+  let confinement = confine(ctx, {step: make.TaskAccess(read: system_paths(ctx)?, write: [])})?
   make.run_tasks([step], 1, confinement: if confined { confinement } else { null })
 }
 
@@ -367,6 +573,57 @@ linux.connect(linux.socket(c.AF_INET, c.SOCK_STREAM)?, {{family: "inet", address
   }
   run_step(ctx, w, f"let _ = p\"{w.declared}/input\".read_text()?\n" + write, true)?
   assert (w.out / "result").read_text()? == "done"
+}
+
+test make_confined_tasks_reach_the_pool_and_their_early_signal_and_nothing_beside_them { |ctx|
+  return when landlock_missing()?
+  let root = test.temp_dir(ctx, name: "confined fifos")?
+  for dir in ["fifos", "stamps", "work", "out", "users"] {
+    (root / dir).mkdir()
+  }
+  let pool = root / "fifos/pool"
+  open_pool(pool, 2)?
+  (root / "fifos/beside").write("+")
+  (root / "input").write("text")
+  let system = system_paths(ctx)?
+  let script = r"""cat ../input > ../out/producer.input
+if cat ../fifos/beside 2> ../out/refused; then exit 3; fi
+if echo > ../stamps/beside 2>> ../out/refused; then exit 4; fi
+dd if=../fifos/pool of=../out/token bs=1 count=1 2>> ../out/refused || exit 5
+cat ../out/token > ../fifos/pool || exit 6
+echo > ../stamps/producer.cmd.early || exit 7
+while ! test -e ../users/user; do sleep 0.02; done
+touch ../out/producer
+"""
+  let producer = {
+    ...shell_task("producer", root, script),
+    outputs: [p"out/producer"],
+    inputs: [p"input"],
+    cwd: p"work",
+    stamp: p"stamps/producer.cmd",
+  }
+  let user = {...shell_task("user", root, "touch users/user", ["producer"]), outputs: [p"users/user"]}
+  let confinement = confine(ctx, {producer: make.TaskAccess(read: [@system, p"users"], write: [])})?
+  cd (root) {
+    make.run_tasks([producer, user], 2, pool:, early: {user: ["producer"]}, confinement:)?
+  }?
+  assert (root / "out/producer.input").read_text()? == "text"
+  assert ! (root / "stamps/beside").exists()?
+  assert count_tokens(pool)? == 2
+}
+
+test make_confined_tasks_end_with_a_failed_peer { |ctx|
+  return when landlock_missing()?
+  let root = test.temp_dir(ctx, name: "confined peer")?
+  let peer = shell_task("peer", root, "echo $$ > pid; exec sleep 30")
+  let failure = shell_task("failure", root, "while ! test -s pid; do sleep 0.02; done; exit 3")
+  let confinement = confine(ctx, {peer: make.TaskAccess(read: system_paths(ctx)?, write: [])})?
+  match make.run_tasks([peer, failure], 2, confinement:) {
+    Ok(_) => test.fail("a failed command completed its task graph")
+    Err(problem) => assert problem.message == "make task 'failure' failed"
+  }
+  let pid = (root / "pid").read_text()?.trim()
+  assert ! fp"/proc/{pid}".exists()?, "the confined command outlived its build"
 }
 
 test make_confinement_of_a_missing_task_is_refused { |ctx|

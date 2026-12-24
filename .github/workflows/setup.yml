@@ -225,7 +225,7 @@ jobs:
       - id: cold
         uses: ./kache-restore
         with:
-          target: ${{ env.KACHE_TEST_TARGET }}
+          target: ${{ env.KACHE_TEST_TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compile a fixture crate
         run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/kache_smoke.xsh -- compile'
       - uses: ./kache-save
@@ -237,7 +237,7 @@ jobs:
       - id: warm
         uses: ./kache-restore
         with:
-          target: ${{ env.KACHE_TEST_TARGET }}
+          target: ${{ env.KACHE_TEST_TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify a clean Cargo build hits the restored store
         env:
           CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
