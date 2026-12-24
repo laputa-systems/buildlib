@@ -125,7 +125,10 @@ test test_kache_action_yaml_contract { |ctx|
   assert "file=\"$(find \"$KACHE_STORE/store\" -type f -size +0c -print -quit)\"" in save
   assert "echo \"path=$KACHE_STORE\" >> \"$GITHUB_OUTPUT\"" in save
   assert "actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0" in save
-  assert "if: inputs.cache-hit != 'true'" in save
+  assert "if: inputs.cache-hit != 'true' && !steps.existing.outputs.cache-matched-key" in save
+  assert "if: inputs.cache-hit != 'true' && github.event_name == 'pull_request'" in save
+  assert "lookup-only: true" in save
+  assert r"""scope=${KACHE_KEY%"$GITHUB_SHA"}""" in save
   let restore = fp"{root}/kache-restore/action.yml".read_text()?
   assert "RUSTC_WRAPPER=kache" in restore
   assert "prefix=" in restore

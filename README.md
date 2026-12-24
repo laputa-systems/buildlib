@@ -84,6 +84,8 @@ After checkout, add these steps. Replace `BUILDLIB_SHA` with the approved buildl
     cache-hit: ${{ steps.kache.outputs.cache-hit }}
 ```
 
+On a pull request, `kache-save` uploads the store only when neither the pull request nor its base branch has one for the same `Cargo.lock` and `rust-toolchain.toml`. Later pushes to the pull request recompile what it changed instead of uploading a full copy each time. Other events always save.
+
 For a Linux container build, mount `KACHE_CACHE_DIR` into the container and pass its container path as `KACHE_CACHE_DIR`. Set `RUSTC_WRAPPER=kache` and install the locked Kache binaries inside the container. Stop the daemon with `kache daemon stop` under the build user before the container exits. Set `container: 'true'` on `kache-save` so it returns ownership of the store to the runner before saving it.
 
 ## Persist the Forge store in GitHub Actions
