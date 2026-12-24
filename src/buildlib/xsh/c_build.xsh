@@ -28,6 +28,8 @@ export type MakeTask = {
 
 type RunningTask = {task: MakeTask, handle: ProcessHandle}
 
+type EarlySignal = {name: Str, handle: ProcessHandle}
+
 ## Compile tasks for a source list, with their objects in source order and their names for later `deps`.
 export type CompileTasks = {
   tasks: List[MakeTask],
@@ -693,9 +695,39 @@ proc put_tokens(pool: Path, count: Int) {
   pool.write("+".repeat(count)?) when count > 0
 }
 
-# A blocked reader waits in the kernel's queue behind earlier ones. A poll would lose every token to the compiler threads that already wait for one.
-proc request_token(pool: Path) [process, error] -> Result[ProcessHandle, Error] {
-  spawn process.command_argv("dd", ["dd", f"if={pool}", "of=/dev/null", "bs=1", "count=1"], stderr: p"/dev/null")?
+# Ends when it has read one byte. A blocked reader waits in the kernel's queue behind earlier ones. A poll for a token would lose every one to the compiler threads that already wait.
+proc read_byte(fifo: Path) [process, error] -> Result[ProcessHandle, Error] {
+  spawn process.command_argv("dd", ["dd", f"if={fifo}", "of=/dev/null", "bs=1", "count=1"], stderr: p"/dev/null")?
+}
+
+## The FIFO that the command of a task with `stamp` writes one byte to when its early output is complete. It exists while a task started by `run_tasks` may wait for it.
+export pure early_signal(stamp: Path) -> Path {
+  fp"{stamp}.early"
+}
+
+proc open_signal(task: MakeTask) -> Result[EarlySignal, Error] {
+  let fifo = early_signal(task.stamp)
+  fifo.parent.mkdir()
+  fifo.remove()
+  fs.mkfifo(fifo, 0o600)
+  {name: task.name, handle: read_byte(fifo)?}
+}
+
+pure check_early(tasks: Map[MakeTask], early: Map[List[Str]]) -> Result[Unit, Error] {
+  for entry in early {
+    if entry.key not in tasks {
+      return Err(MakeError.InvalidTask(f"no make task '{entry.key}' to start early"))
+    }
+    let task = tasks.get(entry.key)?
+    for dep in entry.value {
+      if dep not in task.deps {
+        return Err(MakeError.InvalidTask(f"make task '{task.name}' does not depend on '{dep}'"))
+      }
+      if ! has_path(tasks.get(dep)?.stamp) {
+        return Err(MakeError.InvalidTask(f"make task '{dep}' has an early output but no stamp"))
+      }
+    }
+  }
 }
 
 proc unanswered(requests: List[ProcessHandle], arrived: Map[Bool]) -> List[ProcessHandle] {
@@ -720,24 +752,32 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
   }
 }
 
-## Run every task that is out of date, at most `jobs_count` at once. Of the tasks that can start, the one with the longest chain of dependents goes first; equal ones start in the order they became ready. A failure cancels running peers. A task's stamp is removed before its command starts and written when the command has succeeded and every output exists, so a later run never trusts the output of a command that failed or was killed.
+## Run every task that is out of date, at most `jobs_count` at once. Of the tasks that can start, the one with the longest chain of dependents goes first; equal ones start in the order they became ready. A failure cancels running peers. A task's stamp is removed before its command starts and written when the task is finished and every output exists, so a later run never trusts the output of a command that failed or was killed.
 ##
 ## `pool` is a FIFO with one byte for each job the build may run, as GNU Make's jobserver uses it; the caller keeps it open for reading and writing. Each running task holds one of its tokens, and the tools a task starts can share the rest. The token of a finished task goes to the next task that can start before anything else gets it. The pool has all its tokens again when this returns, also after a failed task, except those that a cancelled task's own tools had taken.
-export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null) [fs, process, env, error] -> Result[Unit, Error] {
+##
+## `early` names, for a task, those of its `deps` whose early output is enough for it to start. Such a dependency needs a stamp. Its command writes one byte to the `early_signal` FIFO of that stamp when the early output is complete; without that byte the task starts when the dependency has ended. A task is finished when its command has ended and every task it started early on is finished. Tasks that depend on all of it wait for that, and so does its stamp. Its `inputs` must not list what such a dependency writes later.
+export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
+  let no_names: List[Str] = []
   var task_by_name: Map[MakeTask] = {}
   var dependents: Map[List[Str]] = {}
   var remaining_deps: Map[Int] = {}
+  var open_steps: Map[Int] = {}
+  var signalling: Set[Str] = set.empty()
   var ready: List[List[Str]] = [[] for _ in range(tasks.len() + 1)]
   var started = [0 for _ in range(tasks.len() + 1)]
   var ready_count = 0
   var longest = 0
-  var done: Set[Str] = set.empty()
+  # Each entry of `released` is one dependency less to wait for before the task starts, each of `ended` one step less before it is finished.
+  var released = [task.name for task in tasks]
+  var ended: List[Str] = []
+  var ended_index = 0
+  var signalled: Set[Str] = set.empty()
   var rebuilt: Set[Str] = set.empty()
-  var scheduled: Map[Bool] = {}
   var running: List[RunningTask] = []
-  var pending_stamps: List[RunningTask] = []
-  let no_dependents = []
+  var signals: List[EarlySignal] = []
+  var pending_stamps: List[MakeTask] = []
   var done_count = 0
   var spawn_count = 0
   var skip_count = 0
@@ -752,99 +792,110 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
   }
 
   for task in tasks {
+    let enough = early.get(task.name) ?? no_names
     task_by_name[task.name] = task
-    remaining_deps[task.name] = task.deps.len()
+    remaining_deps[task.name] = task.deps.len() + 1
+    var steps = 1
 
     for dep in task.deps {
-      dependents[dep] = (dependents.get(dep) ?? no_dependents).push(task.name)
+      dependents[dep] = (dependents.get(dep) ?? no_names).push(task.name)
+      if dep in enough {
+        signalling = signalling.add(dep)
+        steps += 1
+      }
     }
+    open_steps[task.name] = steps
   }
+  check_early(task_by_name, early)
 
   let chain = chain_lengths(tasks, dependents)
-  for task in tasks {
-    if task.deps.is_empty() {
-      let length = chain.get(task.name) ?? 0
-      ready[length] += [task.name]
-      ready_count += 1
-      if length > longest {
-        longest = length
-      }
-    }
-  }
-
   make_progress(f"xsh-make-dynamic-start tasks {tasks.len()} jobs {jobs_count}")
 
-  while done_count < tasks.len() {
-    while running.len() < held and ready_count > 0 {
-      while started[longest] == ready[longest].len() {
-        longest -= 1
-      }
-      let task_name = ready[longest][started[longest]]
-      started[longest] += 1
-      ready_count -= 1
+  while true {
+    while ended_index < ended.len() {
+      let name = ended[ended_index]
+      ended_index += 1
+      let open = (open_steps.get(name) ?? 0) - 1
+      open_steps[name] = open
+      continue when open > 0
 
-      if ! (scheduled.get(task_name) ?? false) {
-        let task = task_by_name.get(task_name)?
-        scheduled[task.name] = true
-
-        if dependencies_rebuilt(task, rebuilt) or should_run(task) {
-          forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
-          running += [spawn_task(task)?]
-          spawn_count += 1
-          if running.len() > peak_running {
-            peak_running = running.len()
-          }
-
-          if should_log_dynamic_progress(tasks.len(), spawn_count, running.len(), jobs_count) {
-            emit_dynamic_state(
-              "spawn",
-              tasks.len(),
-              done_count,
-              ready_count,
-              running.len(),
-              jobs_count,
-              peak_running,
-              idle_intervals,
-              task.name,
-            )
-          }
+      done_count += 1
+      let waiting = dependents.get(name) ?? no_names
+      if name in rebuilt {
+        let task = task_by_name.get(name)?
+        if all_stamped(waiting, task_by_name)? {
+          publish_stamp(task)?
         } else {
-          done = done.add(task.name)
-          done_count += 1
-          skip_count += 1
-
-          if should_log_dynamic_progress(tasks.len(), skip_count, running.len(), jobs_count) {
-            emit_dynamic_state(
-              "skip",
-              tasks.len(),
-              done_count,
-              ready_count,
-              running.len(),
-              jobs_count,
-              peak_running,
-              idle_intervals,
-              task.name,
-            )
-          }
-
-          for dependent in dependents.get(task.name) ?? no_dependents {
-            let remaining = (remaining_deps.get(dependent) ?? 0) - 1
-            remaining_deps[dependent] = remaining
-
-            if remaining == 0 {
-              let length = chain.get(dependent) ?? 0
-              ready[length] += [dependent]
-              ready_count += 1
-              if length > longest {
-                longest = length
-              }
-            }
-          }
+          pending_stamps += [task]
+        }
+      }
+      for dependent in waiting {
+        let began_early = name in (early.get(dependent) ?? no_names)
+        if began_early {
+          ended += [dependent]
+        }
+        if ! (began_early and name in signalled) {
+          released += [dependent]
         }
       }
     }
 
-    break when done_count >= tasks.len()
+    for name in released {
+      let remaining = (remaining_deps.get(name) ?? 0) - 1
+      remaining_deps[name] = remaining
+
+      if remaining == 0 {
+        let length = chain.get(name) ?? 0
+        ready[length] += [name]
+        ready_count += 1
+        if length > longest {
+          longest = length
+        }
+      }
+    }
+    released = []
+
+    if running.len() < held and ready_count > 0 {
+      while started[longest] == ready[longest].len() {
+        longest -= 1
+      }
+      let task = task_by_name.get(ready[longest][started[longest]])?
+      started[longest] += 1
+      ready_count -= 1
+
+      let runs = dependencies_rebuilt(task, rebuilt) or should_run(task)?
+      if runs {
+        forget_stamps(dependents.get(task.name) ?? no_names, task_by_name)?
+        if task.name in signalling {
+          signals += [open_signal(task)?]
+        }
+        running += [spawn_task(task)?]
+        spawn_count += 1
+        if running.len() > peak_running {
+          peak_running = running.len()
+        }
+      } else {
+        ended += [task.name]
+        skip_count += 1
+      }
+
+      if should_log_dynamic_progress(tasks.len(), if runs { spawn_count } else { skip_count }, running.len(), jobs_count) {
+        emit_dynamic_state(
+          if runs { "spawn" } else { "skip" },
+          tasks.len(),
+          done_count,
+          ready_count,
+          running.len(),
+          jobs_count,
+          peak_running,
+          idle_intervals,
+          task.name,
+        )
+      }
+      continue
+    }
+
+    break when done_count == tasks.len()
 
     if running.is_empty() and ready_count == 0 {
       return Err(MakeError.DependencyCycle("cycle in make task graph"))
@@ -867,72 +918,70 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       put_tokens(pool, surplus)?
       held -= surplus
       while requests.len() < ready_count and held + requests.len() < jobs_count {
-        requests += [request_token(pool)?]
+        requests += [read_byte(pool)?]
       }
     }
 
-    let completed_rows = process.wait_ready([@[row.handle for row in running], @requests])?
+    let completed_rows = process.wait_ready([@[row.handle for row in running], @[row.handle for row in signals], @requests])?
     if wait_is_idle {
       idle_intervals += 1
     }
 
     var completed_indices: Map[Bool] = {}
     var arrived: Map[Bool] = {}
+    var closed: Set[Str] = set.empty()
     for completed in completed_rows {
-      if completed.index >= running.len() {
+      let signal_index = completed.index - running.len()
+      let request_index = signal_index - signals.len()
+      continue when signal_index < 0
+
+      if request_index >= 0 {
         return Err(MakeError.CommandFailed("waiting for a jobserver token failed")) unless completed.status.ok
-        arrived[completed_index_key(completed.index - running.len())] = true
+        arrived[completed_index_key(request_index)] = true
+        continue
+      }
+      let name = signals[signal_index].name
+      return Err(MakeError.CommandFailed(f"waiting for the early output of make task '{name}' failed")) unless completed.status.ok
+      closed = closed.add(name)
+      signalled = signalled.add(name)
+      rebuilt = rebuilt.add(name)
+      for dependent in dependents.get(name) ?? no_names {
+        if name in (early.get(dependent) ?? no_names) {
+          released += [dependent]
+        }
       }
     }
     held += arrived.len()
     requests = unanswered(requests, arrived)
 
-    let completed_tasks: List[RunningTask] = collect {
-      for completed in completed_rows {
-        let completed_index = completed.index
-        continue when completed_index >= running.len()
-        let row = running[completed_index]
-        completed_indices[completed_index_key(completed_index)] = true
+    for completed in completed_rows {
+      continue when completed.index >= running.len()
+      completed_indices[completed_index_key(completed.index)] = true
+      let name = running[completed.index].task.name
 
-        if ! completed.status.ok {
-          cancel_running_uncompleted(running, completed_indices)
-          if pool != null {
-            return_tokens(pool, held, requests)?
-            held = 0
-          }
-          return Err(MakeError.CommandFailed(f"make task '{row.task.name}' failed"))
+      if ! completed.status.ok {
+        cancel_running_uncompleted(running, completed_indices)
+        if pool != null {
+          return_tokens(pool, held, requests)?
+          held = 0
         }
+        return Err(MakeError.CommandFailed(f"make task '{name}' failed"))
+      }
 
-        yield row
+      rebuilt = rebuilt.add(name)
+      ended += [name]
+      if name in signalling {
+        early_signal(running[completed.index].task.stamp).remove()
+        for signal in signals {
+          if signal.name == name and name not in closed {
+            signal.handle.cancel()
+            closed = closed.add(name)
+          }
+        }
       }
     }
-
+    signals = [signal for signal in signals if signal.name not in closed]
     running = remove_running_indices(running, completed_indices)
-
-    for row in completed_tasks {
-      if all_stamped(dependents.get(row.task.name) ?? no_dependents, task_by_name)? {
-        publish_stamp(row.task)?
-      } else {
-        pending_stamps += [row]
-      }
-      rebuilt = rebuilt.add(row.task.name)
-      done = done.add(row.task.name)
-      done_count += 1
-
-      for dependent in dependents.get(row.task.name) ?? no_dependents {
-        let remaining = (remaining_deps.get(dependent) ?? 0) - 1
-        remaining_deps[dependent] = remaining
-
-        if remaining == 0 {
-          let length = chain.get(dependent) ?? 0
-          ready[length] += [dependent]
-          ready_count += 1
-          if length > longest {
-            longest = length
-          }
-        }
-      }
-    }
 
     if should_log_dynamic_progress(tasks.len(), done_count, running.len(), jobs_count) {
       emit_dynamic_state(
@@ -964,8 +1013,8 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
     held = 0
   }
 
-  for row in pending_stamps {
-    publish_stamp(row.task)?
+  for task in pending_stamps {
+    publish_stamp(task)?
   }
 }
 

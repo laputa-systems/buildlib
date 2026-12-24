@@ -412,6 +412,90 @@ test make_tasks_return_every_token_when_a_task_fails_or_cannot_start [fs, proces
   assert count_tokens(pool)? == 3
 }
 
+const EARLY_PRODUCER = r"""echo early >> order
+if test -e silent; then sleep 0.1; else echo > producer.cmd.early; while ! test -e user; do sleep 0.02; done; sleep 0.1; fi
+if test -e user.cmd; then echo 'stamp before the producer ended' >> order; fi
+if test -e broken; then exit 3; fi
+echo whole >> order
+touch producer
+"""
+
+# `program` depends on `user` only, but needs all of what `user` depends on.
+pure early_tasks(root: Path) -> List[make.MakeTask] {
+  [
+    shell_task("program", root, "echo program >> order; touch program", ["user"]),
+    shell_task("user", root, "echo user >> order; touch user", ["producer"]),
+    shell_task("producer", root, EARLY_PRODUCER),
+  ]
+}
+
+test make_tasks_start_on_an_early_output_and_finish_with_its_producer [fs, process, env, error] { |ctx|
+  for {name, first} in [
+    {name: "signals", first: "early\nuser\nwhole\nprogram\n"}, {name: "silent", first: "early\nwhole\nuser\nprogram\n"},
+  ] {
+    let root = test.temp_dir(ctx, name:)?
+    let order = fp"{root}/order"
+    fp"{root}/{name}".write("")
+    let tasks = early_tasks(root)
+    make.run_tasks(tasks, 2, early: {user: ["producer"]})
+    assert order.read_text()? == first, name
+    make.run_tasks(tasks, 2, early: {user: ["producer"]})
+    assert order.read_text()? == first, f"{name}: nothing changed"
+  }
+}
+
+test make_tasks_with_an_early_output_still_wait_for_their_other_dependencies [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early and whole")?
+  let order = fp"{root}/order"
+  let user = shell_task("user", root, "echo user >> order; touch user", ["quick", "slow"])
+  let tasks = [
+    {...user, stamp: p""},
+    shell_task("quick", root, "echo > quick.cmd.early; sleep 0.1; echo quick >> order; touch quick"),
+    shell_task("slow", root, "sleep 0.4; echo slow >> order; touch slow"),
+  ]
+  make.run_tasks(tasks, 3, early: {user: ["quick"]})
+  assert order.read_text()? == "quick\nslow\nuser\n"
+
+  fp"{root}/quick.cmd".remove()
+  make.run_tasks(tasks, 3, early: {user: ["quick"]})
+  assert order.read_text()?.count_lines() == 5, "a dependent without a stamp did not run again"
+}
+
+test make_tasks_that_started_early_run_again_after_their_producer_failed [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early failure")?
+  let order = fp"{root}/order"
+  let broken = fp"{root}/broken"
+  let tasks = early_tasks(root)
+  broken.write("")
+  match make.run_tasks(tasks, 2, early: {user: ["producer"]}) {
+    Ok(_) => test.fail("a failed producer completed its graph")
+    Err(problem) => assert problem.message == "make task 'producer' failed"
+  }
+  assert order.read_text()? == "early\nuser\n"
+  assert ! fp"{root}/user.cmd".exists()?
+  broken.remove()
+  order.remove()
+  make.run_tasks(tasks, 2, early: {user: ["producer"]})
+  assert order.read_text()? == "early\nuser\nwhole\nprogram\n"
+}
+
+test make_tasks_refuse_an_early_dependency_that_the_graph_does_not_have [fs, process, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "early names")?
+  let tasks = early_tasks(root)
+  let unstamped = [tasks[0], tasks[1], {...tasks[2], stamp: p""}]
+  let no_stamp = "make task 'producer' has an early output but no stamp"
+  for {graph, name, message} in [
+    {graph: tasks, name: "missing", message: "no make task 'missing' to start early"},
+    {graph: tasks, name: "program", message: "make task 'program' does not depend on 'producer'"},
+    {graph: unstamped, name: "user", message: no_stamp},
+  ] {
+    match make.run_tasks(graph, 2, early: {[name]: ["producer"]}) {
+      Ok(_) => test.fail(f"accepted: {message}")
+      Err(problem) => assert problem.message == message
+    }
+  }
+}
+
 test make_task_argv_accepts_only_text_and_path_words [error] {
   assert make.argv_text(["cc", p"src/main.c", "-o", p"out dir/main"])? == ["cc", "src/main.c", "-o", "out dir/main"]
   match make.argv_text(["cc", 2]) {
