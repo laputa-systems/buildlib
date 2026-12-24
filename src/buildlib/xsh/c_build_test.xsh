@@ -293,6 +293,92 @@ make.run_tasks([first, other, second], 1)?
   }
 }
 
+type Workspace = {root: Path, declared: Path, outside: Path, out: Path}
+
+proc confined_workspace(ctx: TestContext, name: Str) [fs, error] -> Result[Workspace] {
+  let root = test.temp_dir(ctx, name:)?
+  let w = {root, declared: root / "declared", outside: root / "outside", out: root / "out"}
+  for dir in [w.declared, w.outside] {
+    dir.mkdir()
+    (dir / "input").write("text")
+  }
+  w
+}
+
+proc run_step(ctx: TestContext, w: Workspace, script: Str, confined: Bool) [fs, process, net, env, error] -> Result[Unit, Error] {
+  let source = w.declared / "step.xsh"
+  source.write(script)
+  let step = {
+    ...task("step", w.root, [ctx.xsh_bin, source, "--", w.out / "result"], [w.out / "result"], inputs: [w.declared]),
+    env: {XSH_MODULE_PATH: ""},
+  }
+  let system = [dir for dir in [p"/bin", p"/usr", p"/lib", p"/lib64"] if dir.exists()?]
+  let confinement = make.Confinement(
+    xsh: ctx.xsh_bin,
+    runner: path.absolute(ctx.file)?.parent() / "confined_task.xsh",
+    tasks: {step: make.TaskAccess(read: [ctx.xsh_bin, @system], write: [])},
+  )
+  make.run_tasks([step], 1, confinement: if confined { confinement } else { null })
+}
+
+proc landlock_missing() [process, env, error] -> Result[Bool, Error] {
+  if system.uname()?.sysname != "Linux" {
+    test.skip("confinement is Linux-only")
+    return true
+  }
+  match linux.run_confined(process.command_argv("true", ["true"]), read: [p"/"]) {
+    Ok(_) => false
+    Err(problem) => {
+      return Err(problem) unless problem.message.starts_with("confinement requires Landlock")
+      test.skip("confinement requires Landlock ABI 6")
+      true
+    }
+  }
+}
+
+test make_tasks_confined_to_declared_paths_fail_for_any_other_access { |ctx|
+  return when landlock_missing()?
+  let w = confined_workspace(ctx, "confined")?
+  let server = linux.socket(linux.net_constants().AF_INET, linux.net_constants().SOCK_STREAM)?
+  defer unix.close_fd(server)
+  linux.bind(server, {family: "inet", address: "127.0.0.1", port: 0})
+  linux.listen(server, 4)
+  let port = linux.getsockname(server)?.port
+  let connect = f"""let c = linux.net_constants()
+linux.connect(linux.socket(c.AF_INET, c.SOCK_STREAM)?, {{family: "inet", address: "127.0.0.1", port: {port}}})?
+"""
+  let write = "Path(args[0]).write(\"done\")?\n"
+  for {label, access} in [
+    {label: "an undeclared read", access: f"let _ = p\"{w.outside}/input\".read_text()?\n"},
+    {label: "a write beside the outputs", access: f"p\"{w.outside}/new\".write(\"\")?\n"},
+    {label: "a write to an input", access: f"p\"{w.declared}/input\".write(\"\")?\n"},
+    {label: "a TCP connection", access: connect},
+  ] {
+    run_step(ctx, w, access + write, false)?
+    (w.root / "step.cmd").remove()?
+    match run_step(ctx, w, access + write, true) {
+      Ok(_) => test.fail(f"{label} was allowed")
+      Err(problem) => {
+        assert problem is make.MakeError.CommandFailed, label
+        assert problem.message == "make task 'step' failed", label
+      }
+    }
+    assert ! (w.root / "step.cmd").exists()?, label
+  }
+  run_step(ctx, w, f"let _ = p\"{w.declared}/input\".read_text()?\n" + write, true)?
+  assert (w.out / "result").read_text()? == "done"
+}
+
+test make_confinement_of_a_missing_task_is_refused { |ctx|
+  let root = test.temp_dir(ctx, name: "confined name")?
+  let confinement = make.Confinement(xsh: p"unused", runner: p"unused", tasks: {other: make.TaskAccess(read: [], write: [])})
+  match make.run_tasks([task("step", root, ["touch", root / "out"], [root / "out"])], 1, confinement:) {
+    Ok(_) => test.fail("a missing task was accepted")
+    Err(problem) => assert problem.message == "confinement names the missing task 'other'"
+  }
+  assert ! (root / "out").exists()?
+}
+
 test make_task_argv_accepts_only_text_and_path_words [error] {
   assert make.argv_text(["cc", p"src/main.c", "-o", p"out dir/main"])? == ["cc", "src/main.c", "-o", "out dir/main"]
   match make.argv_text(["cc", 2]) {

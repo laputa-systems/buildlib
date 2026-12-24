@@ -26,6 +26,12 @@ export type MakeTask = {
   stamp: Path,
 }
 
+## What a confined task may reach besides its declared inputs: files and directories it may read or execute, and ones it may also change.
+export type TaskAccess = {read: List[Path], write: List[Path]}
+
+## The tasks that run confined, by name. `xsh` runs `runner`, the `confined_task.xsh` beside this module.
+export type Confinement = {xsh: Path, runner: Path, tasks: Map[TaskAccess]}
+
 type RunningTask = {task: MakeTask, handle: ProcessHandle}
 
 ## Compile tasks for a source list, with their objects in source order and their names for later `deps`.
@@ -322,6 +328,16 @@ export proc effective_task_env(_: List[Any], task_env: Record) [error] -> Result
   task_env
 }
 
+pure check_confinement(tasks: List[MakeTask], confinement: Confinement?) -> Result[Unit, Error] {
+  guard let {tasks: confined, ..} = confinement else { return Ok() }
+  let names = set.from([task.name for task in tasks])
+  for name in confined.keys() {
+    if name not in names {
+      return Err(MakeError.InvalidTask(f"confinement names the missing task '{name}'"))
+    }
+  }
+}
+
 proc check_tasks(tasks: List[MakeTask], jobs_count: Int) [error] {
   guard jobs_count > 0 else {
     return Err(MakeError.InvalidJobs("job count must be positive"))
@@ -540,7 +556,18 @@ proc prepare_task_dirs(task: MakeTask) {
   }
 }
 
-proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask] {
+proc confined_argv(task: MakeTask, argv: List[Str], confinement: Confinement?) [error] -> Result[List[Str], Error] {
+  guard let {xsh, runner, tasks} = confinement else { return argv }
+  guard let access = tasks.get(task.name) else { return argv }
+  let request = json.encode({
+    task: task.name,
+    read: [entry.display() for entry in task.inputs.extend(access.read)],
+    write: [entry.display() for entry in [output.parent for output in task.outputs].extend(access.write)],
+  })?
+  [xsh.display(), runner.display(), "--", request, @argv]
+}
+
+proc spawn_task(task: MakeTask, confinement: Confinement?) [fs, process, env, error] -> Result[RunningTask] {
   prepare_task_dirs(task)
 
   if has_path(task.stamp) {
@@ -553,7 +580,8 @@ proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask]
 
   let task_argv = effective_task_argv(task.argv, task.env)?
   let task_env = effective_task_env(task.argv, task.env)?
-  let handle = spawn process.command_argv(task_argv[0], task_argv, cwd: task.cwd, env: task_env)?
+  let argv = confined_argv(task, task_argv, confinement)?
+  let handle = spawn process.command_argv(argv[0], argv, cwd: task.cwd, env: task_env)?
   {task: task, handle: handle}
 }
 
@@ -650,9 +678,10 @@ pure should_log_dynamic_progress(tasks_count: Int, event_count: Int, running_cou
   running_count < jobs_count
 }
 
-## Run every task that is out of date, at most `jobs_count` at once. A failure cancels running peers. A task's stamp is removed before its command starts and written only after the whole graph succeeds, so a later run never trusts the output of a command that failed or was killed.
-export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env, error] -> Result[Unit, Error] {
+## Run every task that is out of date, at most `jobs_count` at once. A failure cancels running peers. A task's stamp is removed before its command starts and written when the command has succeeded and every output exists, so a later run never trusts the output of a command that failed or was killed. A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It needs Linux with Landlock ABI 6 and fails anywhere else. The stamp does not record confinement, so a finished task does not run again for it.
+export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, confinement: Confinement? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
+  check_confinement(tasks, confinement)?
   var task_by_name: Map[MakeTask] = {}
   var dependents: Map[List[Str]] = {}
   var remaining_deps: Map[Int] = {}
@@ -696,7 +725,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
 
         if dependencies_rebuilt(task, rebuilt) or should_run(task) {
           forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
-          running += [spawn_task(task)?]
+          running += [spawn_task(task, confinement)?]
           spawn_count += 1
           if running.len() > peak_running {
             peak_running = running.len()
@@ -816,7 +845,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
 
           if dependencies_rebuilt(task, rebuilt) or should_run(task) {
             forget_stamps(dependents.get(task.name) ?? no_dependents, task_by_name)?
-            running += [spawn_task(task)?]
+            running += [spawn_task(task, confinement)?]
             spawn_count += 1
             if running.len() > peak_running {
               peak_running = running.len()
