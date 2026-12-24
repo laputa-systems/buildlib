@@ -328,6 +328,90 @@ make.run_tasks([first, other, second], 1)?
   }
 }
 
+# The caller's descriptors keep the pool, and the tokens in it, alive.
+proc open_pool(file: Path, tokens: Int) [fs, process, net, error] -> Result[Unit, Error] {
+  fs.mkfifo(file, 0o600)?
+  let _ = unix.open_fd(file, nonblock: true)?
+  let _ = unix.open_fd(file, write: true, nonblock: true)?
+  file.write("+".repeat(tokens)?)?
+}
+
+# The extra byte keeps the read from blocking on an empty pool. The tokens go back afterwards.
+proc count_tokens(file: Path) -> Result[Int, Error] {
+  file.write("+")?
+  let count = (run.bytes dd if=$file bs=64 count=1 2> /dev/null).len() - 1
+  file.write("+".repeat(count)?) when count > 0
+  count
+}
+
+pure shell_task(name: Str, root: Path, script: Str, deps: List[Str] = []) -> make.MakeTask {
+  let made = task(name, root, ["/bin/sh", "-c", script], [fp"{root}/{name}"], deps: deps)
+  {...made, env: {PATH: "/usr/bin:/bin"}}
+}
+
+test make_tasks_hand_a_token_to_the_next_task_before_a_waiting_tool_gets_it [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "token handover")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 1)?
+  let first = shell_task("first", root, "touch started; sleep 0.5; echo first >> order; touch first")
+  let second = shell_task("second", root, "echo second >> order; touch second", ["first"])
+  let third = shell_task("third", root, "echo third >> order; touch third", ["second"])
+  let tool = spawn process.command_argv(
+    "/bin/sh",
+    ["sh", "-c", "while ! test -e started; do sleep 0.02; done; dd if=pool of=token bs=1 count=1 2>/dev/null; echo tool >> order; cat token > pool"],
+    cwd: root,
+  )?
+  make.run_tasks([third, second, first], 1, pool: pool)?
+  assert process.wait_ready([tool])?[0].status.ok
+  assert fp"{root}/order".read_text()? == "first\nsecond\nthird\ntool\n"
+  assert count_tokens(pool)? == 1
+}
+
+test make_tasks_start_no_more_tasks_than_the_pool_has_tokens_left [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "token limit")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 2)?
+  let script = "mkdir running.$$; ls -d running.* | wc -l >> seen; sleep 0.1; rmdir running.$$; touch"
+  let tasks = [shell_task(f"task{index}", root, f"{script} task{index}") for index in range(5)]
+  make.run_tasks(tasks, 4, pool: pool)?
+  for count in fp"{root}/seen".read_text()?.lines() {
+    assert count.trim().parse_int()? <= 2
+  }
+  assert count_tokens(pool)? == 2
+  make.run_tasks(tasks, 4, pool: pool)?
+  assert fp"{root}/seen".read_text()?.lines().len() == 5
+  assert count_tokens(pool)? == 2
+}
+
+test make_tasks_return_every_token_when_a_task_fails_or_cannot_start [fs, process, net, env, error] { |ctx|
+  let root = test.temp_dir(ctx, name: "tokens after failure")?
+  let pool = fp"{root}/pool"
+  open_pool(pool, 2)?
+  let peer = shell_task("peer", root, "touch started; sleep 5; touch peer")
+  let failure = shell_task("failure", root, "while ! test -e started; do sleep 0.02; done; printf + > pool; sleep 0.1; exit 3")
+  let waiting = shell_task("waiting", root, "touch waiting")
+  # This `dd` still runs when the failure is seen, with the token it took.
+  let slow_dd = fp"{root}/bin/dd"
+  slow_dd.parent.mkdir()
+  slow_dd.write("#!/bin/sh\n/bin/dd \"$@\"\nexec sleep 0.3\n")
+  slow_dd.chmod(0o755)
+  env ({PATH: f"{slow_dd.parent}:/usr/bin:/bin"}) {
+    match make.run_tasks([peer, failure, waiting], 3, pool: pool) {
+      Ok(_) => test.fail("a failed command completed its task graph")
+      Err(problem) => assert problem.message == "make task 'failure' failed"
+    }
+  }
+  assert ! fp"{root}/waiting".exists()?
+  assert count_tokens(pool)? == 3, "a waiting request kept the token that the failed task's tool gave back"
+
+  let missing = task("missing", root, [fp"{root}/no such program"], [fp"{root}/missing"])
+  match make.run_tasks([missing], 1, pool: pool) {
+    Ok(_) => test.fail("a missing program ran")
+    Err(_) => {}
+  }
+  assert count_tokens(pool)? == 3
+}
+
 test make_task_argv_accepts_only_text_and_path_words [error] {
   assert make.argv_text(["cc", p"src/main.c", "-o", p"out dir/main"])? == ["cc", "src/main.c", "-o", "out dir/main"]
   match make.argv_text(["cc", 2]) {

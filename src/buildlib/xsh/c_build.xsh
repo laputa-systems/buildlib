@@ -689,8 +689,41 @@ pure chain_lengths(tasks: List[MakeTask], dependents: Map[List[Str]]) -> Map[Int
   lengths
 }
 
+proc put_tokens(pool: Path, count: Int) {
+  pool.write("+".repeat(count)?) when count > 0
+}
+
+# A blocked reader waits in the kernel's queue behind earlier ones. A poll would lose every token to the compiler threads that already wait for one.
+proc request_token(pool: Path) [process, error] -> Result[ProcessHandle, Error] {
+  spawn process.command_argv("dd", ["dd", f"if={pool}", "of=/dev/null", "bs=1", "count=1"], stderr: p"/dev/null")?
+}
+
+proc unanswered(requests: List[ProcessHandle], arrived: Map[Bool]) -> List[ProcessHandle] {
+  collect {
+    for index, request in requests {
+      yield request unless arrived.get(completed_index_key(index)) ?? false
+    }
+  }
+}
+
+# A request may take its token just before it is stopped, and that token would be lost. So each one gets a token and hands it back.
+proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, process, error] -> Result[Unit, Error] {
+  put_tokens(pool, held)?
+  var waiting = requests
+  while ! waiting.is_empty() {
+    var arrived: Map[Bool] = {}
+    for row in process.wait_ready(waiting)? {
+      arrived[completed_index_key(row.index)] = true
+    }
+    put_tokens(pool, arrived.len())?
+    waiting = unanswered(waiting, arrived)
+  }
+}
+
 ## Run every task that is out of date, at most `jobs_count` at once. Of the tasks that can start, the one with the longest chain of dependents goes first; equal ones start in the order they became ready. A failure cancels running peers. A task's stamp is removed before its command starts and written when the command has succeeded and every output exists, so a later run never trusts the output of a command that failed or was killed.
-export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env, error] -> Result[Unit, Error] {
+##
+## `pool` is a FIFO with one byte for each job the build may run, as GNU Make's jobserver uses it; the caller keeps it open for reading and writing. Each running task holds one of its tokens, and the tools a task starts can share the rest. The token of a finished task goes to the next task that can start before anything else gets it. The pool has all its tokens again when this returns, also after a failed task, except those that a cancelled task's own tools had taken.
+export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   var task_by_name: Map[MakeTask] = {}
   var dependents: Map[List[Str]] = {}
@@ -710,6 +743,13 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
   var skip_count = 0
   var peak_running = 0
   var idle_intervals = 0
+  var held = if pool == null { jobs_count } else { 0 }
+  var requests: List[ProcessHandle] = []
+  errdefer {
+    if pool != null {
+      put_tokens(pool, held)?
+    }
+  }
 
   for task in tasks {
     task_by_name[task.name] = task
@@ -735,7 +775,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
   make_progress(f"xsh-make-dynamic-start tasks {tasks.len()} jobs {jobs_count}")
 
   while done_count < tasks.len() {
-    while running.len() < jobs_count and ready_count > 0 {
+    while running.len() < held and ready_count > 0 {
       while started[longest] == ready[longest].len() {
         longest -= 1
       }
@@ -806,7 +846,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
 
     break when done_count >= tasks.len()
 
-    if running.is_empty() {
+    if running.is_empty() and ready_count == 0 {
       return Err(MakeError.DependencyCycle("cycle in make task graph"))
     }
 
@@ -822,20 +862,44 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
       idle_intervals,
     )
 
-    let completed_rows = process.wait_ready([row.handle for row in running])?
+    if pool != null {
+      let surplus = held - running.len()
+      put_tokens(pool, surplus)?
+      held -= surplus
+      while requests.len() < ready_count and held + requests.len() < jobs_count {
+        requests += [request_token(pool)?]
+      }
+    }
+
+    let completed_rows = process.wait_ready([@[row.handle for row in running], @requests])?
     if wait_is_idle {
       idle_intervals += 1
     }
 
     var completed_indices: Map[Bool] = {}
+    var arrived: Map[Bool] = {}
+    for completed in completed_rows {
+      if completed.index >= running.len() {
+        return Err(MakeError.CommandFailed("waiting for a jobserver token failed")) unless completed.status.ok
+        arrived[completed_index_key(completed.index - running.len())] = true
+      }
+    }
+    held += arrived.len()
+    requests = unanswered(requests, arrived)
+
     let completed_tasks: List[RunningTask] = collect {
       for completed in completed_rows {
         let completed_index = completed.index
+        continue when completed_index >= running.len()
         let row = running[completed_index]
         completed_indices[completed_index_key(completed_index)] = true
 
         if ! completed.status.ok {
           cancel_running_uncompleted(running, completed_indices)
+          if pool != null {
+            return_tokens(pool, held, requests)?
+            held = 0
+          }
           return Err(MakeError.CommandFailed(f"make task '{row.task.name}' failed"))
         }
 
@@ -894,6 +958,11 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int) [fs, process, env,
     peak_running,
     idle_intervals,
   )
+
+  if pool != null {
+    return_tokens(pool, held, requests)?
+    held = 0
+  }
 
   for row in pending_stamps {
     publish_stamp(row.task)?
