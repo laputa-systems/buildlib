@@ -99,7 +99,12 @@ parse_lock() {
     done < "$lock_file"
 }
 
+# OpenSSL uses the CPU's SHA instructions, which BusyBox does not. Without a match from it, sha256sum decides.
 has_digest() {
+    if command -v openssl >/dev/null 2>&1; then
+        sum=$(openssl dgst -sha256 -r < "$1" 2>/dev/null) || sum=''
+        [ "${sum%% *}" != "$2" ] || return 0
+    fi
     sum=$(sha256sum < "$1") || return 1
     [ "${sum%% *}" = "$2" ]
 }
