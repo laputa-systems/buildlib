@@ -56,7 +56,7 @@ const TOOLS: Map[Spec] = {
   "ffmpeg-tools": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, triples: ALL, prefix: Top, bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
   "ffmpeg-play-sdk": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, triples: ALL, prefix: Top, bin: "", programs: [], flat_fallback: false),
   "ffmpeg-fixtures": Spec(repository: "laputa-systems/ffmpeg-build", layout: Std, triples: ALL, prefix: Top, bin: "bin", programs: ["ffmpeg", "ffprobe"], flat_fallback: false),
-  mold: Spec(repository: "joshuarli/mold", layout: Mold, triples: LINUX, prefix: Top, bin: "bin", programs: ["mold"], flat_fallback: false),
+  mold: Spec(repository: "joshuarli/mold", layout: Mold, triples: ALL, prefix: Top, bin: "bin", programs: ["mold"], flat_fallback: false),
 }
 
 ## List the programs selected by an installed tool.
@@ -86,9 +86,10 @@ export proc command_target(target: Str?) -> Result[Str, Error] {
 proc asset_name(tool: Str, spec: Spec, version: Str, triple: Str) -> Str {
   let suffix = if spec.layout == BareStatic and triple.ends_with("-linux-musl") { "-static" } else { "" }
   let architecture = if triple == "aarch64-apple-darwin" { "arm64" } else { triple.split("-")[0] }
+  let system = if triple == "aarch64-apple-darwin" { "macos" } else { "linux-musl" }
   match spec.layout {
     Bare | BareStatic => f"{tool}-{triple}{suffix}.tar.xz"
-    Mold => f"{tool}-{version}-{architecture}-linux-musl.tar.xz"
+    Mold => f"{tool}-{version}-{architecture}-{system}.tar.xz"
     Std => f"{tool}-{version}-{triple}.tar.xz"
   }
 }

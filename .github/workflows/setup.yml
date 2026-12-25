@@ -64,9 +64,12 @@ jobs:
           BUILDLIB_EXECUTOR: xsh
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
-        run: python3 tests/fixtures/selection_smoke.py check
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- check'
       - name: Leave a receipt entry that the tool cache must not carry to the cached job
-        run: python3 tests/fixtures/selection_smoke.py plant-stale
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- plant-stale'
+      - name: Run the tool install and task runner tests on macOS
+        if: runner.os == 'macOS'
+        run: make test-native TESTS="./tool_install_test.xsh ../../../tests/xsh/tasks_test.xsh"
 
   cached:
     name: cached (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})
@@ -121,7 +124,7 @@ jobs:
           BUILDLIB_EXECUTOR: xsh
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
-        run: python3 tests/fixtures/selection_smoke.py check
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- check'
 
   refuse-python:
     name: setup refuses the removed python executor
@@ -215,30 +218,30 @@ jobs:
           persist-credentials: false
       - uses: ./setup
         with:
-          tools: cpython kache
+          tools: kache
           lock: .github/setup-smoke.lock.json
       - name: Install the musl Rust target
         run: rustup target add "$KACHE_TEST_TARGET"
       - id: cold
         uses: ./kache-restore
         with:
-          target: ${{ env.KACHE_TEST_TARGET }}
+          target: ${{ env.KACHE_TEST_TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Compile a fixture crate
-        run: python3 tests/fixtures/kache_smoke.py compile
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/kache_smoke.xsh -- compile'
       - uses: ./kache-save
         with:
           key: ${{ steps.cold.outputs.key }}
           cache-hit: ${{ steps.cold.outputs.cache-hit }}
       - name: Move aside the first store and remove Cargo build outputs
-        run: python3 tests/fixtures/kache_smoke.py clean
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/kache_smoke.xsh -- clean'
       - id: warm
         uses: ./kache-restore
         with:
-          target: ${{ env.KACHE_TEST_TARGET }}
+          target: ${{ env.KACHE_TEST_TARGET }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify a clean Cargo build hits the restored store
         env:
           CACHE_HIT: ${{ steps.warm.outputs.cache-hit }}
-        run: python3 tests/fixtures/kache_smoke.py verify
+        run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/kache_smoke.xsh -- verify'
       - uses: ./kache-save
         with:
           key: ${{ steps.warm.outputs.key }}

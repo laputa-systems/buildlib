@@ -36,6 +36,7 @@ Deferred work is tracked in [TODO.md](TODO.md).
 Public XSH modules and their native tests live beside the module:
 
 - `locks`: lock validation, verified fetches and URL fallbacks in `locks_test.xsh`.
+- `crates`: crate sources, checksums, limits, offline use, and concurrent or killed unpacks in `crates_test.xsh`.
 - `release_assets`: asset names, manifest ordering and validation, deterministic archives, and `SHA256SUMS` in `release_assets_test.xsh`.
 - `elf_file` and `macho_file`: header decoding, hardening, linkage and normalization over fixture images in `elf_file_test.xsh` and `macho_file_test.xsh`.
 - `safe_extract`: member validation, tar and zip extraction, hardlink copies and refusal cases in `safe_extract_test.xsh`; tool-install escape attempts in `tool_install_test.xsh`.
