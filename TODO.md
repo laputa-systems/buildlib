@@ -1,5 +1,13 @@
 Prefix: BLIB
-Next: 28
+Next: 29
+### BLIB-28 · P2 · Replace Buildlib's interim module closure heuristic with XSH's resolved module graph
+
+- **Area:** packaging
+- **Where:** `scripts/package_xsh.xsh` (`nested_archive`, `imports_of`, `is_builtin`), [`docs/module-graph.md`](docs/module-graph.md)
+- **Problem:** `scripts/package_xsh.xsh --root` reconstructs each nested module's closure from `syntax.inspect` findings, a regex over the `use` statement, a copied `STANDARD_MODULES` list and a copied `STDLIB_LIBRARIES` list. XSH owns module resolution in `src/loader.rs` (`resolve_user_module`, `UserModuleResolution`, `CompactModuleGraph`) and the registry in `src/modules` and `src/stdlib.rs`, but exposes no typed resolved graph to XSH callers: the Rust frontend exposes resolver internals, `xsht ast` prints the parse tree, and `xsht check --format json` emits diagnostics. The copied lists can drift when XSH changes, and project config, `XSH_MODULE_PATH`, file versus embedded-library conflicts and import cycles cannot be reproduced by the producer. The importer self-shadow divergence is fixed with a regression test, but the second authority remains.
+- **Recommendation:** Ask XSH to expose its authoritative resolved module graph as typed JSON for one or more entries under explicit module roots, including standard and embedded-library classification, resolved file paths, missing candidates and errors. Then replace the closure walk in `package_xsh.xsh` with that output, delete `STANDARD_MODULES`, `STDLIB_LIBRARIES`, `USE_STATEMENT` and `imports_of`, keep the CLI and archive and lock formats unchanged, and keep the divergence fixture and a registry-drift case as native tests. The proposed fields, minimal repro and acceptance criteria are in [`docs/module-graph.md`](docs/module-graph.md). Do not edit XSH from Buildlib; coordinate the producer change with the XSH owner.
+- **Fix with:** do
+- **Effort:** M
 ### BLIB-11 · P2 · Move the container-job consumers to a released setup action
 
 - **Area:** setup

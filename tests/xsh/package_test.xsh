@@ -265,6 +265,32 @@ test test_nested_package_resolves_imports_beside_the_importer_then_at_the_root {
   assert members[2].data != fp"{modules}/helper.xsh".read_bytes()?
 }
 
+test test_nested_package_skips_the_importer_when_resolving_imports { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = test.temp_dir(ctx, name: "nested-self-shadow")?
+  fp"{modules}/foo".mkdir(parents: true)?
+  fp"{modules}/main.xsh".write("use foo.bar\n\nprint bar.value()\n")
+  fp"{modules}/bar.xsh".write("##! Root bar module.\n## Returns the root value.\nexport pure root_value() -> Int { 7 }\n")
+  fp"{modules}/foo/bar.xsh".write("##! Nested bar module importing root bar.\nuse bar as root\n\n## Returns the root value through bar.\nexport pure value() -> Int { root.root_value() }\n")
+  let output = fp"{test.temp_dir(ctx, name: "nested-self-shadow-output")?}/nested.zip"
+  let ran = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry main.xsh $output
+  assert ran.status.ok, ran.stderr
+  assert ran.stdout == ""
+  let members = zip_members(output.read_bytes()?)?
+  let names = ["bar.xsh", "foo/bar.xsh", "main.xsh"]
+  assert [member.name for member in members] == names
+  let extracted = test.temp_dir(ctx, name: "nested-self-shadow-extracted")?
+  for member in members {
+    let target = fp"{extracted}/{member.name}"
+    target.parent().mkdir(parents: true)?
+    target.write(member.data)
+  }
+  let executed = run.capture --text env -i f"XSH_MODULE_PATH={extracted}" $ctx.xsh_bin fp"{extracted}/main.xsh"
+  assert executed.status.ok, executed.stderr
+  assert executed.stdout.trim() == "7"
+}
+
 test test_nested_package_validates_arguments_roots_and_paths { |ctx|
   let root = fs.gitroot()?
   let package = fp"{root}/scripts/package_xsh.xsh"
@@ -340,6 +366,7 @@ test test_nested_package_rejects_invalid_module_files { |ctx|
   let directory = temporary(ctx, "nested-bad-output")?
   fp"{modules}/mcp/unknown.xsh".write("use missing.module\n\nexport const unknown = 1\n")
   fp"{modules}/mcp/unknown_library.xsh".write("use stdlib.redact\n\nexport const unknown_library = 1\n")
+  fp"{modules}/mcp/alpha.xsh".write("use alpha\n\nexport const alpha_self = 1\n")
   fp"{modules}/mcp/hyphenated.xsh".write("use mcp.hy-phen as mcp_hy\n\nexport const hyphenated = 1\n")
   fp"{modules}/mcp/broken.xsh".write("proc broken(\n")
   fp"{modules}/mcp/bytes.xsh".write(bytes.from_ints([255, 254])?)
@@ -350,6 +377,7 @@ test test_nested_package_rejects_invalid_module_files { |ctx|
   let cases: List[ModuleCase] = [
     {entry: "mcp/unknown.xsh", message: "module mcp/unknown.xsh imports unknown module: missing.module"},
     {entry: "mcp/unknown_library.xsh", message: "module mcp/unknown_library.xsh imports unknown module: stdlib.redact"},
+    {entry: "mcp/alpha.xsh", message: "module mcp/alpha.xsh imports unknown module: alpha"},
     {entry: "mcp/hyphenated.xsh", message: "module mcp/hyphenated.xsh imports an invalid module name: mcp.hy-phen"},
     {entry: "mcp/broken.xsh", message: "module has syntax errors: mcp/broken.xsh"},
     {entry: "mcp/bytes.xsh", message: "module is not valid UTF-8: mcp/bytes.xsh"},

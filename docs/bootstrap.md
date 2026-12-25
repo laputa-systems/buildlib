@@ -74,7 +74,9 @@ XSH=path/to/pinned/xsh
   --url "$ASSET_URL" nested-modules.zip > nested-modules.lock
 ```
 
-Paths are slash-separated module names whose segments are `[A-Za-z_][A-Za-z0-9_]*` and whose last segment ends in `.xsh`; the producer rejects escapes, duplicate entries, symlinks, non-regular files, unknown imports and modules that are not valid UTF-8 or do not parse. It resolves imports beside the importing module first and then from the root, archives the closure as regular files with fixed metadata and no compression in sorted member order, and with `--url` emits a `runtime <source-revision>` pin row followed by the sorted `module` rows.
+Paths are slash-separated module names whose segments are `[A-Za-z_][A-Za-z0-9_]*` and whose last segment ends in `.xsh`; the producer rejects escapes, duplicate entries, symlinks, non-regular files, unknown imports and modules that are not valid UTF-8 or do not parse. It resolves imports beside the importing module first and then from the root, skipping the importing module itself in both places, archives the closure as regular files with fixed metadata and no compression in sorted member order, and with `--url` emits a `runtime <source-revision>` pin row followed by the sorted `module` rows.
+
+**The closure walk is an interim heuristic.** The producer extracts `use` paths from `syntax.inspect` findings with a regex, skips a copied list of standard modules and `stdlib.*` libraries, and searches only the module root. It does not use XSH's resolved module graph, project configuration or `XSH_MODULE_PATH`, does not detect file versus embedded-library conflicts or import cycles, and does not check that an imported file may be imported as a module. [Module graph boundary](module-graph.md) records these limits, the minimal divergence repro, and the upstream XSH proposal that replaces the heuristic. The archive and lock formats stay unchanged.
 
 ### Stage a release locally
 
