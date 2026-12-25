@@ -367,6 +367,7 @@ test test_nested_package_rejects_invalid_module_files { |ctx|
   fp"{modules}/mcp/unknown.xsh".write("use missing.module\n\nexport const unknown = 1\n")
   fp"{modules}/mcp/unknown_library.xsh".write("use stdlib.redact\n\nexport const unknown_library = 1\n")
   fp"{modules}/mcp/alpha.xsh".write("use alpha\n\nexport const alpha_self = 1\n")
+  fp"{modules}/root_self.xsh".write("use root_self\n\nexport const root_self_const = 1\n")
   fp"{modules}/mcp/hyphenated.xsh".write("use mcp.hy-phen as mcp_hy\n\nexport const hyphenated = 1\n")
   fp"{modules}/mcp/broken.xsh".write("proc broken(\n")
   fp"{modules}/mcp/bytes.xsh".write(bytes.from_ints([255, 254])?)
@@ -378,6 +379,7 @@ test test_nested_package_rejects_invalid_module_files { |ctx|
     {entry: "mcp/unknown.xsh", message: "module mcp/unknown.xsh imports unknown module: missing.module"},
     {entry: "mcp/unknown_library.xsh", message: "module mcp/unknown_library.xsh imports unknown module: stdlib.redact"},
     {entry: "mcp/alpha.xsh", message: "module mcp/alpha.xsh imports unknown module: alpha"},
+    {entry: "root_self.xsh", message: "module root_self.xsh imports unknown module: root_self"},
     {entry: "mcp/hyphenated.xsh", message: "module mcp/hyphenated.xsh imports an invalid module name: mcp.hy-phen"},
     {entry: "mcp/broken.xsh", message: "module has syntax errors: mcp/broken.xsh"},
     {entry: "mcp/bytes.xsh", message: "module is not valid UTF-8: mcp/bytes.xsh"},

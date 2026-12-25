@@ -103,8 +103,8 @@ Acceptance for removing the heuristic:
 2. Adding, removing or renaming a standard module or an embedded `stdlib.*` library in XSH changes the command's classification without a Buildlib edit.
 3. A `stdlib.git` import reports the same candidate-file conflict the runtime reports, and a module cycle or missing import fails with the same candidate list.
 4. The producer has no hardcoded builtin names or import regex, and native tests cover the divergence fixture, a registry change and a conflicting library file.
-5. The XMCP closure (`mcp.xsh` plus `mcp/client.xsh` and its eleven siblings) produces the same archive bytes and lock rows as the current producer.
+5. The XMCP closure rooted at `mcp.xsh`, `mcp/client.xsh` and `mcp/stdio.xsh` (14 modules) produces the same archive bytes and lock rows as the current producer.
 
 ## Consumer requirements
 
-The real consumer exercise is XFX importing `mcp.client` from XMCP. XFX consumes only the 13-module closure rooted at `mcp.xsh` and `mcp/client.xsh`, resolves imports from the package root via `XSH_MODULE_PATH`, and has no `foo/bar` shadowing. XMCP's module files are ordinary importable modules. Any new resolution surface must at least reproduce that closure and the `bar.xsh` precedence case. XMCP's own tests and XFX's fixture remain the qualification that a packaged closure loads under the pinned runtime.
+The real consumer exercise is XFX importing `mcp.client` from XMCP and its development server fixture importing `mcp` and `mcp.stdio`. XFX consumes the 14-module closure rooted at `mcp.xsh`, `mcp/client.xsh` and `mcp/stdio.xsh`, resolves imports from the package root via `XSH_MODULE_PATH`, and has no `foo/bar` shadowing. XMCP's module files are ordinary importable modules. Any new resolution surface must at least reproduce that closure and the `bar.xsh` precedence case. XMCP's own tests and XFX's fixture remain the qualification that a packaged closure loads under the pinned runtime.
