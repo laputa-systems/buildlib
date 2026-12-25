@@ -243,3 +243,46 @@ test test_shared_resources_exclude_each_other_while_others_run { |ctx|
     assert [result.state for result in run_all(needs, tasks, 3)?] == ["applied", "applied", "applied"]
   }?
 }
+
+proc apply_before_verify(name: Str) {
+  assert name == "verify-fail"
+}
+
+test test_settle_preserves_typed_causes {
+  let names = ["probe-fail", "apply-fail", "verify-fail", "conflict", "current", "dependent"]
+  let needs: Map[List[Str]] = {
+    "probe-fail": [], "apply-fail": [], "verify-fail": [], conflict: [], current: [], dependent: ["probe-fail"],
+  }
+  let tasks: Map[check_graph.Task] = {
+    "probe-fail": task(broken),
+    "apply-fail": task(absent),
+    "verify-fail": task(absent, apply: apply_before_verify, verify: broken),
+    conflict: task(occupied),
+    current: task(installed),
+    dependent: task(satisfied),
+  }
+  let graph = check_graph.prepare(names, needs, names)?
+  let expected = [
+    outcome("probe-fail", "failed", "bad probe"),
+    outcome("apply-fail", "failed", "apply-fail must not be applied"),
+    outcome("verify-fail", "failed", "bad probe"),
+    outcome("conflict", "failed", "already occupied"),
+    outcome("current", "current", "already installed"),
+    outcome("dependent", "blocked", "failed prerequisites: probe-fail"),
+  ]
+  for jobs in [1, 4] {
+    let settlement = check_graph.settle(graph, tasks, jobs)?
+    assert settlement.outcomes == expected
+    assert settlement.outcomes == check_graph.reconcile(graph, tasks, jobs)?
+    assert settlement.causes.len() == 3
+    let probe_cause = settlement.causes.get("probe-fail")?
+    assert probe_cause is TaskError.Probe {..}
+    assert probe_cause.message == "bad probe"
+    let apply_cause = settlement.causes.get("apply-fail")?
+    assert apply_cause is TaskError.Forbidden {..}
+    assert apply_cause.message == "apply-fail must not be applied"
+    let verify_cause = settlement.causes.get("verify-fail")?
+    assert verify_cause is TaskError.Probe {..}
+    assert verify_cause.message == "bad probe"
+  }
+}
