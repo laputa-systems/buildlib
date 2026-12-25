@@ -428,6 +428,72 @@ test test_a_symlink_that_cannot_be_resolved_is_refused { |ctx|
   assert ! (fp"{destination}/x".is_symlink() ?? false)
 }
 
+test test_an_archive_cannot_lead_an_existing_link_out_of_the_destination { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-existing-link")?
+  let late_failure = [archives.symlink("q", "."), archives.symlink("escape", "q/.."), archives.file("out/file", bytes.from_text("x"))]
+  for case in [
+    {name: "whole", members: [archives.symlink("q", ".")], message: "archive link leads an existing link out of the root: 'keep'"},
+    {name: "failed", members: late_failure, message: "member path escapes the root: 'out/file'"},
+  ] {
+    let destination = fp"{directory}/{case.name}"
+    destination.mkdir()
+    fs.symlink(p"q/..", fp"{destination}/keep")?
+    fs.symlink(directory, fp"{destination}/out")?
+    let source = archives.write_tar(fp"{directory}/{case.name}.tar.gz", case.members)?
+    let message = unsafe_message(safe_extract.extract(source, destination))?
+    assert message == f"{case.name}.tar.gz: {case.message}", message
+    assert readlink_of(fp"{destination}/keep")? == "q/.."
+    assert child_names(destination)? == ["keep", "out"]
+  }
+}
+
+test test_a_refused_archive_puts_back_the_links_it_replaced { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-replaced-link")?
+  let late_failure = [archives.symlink("d", "q"), archives.symlink("d", "."), archives.symlink("escape", "d/.."), archives.file("out/file", bytes.from_text("x"))]
+  for case in [
+    {name: "whole", members: [archives.symlink("d", "."), archives.symlink("same", "sub"), archives.symlink("ext", "sub")]},
+    {name: "failed", members: late_failure},
+  ] {
+    let destination = fp"{directory}/{case.name}"
+    fp"{destination}/sub/deep".mkdir(parents: true)
+    fs.symlink(p"sub/deep", fp"{destination}/d")?
+    fs.symlink(p"sub", fp"{destination}/same")?
+    fs.symlink(p"d/..", fp"{destination}/up")?
+    fs.symlink(p"..", fp"{destination}/ext")?
+    fs.symlink(directory, fp"{destination}/out")?
+    let source = archives.write_tar(fp"{directory}/{case.name}.tar.gz", case.members)?
+    let _ = unsafe_message(safe_extract.extract(source, destination))?
+    assert child_names(destination)? == ["d", "ext", "out", "same", "sub", "up"]
+    assert readlink_of(fp"{destination}/d")? == "sub/deep"
+    assert readlink_of(fp"{destination}/same")? == "sub"
+    assert readlink_of(fp"{destination}/ext")? == ".."
+  }
+}
+
+test test_a_link_that_escapes_once_another_is_removed_is_removed_too { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-second-escape")?
+  let destination = fp"{directory}/out"
+  let source = archives.write_tar(fp"{directory}/a.tar.gz", [
+    archives.symlink("a", "."), archives.symlink("m", "a/.."),
+    archives.symlink("l", f"m/../a/../{directory.name()}/out"),
+  ])?
+  let message = unsafe_message(safe_extract.extract(source, destination))?
+  assert message == "a.tar.gz: archive link escapes the root through another link: 'm'", message
+  assert child_names(destination)? == ["a"]
+}
+
+test test_an_existing_link_that_already_leads_outside_does_not_refuse_an_archive { |ctx|
+  let directory = test.temp_dir(ctx, name: "extract-existing-outside")?
+  let destination = fp"{directory}/out"
+  destination.mkdir()
+  fs.symlink(p"..", fp"{destination}/up")?
+  fs.symlink(p"q/file", fp"{destination}/keep")?
+  let source = archives.write_tar(fp"{directory}/a.tar.gz", [archives.symlink("q", ".")])?
+  safe_extract.extract(source, destination)?
+  assert readlink_of(fp"{destination}/q")? == "."
+  assert readlink_of(fp"{destination}/up")? == ".."
+}
+
 test test_a_link_written_under_another_name_is_still_judged { |ctx|
   let directory = test.temp_dir(ctx, name: "extract-other-name")?
   let destination = fp"{directory}/out"

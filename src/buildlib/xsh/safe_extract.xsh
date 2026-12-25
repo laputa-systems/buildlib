@@ -12,7 +12,10 @@
 ##!
 ##! After the last member, or a failure, a symlink from the archive that leads outside the
 ##! destination through other links, or takes more than 40 links to resolve, is removed and the
-##! archive refused.
+##! archive refused. An archive is also refused when its symlinks make one that was already in the
+##! destination do so: all of them are removed and the ones they replaced are put back. A symlink
+##! that already did, or whose path or target is not UTF-8, is left alone. Extracting an archive with
+##! symlinks fails when a directory in the destination cannot be read.
 
 use targets
 
@@ -363,22 +366,52 @@ proc remove_long(root: Path, name: Str) -> Result[Unit, Error] {
   remove_below(top, name.split("/"))
 }
 
-# Unlink every created symlink that does not resolve beneath `root`, returning their names
-# below it. `created` holds real locations, so removing one cannot reach outside.
-proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] {
-  var escaping: List[Str] = []
-  # Judge them all first: removing one changes where another leads.
-  for location in (created.to_list() |> sort |> collect()) {
-    let inside = match resolved(Path(location)) {
-      Ok(found) => found.starts_with(root)
-      # Nothing can follow a cycle anywhere.
-      Err(Resolution.Cycle) => true
-      Err(_) => false
-    }
-    if !inside { escaping += [location] }
+proc leads_inside(root: Path, location: Path) -> Bool {
+  match resolved(location) {
+    Ok(found) => found.starts_with(root)
+    # Nothing can follow a cycle anywhere.
+    Err(Resolution.Cycle) => true
+    Err(_) => false
   }
+}
+
+# The symlinks already in `root` that do not lead outside it.
+proc contained_links(root: Path) -> Result[List[Path], Error] {
+  return Ok([]) unless root.exists()?
+  let found = fs.walk(root, gitignore: false, hidden: true)? |> collect()
+  Ok([entry.path for entry in found if entry.kind == "symlink" and leads_inside(root, entry.path)])
+}
+
+# Unlink every created symlink that does not resolve beneath `root`, or all of them when they
+# make one of `existing` lead outside, and say why. `created` holds real locations, so removing
+# one cannot reach outside. `replaced` maps those that were symlinks before to their old targets.
+proc remove_escaping(root: Path, created: Set[Str], existing: List[Path], replaced: Map[Path]) -> Result[Str?, Error] {
+  let links = created.to_list() |> sort |> collect()
   let prefix = root.display().byte_len() + 1
-  let names = [location.byte_slice(prefix) for location in escaping]
+  var escaped: Str? = null
+  var kept = links
+  while true {
+    # Judge them all first: removing one changes where another leads, so judge the rest again.
+    let escaping = [location for location in kept if !leads_inside(root, Path(location))]
+    break when escaping.is_empty()
+    escaped = escaped ?? escaping[0]
+    remove_links(root, [location.byte_slice(prefix) for location in escaping])?
+    kept = [location for location in kept if location not in escaping]
+  }
+  for location in existing {
+    if location.display() in created or !(location.is_symlink() ?? true) or leads_inside(root, location) { continue }
+    remove_links(root, [link.byte_slice(prefix) for link in links])?
+    for link in replaced {
+      if !(Path(link.key).is_symlink() ?? false) { fs.symlink(link.value, Path(link.key))? }
+    }
+    return Ok(f"archive link leads an existing link out of the root: {quoted(location.display().byte_slice(prefix))}") when escaped == null
+    break
+  }
+  guard let first = escaped else { return Ok(null) }
+  Ok(f"archive link escapes the root through another link: {quoted(first.byte_slice(prefix))}")
+}
+
+proc remove_links(root: Path, names: List[Str]) -> Result[Unit, Error] {
   # Try every removal before reporting the first that failed.
   var failed: Error? = null
   for name in names {
@@ -388,7 +421,7 @@ proc remove_escaping(root: Path, created: Set[Str]) -> Result[List[Str], Error] 
     }
   }
   if let failure = failed { return Err(failure) }
-  Ok(names)
+  Ok()
 }
 
 proc exists_following(location: Path, kind: Str) -> Bool {
@@ -480,14 +513,27 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
   let last = last_indexes(members)
   var links: Set[Str] = set.empty()
   var created: Set[Str] = set.empty()
+  let linked = [member for member in members if member.kind is Symlink(_)].len() > 0
+  let existing = if linked { contained_links(root)? } else { [] }
+  var replaced: Map[Path] = {}
+  var judged = false
   errdefer {
-    let _ = remove_escaping(root, created)?
+    # A second pass would take a link that was put back for one from the archive.
+    if !judged {
+      let _ = remove_escaping(root, created, existing, replaced)?
+    }
   }
   for index in range(members.len()) {
     let member = members[index]
     let target = fp"{destination}/{member.name}"
     # Resolved before writing: a new link can change where its own parent leads.
     let parent = resolved(target.parent())
+    if member.kind is Symlink(_) and (target.is_symlink() ?? false) {
+      let location = fp"{parent?}/{target.name()}".display()
+      if location not in created and location not in replaced {
+        replaced = replaced.set(location, target.readlink()?)
+      }
+    }
     write_member(source, staging, destination, root, links, member, last.get(member.name)? == index)?
     match member.kind {
       Symlink(_) => {
@@ -498,10 +544,9 @@ proc replay(source: Source, staging: Path, destination: Path, members: List[Memb
       else => {}
     }
   }
-  let escaping = remove_escaping(root, created)?
-  if escaping.len() > 0 {
-    return Err(unsafe_archive(
-      f"{source.label}: archive link escapes the root through another link: {quoted(escaping[0])}"))
+  judged = true
+  if let reason = remove_escaping(root, created, existing, replaced)? {
+    return Err(unsafe_archive(f"{source.label}: {reason}"))
   }
   Ok()
 }

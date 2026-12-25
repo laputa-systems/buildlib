@@ -9,15 +9,6 @@ Next: 28
 - **Fix with:** do
 - **Effort:** S
 
-### BLIB-17 · P3 · An archive can redirect a symlink that was already in the destination
-
-- **Area:** archive extraction, XSH safe_extract
-- **Where:** `remove_escaping` in `src/buildlib/xsh/safe_extract.xsh`, which judges only the links the archive wrote
-- **Problem:** Extracting into a non-empty destination can change where an existing link leads. With `keep -> q/..` already there and dangling, an archive that adds `q -> .` makes `keep` resolve to the destination's parent. `extract` succeeds, and every link the archive wrote is inside the destination.
-- **Recommendation:** Decide whether `extract` promises anything about existing links. Either require an empty or new destination, or judge existing links that resolve through a written one, and test the chosen rule in `safe_extract_test.xsh`.
-- **Fix with:** none
-- **Effort:** M
-
 ### BLIB-21 · P3 · The task runner keeps running independent steps after a failure
 
 - **Area:** tasks
@@ -44,4 +35,3 @@ Next: 28
 - **Recommendation:** Add one test for each: nothing is published and the exit is non-zero on a wrong digest; two concurrent cold starts both succeed with one published runtime; an unsupported host is refused before any download.
 - **Fix with:** none
 - **Effort:** S
-
