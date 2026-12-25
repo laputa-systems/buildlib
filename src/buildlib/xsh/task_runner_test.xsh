@@ -1,9 +1,11 @@
+use task_runner
+
 const DRIVER = """use task_runner
 let scenario = args[0]
 let root = Path(args[1])
 
 pure shell(name: Str, script: Str, needs: List[Str] = [], resources: List[Str] = []) -> task_runner.Step {
-  task_runner.Step(name:, needs:, resources:, effects: [.Write], action: .Argv(["/bin/sh", "-c", script]))
+  task_runner.command(name, ["/bin/sh", "-c", script], needs:, resources:)
 }
 
 pure remove(name: Str, paths: List[Str], needs: List[Str] = []) -> task_runner.Step {
@@ -66,6 +68,12 @@ test test_plan_leaves_a_sentinel_action_unrun { |ctx|
   let ran = scenario(ctx, "sentinel", root, ["run", "go"])?
   assert ran.code == 0, ran.stderr
   assert fp"{root}/acted".exists()?
+}
+
+test test_a_command_declares_writing_and_the_network_only_when_asked {
+  assert task_runner.command("build", ["make"]) == task_runner.Step(name: "build", needs: [], resources: [], effects: [.Write], action: .Argv(["make"]))
+  let fetch = task_runner.command("fetch", ["make", "fetch"], needs: ["build"], resources: ["cache"], network: true)
+  assert fetch == task_runner.Step(name: "fetch", needs: ["build"], resources: ["cache"], effects: [.Write, .Network], action: .Argv(["make", "fetch"]))
 }
 
 test test_a_failure_blocks_its_dependents_only_and_first_in_plan_order_sets_status { |ctx|

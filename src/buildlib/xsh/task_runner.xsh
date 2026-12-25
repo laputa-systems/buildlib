@@ -38,6 +38,11 @@ type Plan = {task: Str, arguments: Arguments, steps: List[PlannedStep]}
 
 type Selection = {plan: Plan, graph: check_graph.Graph}
 
+## A step that runs one command. It always declares `Write`, and `Network` too when `network` is true.
+export pure command(name: Str, argv: List[Str], needs: List[Str] = [], resources: List[Str] = [], network: Bool = false) -> Step {
+  Step(name:, needs:, resources:, effects: if network { [.Write, .Network] } else { [.Write] }, action: .Argv(argv))
+}
+
 error TaskError = Invalid(message: Str) | Usage(message: Str) | Exited(status: Int) | Unstartable(program: Str)
 
 const USAGE = """usage: tasks --json | plan TASK --json [--jobs N] | run TASK [--jobs N]

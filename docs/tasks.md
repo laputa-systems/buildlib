@@ -63,6 +63,15 @@ lists steps (an argument vector or removal paths, with `needs`, exclusive `resou
 declared `effects`) and tasks (the steps they target). Every declaration is validated, not
 only the selected ones. Effects describe a step; nothing enforces them.
 
+`command` builds a step that runs a program, and only the name and the argument vector are
+required. It always declares `write`, and `network: true` adds `network`:
+
+```xsh
+task_runner.command("lint", ["make", "lint"], resources: ["xsh-lint"], network: true)
+```
+
+A step with other effects, or one that removes paths, uses `Step` itself.
+
 An entry script declares the catalog, an `apply` proc that calls `task_runner.execute` for one
 step, and the signal hooks, which XSH allows only in an entry script. Copy
 [`scripts/tasks.xsh`](../scripts/tasks.xsh), with an `xsht-config.ini` beside it that puts
