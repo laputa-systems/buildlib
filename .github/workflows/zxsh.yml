@@ -1,0 +1,37 @@
+name: zxsh
+
+# The opt-in ZXSH trial (docs/zxsh.md). The comparison step may fail without failing its job, so it
+# blocks no merge. It does not run on main, because a dispatched release waits for every run of its commit.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  compare:
+    name: compare with ZXSH (never blocks)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: compare-zxsh
+        continue-on-error: true
+        run: |
+          {
+            echo '```'
+            make compare-zxsh 2>&1 | tee /dev/stderr
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
