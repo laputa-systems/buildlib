@@ -7,7 +7,8 @@ The shipped implementation is the modules under [`src/buildlib/xsh/`](src/buildl
 | Module | Provides |
 | --- | --- |
 | [`locks.xsh`](src/buildlib/xsh/locks.xsh) | Source-input validation and verified downloads; budget and bootstrap readers. |
-| [`safe_extract.xsh`](src/buildlib/xsh/safe_extract.xsh) | Archive extraction without writing outside the destination. Regular files, directories, contained symlinks and hardlinks to earlier files are supported; an `accept` callback sees every validated `Member` before writing. |
+| [`crates.xsh`](src/buildlib/xsh/crates.xsh) | The crates that a Cargo.lock names, from crates.io or the fleet registry: downloaded, checked against the lockfile's SHA-256 and unpacked into a shared cache, without Cargo or a registry index. |
+| [`safe_extract.xsh`](src/buildlib/xsh/safe_extract.xsh) | Archive extraction without writing outside the destination. Regular files, directories, contained symlinks and hardlinks to earlier files are supported; an `accept` callback sees every validated `Member` before writing, and `limits` bounds what an archive may unpack to. |
 | [`release_assets.xsh`](src/buildlib/xsh/release_assets.xsh) | Per-target manifests, reproducible `.tar.xz` archives, and sorted `SHA256SUMS` writing and verification. |
 | [`macho_file.xsh`](src/buildlib/xsh/macho_file.xsh) | Thin Mach-O metadata and UUID/signature normalization. `signature_status` requires macOS `codesign`. |
 | [`elf_file.xsh`](src/buildlib/xsh/elf_file.xsh) | 64-bit little-endian ELF metadata, hardening checks, and build-id normalization. |

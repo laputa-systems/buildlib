@@ -378,8 +378,9 @@ pure over_limit(message: Str) -> Bool {
   message.starts_with("response body exceeds")
 }
 
-proc attempt(item: Input, url: Str, scratch: Path, timeout: Duration, fetch: Download) -> Result[Unit, Error] {
-  let limit = if let size = item.size { size + 1 } else { null }
+proc attempt(item: Input, url: Str, scratch: Path, timeout: Duration, fetch: Download,
+             unsized: Int?) -> Result[Unit, Error] {
+  let limit = if let size = item.size { size + 1 } else { unsized }
   match fetch(url, limit, scratch, timeout) {
     Ok(_) => {}
     Err(NetError.Status {status}) => {
@@ -417,22 +418,24 @@ pure fallbacks(item: Input, mirror: Str) -> List[Str] {
   if mirrored in item.urls { [] } else { [mirrored] }
 }
 
-proc publish(item: Input, url: Str, destination: Path, timeout: Duration, fetch: Download) -> Result[Unit, Error] {
+proc publish(item: Input, url: Str, destination: Path, timeout: Duration, fetch: Download,
+             unsized: Int?) -> Result[Unit, Error] {
   let parent = destination.parent()
   parent.mkdir(parents: true)?
   let nonce = hash.sha256(random.bytes(32)?).hex()[0..16]
   let scratch = fp"{parent}/.{destination.name()}.{nonce}.part"
   defer scratch.remove(missing_ok: true)
-  attempt(item, url, scratch, timeout, fetch)?
+  attempt(item, url, scratch, timeout, fetch, unsized)?
   fs.fsync(scratch)?
   scratch.chmod(0o644)?
   scratch.rename(to: destination, overwrite: true)?
   Ok()
 }
 
-## Download an input to `destination` through `fetch`, trying `item.urls` in order.
+## Download an input to `destination` through `fetch`, trying `item.urls` in order. `unsized` is the most
+## bytes to accept for an input whose size is not pinned.
 export proc fetch_input_with(item: Input, destination: Path, fetch: Download, timeout: Duration = 120s,
-                             mirror: Str = APK_MIRROR) -> Result[Path, Error] {
+                             mirror: Str = APK_MIRROR, unsized: Int? = null) -> Result[Path, Error] {
   if verify_file(destination, item) is Ok(_) {
     return Ok(destination)
   }
@@ -441,7 +444,7 @@ export proc fetch_input_with(item: Input, destination: Path, fetch: Download, ti
   }
   var failures: List[Str] = []
   for url in item.urls + fallbacks(item, mirror) {
-    match publish(item, url, destination, timeout, fetch) {
+    match publish(item, url, destination, timeout, fetch, unsized) {
       Ok(_) => { return Ok(destination) }
       Err(FetchError.Unserved {message}) => { failures += [message] }
       Err(failure) => { failures += [f"{item.name}: {url}: {failure.message}"] }
