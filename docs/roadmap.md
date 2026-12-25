@@ -13,20 +13,6 @@ Verification is native: `make lint` type-checks the XSH sources with the pinned 
 
 Performance conclusion: native XSH readiness and installation measured on Linux x86-64 and macOS arm64 were faster than the former Python implementation on install and cached paths, near parity with Python and short of mise for small readiness graphs, and the offline mise targets were not met. Timing does not gate routine CI; CI checks correctness.
 
-## Queued campaign: Portable x86-64 XSH
-
-**Owner direction, 2026-12-24:** support the ThinkPad X200 (Core 2 Duo P8600, Penryn) as the oldest x86-64 hardware in scope without slowing the modern fleet. Linux musl remains the ABI. Penryn is the qualification floor, not a promise to support every x86-64-v1 processor. Existing standard targets, optimization flags, releases, pins, cache behavior and routine CI stay unchanged. Bun and OpenCode (including custom JavaScriptCore builds) are explicitly out of scope.
-
-**What stands in the way (2026-12-24).** Checked on 2026-12-24 with the released `xsh` at `be6de066` as init of a small initramfs under `qemu-system-x86_64 -accel tcg`: `-cpu Penryn` kills it with an illegal instruction at start, and `-cpu Haswell` runs it, because XSH is built for `x86-64-v3`. A build for an older CPU starts, but XSH's HTTPS, SSH client, HMAC and signature checks still fail there: Graviola needs AES, PCLMULQDQ, AVX, AVX2, ADX, BMI1, BMI2 and POPCNT, and has no fallback. So the X200 downloads nothing through XSH; a modern host fills its cache ([usr's plan](https://github.com/joshuarli/usr/blob/main/docs/roadmap.md#queued-campaign-x200-compatibility)).
-
-**Smaller plan (owner approved, 2026-12-24).** One separately named artifact, built for plain `x86-64`. That runs on Penryn and is easier to keep than a profile for one CPU. The shared lock and manifest formats stay as they are, and the rest of the X200's tools come from Alpine's packages.
-
-1. **CPU-0 — One portable `xsh`.** Build it with Rust's and the C compiler's plain `x86-64` target in XSH's present release workflow, on demand, under its own name and SHA-256, for example `xsh-x86_64-portable`. Check that its cache keys differ from the standard build's, because the compiler flags are part of them. No standard flag, name, pin or CI job changes.
-2. **CPU-1 — Prove it.** Run it in a guest with an emulated Penryn CPU and no host CPU passthrough, first alone and then in usr's offline sync. It must report the missing CPU feature, not crash, when a script asks for HTTPS. Then run it on the physical P8600 and pin it for usr.
-3. **CPU-2 — Only if a second tool needs it.** Alpine's packages should cover the rest. If a required tool has no working package, build that one the same way. Add a CPU field to the lock or manifest formats only when two artifacts need it, and amend Stuff's build-repository contract first.
-
-Acceptance: the pinned legacy artifacts run on the P8600 without SIGILL; the standard profile retains its existing compiler flags and artifact selection; the normal CI/release matrix does not grow. Compare representative standard artifacts under identical inputs and verify no performance-affecting compiler or runtime changes were introduced. If a standard artifact changes, explain and independently qualify it before promotion. No broad legacy rebuild or performance hillclimb; correctness and the end-to-end consumer journey first.
-
 ## Campaign: One C build engine
 
 **Done on 2026-12-23.** The owner approved it on 2026-12-22 as phase 2 of the north star. The module is [`c_build.xsh`](../src/buildlib/xsh/c_build.xsh), and Laputa builds its C packages and its Linux kernel through a pinned release of it; `pm/make.xsh` is deleted ([laputa #112](https://github.com/laputa-systems/laputa/pull/112)).
