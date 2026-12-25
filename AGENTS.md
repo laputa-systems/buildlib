@@ -29,6 +29,7 @@ Deferred work is tracked in [TODO.md](TODO.md).
 | `make lint` | `xsht check` over `src/buildlib/xsh/`, `scripts/*.xsh` and `tests/xsh/` |
 | `make coverage` | `xsht test --cov --cov-json` over the native tests; report under `.work/coverage/` |
 | `make mutate-xsh` | Each refusal in `src/buildlib/xsh/*.xsh` killed by a native test or listed in `scripts/mutate-xsh-accepted.txt` |
+| `make compare-zxsh` | The opt-in ZXSH trial against the pinned XSH; see [docs/zxsh.md](docs/zxsh.md) |
 | `make test-release-gate XSHT=<xsht>` | `release_gate_test.xsh` |
 | `make test-ci-filter XSHT=<xsht>` | `ci_filter_test.xsh` |
 | `make test-vm XSHT=<xsht>` | `vm_test.xsh` against the fake QEMU and guest console |
@@ -49,6 +50,7 @@ Public XSH modules and their native tests live beside the module:
 - `ci-filter`: path filtering, result aggregation and release selection in `ci_filter_test.xsh`; `ci-filter/run` and the action contract run in the same suite; table format in `ci-filter/example-table.txt`; usage in the [README](README.md#filter-ci-by-changed-paths).
 - `vm`: QEMU guest supervision in `vm.xsh` and `vm_test.xsh` run by `make test-vm XSHT=…`. Tests use the fake QEMU `fixtures/vm/fake-qemu` and the fake guest console `fixtures/vm/fake_console.xsh`, so Buildlib CI never boots a guest; the supervisor-KILL guarantee belongs to real QEMU and is proved in the consumers.
 - `scripts/package_xsh.xsh` and `scripts/stage_xsh_release.xsh`: standalone XSH archive packaging and deterministic release staging in `tests/xsh/package_test.xsh`.
+- `bootstrap/zxsh-products`, `scripts/compare_zxsh.xsh`: the pinned experimental ZXSH build and the comparison with it in `tests/xsh/zxsh_test.xsh`; known differences in `scripts/zxsh-differences.txt`.
 - Bootstrap launchers and consumer acquisition: `bootstrap/buildlib-xsh`, `bootstrap/buildlib-tasks`, `bootstrap/xsh-products`, `setup/run`, Forge and Kache actions in `tests/xsh/bootstrap_test.xsh`, `setup_test.xsh`, `forge_test.xsh` and `kache_test.xsh`.
 
 Consumers install the setup action (`laputa-systems/buildlib/setup`) with `executor: xsh`, or vendor the pinned XSH bootstrap from a release. `executor: python` is refused; v0.16.1 is the last release with the Python executor. A change to the XSH public API reaches consumers through a new release.

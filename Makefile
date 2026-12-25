@@ -1,29 +1,41 @@
-.PHONY: test lint coverage clean test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh
+.PHONY: test lint coverage clean test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh compare-zxsh
+
+# The interpreter the native targets run on: xsh is the pinned Rust XSH, and `RUNTIME=zxsh` on the
+# command line opts one invocation into the experimental ZXSH build of bootstrap/zxsh.lock. The
+# environment cannot select it, and a failure is never run again on the other one. See docs/zxsh.md.
+RUNTIME = xsh
+ifeq ($(filter xsh zxsh,$(RUNTIME)),)
+$(error RUNTIME must be xsh or zxsh)
+endif
+
+# Acquires RUNTIME and copies it into .work/tmp/$(1), named `pair`, as the siblings xsht expects.
+define pair
+pair="$$root/.work/tmp/$(1)"; \
+	mkdir -p "$$pair"; \
+	bootstrap/$(RUNTIME)-products "$$pair-provenance.json" > "$$pair-products.env"; \
+	. "$$pair-products.env"; \
+	cp "$$XSH" "$$pair/xsh"; \
+	cp "$$XSHT" "$$pair/xsht"; \
+	if [ "$(RUNTIME)" = zxsh ]; then cp "$$XSH" "$$pair/zxsh"; fi
+endef
 
 test: test-native
 
 lint:
 	@set -eu; \
 	root=$$PWD; \
-	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/lint-pair"; \
-	bootstrap/xsh-products "$$root/.work/tmp/lint-provenance.json" > "$$root/.work/tmp/lint-products.env"; \
-	. "$$root/.work/tmp/lint-products.env"; \
-	cp "$$XSH" "$$root/.work/tmp/lint-pair/xsh"; \
-	cp "$$XSHT" "$$root/.work/tmp/lint-pair/xsht"; \
-	xsht="$$root/.work/tmp/lint-pair/xsht"; \
+	$(call pair,lint-pair); \
+	xsht="$$pair/xsht"; \
 	(cd "$$root/src/buildlib/xsh" && "$$xsht" check .); \
-	(cd "$$root/scripts" && "$$xsht" check tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh); \
+	(cd "$$root/scripts" && "$$xsht" check tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh compare_zxsh.xsh); \
 	(cd "$$root/tests/xsh" && "$$xsht" check .)
 
 coverage:
 	@set -eu; \
 	root=$$PWD; \
-	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/coverage-pair" "$$root/.work/coverage"; \
-	bootstrap/xsh-products "$$root/.work/tmp/coverage-provenance.json" > "$$root/.work/tmp/coverage-products.env"; \
-	. "$$root/.work/tmp/coverage-products.env"; \
-	cp "$$XSH" "$$root/.work/tmp/coverage-pair/xsh"; \
-	cp "$$XSHT" "$$root/.work/tmp/coverage-pair/xsht"; \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/coverage-pair/xsht" test --cov --cov-json "$$root/.work/coverage/coverage.json" -j 1 _test.xsh
+	mkdir -p "$$root/.work/coverage"; \
+	$(call pair,coverage-pair); \
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$pair/xsht" test --cov --cov-json "$$root/.work/coverage/coverage.json" -j 1 _test.xsh
 
 clean:
 	@for artifact in ./build ./dist ./.work/coverage; do \
@@ -39,12 +51,8 @@ TESTS ?= _test.xsh
 test-native:
 	@set -eu; \
 	root=$$PWD; \
-	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/xsht-pair"; \
-	bootstrap/xsh-products "$$root/.work/tmp/test-native-provenance.json" > "$$root/.work/tmp/xsh-products.env"; \
-	. "$$root/.work/tmp/xsh-products.env"; \
-	cp "$$XSH" "$$root/.work/tmp/xsht-pair/xsh"; \
-	cp "$$XSHT" "$$root/.work/tmp/xsht-pair/xsht"; \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$root/.work/tmp/xsht-pair/xsht" test $(TESTS)
+	$(call pair,xsht-pair); \
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$pair/xsht" test $(TESTS)
 
 JOBS ?= 4
 
@@ -52,14 +60,22 @@ JOBS ?= 4
 mutate-xsh:
 	@set -eu; \
 	root=$$PWD; \
-	mkdir -p "$$root/.work/tmp" "$$root/.work/tmp/mutate-xsh-pair"; \
-	bootstrap/xsh-products "$$root/.work/tmp/mutate-xsh-provenance.json" > "$$root/.work/tmp/mutate-xsh-products.env"; \
-	. "$$root/.work/tmp/mutate-xsh-products.env"; \
-	cp "$$XSH" "$$root/.work/tmp/mutate-xsh-pair/xsh"; \
-	cp "$$XSHT" "$$root/.work/tmp/mutate-xsh-pair/xsht"; \
+	$(call pair,mutate-xsh-pair); \
 	args="--jobs $(JOBS)"; \
 	if [ -n "$(BASE)" ]; then args="$$args --base \"$(BASE)\""; fi; \
-	cd "$$root" && eval TMPDIR="$$root/.work/tmp" XSH="$$root/.work/tmp/mutate-xsh-pair/xsh" XSHT="$$root/.work/tmp/mutate-xsh-pair/xsht" "$$root/.work/tmp/mutate-xsh-pair/xsh" "$$root/scripts/mutate_xsh.xsh" -- $$args
+	cd "$$root" && eval TMPDIR="$$root/.work/tmp" XSH="$$pair/xsh" XSHT="$$pair/xsht" "$$pair/xsh" "$$root/scripts/mutate_xsh.xsh" -- $$args
+
+# Runs Buildlib's native tests and its commands under the pinned XSH and the ZXSH build, each in its own
+# clone of HEAD, and fails when a difference is not listed in scripts/zxsh-differences.txt.
+compare-zxsh:
+	@set -eu; \
+	root=$$PWD; \
+	mkdir -p "$$root/.work/tmp"; \
+	bootstrap/xsh-products "$$root/.work/tmp/compare-xsh.json" > "$$root/.work/tmp/compare-xsh.env"; \
+	bootstrap/zxsh-products "$$root/.work/tmp/compare-zxsh.json" > "$$root/.work/tmp/compare-zxsh.env"; \
+	. "$$root/.work/tmp/compare-zxsh.env"; zxsh=$$XSH zxsht=$$XSHT; \
+	. "$$root/.work/tmp/compare-xsh.env"; \
+	TMPDIR="$$root/.work/tmp" "$$XSH" "$$root/scripts/compare_zxsh.xsh" -- "$$XSH" "$$XSHT" "$$zxsh" "$$zxsht"
 
 stage-xsh-release:
 	@set -eu; \
