@@ -99,11 +99,20 @@ parse_lock() {
     done < "$lock_file"
 }
 
+has_digest() {
+    sum=$(sha256sum < "$1") || return 1
+    [ "${sum%% *}" = "$2" ]
+}
+
 verify_file() {
     actual=$(wc -c < "$1") || return 1
-    [ "$((actual + 0))" = "$2" ] || return 1
-    sum=$(sha256sum < "$1") || return 1
-    [ "${sum%% *}" = "$3" ]
+    [ "$((actual + 0))" = "$2" ] && has_digest "$1" "$3"
+}
+
+# Every start checks this file, so it is read once: the digest settles the size too.
+runtime_valid() {
+    [ ! -L "$runtime_product" ] && [ -f "$runtime_product" ] && [ -x "$runtime_product" ] &&
+        private "$runtime_product" && has_digest "$runtime_product" "$runtime_digest"
 }
 
 acquire_runtime() {
@@ -116,12 +125,13 @@ acquire_runtime() {
     mkdir -p "$cache_root"
     private "$cache_root" || fail "runtime cache must be owned by uid $uid and not group- or world-writable: $cache_root"
     runtime_product=$cache_root/$runtime_digest
+    if runtime_valid; then
+        umask "$saved_umask"
+        return 0
+    fi
     if [ "$reacquire" = 1 ] && [ -e "$runtime_product" ] && [ ! -L "$runtime_product" ]; then
-        if [ ! -f "$runtime_product" ] || [ ! -x "$runtime_product" ] || ! private "$runtime_product" ||
-           ! verify_file "$runtime_product" "$runtime_size" "$runtime_digest"; then
-            printf '%s: rejecting corrupt or partial cached runtime: %s\n' "$buildlib_program" "$runtime_product" >&2
-            rm -rf -- "$runtime_product" || fail "cannot remove corrupt cached runtime: $runtime_product"
-        fi
+        printf '%s: rejecting corrupt or partial cached runtime: %s\n' "$buildlib_program" "$runtime_product" >&2
+        rm -rf -- "$runtime_product" || fail "cannot remove corrupt cached runtime: $runtime_product"
     fi
     if [ ! -e "$runtime_product" ] && [ ! -L "$runtime_product" ]; then
         stage=$(mktemp -d "$cache_root/.xsh-run.XXXXXXXX")
@@ -163,9 +173,7 @@ acquire_runtime() {
         rm -rf "$stage"
         trap - 0 HUP INT QUIT TERM
     fi
-    if [ -L "$runtime_product" ] || [ ! -f "$runtime_product" ] || [ ! -x "$runtime_product" ] || ! private "$runtime_product" || ! verify_file "$runtime_product" "$runtime_size" "$runtime_digest"; then
-        fail "invalid cached runtime: remove $runtime_product and retry"
-    fi
+    runtime_valid || fail "invalid cached runtime: remove $runtime_product and retry"
     umask "$saved_umask"
 }
 
