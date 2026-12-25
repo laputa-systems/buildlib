@@ -22,11 +22,11 @@ For that reason `make lint` and `make clean` keep their own recipes.
 | --- | --- |
 | `tasks --json` | Lists tasks with their arguments, declared effects and resources |
 | `plan TASK --json [--jobs N]` | Validates the catalog and prints the selected steps in dependency order. Runs no step |
-| `run TASK [--jobs N]` | Runs the steps, at most `N` at a time (1 to 64, default 1) |
+| `run TASK [--jobs N] [--keep-going]` | Runs the steps, at most `N` at a time (1 to 64, default 1) |
 
 `run` echoes each step's command, then runs it from the repository root with the caller's
-environment and standard streams. A failed step blocks the steps that need it; steps that do
-not still run.
+environment and standard streams. After a step fails, the steps already running finish and no
+further step starts. With `--keep-going`, a failed step blocks only the steps that need it.
 
 | Status | Meaning |
 | --- | --- |

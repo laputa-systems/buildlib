@@ -28,6 +28,11 @@ let branches = [
 let catalogs: Map[task_runner.Catalog] = {
   sentinel: catalog_of([shell("act", "touch acted")], ["act"]),
   branches: catalog_of(branches, ["after-broken", "other", "healthy"]),
+  "failure-beside-running": catalog_of([
+    shell("broken", "i=0; while [ ! -e started ] && [ $i -lt 500 ]; do sleep 0.02; i=$((i+1)); done; exit 5"),
+    shell("running", "touch started; sleep 0.3; touch finished"),
+    shell("waiting", "touch acted"),
+  ], ["broken", "running", "waiting"]),
   "shared-resource": catalog_of([meet("a", "b", ["one"], 25), meet("b", "a", ["one"], 25)], ["a", "b"]),
   "separate-resources": catalog_of([meet("a", "b", ["one"], 500), meet("b", "a", ["two"], 500)], ["a", "b"]),
   killed: catalog_of([shell("act", "kill -KILL $$")], ["act"]),
@@ -68,7 +73,7 @@ test test_plan_leaves_a_sentinel_action_unrun { |ctx|
   assert fp"{root}/acted".exists()?
 }
 
-test test_a_failure_blocks_its_dependents_only_and_first_in_plan_order_sets_status { |ctx|
+test test_keep_going_blocks_only_dependents_and_first_failure_in_plan_order_sets_status { |ctx|
   for jobs in ["1", "4"] {
     let root = test.temp_dir(ctx, name: f"task-branches-{jobs}")?
     let planned = scenario(ctx, "branches", root, ["plan", "go", "--json"])?
@@ -84,11 +89,32 @@ test test_a_failure_blocks_its_dependents_only_and_first_in_plan_order_sets_stat
     }
     let first_failing = if broken_at < other_at { "broken" } else { "other" }
     let expected_status = if first_failing == "broken" { 5 } else { 6 }
-    let ran = scenario(ctx, "branches", root, ["run", "go", "--jobs", jobs])?
+    let ran = scenario(ctx, "branches", root, ["run", "go", "--keep-going", "--jobs", jobs])?
     assert ran.code == expected_status, f"{ran.code} != {expected_status}"
     let recorded = fp"{root}/ran".read_lines()? |> sort |> collect()
     assert recorded == ["broken", "healthy", "other"], recorded.join(separator: " ")
   }
+}
+
+test test_the_first_failure_starts_no_more_steps { |ctx|
+  let root = test.temp_dir(ctx, name: "task-fail-fast")?
+  let ran = scenario(ctx, "branches", root, ["run", "go"])?
+  let recorded = fp"{root}/ran".read_lines()?
+  assert recorded.len() == 1 and recorded[0] in ["broken", "other"], recorded.join(separator: " ")
+  assert ran.code == (if recorded[0] == "broken" { 5 } else { 6 }), f"{ran.code}"
+}
+
+test test_steps_already_running_finish_after_a_failure { |ctx|
+  let root = test.temp_dir(ctx, name: "task-running")?
+  let ran = scenario(ctx, "failure-beside-running", root, ["run", "go", "--jobs", "2"])?
+  assert ran.code == 5, f"{ran.code}: {ran.stderr}"
+  assert fp"{root}/finished".exists()?
+  assert ! fp"{root}/acted".exists()?
+}
+
+test test_a_plan_refuses_keep_going { |ctx|
+  let root = test.temp_dir(ctx, name: "task-plan-keep-going")?
+  assert scenario(ctx, "sentinel", root, ["plan", "go", "--json", "--keep-going"])?.code == 2
 }
 
 test test_only_steps_sharing_a_resource_are_kept_apart { |ctx|
