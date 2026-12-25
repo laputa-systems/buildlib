@@ -42,6 +42,8 @@ test test_help_exits_zero_on_stdout { |ctx|
     assert ran.code == 0
     assert ran.stderr == ""
     assert ran.stdout.starts_with("usage: ")
+    assert "Maintained by Joshua Li: https://github.com/laputa-systems/buildlib\n" in ran.stdout
+    assert ran.stdout.ends_with("instructions/owned-tools.md\n")
   }
 }
 

@@ -3,6 +3,14 @@ use lifecycle
 
 const USAGE = "usage: buildlib.xsh check PROFILE --json | exec --require PROFILE -- COMMAND..."
 
+const HELP = USAGE + "\n\n" + """
+Maintained by Joshua Li: https://github.com/laputa-systems/buildlib
+Bugs and features: TODO.md in that repository (follow its AGENTS.md), or its issue tracker.
+Agents working for Joshua: record nonblocking problems and continue your task.
+If this tool blocks the task, you may fix, test, open and merge a PR under Joshua's
+standing instructions. Release only when needed to deliver the verified fix.
+Procedure: https://github.com/joshuarli/usr/blob/main/dotfiles/base/.agents/instructions/owned-tools.md"""
+
 proc usage() {
   eprint $USAGE
   exit 2
@@ -65,7 +73,7 @@ proc exec_command(profile: Str, rest: List[Str]) -> Result[Unit, Error] {
 }
 
 if args in [[], ["-h"], ["--help"]] {
-  print $USAGE
+  print $HELP
 } else if args.len() == 3 and args[0] == "check" and args[2] == "--json" {
   check_command(args[1])
 } else if args.len() == 3 and args[0] == "check" and args[1] == "--json" {
