@@ -79,6 +79,21 @@ proc unsafe_message(outcome: Result[Unit, Error]) -> Result[Str, Error] {
   }
 }
 
+# The native contained-link check now refuses archive-internal escapes in staging,
+# before Buildlib replays into the destination. Require the exact typed refusal.
+proc native_contained_refusal(outcome: Result[Unit, Error], source: Path) -> Result[Unit, Error] {
+  let shape = if source.name().ends_with(".zip") { "zip" } else { "tar" }
+  let expected = f"{source.name()}: not a readable {shape} archive: Unsafe: symbolic link target escapes the extraction root through another link"
+  match outcome {
+    Err(safe_extract.ExtractError.Unsafe {message}) => {
+      if message != expected { return Err(error.failure(f"expected {expected}, got {message}")) }
+      Ok()
+    }
+    Err(failure) => Err(failure)
+    Ok(_) => Err(error.failure("extraction succeeded"))
+  }
+}
+
 proc captured(ctx: TestContext, source: Path, destination: Path) -> Result[List[Capture], Error] {
   let directory = test.temp_dir(ctx, name: "extract-capture")?
   fp"{directory}/members.json".remove(missing_ok: true)?
@@ -397,10 +412,8 @@ test test_chained_symlinks_cannot_leave_the_destination { |ctx|
     ] {
       let destination = fp"{directory}/out-{source.name()}"
       destination.mkdir()
-      let got = unsafe_message(safe_extract.extract(source, destination))?
-      assert got.ends_with("archive link escapes the root through another link: 'b'"), got
-      assert readlink_of(fp"{destination}/a")? == "."
-      assert ! (fp"{destination}/b".is_symlink() ?? false)
+      native_contained_refusal(safe_extract.extract(source, destination), source)?
+      assert child_names(destination)? == []
     }
   }
 }
@@ -414,8 +427,9 @@ test test_a_refused_archive_leaves_no_chained_link_out_of_the_destination { |ctx
   fs.symlink(outside, fp"{destination}/out")?
   let source = archives.write_tar(fp"{directory}/a.tar.gz", [
     archives.symlink("a", "."), archives.symlink("b", "a/.."), archives.file("out/file", bytes.from_text("x"))])?
-  assert unsafe_message(safe_extract.extract(source, destination))? == "a.tar.gz: member path escapes the root: 'out/file'"
-  assert ! (fp"{destination}/b".is_symlink() ?? false)
+  native_contained_refusal(safe_extract.extract(source, destination), source)?
+  assert child_names(destination)? == ["out"]
+  assert readlink_of(fp"{destination}/out")? == outside.display()
   assert child_names(outside)? == []
 }
 
@@ -440,9 +454,15 @@ test test_an_archive_cannot_lead_an_existing_link_out_of_the_destination { |ctx|
     fs.symlink(p"q/..", fp"{destination}/keep")?
     fs.symlink(directory, fp"{destination}/out")?
     let source = archives.write_tar(fp"{directory}/{case.name}.tar.gz", case.members)?
-    let message = unsafe_message(safe_extract.extract(source, destination))?
-    assert message == f"{case.name}.tar.gz: {case.message}", message
+    let outcome = safe_extract.extract(source, destination)
+    if case.name == "failed" {
+      native_contained_refusal(outcome, source)?
+    } else {
+      let message = unsafe_message(outcome)?
+      assert message == f"{case.name}.tar.gz: {case.message}", message
+    }
     assert readlink_of(fp"{destination}/keep")? == "q/.."
+    assert readlink_of(fp"{destination}/out")? == directory.display()
     assert child_names(destination)? == ["keep", "out"]
   }
 }
@@ -477,9 +497,9 @@ test test_a_link_that_escapes_once_another_is_removed_is_removed_too { |ctx|
     archives.symlink("a", "."), archives.symlink("m", "a/.."),
     archives.symlink("l", f"m/../a/../{directory.name()}/out"),
   ])?
-  let message = unsafe_message(safe_extract.extract(source, destination))?
-  assert message == "a.tar.gz: archive link escapes the root through another link: 'm'", message
-  assert child_names(destination)? == ["a"]
+  native_contained_refusal(safe_extract.extract(source, destination), source)?
+  assert ! destination.exists()?
+  assert child_names(directory)? == [source.name()]
 }
 
 test test_an_existing_link_that_already_leads_outside_does_not_refuse_an_archive { |ctx|
@@ -516,9 +536,12 @@ test test_removing_an_escaping_link_touches_nothing_outside { |ctx|
   fs.symlink(p"kept", fp"{directory}/l")?
   let source = archives.write_tar(fp"{directory}/a.tar.gz", [
     archives.symlink("b/l", "t"), archives.symlink("a", "."), archives.symlink("z", "a/..")])?
-  assert unsafe_message(safe_extract.extract(source, destination))? == "a.tar.gz: archive link escapes the root through another link: 'z'"
+  native_contained_refusal(safe_extract.extract(source, destination), source)?
   assert readlink_of(fp"{directory}/l")? == "kept"
-  assert ! (fp"{destination}/z".is_symlink() ?? false)
+  assert readlink_of(fp"{destination}/z")? == "sub"
+  assert readlink_of(fp"{destination}/b")? == "z"
+  assert child_names(destination)? == ["b", "sub", "z"]
+  assert child_names(fp"{destination}/sub")? == []
 }
 
 test test_a_hardlink_cannot_read_from_outside_the_destination { |ctx|
@@ -663,9 +686,9 @@ test test_removes_an_escaping_link_from_a_destination_that_is_a_symlink { |ctx|
   real.mkdir()
   let spelled = fp"{directory}/spelled"
   fs.symlink(real, spelled)?
-  let got = unsafe_message(safe_extract.extract(source, spelled))?
-  assert got.ends_with("archive link escapes the root through another link: 'b'"), got
-  assert ! (fp"{real}/b".is_symlink() ?? false)
+  native_contained_refusal(safe_extract.extract(source, spelled), source)?
+  assert readlink_of(spelled)? == real.display()
+  assert child_names(real)? == []
 }
 
 test test_xsh_refuses_tar_and_zip_names_that_are_not_utf8 { |ctx|
@@ -750,9 +773,8 @@ test test_removes_an_escaping_link_deeper_than_the_open_file_limit { |ctx|
   let source = archives.write_tar(fp"{directory}/a.tar", entries, gzip: false)?
   let destination = fp"{directory}/out"
   destination.mkdir()
-  let message = unsafe_message(safe_extract.extract(source, destination))?
-  assert "escapes the root through another link" in message, message
-  assert ! (fp"{destination}/{deep}/w".is_symlink() ?? false)
+  native_contained_refusal(safe_extract.extract(source, destination), source)?
+  assert child_names(destination)? == []
 }
 
 test test_removes_every_escaping_link_when_one_is_past_the_system_limit { |ctx|
