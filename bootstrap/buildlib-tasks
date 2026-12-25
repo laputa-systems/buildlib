@@ -68,7 +68,9 @@ EOF
 }
 
 select_target() {
-    host=$(uname -s):$(uname -m)
+    host_system=$(uname -s) || fail 'cannot read host system'
+    host_machine=$(uname -m) || fail 'cannot read host machine'
+    host="$host_system:$host_machine"
     case "$host" in
         Linux:x86_64) target=x86_64-unknown-linux-musl ;;
         Linux:aarch64|Linux:arm64) target=aarch64-unknown-linux-musl ;;
@@ -264,7 +266,8 @@ library_valid() {
     done
     lv_newline=$(cd -- "$lv_dir" && find . -name "*$newline*" -print) || return 1
     [ -z "$lv_newline" ] || return 1
-    lv_actual=$(cd -- "$lv_dir" && find . -print | LC_ALL=C sort) || return 1
+    lv_listing=$(cd -- "$lv_dir" && find . -print) || return 1
+    lv_actual=$(printf '%s\n' "$lv_listing" | LC_ALL=C sort) || return 1
     lv_wanted=$(printf '%s\n' "$lv_expected" | LC_ALL=C sort -u) || return 1
     [ "$lv_actual" = "$lv_wanted" ] || return 1
     private "$lv_dir" "$@" || return 1

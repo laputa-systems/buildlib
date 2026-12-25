@@ -31,6 +31,17 @@ archive <zip-url> <size> <sha256>
 module <name>.xsh <sha256>
 ```
 
+A nested module archive adds one `runtime <source-revision>` pin row and names its members by slash-separated module path:
+
+```text
+<target> <runtime-url> <size> <sha256> <source-revision>
+runtime <source-revision>
+archive <zip-url> <size> <sha256>
+module <directory>/<name>.xsh <sha256>
+```
+
+The launcher requires a runtime pin for a lock with nested module rows and refuses a pin that differs from the pinned runtime's source revision. It verifies that the extracted tree is exactly the set of directories and files named by the `module` rows, with no link, extra file or missing file, before checking every module's ownership, mode and digest.
+
 Run the repository's catalog through the launcher:
 
 ```sh
@@ -51,6 +62,18 @@ XSH=path/to/pinned/xsh
 ```
 
 The ZIP contains only the top-level production `.xsh` modules as regular files with fixed metadata and no compression; tests and fixtures are excluded. The emitted lock rows pin the ZIP's byte count and SHA-256 plus each member's SHA-256. The archive includes the installer entry points (`install.xsh`, `tools_install.xsh`, `tools_cached.xsh`, `tools_cache_key.xsh`), so a consumer needs only the archive and its lock rows.
+
+### Package nested modules
+
+Name one or more entries under a module root to package only their transitive import closure:
+
+```sh
+XSH=path/to/pinned/xsh
+"$XSH" scripts/package_xsh.xsh -- --root path/to/modules --entry mcp.xsh --entry mcp/client.xsh \
+  --url "$ASSET_URL" nested-modules.zip > nested-modules.lock
+```
+
+Paths are slash-separated module names whose segments are `[A-Za-z_][A-Za-z0-9_]*` and whose last segment ends in `.xsh`; the producer rejects escapes, duplicate entries, symlinks, non-regular files, unknown imports and modules that are not valid UTF-8 or do not parse. It resolves imports beside the importing module first and then from the root, archives the closure as regular files with fixed metadata and no compression in sorted member order, and with `--url` emits a `runtime <source-revision>` pin row followed by the sorted `module` rows.
 
 ### Stage a release locally
 
