@@ -6,8 +6,7 @@ let root = process.script_path()?.resolve()?.parent().parent()
 
 let catalog = task_runner.Catalog(
   steps: [
-    task_runner.Step(name: "lint", needs: [], resources: ["xsh-lint"], effects: [.Write, .Network],
-                     action: .Argv(["make", "lint"])),
+    task_runner.command("lint", ["make", "lint"], resources: ["xsh-lint"], network: true),
     task_runner.Step(name: "build-outputs", needs: [], resources: ["build-outputs"], effects: [.Delete],
                      action: .Remove(["./build", "./dist", "./.work/coverage"])),
   ],
