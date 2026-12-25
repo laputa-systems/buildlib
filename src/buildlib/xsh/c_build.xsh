@@ -13,7 +13,7 @@ export error MakeError =
   DependencyCycle : Dependency |
   CommandFailed : ProcessFailure
 
-## One command with its declared inputs and outputs. An empty `depfile` or `stamp` path means the task has none; a stamp records argv, cwd and env, so a changed command reruns the task.
+## One command with its declared inputs and outputs. An empty `depfile` or `stamp` path means the task has none; a stamp records argv, cwd and env, and the declared access of a confined task, so a change to any of them reruns the task.
 export type MakeTask = {
   name: Str,
   outputs: List[Path],
@@ -25,6 +25,12 @@ export type MakeTask = {
   depfile: Path,
   stamp: Path,
 }
+
+## What a confined task may reach besides its declared inputs: files and directories it may read or execute, and ones it may also change.
+export type TaskAccess = {read: List[Path], write: List[Path]}
+
+## The tasks that run confined, by name. `xsh` runs `runner`, the `confined_task.xsh` beside this module.
+export type Confinement = {xsh: Path, runner: Path, tasks: Map[TaskAccess]}
 
 type RunningTask = {task: MakeTask, handle: ProcessHandle}
 
@@ -324,6 +330,23 @@ export proc effective_task_env(_: List[Any], task_env: Record) [error] -> Result
   task_env
 }
 
+# Everything a confined task may reach by its declaration, by name. An output cannot be allowed before it exists, so its directory is.
+pure confined_access(tasks: Map[MakeTask], confinement: Confinement?) -> Result[Map[TaskAccess], Error] {
+  var accesses: Map[TaskAccess] = {}
+  guard confinement != null else { return accesses }
+  for entry in confinement.tasks {
+    if entry.key not in tasks {
+      return Err(MakeError.InvalidTask(f"confinement names the missing task '{entry.key}'"))
+    }
+    let task = tasks.get(entry.key)?
+    accesses[entry.key] = {
+      read: task.inputs.extend(entry.value.read),
+      write: [output.parent for output in task.outputs].extend(entry.value.write),
+    }
+  }
+  accesses
+}
+
 proc check_tasks(tasks: List[MakeTask], jobs_count: Int) [error] {
   guard jobs_count > 0 else {
     return Err(MakeError.InvalidJobs("job count must be positive"))
@@ -493,28 +516,33 @@ proc input_newer(task: MakeTask) -> Result[Bool] {
   false
 }
 
-proc command_signature(task: MakeTask) [fs, env, error] -> Result[Str] {
-  json.encode({
+proc command_signature(task: MakeTask, access: TaskAccess?) [fs, env, error] -> Result[Str] {
+  let command = {
     argv: effective_task_argv(task.argv, task.env)?,
     cwd: task.cwd.display(),
     env: effective_task_env(task.argv, task.env)?,
+  }
+  return json.encode(command)? when access == null
+  json.encode({
+    ...command,
+    access: {read: [entry.display() for entry in access.read], write: [entry.display() for entry in access.write]},
   })?
 }
 
-proc stamp_changed(task: MakeTask) -> Result[Bool] {
+proc stamp_changed(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
   guard has_path(task.stamp) else {
     return false
   }
 
   return true unless task.stamp.exists()
 
-  task.stamp.read_text()? != command_signature(task)?
+  task.stamp.read_text()? != command_signature(task, access)?
 }
 
-proc should_run(task: MakeTask) -> Result[Bool] {
+proc should_run(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
   return true when output_missing(task)
 
-  return true when stamp_changed(task)
+  return true when stamp_changed(task, access)
 
   return true when has_path(task.depfile) and ! task.depfile.exists()
 
@@ -542,7 +570,17 @@ proc prepare_task_dirs(task: MakeTask) {
   }
 }
 
-proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask] {
+# The runner starts in the directory of the task, where a relative path would name another file.
+proc confined_argv(task: MakeTask, argv: List[Str], confinement: Confinement, access: TaskAccess, fifos: List[Path]) -> Result[List[Str]] {
+  let request = json.encode({
+    task: task.name,
+    read: [path.absolute(entry)?.display() for entry in access.read],
+    write: [path.absolute(entry)?.display() for entry in access.write.extend(fifos)],
+  })?
+  [path.absolute(confinement.xsh)?.display(), path.absolute(confinement.runner)?.display(), "--", request, @argv]
+}
+
+proc spawn_task(task: MakeTask, confinement: Confinement?, access: TaskAccess?, fifos: List[Path]) [fs, process, env, error] -> Result[RunningTask] {
   prepare_task_dirs(task)
 
   if has_path(task.stamp) {
@@ -555,7 +593,12 @@ proc spawn_task(task: MakeTask) [fs, process, env, error] -> Result[RunningTask]
 
   let task_argv = effective_task_argv(task.argv, task.env)?
   let task_env = effective_task_env(task.argv, task.env)?
-  let handle = spawn process.command_argv(task_argv[0], task_argv, cwd: task.cwd, env: task_env)?
+  let argv = if confinement != null and access != null {
+    confined_argv(task, task_argv, confinement, access, fifos)?
+  } else {
+    task_argv
+  }
+  let handle = spawn process.command_argv(argv[0], argv, cwd: task.cwd, env: task_env)?
   {task: task, handle: handle}
 }
 
@@ -577,10 +620,10 @@ pure all_stamped(names: List[Str], tasks: Map[MakeTask]) -> Result[Bool] {
   true
 }
 
-proc publish_stamp(task: MakeTask) [fs, env, error] -> Result[Unit, Error] {
+proc publish_stamp(task: MakeTask, access: TaskAccess?) [fs, env, error] -> Result[Unit, Error] {
   return Ok() when ! has_path(task.stamp) or output_missing(task)?
 
-  match task.stamp.write_atomic(command_signature(task)?) {
+  match task.stamp.write_atomic(command_signature(task, access)?) {
     Ok(_) => {}
     Err(_) => {}
   }
@@ -757,7 +800,9 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
 ## `pool` is a FIFO with one byte for each job the build may run, as GNU Make's jobserver uses it; the caller keeps it open for reading and writing. Each running task holds one of its tokens, and the tools a task starts can share the rest. The token of a finished task goes to the next task that can start before anything else gets it. The pool has all its tokens again when this returns, also after a failed task, except those that a cancelled task's own tools had taken.
 ##
 ## `early` names, for a task, those of its `deps` whose early output is enough for it to start. Such a dependency needs a stamp. Its command writes one byte to the `early_signal` FIFO of that stamp when the early output is complete; without that byte the task starts when the dependency has ended. A task is finished when its command has ended and every task it started early on is finished. Tasks that depend on all of it wait for that, and so does its stamp. Its `inputs` must not list what such a dependency writes later.
-export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}) [fs, process, env, error] -> Result[Unit, Error] {
+##
+## A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It can also open `pool` and, when a task starts early on it, its `early_signal` FIFO. It needs Linux with Landlock ABI 6 and fails anywhere else. Its stamp records the access, so it runs again when the access changes and when it starts or stops being confined.
+export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}, confinement: Confinement? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   let no_names: List[Str] = []
   var task_by_name: Map[MakeTask] = {}
@@ -807,6 +852,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
     open_steps[task.name] = steps
   }
   check_early(task_by_name, early)
+  let accesses = confined_access(task_by_name, confinement)?
 
   let chain = chain_lengths(tasks, dependents)
   make_progress(f"xsh-make-dynamic-start tasks {tasks.len()} jobs {jobs_count}")
@@ -824,7 +870,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       if name in rebuilt {
         let task = task_by_name.get(name)?
         if all_stamped(waiting, task_by_name)? {
-          publish_stamp(task)?
+          publish_stamp(task, accesses.get(name) ?? null)?
         } else {
           pending_stamps += [task]
         }
@@ -863,13 +909,16 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       started[longest] += 1
       ready_count -= 1
 
-      let runs = dependencies_rebuilt(task, rebuilt) or should_run(task)?
+      let access = accesses.get(task.name) ?? null
+      let runs = dependencies_rebuilt(task, rebuilt) or should_run(task, access)?
       if runs {
         forget_stamps(dependents.get(task.name) ?? no_names, task_by_name)?
+        var fifos: List[Path] = if pool == null { [] } else { [pool] }
         if task.name in signalling {
           signals += [open_signal(task)?]
+          fifos += [early_signal(task.stamp)]
         }
-        running += [spawn_task(task)?]
+        running += [spawn_task(task, confinement, access, fifos)?]
         spawn_count += 1
         if running.len() > peak_running {
           peak_running = running.len()
@@ -1014,7 +1063,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
   }
 
   for task in pending_stamps {
-    publish_stamp(task)?
+    publish_stamp(task, accesses.get(task.name) ?? null)?
   }
 }
 
