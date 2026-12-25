@@ -999,9 +999,10 @@ test test_install_follows_link_chains_when_checking_containment { |ctx|
   ])?
   let bad = fixture_multi(ctx, "chain-escape", [spec("rg", "t1", "", TRIPLE, escape)])?
   match install_from(bad, "rg", fp"{bad.directory}/cache", TRIPLE) {
-    Err(failure) => assert failure.message == "rg: link sub/out leaves the payload", failure.message
+    Err(failure) => assert failure.message == "Unsafe: symbolic link target escapes the extraction root through another link", failure.message
     Ok(_) => fail "a chain leaving the payload was installed"
   }
+  assert child_names(fp"{bad.directory}/cache/rg")? == []
   let inside = make_archive(ctx, "chain-inside", [
     archives.file(f"rg-{TRIPLE}", bytes.from_text("#!/bin/sh\n"), 0o700), archives.directory("lib/"),
     archives.directory("sub/"), archives.symlink("sub/root", ".."), archives.symlink("sub/lib", "root/lib"),
