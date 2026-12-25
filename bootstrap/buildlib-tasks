@@ -19,6 +19,41 @@ is_revision() {
     case "$1" in *[!0-9a-f]*) return 1 ;; esac
 }
 
+valid_module_path() {
+    vmp_path=$1
+    case "$vmp_path" in
+        ''|/*|*/|*//*) return 1 ;;
+        */*) ;;
+        *)
+            case "$vmp_path" in [A-Za-z0-9_]*.xsh) ;; *) return 1 ;; esac
+            case "$vmp_path" in *[!A-Za-z0-9_.]*) return 1 ;; esac
+            return 0
+            ;;
+    esac
+    vmp_rest=$vmp_path
+    while :; do
+        case "$vmp_rest" in
+            */*) vmp_segment=${vmp_rest%%/*}; vmp_rest=${vmp_rest#*/}; vmp_last=0 ;;
+            *) vmp_segment=$vmp_rest; vmp_rest=''; vmp_last=1 ;;
+        esac
+        [ -n "$vmp_segment" ] || return 1
+        if [ "$vmp_last" = 1 ]; then
+            case "$vmp_segment" in
+                *.xsh) vmp_stem=${vmp_segment%.xsh} ;;
+                *) return 1 ;;
+            esac
+            [ -n "$vmp_stem" ] || return 1
+            case "$vmp_stem" in [A-Za-z_]*) ;; *) return 1 ;; esac
+            case "$vmp_stem" in *[!A-Za-z0-9_]*) return 1 ;; esac
+        else
+            case "$vmp_segment" in [A-Za-z_]*) ;; *) return 1 ;; esac
+            case "$vmp_segment" in *[!A-Za-z0-9_]*) return 1 ;; esac
+        fi
+        [ "$vmp_last" = 0 ] || break
+    done
+    return 0
+}
+
 private() {
     listing=$(LC_ALL=C ls -lnd -- "$@") || return 1
     count=0
@@ -58,7 +93,8 @@ parse_lock() {
     [ -f "$lock_file" ] || fail "lock is not a readable file: $lock_file"
     runtime_url='' runtime_size='' runtime_digest='' runtime_source=''
     archive_url='' archive_size='' archive_digest=''
-    module_names='' module_sums='' module_listed='' module_count=0
+    module_names='' module_sums='' module_listed='' module_count=0 module_nested=0
+    runtime_pin=''
     while read -r first second third fourth fifth sixth || [ -n "$first" ]; do
         case "$first" in
             archive)
@@ -71,14 +107,20 @@ parse_lock() {
                 ;;
             module)
                 [ -z "$fourth$fifth$sixth" ] && [ -n "$second" ] && [ -n "$third" ] || fail 'invalid module lock record'
-                case "$second" in [A-Za-z0-9_]*.xsh) ;; *) fail "invalid module name: $second" ;; esac
-                case "$second" in *[!A-Za-z0-9_.]*) fail "invalid module name: $second" ;; esac
+                valid_module_path "$second" || fail "invalid module name: $second"
                 is_digest "$third" || fail "invalid SHA-256 for module $second"
                 case "$newline$module_listed" in *"$newline$second "*) fail "duplicate module: $second" ;; esac
+                case "$second" in */*) module_nested=1 ;; esac
                 module_listed="$module_listed$second $third$newline"
                 module_names="$module_names $second"
                 module_sums="$module_sums$third  ./$second$newline"
                 module_count=$((module_count + 1))
+                ;;
+            runtime)
+                [ -z "$third$fourth$fifth$sixth" ] && [ -n "$second" ] || fail 'invalid runtime pin record'
+                is_revision "$second" || fail 'invalid runtime pin revision'
+                [ -z "$runtime_pin" ] || fail 'duplicate runtime pin'
+                runtime_pin=$second
                 ;;
             *)
                 [ -z "$sixth" ] && [ -n "$second" ] && [ -n "$third" ] && [ -n "$fourth" ] && [ -n "$fifth" ] || fail 'invalid runtime lock record'
@@ -97,6 +139,9 @@ parse_lock() {
                 ;;
         esac
     done < "$lock_file"
+    if [ "$module_nested" = 1 ] && [ -z "$runtime_pin" ]; then
+        fail 'nested module rows require a runtime pin'
+    fi
 }
 
 # OpenSSL uses the CPU's SHA instructions, which BusyBox does not. Without a match from it, sha256sum decides.
@@ -183,26 +228,52 @@ acquire_runtime() {
 }
 
 library_valid() {
-    directory=$1
-    [ ! -L "$directory" ] && [ -d "$directory" ] || return 1
-    found=0
-    for entry in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
-        [ -e "$entry" ] || [ -L "$entry" ] || continue
-        found=$((found + 1))
-    done
-    [ "$found" -eq "$module_count" ] || return 1
+    lv_dir=$1
+    [ "$module_count" -gt 0 ] || return 1
+    [ ! -L "$lv_dir" ] && [ -d "$lv_dir" ] || return 1
+    lv_expected='.'
+    lv_seen=$newline
     set --
-    for name in $module_names; do
-        [ ! -L "$directory/$name" ] && [ -f "$directory/$name" ] || return 1
-        set -- "$@" "$directory/$name"
+    for lv_name in $module_names; do
+        lv_path=$lv_dir
+        lv_rel=''
+        lv_rest=$lv_name
+        while :; do
+            case "$lv_rest" in
+                */*) lv_segment=${lv_rest%%/*}; lv_rest=${lv_rest#*/}; lv_last=0 ;;
+                *) lv_segment=$lv_rest; lv_rest=''; lv_last=1 ;;
+            esac
+            lv_rel=${lv_rel:+$lv_rel/}$lv_segment
+            lv_path=$lv_path/$lv_segment
+            [ ! -L "$lv_path" ] || return 1
+            if [ "$lv_last" = 1 ]; then
+                [ -f "$lv_path" ] || return 1
+            else
+                [ -d "$lv_path" ] || return 1
+            fi
+            case "$lv_seen" in
+                *"$newline$lv_path$newline"*) ;;
+                *)
+                    lv_seen="$lv_seen$lv_path$newline"
+                    set -- "$@" "$lv_path"
+                    ;;
+            esac
+            lv_expected="$lv_expected$newline./$lv_rel"
+            [ "$lv_last" = 0 ] || break
+        done
     done
-    private "$directory" "$@" || return 1
+    lv_newline=$(cd -- "$lv_dir" && find . -name "*$newline*" -print) || return 1
+    [ -z "$lv_newline" ] || return 1
+    lv_actual=$(cd -- "$lv_dir" && find . -print | LC_ALL=C sort) || return 1
+    lv_wanted=$(printf '%s\n' "$lv_expected" | LC_ALL=C sort -u) || return 1
+    [ "$lv_actual" = "$lv_wanted" ] || return 1
+    private "$lv_dir" "$@" || return 1
     set --
-    for name in $module_names; do
-        set -- "$@" "./$name"
+    for lv_name in $module_names; do
+        set -- "$@" "./$lv_name"
     done
-    actual=$(cd -- "$directory" && sha256sum "$@") || return 1
-    [ "$actual$newline" = "$module_sums" ]
+    lv_sums=$(cd -- "$lv_dir" && sha256sum "$@") || return 1
+    [ "$lv_sums$newline" = "$module_sums" ]
 }
 
 acquire_library() {
@@ -251,7 +322,25 @@ XSH
         fi
         fail "cached library appeared while acquiring: $destination"
     fi
-    mv "$stage/tree" "$destination" || fail "cannot publish library: $destination"
+    cat > "$stage/publish.xsh" <<'XSH'
+match fs.rename_noreplace(Path(args[0]), Path(args[1])) {
+  Ok(_) => { exit 0 }
+  Err(failure) => {
+    eprint $failure.message
+    exit 1
+  }
+}
+XSH
+    if ! (unset XSH_MODULE_PATH; exec "$runtime_product" "$stage/publish.xsh" -- "$stage/tree" "$destination") 2>"$stage/publish.err"; then
+        if [ ! -L "$destination" ] && library_valid "$destination"; then
+            rm -rf -- "$stage"
+            trap - 0 HUP INT QUIT TERM
+            umask "$saved_umask"
+            return 0
+        fi
+        publish_detail=$(cat -- "$stage/publish.err" 2>/dev/null) || publish_detail=''
+        fail "cannot publish library: $destination${publish_detail:+: $publish_detail}"
+    fi
     rm -rf -- "$stage"
     trap - 0 HUP INT QUIT TERM
     umask "$saved_umask"
@@ -296,6 +385,7 @@ buildlib_tasks_main() {
     select_target
     parse_lock "$lock_file"
     [ -n "$runtime_url" ] || fail "no XSH runtime pinned for $target"
+    [ -z "$runtime_pin" ] || [ "$runtime_source" = "$runtime_pin" ] || fail "runtime pin $runtime_pin does not match pinned runtime revision $runtime_source"
     [ -n "$archive_url" ] || fail "no buildlib XSH archive pinned in $lock_file"
     [ "$module_count" -gt 0 ] || fail "no buildlib XSH modules pinned in $lock_file"
     select_cache

@@ -2,6 +2,8 @@ const URL = "https://example.invalid/releases/release-example/buildlib-xsh.zip"
 const SYSTEM_ATTRIBUTES = 2175008768
 
 type ZipMember = {name: Str, data: Bytes, crc: Int, external: Int, central_version: Int}
+type ArgumentCase = {arguments: List[Str], message: Str}
+type ModuleCase = {entry: Str, message: Str}
 
 proc field(data: Bytes, offset: Int, width: Int) -> Result[Int, Error] {
   bytes.unpack_le(data.slice(offset, width), width)
@@ -179,4 +181,191 @@ test test_release_stage_is_deterministic_and_validates_arguments { |ctx|
   let relative = run.capture --text "$ctx.xsh_bin" fp"{root}/scripts/stage_xsh_release.xsh" -- $commit relative-out
   assert relative.status.exit_code()? == 1
   assert "output must be an absolute path" in relative.stderr
+}
+
+proc nested_root(ctx: TestContext, name: Str) -> Result[Path, Error] {
+  let root = test.temp_dir(ctx, name: name)?
+  fp"{root}/mcp".mkdir(parents: true)?
+  fp"{root}/mcp/protocol.xsh".write("export pure text() -> Str { \"nested\" }\n")
+  fp"{root}/mcp/client.xsh".write("use mcp.protocol\n\nexport pure value() -> Str { protocol.text() }\n")
+  fp"{root}/mcp.xsh".write("use mcp.client\n\nexport pure hello() -> Str { client.value() }\n")
+  fp"{root}/mcp/extra.xsh".write("export const extra = 1\n")
+  fp"{root}/mcp/notes.txt".write("not a module\n")
+  fp"{root}/hillclimb".mkdir()
+  fp"{root}/hillclimb/runner.xsh".write("export const runner = 1\n")
+  Ok(root)
+}
+
+proc module_lines(names: List[Str], root: Path) -> Result[List[Str], Error> {
+  var lines: List[Str] = []
+  for name in names {
+    let digest = hash.sha256(fp"{root}/{name}".read_bytes()?).hex()
+    lines += [f"module {name} {digest}"]
+  }
+  Ok(lines)
+}
+
+test test_nested_package_is_deterministic_and_exports_the_transitive_closure { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = nested_root(ctx, "nested-package")?
+  let directory = temporary(ctx, "nested-output")?
+  let first = fp"{directory}/first.zip"
+  let second = fp"{directory}/second.zip"
+  let plain = fp"{directory}/plain.zip"
+  let one = run.capture --text "$ctx.xsh_bin" $package -- --url $URL --root $modules --entry mcp.xsh $first
+  assert one.status.ok, one.stderr
+  let two = run.capture --text "$ctx.xsh_bin" $package -- --url $URL --root $modules --entry mcp/protocol.xsh --entry mcp.xsh $second
+  assert two.status.ok, two.stderr
+  let without_url = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry mcp.xsh $plain
+  assert without_url.status.ok, without_url.stderr
+  assert without_url.stdout == ""
+  assert without_url.status.exit_code()? == 0
+  let body = first.read_bytes()?
+  assert body == second.read_bytes()? and body == plain.read_bytes()?
+  assert one.stdout == two.stdout
+  let names = ["mcp.xsh", "mcp/client.xsh", "mcp/protocol.xsh"]
+  let members = zip_members(body)?
+  assert [member.name for member in members] == names
+  for member in members {
+    assert member.data == fp"{modules}/{member.name}".read_bytes()? , member.name
+  }
+  let lines = one.stdout.lines()
+  assert lines.len() == 2 + names.len()
+  assert lines[0] == f"archive {URL} {body.len()} {hash.sha256(body).hex()}"
+  let pin_fields = lines[1].split(" ")
+  assert pin_fields.len() == 2 and pin_fields[0] == "runtime" and pin_fields[1].byte_len() == 40
+  let version = run.capture --text "$ctx.xsh_bin" --version
+  assert version.status.ok
+  assert f"({pin_fields[1]})" in version.stdout, version.stdout
+  let expected = [f"module {name} {hash.sha256(fp"{modules}/{name}".read_bytes()?).hex()}" for name in names]
+  assert lines[2..] == expected
+  assert lines == two.stdout.lines()
+}
+
+test test_nested_package_resolves_imports_beside_the_importer_then_at_the_root { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = test.temp_dir(ctx, name: "nested-resolution")?
+  fp"{modules}/pkg".mkdir(parents: true)?
+  fp"{modules}/pkg/a.xsh".write("use helper\n\nexport pure a() -> Str { helper.name() }\n")
+  fp"{modules}/pkg/helper.xsh".write("export pure name() -> Str { \"beside\" }\n")
+  fp"{modules}/helper.xsh".write("export pure name() -> Str { \"root\" }\n")
+  fp"{modules}/pkg/root_only.xsh".write("use separate\n\nexport pure r() -> Str { separate.name() }\n")
+  fp"{modules}/pkg/builtins.xsh".write("use json\nuse regex\nuse stdlib.git\n\nexport pure ok() -> Bool { true }\n")
+  fp"{modules}/separate.xsh".write("export pure name() -> Str { \"separate\" }\n")
+  let output = fp"{test.temp_dir(ctx, name: "nested-resolution-output")?}/nested.zip"
+  let ran = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry pkg/a.xsh --entry pkg/root_only.xsh --entry pkg/builtins.xsh $output
+  assert ran.status.ok, ran.stderr
+  assert ran.stdout == ""
+  let members = zip_members(output.read_bytes()?)?
+  let names = ["pkg/a.xsh", "pkg/builtins.xsh", "pkg/helper.xsh", "pkg/root_only.xsh", "separate.xsh"]
+  assert [member.name for member in members] == names
+  assert members[2].data == fp"{modules}/pkg/helper.xsh".read_bytes()?
+  assert members[2].data != fp"{modules}/helper.xsh".read_bytes()?
+}
+
+test test_nested_package_validates_arguments_roots_and_paths { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = nested_root(ctx, "nested-refusals")?
+  let directory = temporary(ctx, "nested-refusal-output")?
+  let absent = fp"{directory}/absent"
+  let plain_file = fp"{directory}/plain-file"
+  plain_file.write("file\n")
+  let linked_root = fp"{directory}/linked-root"
+  fs.symlink(modules, linked_root)?
+  var cases: List[ArgumentCase] = [
+    {arguments: ["--root", absent.display(), "--entry", "mcp.xsh", fp"{directory}/a.zip".display()],
+     message: f"module root is not a directory: {absent.display()}"},
+    {arguments: ["--root", plain_file.display(), "--entry", "mcp.xsh", fp"{directory}/b.zip".display()],
+     message: f"module root is not a directory: {plain_file.display()}"},
+    {arguments: ["--root", linked_root.display(), "--entry", "mcp.xsh", fp"{directory}/c.zip".display()],
+     message: f"module root is not a directory: {linked_root.display()}"},
+    {arguments: ["--root", modules.display(), fp"{directory}/d.zip".display()], message: "argument --root: expected at least one --entry"},
+    {arguments: ["--entry", "mcp.xsh", fp"{directory}/e.zip".display()], message: "--entry requires --root"},
+    {arguments: ["--root", modules.display(), "--entry", "mcp.xsh", "--entry", "mcp.xsh", fp"{directory}/f.zip".display()], message: "duplicate module name: mcp.xsh"},
+    {arguments: ["--root", modules.display(), "--entry", "mcp/absent.xsh", fp"{directory}/g.zip".display()], message: "missing module file: mcp/absent.xsh"},
+    {arguments: ["--root", modules.display(), "--entry", "mcp.xsh"], message: "the following arguments are required: output"},
+    {arguments: ["--root", modules.display(), "--root", modules.display(), "--entry", "mcp.xsh", fp"{directory}/h.zip".display()], message: "argument --root: repeated"},
+    {arguments: ["--root", modules.display(), "--entry"], message: "argument --entry: expected one argument"},
+    {arguments: ["--bogus", fp"{directory}/i.zip".display()], message: "unrecognized arguments: --bogus"},
+    {arguments: ["--url", "http://example.invalid/x", "--root", modules.display(), "--entry", "mcp.xsh", fp"{directory}/j.zip".display()], message: "--url must be an HTTPS URL without whitespace"},
+    {arguments: ["--url", "https://", "--root", modules.display(), "--entry", "mcp.xsh", fp"{directory}/k.zip".display()], message: "--url must be an HTTPS URL without whitespace"},
+    {arguments: ["--url", "https://example.invalid/a b", "--root", modules.display(), "--entry", "mcp.xsh", fp"{directory}/l.zip".display()], message: "--url must be an HTTPS URL without whitespace"},
+  ]
+  for bad in ["../escape.xsh", "/abs.xsh", "mcp//client.xsh", "mcp/client", "mcp/.xsh", "mcp/a.b.xsh", "mcp/", "mcp/extra.txt"] {
+    cases += [{arguments: ["--root", modules.display(), "--entry", bad, fp"{directory}/path.zip".display()], message: f"invalid module path: {bad}"}]
+  }
+  for item in cases {
+    let arguments = item.arguments
+    let ran = run.capture --text "$ctx.xsh_bin" $package -- @arguments
+    assert ran.status.exit_code()? == 2, arguments.join(separator: " ")
+    assert ran.stdout == ""
+    assert item.message in ran.stderr, ran.stderr
+    assert "usage: package_xsh.xsh" in ran.stderr, ran.stderr
+  }
+  let existing = fp"{directory}/existing.zip"
+  existing.write("keep\n")
+  let refused = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry mcp.xsh $existing
+  assert refused.status.exit_code()? == 2
+  assert f"[Errno 17] File exists: '{existing.display()}'" in refused.stderr, refused.stderr
+  assert existing.read_text()? == "keep\n"
+  let link_target = fp"{directory}/target.zip"
+  link_target.write("target\n")
+  let link_output = fp"{directory}/link.zip"
+  fs.symlink(link_target, link_output)?
+  let linked = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry mcp.xsh $link_output
+  assert linked.status.exit_code()? == 2
+  assert f"[Errno 17] File exists: '{link_output.display()}'" in linked.stderr, linked.stderr
+  assert link_output.is_symlink()? and link_target.read_text()? == "target\n"
+  for flag in ["-h", "--help"] {
+    let helped = run.capture --text "$ctx.xsh_bin" $package -- $flag
+    assert helped.status.ok
+    assert helped.stdout == "usage: package_xsh.xsh [-h] [--url URL] [--root DIR --entry MODULE ...] output\n"
+    assert helped.stderr == ""
+  }
+  for item in cases {
+    let output = item.arguments[item.arguments.len() - 1]
+    if output.ends_with(".zip") and output != existing.display() and output != link_output.display() {
+      assert ! Path(output).exists()? , output
+    }
+  }
+}
+
+test test_nested_package_rejects_invalid_module_files { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = nested_root(ctx, "nested-bad-modules")?
+  let directory = temporary(ctx, "nested-bad-output")?
+  fp"{modules}/mcp/unknown.xsh".write("use missing.module\n\nexport const unknown = 1\n")
+  fp"{modules}/mcp/unknown_library.xsh".write("use stdlib.redact\n\nexport const unknown_library = 1\n")
+  fp"{modules}/mcp/hyphenated.xsh".write("use mcp.hy-phen as mcp_hy\n\nexport const hyphenated = 1\n")
+  fp"{modules}/mcp/broken.xsh".write("proc broken(\n")
+  fp"{modules}/mcp/bytes.xsh".write(bytes.from_ints([255, 254])?)
+  fs.symlink(fp"{modules}/mcp/protocol.xsh", fp"{modules}/mcp/link.xsh")?
+  fs.symlink(fp"{modules}/mcp", fp"{modules}/linked")?
+  fp"{modules}/mcp/dir.xsh".mkdir()
+  fp"{modules}/block".write("block\n")
+  let cases: List[ModuleCase] = [
+    {entry: "mcp/unknown.xsh", message: "module mcp/unknown.xsh imports unknown module: missing.module"},
+    {entry: "mcp/unknown_library.xsh", message: "module mcp/unknown_library.xsh imports unknown module: stdlib.redact"},
+    {entry: "mcp/hyphenated.xsh", message: "module mcp/hyphenated.xsh imports an invalid module name: mcp.hy-phen"},
+    {entry: "mcp/broken.xsh", message: "module has syntax errors: mcp/broken.xsh"},
+    {entry: "mcp/bytes.xsh", message: "module is not valid UTF-8: mcp/bytes.xsh"},
+    {entry: "mcp/link.xsh", message: "module path is a symlink: mcp/link.xsh"},
+    {entry: "linked/client.xsh", message: "module path is a symlink: linked/client.xsh"},
+    {entry: "mcp/dir.xsh", message: "module path is not a regular file: mcp/dir.xsh"},
+    {entry: "block/x.xsh", message: "module path component is not a directory: block/x.xsh"},
+  ]
+  var index = 0
+  for item in cases {
+    let output = fp"{directory}/{index}.zip"
+    index += 1
+    let ran = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry $item.entry $output
+    assert ran.status.exit_code()? == 2, item.entry
+    assert ran.stdout == ""
+    assert item.message in ran.stderr, ran.stderr
+    assert ! output.exists()?
+  }
 }
