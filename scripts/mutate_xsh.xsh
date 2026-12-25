@@ -131,10 +131,10 @@ proc close_line(lines: List[Str], start: Int) -> Int {
   -1
 }
 
-proc with_assert(lines: List[Str], after: Int, indent: Str, condition: Str, replacement: Str, index: Int) -> Str {
+proc with_assert(lines: List[Str], after: Int, indent: Str, holds: Str, replacement: Str, index: Int) -> Str {
   if after < 0 { return "" }
   var changed = lines[0..index] + [replacement] + lines[index + 1..]
-  let assertion = indent + "assert !(" + condition + ")"
+  let assertion = indent + "assert " + holds
   changed = changed[0..after + 1] + [assertion] + changed[after + 1..]
   changed.join(separator: "\n")
 }
@@ -173,8 +173,8 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
       let copy = lines[0..index] + [wrapped] + lines[index + 1..]
       let spare = (lines[0..index] + [plain] + lines[index + 1..]).join(separator: "\n")
       let after = close_line(lines, index)
-      let narrowed = with_assert(lines, after, parts.indent, f"!({condition})", wrapped, index)
-      let narrowed_plain = with_assert(lines, after, parts.indent, f"!({condition})", plain, index)
+      let narrowed = with_assert(lines, after, parts.indent, condition, wrapped, index)
+      let narrowed_plain = with_assert(lines, after, parts.indent, condition, plain, index)
       found += [Mutant(module:, line: index + 1, condition:, text: copy.join(separator: "\n"), fallback: spare, narrowed:, narrowed_plain:)]
     } else if trimmed.starts_with("return Err(") {
       let at = trimmed.find(" when ")
@@ -186,8 +186,8 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
           let plain = head + "false and " + condition
           let copy = lines[0..index] + [wrapped] + lines[index + 1..]
           let spare = (lines[0..index] + [plain] + lines[index + 1..]).join(separator: "\n")
-          let narrowed = with_assert(lines, index, parts.indent, condition, wrapped, index)
-          let narrowed_plain = with_assert(lines, index, parts.indent, condition, plain, index)
+          let narrowed = with_assert(lines, index, parts.indent, f"!({condition})", wrapped, index)
+          let narrowed_plain = with_assert(lines, index, parts.indent, f"!({condition})", plain, index)
           found += [Mutant(module:, line: index + 1, condition:, text: copy.join(separator: "\n"), fallback: spare, narrowed:, narrowed_plain:)]
         }
       }
@@ -201,8 +201,8 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
             let copy = lines[0..index] + [wrapped] + lines[index + 1..]
             let spare = (lines[0..index] + [plain] + lines[index + 1..]).join(separator: "\n")
             let after = close_line(lines, index)
-            let narrowed = with_assert(lines, after, parts.indent, condition, wrapped, index)
-            let narrowed_plain = with_assert(lines, after, parts.indent, condition, plain, index)
+            let narrowed = with_assert(lines, after, parts.indent, f"!({condition})", wrapped, index)
+            let narrowed_plain = with_assert(lines, after, parts.indent, f"!({condition})", plain, index)
             found += [Mutant(module:, line: index + 1, condition:, text: copy.join(separator: "\n"), fallback: spare, narrowed:, narrowed_plain:)]
           }
         }
@@ -217,8 +217,8 @@ proc mutants_for(module: Str, text: Str) -> Result[List[Mutant], Error] {
             let plain = parts.indent + "if false and " + condition + suffix
             let copy = lines[0..index] + [wrapped] + lines[index + 1..]
             let spare = (lines[0..index] + [plain] + lines[index + 1..]).join(separator: "\n")
-            let narrowed = with_assert(lines, index, parts.indent, condition, wrapped, index)
-            let narrowed_plain = with_assert(lines, index, parts.indent, condition, plain, index)
+            let narrowed = with_assert(lines, index, parts.indent, f"!({condition})", wrapped, index)
+            let narrowed_plain = with_assert(lines, index, parts.indent, f"!({condition})", plain, index)
             found += [Mutant(module:, line: index + 1, condition:, text: copy.join(separator: "\n"), fallback: spare, narrowed:, narrowed_plain:)]
           }
         }

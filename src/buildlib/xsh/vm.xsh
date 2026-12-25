@@ -379,7 +379,7 @@ export proc qemu_log_text(console_log: Path, qemu_log: Path) [fs, error] -> Resu
 {qemu}"""
 }
 
-type Scan = {ready: Bool, offset: Int}
+type Scan = {seen: Int, offset: Int}
 
 pure longest(markers: List[Str]) -> Int {
   var length = 0
@@ -390,6 +390,20 @@ pure longest(markers: List[Str]) -> Int {
   length
 }
 
+# How often MARKER occurs in DATA, leaving out each occurrence that ends within the first KNOWN bytes.
+pure count_past(data: Bytes, marker: Bytes, known: Int) -> Int {
+  var count = 0
+  var at = if known >= marker.len() { known - marker.len() + 1 } else { 0 }
+  while at < data.len() {
+    let found = data.find(marker, start: at)
+    guard found != null else { break }
+    count += 1
+    at = found + 1
+  }
+
+  count
+}
+
 # Look for the markers in what LOG holds past OFFSET. Each read starts OVERLAP bytes early, so a marker that straddles two reads is still seen whole.
 proc scan_log(
   log: Path,
@@ -398,9 +412,10 @@ proc scan_log(
   ready: Str,
   failures: List[Str],
 ) [fs, error] -> Result[Scan, Error] {
-  return {ready: false, offset} unless log.exists()
+  return {seen: 0, offset} unless log.exists()
   let end = log.metadata()?.size
-  var seen = false
+  let marker_bytes = bytes.from_text(ready)
+  var seen = 0
   var at = offset
   while at < end {
     let start = if at > overlap { at - overlap } else { 0 }
@@ -410,29 +425,33 @@ proc scan_log(
       return Err(VmError.GuestFailed(marker)) when bytes.from_text(marker) in data
     }
 
-    seen = seen or bytes.from_text(ready) in data
+    seen += count_past(data, marker_bytes, at - start)
     at = start + length
   }
 
-  {ready: seen, offset: at}
+  {seen, offset: at}
 }
 
-## Wait until READY appears in the guest's logs. FROM, the start of the reported milliseconds, is a `time.monotonic()` reading. A failure marker beats the ready marker, an early QEMU exit is reported at once, and DEADLINE is an absolute `time.monotonic()` reading.
+## Wait until READY has appeared OCCURRENCES times in the guest's logs, counted from the start of both logs. FROM, the start of the reported milliseconds, is a `time.monotonic()` reading. A failure marker beats the ready marker, an early QEMU exit is reported at once, and DEADLINE is an absolute `time.monotonic()` reading.
 export proc watch(
   guest: Guest,
   ready: Str,
   failures: List[Str],
   from: Int,
   deadline: Int,
+  occurrences: Int = 1,
 ) [fs, process, time, error] -> Result[Ready, Error] {
+  assert occurrences >= 1, "watch needs at least one occurrence"
   let overlap = longest([ready, @failures])
   var console_at = 0
   var qemu_at = 0
+  var seen = 0
   loop {
     let now = time.monotonic()?
     let console = scan_log(guest.console_log, console_at, overlap, ready, failures)?
     let qemu = scan_log(guest.qemu_log, qemu_at, overlap, ready, failures)?
-    return {elapsed_ms: (now - from) / 1000000, exited: null} when console.ready or qemu.ready
+    seen += console.seen + qemu.seen
+    return {elapsed_ms: (now - from) / 1000000, exited: null} when seen >= occurrences
     console_at = console.offset
     qemu_at = qemu.offset
 
@@ -442,7 +461,7 @@ export proc watch(
     if let done = process.wait_timeout([guest.handle], timeout: time.millis(step))? {
       let last_console = scan_log(guest.console_log, console_at, overlap, ready, failures)?
       let last_qemu = scan_log(guest.qemu_log, qemu_at, overlap, ready, failures)?
-      if last_console.ready or last_qemu.ready {
+      if seen + last_console.seen + last_qemu.seen >= occurrences {
         return {elapsed_ms: (time.monotonic()? - from) / 1000000, exited: done.status}
       }
 

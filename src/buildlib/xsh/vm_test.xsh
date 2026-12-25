@@ -189,6 +189,63 @@ test test_a_ready_marker_printed_before_the_exit_still_counts_and_the_status_sur
   assert status.exit_code()? == 4
 }
 
+test test_watch_waits_for_the_requested_occurrence { |ctx|
+  let began = time.monotonic()?
+  let guest = launch(ctx, ["print", "READY", "sleep", "0.3", "print", "READY", "hold"])?
+  defer vm.stop(guest)
+  let ready = vm.watch(guest, "READY", [], began, began + 10 * SECOND, occurrences: 2)?
+  assert ready.elapsed_ms >= 300, f"{ready.elapsed_ms} ms"
+}
+
+test test_watch_counts_a_marker_at_the_edge_of_a_read_once { |ctx|
+  for before in [0, 1, 4, 5, 6] {
+    let guest = launch(ctx, ["hold"])?
+    defer vm.stop(guest)
+    guest.console_log.write(bytes.concat([bytes.zero(1048576 - before)?, b"READY", bytes.zero(64)?]))
+    let began = time.monotonic()?
+    let _ = vm.watch(guest, "READY", ["longer than READY"], began, began + 10 * SECOND)?
+    match vm.watch(guest, "READY", ["longer than READY"], began, time.monotonic()? + 100 * MILLISECOND, occurrences: 2) {
+      Err(vm.VmError.Deadline {..}) => {}
+      else => fail f"a marker {before} bytes before the edge was counted twice"
+    }
+  }
+}
+
+test test_watch_refuses_to_wait_for_no_occurrence { |ctx|
+  let guest = launch(ctx, ["hold"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  match vm.watch(guest, "READY", [], began, began + 100 * MILLISECOND, occurrences: 0) {
+    Err(AssertionError.Failed {..}) => {}
+    else => fail "expected a refusal"
+  }
+}
+
+test test_watch_counts_one_occurrence_once { |ctx|
+  let guest = launch(ctx, ["print", "READY", "sleep", "0.1", "print", "later", "hold"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  match vm.watch(guest, "READY", ["a failure marker much longer than both lines"], began, began + 500 * MILLISECOND, occurrences: 2) {
+    Err(vm.VmError.Deadline {phase}) => assert phase == "watch", phase
+    else => fail "expected Deadline"
+  }
+}
+
+test test_watch_keeps_its_count_when_qemu_exits { |ctx|
+  let guest = launch(ctx, ["print", "READY", "sleep", "0.2", "print", "READY", "exit", "0"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  let ready = vm.watch(guest, "READY", [], began, began + 10 * SECOND, occurrences: 2)?
+  assert ready.elapsed_ms >= 200, f"{ready.elapsed_ms} ms"
+}
+
+test test_watch_adds_the_occurrences_of_both_logs { |ctx|
+  let guest = launch(ctx, ["print", "READY", "warn", "READY", "exit", "0"])?
+  defer vm.stop(guest)
+  let began = time.monotonic()?
+  assert vm.watch(guest, "READY", [], began, began + 10 * SECOND, occurrences: 2)?.elapsed_ms < 10000
+}
+
 test test_watch_stops_at_its_deadline { |ctx|
   let guest = launch(ctx, ["print", "booting", "hold"])?
   defer vm.stop(guest)
@@ -454,6 +511,44 @@ test test_markers_are_found_past_the_first_read_of_a_long_log { |ctx|
       Err(problem) => fail problem.message
     }
   }
+}
+
+test test_overlay_backs_a_new_image_with_a_base_it_never_replaces { |ctx|
+  let dir = test.temp_dir(ctx, name: "vm-overlay")?
+  let bin_dir = fp"{dir}/bin"
+  bin_dir.mkdir()
+  let argv = fp"{dir}/argv"
+  fp"{bin_dir}/qemu-img".write(r"""#!/bin/sh
+printf '%s\n' "$@" > "$X_TEST_ARGV"
+printf 'no space left\n' >&2
+exit "$X_TEST_STATUS"
+""", mode: 0o755)
+  let base = fp"{dir}/base.qcow2"
+  let dest = fp"{dir}/overlay.qcow2"
+  base.write("base")
+  let path = f"{bin_dir}:{e"PATH"?}"
+  env ({PATH: path, X_TEST_ARGV: argv.display(), X_TEST_STATUS: "0"}) {
+    vm.overlay(base, dest)?
+    assert argv.read_lines()? == ["create", "-f", "qcow2", "-b", base.display(), "-F", "qcow2", dest.display()]
+    argv.remove()
+    for item in [
+      {base: dir, dest, reason: "not a file"},
+      {base, dest: fp"{bin_dir}/../base.qcow2", reason: "is its base"},
+    ] {
+      match vm.overlay(item.base, item.dest) {
+        Ok(_) => fail f"the overlay was accepted; expected: {item.reason}"
+        Err(failure) => assert item.reason in failure.message, failure.message
+      }
+      assert !argv.exists()?, "qemu-img ran for a refused overlay"
+    }
+  }?
+  env ({PATH: path, X_TEST_ARGV: argv.display(), X_TEST_STATUS: "1"}) {
+    match vm.overlay(base, dest) {
+      Ok(_) => fail "a failed qemu-img was accepted"
+      Err(failure) => assert "no space left" in failure.message, failure.message
+    }
+  }?
+  assert base.read_text()? == "base"
 }
 
 test test_firmware_names_the_images_qemu_ships_for_each_architecture { |ctx|
