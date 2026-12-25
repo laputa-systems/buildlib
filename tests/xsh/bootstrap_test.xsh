@@ -1,6 +1,51 @@
 use hashing
 
+const NESTED_URL = "https://example.invalid/release-nested/buildlib-xsh.zip"
+const REGULAR_ATTRIBUTES = 2175008768
+const SYMLINK_ATTRIBUTES = 2717843456
+
 type Run = {code: Int, stdout: Str, stderr: Str}
+type RawZipMember = {name: Str, data: Bytes, attributes: Int}
+type Consumer = {root: Path, base: Path, archive: Path, archive_digest: Str, runtime_digest: Str,
+                 module_digests: Map[Str], cache: Path, fakebin: Path, log: Path, home: Path,
+                 lock: Path, lock_rows: List[Str], runtime_pin: Str}
+type ConsumerPaths = {base: Path, cache: Path, fakebin: Path, log: Path, home: Path}
+type LockSummary = {archive_digest: Str, module_digests: Map[Str], runtime_pin: Str}
+type LockCase = {rows: List[Str], message: Str}
+type ArchiveCase = {kind: Str, message: Str}
+
+proc pack(value: Int, width: Int) -> Result[Bytes, Error] {
+  bytes.pack_le(value, width)
+}
+
+proc raw_zip(members: List[RawZipMember]) -> Result[Bytes, Error] {
+  var local = bytes.from_text("")
+  var central = bytes.from_text("")
+  var offset = 0
+  for member in members {
+    let encoded = bytes.from_text(member.name)
+    let crc = hash.crc32(member.data)
+    let local_header = bytes.concat([
+      pack(67324752, 4)?, pack(20, 2)?, pack(0, 2)?, pack(0, 2)?, pack(0, 2)?, pack(33, 2)?,
+      pack(crc, 4)?, pack(member.data.len(), 4)?, pack(member.data.len(), 4)?,
+      pack(encoded.len(), 2)?, pack(0, 2)?,
+    ])
+    let central_header = bytes.concat([
+      pack(33639248, 4)?, pack(788, 2)?, pack(20, 2)?, pack(0, 2)?, pack(0, 2)?, pack(0, 2)?, pack(33, 2)?,
+      pack(crc, 4)?, pack(member.data.len(), 4)?, pack(member.data.len(), 4)?,
+      pack(encoded.len(), 2)?, pack(0, 2)?, pack(0, 2)?, pack(0, 2)?, pack(0, 2)?,
+      pack(member.attributes, 4)?, pack(offset, 4)?,
+    ])
+    local = bytes.concat([local, local_header, encoded, member.data])
+    central = bytes.concat([central, central_header, encoded])
+    offset += local_header.len() + encoded.len() + member.data.len()
+  }
+  let end = bytes.concat([
+    pack(101010256, 4)?, pack(0, 2)?, pack(0, 2)?, pack(members.len(), 2)?, pack(members.len(), 2)?,
+    pack(central.len(), 4)?, pack(offset, 4)?, pack(0, 2)?,
+  ])
+  Ok(bytes.concat([local, central, end]))
+}
 
 proc run_shell(program: Path, argv: List[Str], directory: Path, extras: Map[Str] = {}) -> Result[Run, Error] {
   let out = fs.temp_sibling(fp"{directory}/shell-out")?
@@ -259,40 +304,8 @@ test test_launcher_routes_tasks_to_scripts_tasks_sh { |ctx|
   }
 }
 
-type Consumer = {root: Path, base: Path, archive: Path, archive_digest: Str, runtime_digest: Str,
-                 module_digests: Map[Str], cache: Path, fakebin: Path, log: Path, home: Path}
-
-proc consumer(ctx: TestContext, name: Str) -> Result[Consumer, Error] {
-  let repo = fs.gitroot()?
+proc consumer_paths(ctx: TestContext, name: Str) -> Result[ConsumerPaths, Error] {
   let base = test.temp_dir(ctx, name: name)?
-  let root = fp"{base}/consumer"
-  let _ = fs.copy_tree(fp"{repo}/tests/fixtures/tasks-consumer", root, parents: true)?
-  fp"{root}/bootstrap".mkdir(parents: true)?
-  fp"{root}/bootstrap/buildlib-tasks".write(fp"{repo}/bootstrap/buildlib-tasks".read_bytes()?, mode: 0o755)?
-  let archive = fp"{base}/assets/buildlib-xsh.zip"
-  fp"{base}/assets".mkdir(parents: true)?
-  let url = "https://example.invalid/release-consumer/buildlib-xsh.zip"
-  let packaged = run.capture --text $ctx.xsh_bin fp"{repo}/scripts/package_xsh.xsh" -- --url $url $archive
-  assert packaged.status.ok, packaged.stderr
-  let rows = packaged.stdout.lines()
-  let archive_fields = rows[0].split(" ")
-  assert archive_fields[0] == "archive" and archive_fields[1] == url
-  let archive_digest = archive_fields[3]
-  var module_digests: Map[Str] = {}
-  for line in rows[1..] {
-    let parts = line.split(" ")
-    if parts.len() == 3 and parts[0] == "module" {
-      module_digests = module_digests.set(parts[1], parts[2])
-    }
-  }
-  let runtime_size = fs.stat(ctx.xsh_bin)?.size
-  let runtime_digest = hashing.sha256_file(ctx.xsh_bin)?
-  var lock_rows: List[Str] = []
-  for target in ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "aarch64-apple-darwin"] {
-    lock_rows += [f"{target} https://example.invalid/xsh {runtime_size} {runtime_digest} {["0" for _ in range(40)].join(separator: "")}"]
-  }
-  lock_rows += rows
-  fp"{root}/bootstrap/buildlib-tasks.lock".write(lock_rows.join(separator: "\n") + "\n")
   let cache = fp"{base}/cache"
   let fakebin = fp"{base}/bin"
   fakebin.mkdir()
@@ -302,7 +315,68 @@ proc consumer(ctx: TestContext, name: Str) -> Result[Consumer, Error] {
   }
   let home = fp"{base}/home"
   home.mkdir()
-  Ok(Consumer(root:, base:, archive:, archive_digest:, runtime_digest:, module_digests:, cache:, fakebin:, log:, home:))
+  Ok(ConsumerPaths(base:, cache:, fakebin:, log:, home:))
+}
+
+proc write_launcher(root: Path) -> Result[Unit, Error] {
+  let repo = fs.gitroot()?
+  fp"{root}/bootstrap".mkdir(parents: true)?
+  fp"{root}/bootstrap/buildlib-tasks".write(fp"{repo}/bootstrap/buildlib-tasks".read_bytes()?, mode: 0o755)?
+  Ok()
+}
+
+proc target_rows(name: Str, size: Int, digest: Str, source: Str) -> List[Str] {
+  [f"{target} https://example.invalid/{name} {size} {digest} {source}"
+   for target in ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "aarch64-apple-darwin"]]
+}
+
+proc summarize_lock(rows: List[Str]) -> Result[LockSummary, Error] {
+  var archive_digest = ""
+  var runtime_pin = ""
+  var module_digests: Map[Str] = {}
+  for line in rows {
+    let parts = line.split(" ")
+    if parts.len() == 4 and parts[0] == "archive" and parts[1] != "" {
+      archive_digest = parts[3]
+    } else if parts.len() == 2 and parts[0] == "runtime" {
+      runtime_pin = parts[1]
+    } else if parts.len() == 3 and parts[0] == "module" {
+      module_digests = module_digests.set(parts[1], parts[2])
+    }
+  }
+  Ok(LockSummary(archive_digest:, module_digests:, runtime_pin:))
+}
+
+proc finish_consumer(paths: ConsumerPaths, root: Path, archive: Path, archive_digest: Str,
+                     runtime_digest: Str, module_digests: Map[Str], lock: Path,
+                     lock_rows: List[Str], runtime_pin: Str) -> Consumer {
+  Consumer(root:, base: paths.base, archive:, archive_digest:, runtime_digest:, module_digests:,
+           cache: paths.cache, fakebin: paths.fakebin, log: paths.log, home: paths.home,
+           lock:, lock_rows:, runtime_pin:)
+}
+
+proc consumer(ctx: TestContext, name: Str) -> Result[Consumer, Error] {
+  let repo = fs.gitroot()?
+  let paths = consumer_paths(ctx, name)?
+  let root = fp"{paths.base}/consumer"
+  let _ = fs.copy_tree(fp"{repo}/tests/fixtures/tasks-consumer", root, parents: true)?
+  write_launcher(root)?
+  let archive = fp"{paths.base}/assets/buildlib-xsh.zip"
+  fp"{paths.base}/assets".mkdir(parents: true)?
+  let url = "https://example.invalid/release-consumer/buildlib-xsh.zip"
+  let packaged = run.capture --text $ctx.xsh_bin fp"{repo}/scripts/package_xsh.xsh" -- --url $url $archive
+  assert packaged.status.ok, packaged.stderr
+  let rows = packaged.stdout.lines()
+  let summary = summarize_lock(rows)?
+  assert summary.archive_digest != "" and summary.runtime_pin == "" and summary.module_digests.len() > 0
+  let runtime_size = fs.stat(ctx.xsh_bin)?.size
+  let runtime_digest = hashing.sha256_file(ctx.xsh_bin)?
+  var lock_rows = target_rows("xsh", runtime_size, runtime_digest, ["0" for _ in range(40)].join(separator: ""))
+  lock_rows += rows
+  let lock = fp"{root}/bootstrap/buildlib-tasks.lock"
+  lock.write(lock_rows.join(separator: "\n") + "\n")
+  Ok(finish_consumer(paths, root, archive, summary.archive_digest, runtime_digest,
+    summary.module_digests, lock, lock_rows, summary.runtime_pin))
 }
 
 proc consumer_env(ctx: TestContext, consumer: Consumer, cold: Bool = false, extras: Map[Str] = {}) -> Result[Map[Str], Error> {
@@ -369,6 +443,18 @@ proc assert_consumer_commands(ctx: TestContext, consumer: Consumer, cold: Bool =
   Ok()
 }
 
+proc chmod_cached_tree(directory: Path) -> Result[Unit, Error] {
+  for entry in fs.children(directory)? {
+    if entry.path.is_dir()? {
+      chmod_cached_tree(entry.path)?
+      entry.path.chmod(0o700)?
+    } else {
+      entry.path.chmod(0o644)?
+    }
+  }
+  Ok()
+}
+
 proc seed_consumer_cache(consumer: Consumer, xsh: Path) -> Result[Unit, Error] {
   consumer.cache.mkdir(parents: true)?
   consumer.cache.chmod(0o700)?
@@ -382,9 +468,7 @@ proc seed_consumer_cache(consumer: Consumer, xsh: Path) -> Result[Unit, Error] {
   library.mkdir()
   library.chmod(0o700)?
   archive.extract(consumer.archive, library, .Zip)?
-  for entry in fs.children(library)? {
-    entry.path.chmod(0o644)?
-  }
+  chmod_cached_tree(library)?
   Ok()
 }
 
@@ -463,6 +547,341 @@ test test_consumer_entry_rejects_and_reacquires_a_damaged_cache { |ctx|
     assert log_after == log_before, log_after
     for line in log_after.lines() {
       assert !(line.starts_with("python ") or line.starts_with("python3 ")), line
+    }
+  }
+}
+
+proc nested_modules(base: Path) -> Result[Path, Error] {
+  let modules = fp"{base}/modules"
+  fp"{modules}/mcp".mkdir(parents: true)?
+  fp"{modules}/mcp/protocol.xsh".write("""##! Protocol helpers.
+
+## Return the protocol label.
+export pure text() -> Str { "nested" }
+""")
+  fp"{modules}/mcp/client.xsh".write("""##! Client helpers.
+
+use mcp.protocol
+
+## Return the client label.
+export pure value() -> Str { protocol.text() }
+""")
+  fp"{modules}/mcp.xsh".write("""##! Entry helpers.
+
+use mcp.client
+
+## Return the entry label.
+export pure hello() -> Str { client.value() }
+""")
+  fp"{modules}/mcp/extra.xsh".write("""##! Excluded helpers.
+
+## Return the excluded label.
+export pure extra() -> Str { "excluded" }
+""")
+  fp"{modules}/hillclimb".mkdir()
+  fp"{modules}/hillclimb/runner.xsh".write("""##! Hillclimb runner.
+
+## Return the runner label.
+export pure run() -> Str { "excluded" }
+""")
+  Ok(modules)
+}
+
+proc nested_consumer(ctx: TestContext, name: Str) -> Result[Consumer, Error] {
+  let repo = fs.gitroot()?
+  let paths = consumer_paths(ctx, name)?
+  let root = fp"{paths.base}/consumer"
+  let _ = fs.copy_tree(fp"{repo}/tests/fixtures/tasks-consumer", root, parents: true)?
+  write_launcher(root)?
+  fp"{root}/tasks.xsh".write("""##! Nested consumer catalog.
+
+use mcp
+use mcp.protocol
+
+print mcp.hello()
+print protocol.text()
+""")
+  let modules = nested_modules(paths.base)?
+  let archive = fp"{paths.base}/assets/buildlib-xsh.zip"
+  fp"{paths.base}/assets".mkdir(parents: true)?
+  let packaged = run.capture --text $ctx.xsh_bin fp"{repo}/scripts/package_xsh.xsh" -- --url $NESTED_URL --root $modules --entry mcp.xsh $archive
+  assert packaged.status.ok, packaged.stderr
+  let rows = packaged.stdout.lines()
+  let summary = summarize_lock(rows)?
+  let expected_names = ["mcp.xsh", "mcp/client.xsh", "mcp/protocol.xsh"]
+  assert summary.module_digests.keys().to_set() == expected_names.to_set()
+  assert summary.archive_digest == hashing.sha256_file(archive)?
+  assert summary.runtime_pin != ""
+  let runtime_size = fs.stat(ctx.xsh_bin)?.size
+  let runtime_digest = hashing.sha256_file(ctx.xsh_bin)?
+  var lock_rows = target_rows("xsh", runtime_size, runtime_digest, summary.runtime_pin)
+  lock_rows += rows
+  let lock = fp"{root}/bootstrap/buildlib-tasks.lock"
+  lock.write(lock_rows.join(separator: "\n") + "\n")
+  Ok(finish_consumer(paths, root, archive, summary.archive_digest, runtime_digest,
+    summary.module_digests, lock, lock_rows, summary.runtime_pin))
+}
+
+proc write_lock_rows(consumer: Consumer, rows: List[Str]) -> Result[Unit, Error] {
+  consumer.lock.write(rows.join(separator: "\n") + "\n")
+  Ok(())
+}
+
+proc run_nested_catalog(ctx: TestContext, consumer: Consumer, cold: Bool = false) -> Result[Unit, Error] {
+  let ran = run_consumer(ctx, consumer, [], cold)?
+  assert ran.code == 0 and ran.stderr == "", ran.stderr
+  assert ran.stdout == "nested\nnested\n", ran.stdout
+  Ok(())
+}
+
+proc check_nested_library(consumer: Consumer) -> Result[Unit, Error] {
+  let library = fp"{consumer.cache}/buildlib-xsh/buildlib-{consumer.archive_digest}"
+  assert library.is_dir()? and !(library.is_symlink() ?? false)
+  let top = [entry.name for entry in fs.children(library)?] |> sort |> collect()
+  assert top == ["mcp", "mcp.xsh"], top.join(separator: ",")
+  let nested = [entry.name for entry in fs.children(fp"{library}/mcp")?] |> sort |> collect()
+  assert nested == ["client.xsh", "protocol.xsh"], nested.join(separator: ",")
+  for entry in consumer.module_digests {
+    assert hashing.sha256_file(fp"{library}/{entry.key}")? == entry.value
+  }
+  Ok(())
+}
+
+proc cache_entries(consumer: Consumer) -> Result[List[Str], Error] {
+  let names = [entry.name for entry in fs.children(fp"{consumer.cache}/buildlib-xsh")?] |> sort |> collect()
+  Ok(names)
+}
+
+proc no_staging_directories(cache: Path) -> Result[Bool, Error] {
+  if !(cache.exists()?) {
+    return Ok(true)
+  }
+  for entry in fs.children(cache)? {
+    if entry.name.starts_with(".buildlib-tasks.") {
+      return Ok(false)
+    }
+  }
+  Ok(true)
+}
+
+proc replace_row(rows: List[Str], prefix: Str, replacement: Str) -> List[Str] {
+  var changed: List[Str] = []
+  for line in rows {
+    if line.starts_with(prefix) {
+      changed += [replacement]
+    } else {
+      changed += [line]
+    }
+  }
+  changed
+}
+
+proc bad_lock(consumer: Consumer, kind: Str) -> Result[LockCase, Error] {
+  let other = ["1" for _ in range(40)].join(separator: "")
+  let digest = ["a" for _ in range(64)].join(separator: "")
+  var rows = consumer.lock_rows
+  var message = ""
+  if kind == "missing-pin" {
+    var kept: List[Str] = []
+    for line in rows {
+      if !line.starts_with("runtime ") {
+        kept += [line]
+      }
+    }
+    rows = kept
+    message = "nested module rows require a runtime pin"
+  } else if kind == "empty-pin" {
+    rows = replace_row(rows, "runtime ", "runtime")
+    message = "invalid runtime pin record"
+  } else if kind == "bad-pin" {
+    rows = replace_row(rows, "runtime ", "runtime not-a-revision")
+    message = "invalid runtime pin revision"
+  } else if kind == "extra-pin-field" {
+    rows = replace_row(rows, "runtime ", f"runtime {consumer.runtime_pin} extra")
+    message = "invalid runtime pin record"
+  } else if kind == "duplicate-pin" {
+    rows += [f"runtime {consumer.runtime_pin}"]
+    message = "duplicate runtime pin"
+  } else if kind == "mismatched-pin" {
+    rows = replace_row(rows, "runtime ", f"runtime {other}")
+    message = f"runtime pin {other} does not match pinned runtime revision {consumer.runtime_pin}"
+  } else if kind == "duplicate-module" {
+    rows += [f"module mcp/client.xsh {digest}"]
+    message = "duplicate module: mcp/client.xsh"
+  } else if kind == "extra-module-field" {
+    rows = replace_row(rows, "module mcp/client.xsh ", f"module mcp/client.xsh {digest} extra")
+    message = "invalid module lock record"
+  } else {
+    let invalid = if kind == "escape-module" {
+      "../escape.xsh"
+    } else if kind == "absolute-module" {
+      "/abs.xsh"
+    } else if kind == "empty-segment" {
+      "mcp//client.xsh"
+    } else if kind == "parent-segment" {
+      "mcp/../client.xsh"
+    } else if kind == "no-extension" {
+      "mcp/client"
+    } else if kind == "wrong-extension" {
+      "mcp/client.txt"
+    } else if kind == "dash-segment" {
+      "mcp/cli-ent.xsh"
+    } else {
+      "mcp/.client.xsh"
+    }
+    rows = replace_row(rows, "module mcp/client.xsh ", f"module {invalid} {digest}")
+    message = f"invalid module name: {invalid}"
+  }
+  Ok(LockCase(rows:, message:))
+}
+
+proc nested_members(modules: Path, names: List[Str]) -> Result[List[RawZipMember], Error] {
+  var members: List[RawZipMember] = []
+  for name in names {
+    members += [RawZipMember(name:, data: fp"{modules}/{name}".read_bytes()?, attributes: REGULAR_ATTRIBUTES)]
+  }
+  Ok(members)
+}
+
+proc bad_archive_body(consumer: Consumer, kind: Str) -> Result[Bytes, Error] {
+  let modules = fp"{consumer.base}/modules"
+  let names = ["mcp.xsh", "mcp/client.xsh", "mcp/protocol.xsh"]
+  var members = nested_members(modules, names)?
+  if kind == "extra" {
+    members += [RawZipMember(name: "mcp/extra.xsh", data: bytes.from_text("##! Extra.\n"), attributes: REGULAR_ATTRIBUTES)]
+  } else if kind == "missing" {
+    members = nested_members(modules, ["mcp.xsh", "mcp/protocol.xsh"])?
+  } else if kind == "changed" {
+    var changed: List[RawZipMember] = []
+    for member in members {
+      if member.name == "mcp/client.xsh" {
+        changed += [RawZipMember(name: member.name, data: bytes.concat([member.data, bytes.from_text("## tampered\n")]), attributes: member.attributes)]
+      } else {
+        changed += [member]
+      }
+    }
+    members = changed
+  } else if kind == "escape" {
+    members += [RawZipMember(name: "../escape.xsh", data: bytes.from_text("##! Escape.\n"), attributes: REGULAR_ATTRIBUTES)]
+  } else if kind == "symlink" {
+    members += [RawZipMember(name: "mcp/link.xsh", data: bytes.from_text("mcp/protocol.xsh"), attributes: SYMLINK_ATTRIBUTES)]
+  } else {
+    members += [members[0]]
+  }
+  raw_zip(members)
+}
+
+proc replace_archive_row(consumer: Consumer, body: Bytes) -> Result[Unit, Error] {
+  let digest = hash.sha256(body).hex()
+  var rows: List[Str] = []
+  for line in consumer.lock_rows {
+    if line.starts_with("archive ") {
+      rows += [f"archive {NESTED_URL} {body.len()} {digest}"]
+    } else {
+      rows += [line]
+    }
+  }
+  consumer.archive.write(body)
+  write_lock_rows(consumer, rows)
+}
+
+test test_nested_consumer_installs_from_a_local_archive_cold_and_warms_the_cache { |ctx|
+  let consumer = nested_consumer(ctx, "nested-cold")?
+  run_nested_catalog(ctx, consumer, true)?
+  check_nested_library(consumer)?
+  let expected = [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] |> sort |> collect()
+  assert cache_entries(consumer)? == expected
+  assert no_staging_directories(consumer.cache)?
+  assert ! consumer.log.exists()?
+  run_nested_catalog(ctx, consumer, false)?
+  check_nested_library(consumer)?
+  assert cache_entries(consumer)? == expected
+  assert no_staging_directories(consumer.cache)?
+  assert ! consumer.log.exists()?
+}
+
+test test_nested_consumer_refuses_archives_that_do_not_match_the_lock { |ctx|
+  let cases: List[ArchiveCase] = [
+    {kind: "extra", message: "extracted buildlib modules do not match the lock"},
+    {kind: "missing", message: "extracted buildlib modules do not match the lock"},
+    {kind: "changed", message: "extracted buildlib modules do not match the lock"},
+    {kind: "escape", message: "cannot extract buildlib XSH archive"},
+    {kind: "symlink", message: "cannot extract buildlib XSH archive"},
+    {kind: "duplicate", message: "cannot extract buildlib XSH archive"},
+  ]
+  for item in cases {
+    let consumer = nested_consumer(ctx, f"nested-bad-{item.kind}")?
+    let body = bad_archive_body(consumer, item.kind)?
+    replace_archive_row(consumer, body)?
+    let digest = hash.sha256(body).hex()
+    let refused = run_consumer(ctx, consumer, [], true)?
+    assert refused.code != 0 and refused.stdout == ""
+    assert item.message in refused.stderr, refused.stderr
+    assert ! fp"{consumer.cache}/buildlib-xsh/buildlib-{digest}".exists()?
+    assert no_staging_directories(consumer.cache)?
+    assert ! consumer.log.exists()?
+  }
+}
+
+test test_nested_consumer_validates_module_and_runtime_lock_rows { |ctx|
+  let consumer = nested_consumer(ctx, "nested-lock")?
+  let kinds = [
+    "missing-pin", "empty-pin", "bad-pin", "extra-pin-field", "duplicate-pin", "mismatched-pin",
+    "duplicate-module", "extra-module-field", "escape-module", "absolute-module", "empty-segment",
+    "parent-segment", "no-extension", "wrong-extension", "dash-segment", "dot-segment",
+  ]
+  for kind in kinds {
+    let bad = bad_lock(consumer, kind)?
+    write_lock_rows(consumer, bad.rows)?
+    let refused = run_consumer(ctx, consumer, [])?
+    assert refused.code != 0 and refused.stdout == ""
+    assert bad.message in refused.stderr, refused.stderr
+    assert ! consumer.cache.exists()?
+    assert ! consumer.log.exists()?
+  }
+}
+
+test test_nested_consumer_rejects_and_repairs_a_damaged_cache { |ctx|
+  for damage in ["extra", "changed", "missing", "symlink"] {
+    let consumer = nested_consumer(ctx, f"nested-damage-{damage}")?
+    run_nested_catalog(ctx, consumer, true)?
+    check_nested_library(consumer)?
+    assert ! consumer.log.exists()?
+    let library = fp"{consumer.cache}/buildlib-xsh/buildlib-{consumer.archive_digest}"
+    var link_target: Path? = null
+    if damage == "extra" {
+      fp"{library}/mcp/stale.xsh".write("##! Stale.\n")
+    } else if damage == "changed" {
+      let module = fp"{library}/mcp/client.xsh"
+      module.write(module.read_text()? + "\n# tampered\n")
+    } else if damage == "missing" {
+      fp"{library}/mcp/protocol.xsh".remove()?
+    } else {
+      let target = fp"{consumer.base}/external-mcp"
+      let _ = fs.copy_tree(fp"{library}/mcp", target, parents: true)?
+      fp"{library}/mcp/protocol.xsh".remove()?
+      fp"{library}/mcp/client.xsh".remove()?
+      fp"{library}/mcp".remove()?
+      fs.symlink(target, fp"{library}/mcp")?
+      link_target = target
+    }
+    let refused = run_consumer(ctx, consumer, [])?
+    assert refused.code != 0 and refused.stdout == ""
+    assert "rejecting corrupt or partial cached library" in refused.stderr, refused.stderr
+    assert "cannot download buildlib XSH archive" in refused.stderr, refused.stderr
+    assert ! library.exists()?
+    assert consumer.log.exists()?
+    let log_before = consumer.log.read_text()?
+    assert "curl " in log_before, log_before
+    run_nested_catalog(ctx, consumer, true)?
+    check_nested_library(consumer)?
+    assert consumer.log.read_text()? == log_before
+    assert no_staging_directories(consumer.cache)?
+    let expected = [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] |> sort |> collect()
+    assert cache_entries(consumer)? == expected
+    if let target = link_target {
+      assert target.is_dir()?
+      assert fp"{target}/protocol.xsh".is_file()?
     }
   }
 }
