@@ -29,27 +29,27 @@ util/z.c
 {"argv":["@/bin/cc","-target","x86_64-linux-musl","-c","-O2","src/main.c","-o","out/src_main.o","-MMD","-MP","-MF","out/src_main.o.d"],"cwd":".","depfile":"out/src_main.o.d","deps":["headers"],"env":{},"inputs":["src/main.c"],"name":"out/src_main.o","outputs":["out/src_main.o"],"stamp":"out/src_main.o.cmd"}
 {"argv":["c++","-target","x86_64-linux-musl","-c","-O2","gui/draw.cpp","-o","out/gui_draw.o","-MMD","-MP","-MF","out/gui_draw.o.d"],"cwd":".","depfile":"out/gui_draw.o.d","deps":["headers"],"env":{},"inputs":["gui/draw.cpp"],"name":"out/gui_draw.o","outputs":["out/gui_draw.o"],"stamp":"out/gui_draw.o.cmd"}
 == first build
-@/out/shared/util_list.lo
-@/out/shared/util_z.lo
 @/out/static/util_z.lo
 @/out/static/util_list.lo
+@/out/lib/libstatic.a
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
 @/out/multi/util/util_list.o
 @/out/gui/window.o
 @/out/gui/draw.o
 @/out/gui/font.o
 @/out/multi/plain/main.o
 @/out/multi/own/gui_window.o
+@/out/lib/libshared.so
+@/out/bin/program
 @/out/asm/arch_start.lo
 @/out/asm/arch_stop.lo
-@/out/lib/libshared.so
-@/out/lib/libstatic.a
 @/out/bin/plain
 @/out/bin/own
 @/out/bin/window
-@/out/program/main.o
-@/out/program/util_list.o
-@/out/program/util_z.o
-@/out/bin/program
 @/out/custom/tool
 == files
 -- @/out/asm/arch_start.lo
@@ -468,10 +468,14 @@ x86_64-linux-musl
 @/include/api.h:
 == unchanged build
 == newer header
-@/out/shared/util_list.lo
-@/out/shared/util_z.lo
 @/out/static/util_z.lo
 @/out/static/util_list.lo
+@/out/lib/libstatic.a
+@/out/shared/util_list.lo
+@/out/shared/util_z.lo
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
 @/out/multi/util/util_list.o
 @/out/gui/window.o
 @/out/gui/draw.o
@@ -479,18 +483,17 @@ x86_64-linux-musl
 @/out/multi/plain/main.o
 @/out/multi/own/gui_window.o
 @/out/lib/libshared.so
-@/out/lib/libstatic.a
+@/out/bin/program
 @/out/bin/plain
 @/out/bin/own
 @/out/bin/window
-@/out/program/main.o
-@/out/program/util_list.o
-@/out/program/util_z.o
-@/out/bin/program
 @/out/custom/tool
 == changed define
 @/out/shared/util_list.lo
 @/out/shared/util_z.lo
+@/out/program/main.o
+@/out/program/util_list.o
+@/out/program/util_z.o
 @/out/multi/util/util_list.o
 @/out/gui/window.o
 @/out/gui/draw.o
@@ -498,13 +501,10 @@ x86_64-linux-musl
 @/out/multi/plain/main.o
 @/out/multi/own/gui_window.o
 @/out/lib/libshared.so
+@/out/bin/program
 @/out/bin/plain
 @/out/bin/own
 @/out/bin/window
-@/out/program/main.o
-@/out/program/util_list.o
-@/out/program/util_z.o
-@/out/bin/program
 @/out/custom/tool
 == missing object
 @/out/shared/util_z.lo

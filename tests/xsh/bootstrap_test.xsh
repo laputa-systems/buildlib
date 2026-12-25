@@ -202,6 +202,20 @@ test test_launcher_refuses_a_tampered_runtime_cache { |ctx|
   }
 }
 
+test test_sha256sum_decides_when_openssl_gives_no_match { |ctx|
+  for script in ["exit 1", "printf '%064d *stdin\\n' 0"] {
+    let base = seeded_launcher(ctx, "launcher-openssl")?
+    let tools = fp"{base}/tools"
+    tools.mkdir()?
+    fp"{tools}/openssl".write(f"#!/bin/sh\n{script}\n", mode: 0o755)?
+    let known = launcher_env(base)?
+    let extras = known.set("PATH", f"{tools}:{known.get("PATH")?}")
+    let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], base, extras)?
+    assert ran.code == 0, ran.stderr
+    assert ran.stdout.lines().len() > 0, script
+  }
+}
+
 test test_xsh_products_matches_pinned_products { |ctx|
   let root = fs.gitroot()?
   let base = test.temp_dir(ctx, name: "xsh-products-ok")?

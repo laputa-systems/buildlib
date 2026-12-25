@@ -7,7 +7,8 @@ The shipped implementation is the modules under [`src/buildlib/xsh/`](src/buildl
 | Module | Provides |
 | --- | --- |
 | [`locks.xsh`](src/buildlib/xsh/locks.xsh) | Source-input validation and verified downloads; budget and bootstrap readers. |
-| [`safe_extract.xsh`](src/buildlib/xsh/safe_extract.xsh) | Archive extraction without writing outside the destination. Regular files, directories, contained symlinks and hardlinks to earlier files are supported; an `accept` callback sees every validated `Member` before writing. |
+| [`crates.xsh`](src/buildlib/xsh/crates.xsh) | The crates that a Cargo.lock names, from crates.io or the fleet registry: downloaded, checked against the lockfile's SHA-256 and unpacked into a shared cache, without Cargo or a registry index. |
+| [`safe_extract.xsh`](src/buildlib/xsh/safe_extract.xsh) | Archive extraction without writing outside the destination. Regular files, directories, contained symlinks and hardlinks to earlier files are supported; an `accept` callback sees every validated `Member` before writing, and `limits` bounds what an archive may unpack to. |
 | [`release_assets.xsh`](src/buildlib/xsh/release_assets.xsh) | Per-target manifests, reproducible `.tar.xz` archives, and sorted `SHA256SUMS` writing and verification. |
 | [`macho_file.xsh`](src/buildlib/xsh/macho_file.xsh) | Thin Mach-O metadata and UUID/signature normalization. `signature_status` requires macOS `codesign`. |
 | [`elf_file.xsh`](src/buildlib/xsh/elf_file.xsh) | 64-bit little-endian ELF metadata, hardening checks, and build-id normalization. |
@@ -15,7 +16,7 @@ The shipped implementation is the modules under [`src/buildlib/xsh/`](src/buildl
 | [`hashing.xsh`](src/buildlib/xsh/hashing.xsh) | SHA-256 and byte size of files. |
 | [`tool_cache.xsh`](src/buildlib/xsh/tool_cache.xsh), [`tool_install.xsh`](src/buildlib/xsh/tool_install.xsh), [`tool_lock.xsh`](src/buildlib/xsh/tool_lock.xsh), [`tool_query.xsh`](src/buildlib/xsh/tool_query.xsh), [`tool_selection.xsh`](src/buildlib/xsh/tool_selection.xsh) | Pinned installs of owned released tools: lock validation, release-to-lock entries, verified content-addressed cache installs, verification and repair, and PATH selection receipts. See [docs/tools.md](docs/tools.md). |
 | [`check_config.xsh`](src/buildlib/xsh/check_config.xsh), [`check_graph.xsh`](src/buildlib/xsh/check_graph.xsh), [`readiness.xsh`](src/buildlib/xsh/readiness.xsh), [`lifecycle.xsh`](src/buildlib/xsh/lifecycle.xsh) | Project readiness configuration, graph scheduling and check execution. Entry points are [`buildlib.xsh`](src/buildlib/xsh/buildlib.xsh) (`check`, `exec --require`). See [Project readiness](docs/project.md). |
-| [`c_build.xsh`](src/buildlib/xsh/c_build.xsh) | Typed C and C++ build graphs: compile, archive and link tasks with declared inputs, outputs, compiler depfiles and command stamps, and the scheduler that runs what is out of date. A consumer that caches artifacts hashes `BUILD_EPOCH` into the key of each artifact the module builds. |
+| [`c_build.xsh`](src/buildlib/xsh/c_build.xsh) | Typed C and C++ build graphs: compile, archive and link tasks with declared inputs, outputs, compiler depfiles and command stamps, and the scheduler that runs what is out of date. A consumer that caches artifacts hashes `BUILD_EPOCH` into the key of each artifact the module builds. On Linux with Landlock ABI 6, chosen tasks can run confined to their declared paths; `confined_task.xsh` starts them. |
 | [`task_runner.xsh`](src/buildlib/xsh/task_runner.xsh) | Declared task catalogs with dependencies, exclusive resources, guarded removal and signal handling. Buildlib's own [`scripts/tasks.xsh`](scripts/tasks.xsh) declares `lint` and `clean`. See [Tasks](docs/tasks.md). |
 | [`release_gate.xsh`](src/buildlib/xsh/release_gate.xsh), [`release_gate_run.xsh`](src/buildlib/xsh/release_gate_run.xsh) | Exact-green release decision and its `gh` entry. See [Release each exact green commit](#release-each-exact-green-commit). |
 | [`ci_filter.xsh`](src/buildlib/xsh/ci_filter.xsh) | Path filtering, result aggregation and release selection for fleet workflows. See [Filter CI by changed paths](#filter-ci-by-changed-paths). |
@@ -83,6 +84,8 @@ After checkout, add these steps. Replace `BUILDLIB_SHA` with the approved buildl
     key: ${{ steps.kache.outputs.key }}
     cache-hit: ${{ steps.kache.outputs.cache-hit }}
 ```
+
+`kache-save` skips the upload after an exact key hit. On a pull request it also skips when the pull request or its base branch already has a store for the same job, runner, target, `Cargo.lock` and `rust-toolchain.toml`, so later pushes recompile what the pull request changed instead of uploading a full copy each time.
 
 For a Linux container build, mount `KACHE_CACHE_DIR` into the container and pass its container path as `KACHE_CACHE_DIR`. Set `RUSTC_WRAPPER=kache` and install the locked Kache binaries inside the container. Stop the daemon with `kache daemon stop` under the build user before the container exits. Set `container: 'true'` on `kache-save` so it returns ownership of the store to the runner before saving it.
 
