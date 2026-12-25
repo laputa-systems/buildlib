@@ -70,12 +70,6 @@ test test_plan_leaves_a_sentinel_action_unrun { |ctx|
   assert fp"{root}/acted".exists()?
 }
 
-test test_a_command_declares_writing_and_the_network_only_when_asked {
-  assert task_runner.command("build", ["make"]) == task_runner.Step(name: "build", needs: [], resources: [], effects: [.Write], action: .Argv(["make"]))
-  let fetch = task_runner.command("fetch", ["make", "fetch"], needs: ["build"], resources: ["cache"], network: true)
-  assert fetch == task_runner.Step(name: "fetch", needs: ["build"], resources: ["cache"], effects: [.Write, .Network], action: .Argv(["make", "fetch"]))
-}
-
 test test_a_failure_blocks_its_dependents_only_and_first_in_plan_order_sets_status { |ctx|
   for jobs in ["1", "4"] {
     let root = test.temp_dir(ctx, name: f"task-branches-{jobs}")?
@@ -169,4 +163,10 @@ test test_unsafe_removal_paths_stop_before_any_deletion { |ctx|
   assert ran.code == 1
   assert ran.stderr == "buildlib: ./link/inner passes through a symlink\n", ran.stderr
   assert fp"{root.parent()}/outside/inner".is_dir()?
+}
+
+test test_a_command_declares_writing_and_the_network_only_when_asked {
+  assert task_runner.command("build", ["make"]) == task_runner.Step(name: "build", needs: [], resources: [], effects: [.Write], action: .Argv(["make"]))
+  let fetch = task_runner.command("fetch", ["make", "fetch"], needs: ["build"], resources: ["cache"], network: true)
+  assert fetch == task_runner.Step(name: "fetch", needs: ["build"], resources: ["cache"], effects: [.Write, .Network], action: .Argv(["make", "fetch"]))
 }
