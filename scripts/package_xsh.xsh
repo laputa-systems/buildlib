@@ -1,4 +1,8 @@
 ##! Package the standalone Buildlib XSH modules and optionally emit their consumer lock.
+##!
+##! Nested closure discovery is provisional: it reconstructs imports from syntax findings
+##! and a copied builtin list until XSH exposes its resolved module graph. See
+##! docs/module-graph.md.
 
 const NAME_PATTERN = "^[A-Za-z0-9_][A-Za-z0-9_.]*\\.xsh$"
 const SYSTEM_ATTRIBUTES = 2175008768
@@ -260,11 +264,11 @@ proc nested_archive(module_root: Str, entries: List[Str]) -> Result[Archive, Err
       var resolved: Str? = null
       if parent != "" {
         let beside = f"{parent}/{relative}"
-        if file_state(base, beside)? {
+        if beside != path and file_state(base, beside)? {
           resolved = beside
         }
       }
-      if resolved == null and file_state(base, relative)? {
+      if resolved == null and relative != path and file_state(base, relative)? {
         resolved = relative
       }
       guard let chosen = resolved else {
