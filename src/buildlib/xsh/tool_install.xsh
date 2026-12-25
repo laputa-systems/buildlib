@@ -314,6 +314,13 @@ proc stage_asset(staging: Path, tool: Str, asset: tool_cache.InstallAsset, fetch
   Ok(payload)
 }
 
+proc keep_notices(payload: Path, pair: Path, product: Str) -> Result[Unit, Error] {
+  return Ok() when (fs.children(payload)? |> collect()).len() == 0
+  let licenses = fp"{pair}/share/licenses"
+  licenses.mkdir(parents: true)?
+  payload.rename(to: fp"{licenses}/{product}", overwrite: false)?
+}
+
 proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) -> Result[Path, Error] {
   let primary = stage_asset(staging, plan.tool, plan.primary, fetch)?
   guard let engine = plan.engine else { return Ok(primary) }
@@ -322,6 +329,8 @@ proc stage_install(staging: Path, plan: tool_cache.InstallPlan, fetch: Fetch) ->
   pair.mkdir()?
   fp"{primary}/kache".rename(to: fp"{pair}/kache", overwrite: false)?
   fp"{engine_payload}/kache-engine".rename(to: fp"{pair}/kache-engine", overwrite: false)?
+  keep_notices(primary, pair, "kache")?
+  keep_notices(engine_payload, pair, "kache-engine")?
   for name in plan.primary.programs {
     let executable = fp"{pair}/{name}"
     let stat = fs.stat(executable, follow_symlinks: false)?
@@ -549,8 +558,8 @@ proc install_one(cache: Path, plan: tool_cache.InstallPlan, fetch: Fetch, repair
   Ok(Installation(directory: program_dir(final, plan.primary), published: true))
 }
 
-## Install one locked tool and return its program directory. A payload directory with more than `max_entries`
-## entries is refused.
+## Install one locked tool and return its program directory. A payload or cache directory with more
+## than `max_entries` entries is refused.
 export proc install(
   lock: Path,
   tool: Str,
@@ -560,7 +569,7 @@ export proc install(
   max_entries: Int = MAX_ENTRIES,
 ) -> Result[Path, Error] {
   let plans = tool_cache.installation_plans(lock, [tool], triple)?
-  Ok(install_one(cache, plans[0]?, fetch, false, max_entries:)?.directory)
+  Ok(install_one(cache, plans[0]?, fetch, false, max_entries)?.directory)
 }
 
 ## Parse install, verify or repair operands, preserving the runtime's usage exit status.

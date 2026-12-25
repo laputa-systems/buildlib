@@ -59,13 +59,7 @@ proc fixture_multi(ctx: TestContext, name: Str, specs: List[ArchiveSpec]) -> Res
   Ok(Fixture(lock:, directory:))
 }
 
-proc install_from(
-  fixture: Fixture,
-  tool: Str,
-  cache: Path,
-  triple: Str,
-  max_entries: Int = 65536,
-) -> Result[Path, Error] {
+proc install_from(fixture: Fixture, tool: Str, cache: Path, triple: Str, max_entries: Int = 65536) -> Result[Path, Error] {
   let inner = env ({INSTALL_FIXTURE: fixture.directory.display()}) {
     tool_install.install(fixture.lock, tool, cache, triple, fetch_fixture, max_entries:)
   }?
@@ -523,7 +517,7 @@ test test_install_refuses_a_manifest_over_the_size_limit { |ctx|
   tree.mkdir()?
   fp"{tree}/rg-{TRIPLE}".write("#!/bin/sh\n", mode: 0o700)?
   let target = " ".repeat(1000)?
-  for index in range(5800) {
+  for index in range(5700) {
     fs.symlink(Path(target), fp"{tree}/l{index}")?
   }
   let archive = release_assets.create_archive(tree, fp"{directory}/large.tar.xz", 0)?
@@ -545,9 +539,11 @@ test test_cache_stage_enumeration_truncation_is_reported { |ctx|
   let stage = fp"{parent}/{name}"
   stage.mkdir()?
   stage.chmod(0o700)?
-  for index in range(9) { fp"{stage}/f{index}".write("")? }
+  for index in range(9) {
+    fp"{stage}/f{index}".write("")?
+  }
   let _ = install_from(fixture, "rg", cache, TRIPLE, max_entries: 8)?
-  assert child_names(stage)?.len() == 9, "a stage over the entry limit was partly reaped"
+  assert child_names(stage)?.len() == 9, child_names(stage)?.join(separator: " ")
 }
 
 test test_cache_stage_listing_truncation_leaves_stale_stages { |ctx|
@@ -561,7 +557,9 @@ test test_cache_stage_listing_truncation_leaves_stale_stages { |ctx|
   let stage = fp"{parent}/{name}"
   stage.mkdir()?
   stage.chmod(0o700)?
-  for index in range(8) { fp"{parent}/f{index}".write("")? }
+  for index in range(8) {
+    fp"{parent}/f{index}".write("")?
+  }
   let _ = install_from(fixture, "rg", cache, TRIPLE, max_entries: 8)?
   assert stage.exists()?, "a truncated cache listing still reaped the stale stage"
 }
@@ -2008,6 +2006,32 @@ test test_install_kache_pairs_locked_binaries_linux_static { |ctx|
   let second = install_from(second_fixture, "kache", cache, LINUX)?
   assert second != first
   assert fp"{second}/kache-engine".read_text()? == "#!/bin/sh\necho updated engine\n"
+}
+
+test test_install_kache_keeps_each_products_notices_apart { |ctx|
+  var specs: List[ArchiveSpec] = []
+  for product in ["kache", "kache-engine"] {
+    let name = f"{product}-{LINUX}-static"
+    let archive = make_archive(ctx, f"{product}-notices", [
+      archives.file("LICENSE", bytes.from_text(f"{product} license\n"), 0o644),
+      archives.file("THIRD-PARTY-NOTICES.txt", bytes.from_text(f"{product} notices\n"), 0o644),
+      archives.file(name, bytes.from_text(f"#!/bin/sh\necho {product}\n"), 0o755),
+      archives.file(f"{name}.spdx.json", bytes.from_text(f"{product} sbom\n"), 0o644),
+    ])?
+    specs += [spec(product, "release-kache", "", LINUX, archive)]
+  }
+  let fixture = fixture_multi(ctx, "kache-notices", specs)?
+  let bindir = install_from(fixture, "kache", fp"{fixture.directory}/cache", LINUX)?
+  assert (child_names(bindir)? |> sort |> collect()) == [".buildlib-manifest", "kache", "kache-engine", "share"]
+  let manifest = fp"{bindir}/.buildlib-manifest".read_text()?
+  for product in ["kache", "kache-engine"] {
+    let kept = f"share/licenses/{product}"
+    assert fp"{bindir}/{kept}/LICENSE".read_text()? == f"{product} license\n"
+    assert fp"{bindir}/{kept}/THIRD-PARTY-NOTICES.txt".read_text()? == f"{product} notices\n"
+    assert fp"{bindir}/{kept}/{product}-{LINUX}-static.spdx.json".read_text()? == f"{product} sbom\n"
+    assert mode_of(fp"{bindir}/{kept}/LICENSE")? == 0o644
+    assert f"{kept}/LICENSE" in manifest
+  }
 }
 
 test test_install_repairs_untraversable_cached_links { |ctx|
