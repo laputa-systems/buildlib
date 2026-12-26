@@ -2,7 +2,7 @@ type Run = {code: Int, stdout: Str, stderr: Str}
 
 const FAKE_ZIG = """#!/bin/sh
 set -eu
-[ "$*" = "build zxsh-experimental" ]
+[ "$*" = "build zxsh-experimental -Dzxsh-source-revision=$(git rev-parse HEAD)" ]
 mkdir -p zig-out/experimental
 for tool in zxsh zxsht xsh-test-helper; do printf '#!/bin/sh\nexit 0\n' > "$tool"; chmod 755 "$tool"; done
 tar -czf "zig-out/experimental/zxsh-experimental-$(git rev-parse HEAD)-x86_64-linux-musl.tar.gz" zxsh zxsht xsh-test-helper
