@@ -1,6 +1,8 @@
 #!/bin/sh
-# Acquires the experimental ZXSH build that bootstrap/zxsh.lock pins, for opt-in trials only. Nothing
+# Builds the experimental ZXSH revision that bootstrap/zxsh.lock pins, for opt-in trials only. Nothing
 # selects it by default, and nothing that fails under it is run again under XSH.
+# The commit pins every input: the source, its vendored Zig toolchain and the build. The first use of a
+# revision takes about ten minutes; the result is kept in the runtime cache.
 # Usage: zxsh-products PROVENANCE.json; prints XSH=PATH and XSHT=PATH, like xsh-products.
 set -eu
 buildlib_program=zxsh-products
@@ -12,42 +14,22 @@ here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 provenance=$1
 select_target
 
-url='' size='' digest='' source='' zxsh_digest='' zxsht_digest='' helper_digest=''
-while read -r first second third fourth fifth sixth || [ -n "$first" ]; do
-    case "$first" in
-        member)
-            [ -z "$fourth$fifth$sixth" ] && is_digest "$third" || fail 'invalid member record'
-            case "$second" in
-                zxsh) zxsh_digest=$third ;;
-                zxsht) zxsht_digest=$third ;;
-                xsh-test-helper) helper_digest=$third ;;
-                *) fail "unknown member: $second" ;;
-            esac
-            ;;
-        x86_64-unknown-linux-musl)
-            [ -z "$sixth" ] && [ -z "$url" ] || fail 'invalid build record'
-            case "$second" in https://?*) ;; *) fail 'build URL must use HTTPS' ;; esac
-            case "$third" in ''|0*|*[!0-9]*) fail 'invalid build size' ;; esac
-            is_digest "$fourth" || fail 'invalid build SHA-256'
-            is_revision "$fifth" || fail 'invalid build revision'
-            url=$second size=$third digest=$fourth source=$fifth
-            ;;
-        *) fail "unknown record: $first" ;;
-    esac
-done < "$here/zxsh.lock"
-[ -n "$url" ] && [ -n "$zxsh_digest" ] && [ -n "$zxsht_digest" ] && [ -n "$helper_digest" ] || fail 'incomplete lock'
+read -r repository revision extra < "$here/zxsh.lock" || fail 'incomplete lock'
+[ -z "$extra" ] && is_revision "$revision" || fail 'invalid lock'
+case "$repository" in https://?*) ;; *) fail 'source URL must use HTTPS' ;; esac
 [ "$target" = x86_64-unknown-linux-musl ] || fail "no ZXSH build for $target"
 
-# The published build uses these instructions unconditionally and would die of SIGILL without them.
+# The build uses these instructions unconditionally and would die of SIGILL without them.
 for feature in avx2 bmi2 fma movbe aes pclmulqdq adx; do
     grep -qw -m1 -- "$feature" "${BUILDLIB_CPUINFO:-/proc/cpuinfo}" || fail "this CPU lacks $feature, which the ZXSH build needs"
 done
 
+# SHA256SUMS holds what this script built, so later damage is found.
 build_valid() {
-    [ ! -L "$1" ] && [ -d "$1" ] && private "$1" "$1/zxsh" "$1/zxsht" "$1/xsh-test-helper" &&
-        [ ! -L "$1/zxsh" ] && [ ! -L "$1/zxsht" ] && [ ! -L "$1/xsh-test-helper" ] &&
-        has_digest "$1/zxsh" "$zxsh_digest" && has_digest "$1/zxsht" "$zxsht_digest" &&
-        has_digest "$1/xsh-test-helper" "$helper_digest"
+    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    for member in SHA256SUMS zxsh zxsht xsh-test-helper; do [ ! -L "$1/$member" ] || return 1; done
+    private "$1" "$1/SHA256SUMS" "$1/zxsh" "$1/zxsht" "$1/xsh-test-helper" &&
+        (cd "$1" && [ "$(wc -l < SHA256SUMS)" -eq 3 ] && sha256sum -c --status SHA256SUMS)
 }
 
 select_cache
@@ -55,23 +37,24 @@ umask 077
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
 mkdir -p "$cache"
 private "$cache" || fail "runtime cache must be owned by uid $uid and not group- or world-writable: $cache"
-build=$cache/zxsh-$digest
+build=$cache/zxsh-$revision
 if [ ! -e "$build" ] && [ ! -L "$build" ]; then
+    command -v git >/dev/null 2>&1 || fail 'need git'
     stage=$(mktemp -d "$cache/.zxsh.XXXXXXXX")
     trap 'rm -rf -- "$stage"' 0
     trap 'exit 1' HUP INT QUIT TERM
-    if [ -n "${BUILDLIB_ZXSH_ASSET:-}" ]; then
-        cp -- "$BUILDLIB_ZXSH_ASSET" "$stage/archive" || fail 'cannot copy preseeded build'
-    else
-        command -v curl >/dev/null 2>&1 || fail 'need curl'
-        curl --fail --silent --show-error --location --max-time 300 --proto '=https' --proto-redir '=https' \
-            --max-filesize "$size" --output "$stage/archive" "$url" || fail 'cannot download the ZXSH build'
-    fi
-    verify_file "$stage/archive" "$size" "$digest" || fail 'build size or SHA-256 mismatch'
+    printf 'zxsh-products: building ZXSH %s, about ten minutes\n' "$revision" >&2
+    git init -q "$stage/source"
+    git -C "$stage/source" fetch -q --depth 1 "$repository" "$revision" || fail 'cannot fetch the ZXSH source'
+    git -C "$stage/source" checkout -q --detach "$revision" || fail 'cannot check out the ZXSH source'
+    (cd "$stage/source" && ZIG_GLOBAL_CACHE_DIR="$stage/zig-cache" ./zig build zxsh-experimental) >&2 ||
+        fail 'cannot build ZXSH'
     mkdir "$stage/build"
-    tar -xzf "$stage/archive" -C "$stage/build" zxsh zxsht xsh-test-helper || fail 'cannot extract the ZXSH build'
+    tar -xzf "$stage/source/zig-out/experimental/zxsh-experimental-$revision-x86_64-linux-musl.tar.gz" \
+        -C "$stage/build" zxsh zxsht xsh-test-helper || fail 'cannot extract the ZXSH build'
     chmod 700 "$stage/build/zxsh" "$stage/build/zxsht" "$stage/build/xsh-test-helper"
-    build_valid "$stage/build" || fail 'extracted build does not match the lock'
+    (cd "$stage/build" && sha256sum zxsh zxsht xsh-test-helper > SHA256SUMS)
+    build_valid "$stage/build" || fail 'incomplete ZXSH build'
     # Without -T a concurrent winner would receive this directory inside its own.
     mv -T -- "$stage/build" "$build" 2>/dev/null || [ -d "$build" ] || fail 'cannot publish the ZXSH build'
     rm -rf -- "$stage"
@@ -79,6 +62,7 @@ if [ ! -e "$build" ] && [ ! -L "$build" ]; then
 fi
 build_valid "$build" || fail "invalid cached build: remove $build and retry"
 
-printf '{"source": "%s", "build": "zxsh-experimental", "target": "%s", "archive_sha256": "%s", "sha256": {"zxsh": "%s", "zxsht": "%s"}}\n' \
-    "$source" "$target" "$digest" "$zxsh_digest" "$zxsht_digest" > "$provenance"
+digest_of() { sed -n "s/^\([0-9a-f]\{64\}\)  $1\$/\1/p" "$build/SHA256SUMS"; }
+printf '{"source": "%s", "build": "zxsh-experimental", "target": "%s", "sha256": {"zxsh": "%s", "zxsht": "%s"}}\n' \
+    "$revision" "$target" "$(digest_of zxsh)" "$(digest_of zxsht)" > "$provenance"
 printf 'XSH=%s/zxsh\nXSHT=%s/zxsht\n' "$build" "$build"
