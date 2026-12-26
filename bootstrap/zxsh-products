@@ -47,7 +47,7 @@ if [ ! -e "$build" ] && [ ! -L "$build" ]; then
     git init -q "$stage/source"
     git -C "$stage/source" fetch -q --depth 1 "$repository" "$revision" || fail 'cannot fetch the ZXSH source'
     git -C "$stage/source" checkout -q --detach "$revision" || fail 'cannot check out the ZXSH source'
-    (cd "$stage/source" && ZIG_GLOBAL_CACHE_DIR="$stage/zig-cache" ./zig build zxsh-experimental) >&2 ||
+    (cd "$stage/source" && ZIG_GLOBAL_CACHE_DIR="$stage/zig-cache" ./zig build zxsh-experimental -Dzxsh-source-revision="$revision") >&2 ||
         fail 'cannot build ZXSH'
     mkdir "$stage/build"
     tar -xzf "$stage/source/zig-out/experimental/zxsh-experimental-$revision-x86_64-linux-musl.tar.gz" \
