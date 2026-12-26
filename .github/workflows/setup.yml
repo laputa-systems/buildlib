@@ -16,7 +16,37 @@ defaults:
     shell: bash -euo pipefail {0}
 
 jobs:
+  # A pull request waits for the macOS runner only when it changes what the action does there; every
+  # push to main runs all hosts.
+  hosts:
+    name: hosts
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: ./ci-filter
+        with:
+          mode: changes
+          table: .github/setup-changed-paths.txt
+      - id: select
+        env:
+          MACOS: ${{ github.event_name != 'pull_request' || fromJSON(steps.filter.outputs.groups).macos }}
+        run: |
+          include=$(jq -c --argjson macos "$MACOS" 'map(select($macos or .os != "xcode-27"))' .github/setup-hosts.json)
+          printf 'include=%s\n' "$include" >> "$GITHUB_OUTPUT"
+
   install:
+    needs: hosts
     name: install (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -26,24 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-26.04-arm
-            executor: xsh
-            tools: gluon rg cpython node ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: ubuntu-26.04
-            executor: xsh
-            tools: cpython node ffmpeg-runtime
-            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: ubuntu-26.04
-            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
-            executor: xsh
-            tools: gluon rg cpython node ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: xcode-27
-            executor: xsh
-            tools: gluon rg ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && ffmpeg -version
+        include: ${{ fromJSON(needs.hosts.outputs.include) }}
     steps:
       - name: Install the container's job tools
         if: matrix.container
@@ -73,7 +86,7 @@ jobs:
 
   cached:
     name: cached (${{ matrix.container && 'alpine' || matrix.os }}, ${{ matrix.executor }})
-    needs: install
+    needs: [hosts, install]
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 10
@@ -82,24 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-26.04-arm
-            executor: xsh
-            tools: gluon rg cpython node ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: ubuntu-26.04
-            executor: xsh
-            tools: cpython node ffmpeg-runtime
-            check: python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: ubuntu-26.04
-            container: alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
-            executor: xsh
-            tools: gluon rg cpython node ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require("zlib").gzipSync("x")' && ffmpeg -version && ffprobe -version
-          - os: xcode-27
-            executor: xsh
-            tools: gluon rg ffmpeg-runtime
-            check: ninja --version && meson --version && rg --version && ffmpeg -version
+        include: ${{ fromJSON(needs.hosts.outputs.include) }}
     steps:
       - name: Install the container's job tools
         if: matrix.container
