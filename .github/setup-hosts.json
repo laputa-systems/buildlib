@@ -1,0 +1,6 @@
+[
+  {"os":"ubuntu-26.04-arm","executor":"xsh","tools":"gluon rg cpython node ffmpeg-runtime","check":"ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require(\"zlib\").gzipSync(\"x\")' && ffmpeg -version && ffprobe -version"},
+  {"os":"ubuntu-26.04","executor":"xsh","tools":"cpython node ffmpeg-runtime","check":"python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require(\"zlib\").gzipSync(\"x\")' && ffmpeg -version && ffprobe -version"},
+  {"os":"ubuntu-26.04","container":"alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6","executor":"xsh","tools":"gluon rg cpython node ffmpeg-runtime","check":"ninja --version && meson --version && rg --version && python3 -c 'import ssl, sqlite3, ctypes' && node -e 'require(\"zlib\").gzipSync(\"x\")' && ffmpeg -version && ffprobe -version"},
+  {"os":"xcode-27","executor":"xsh","tools":"gluon rg ffmpeg-runtime","check":"ninja --version && meson --version && rg --version && ffmpeg -version"}
+]
