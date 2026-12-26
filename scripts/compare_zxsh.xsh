@@ -243,23 +243,29 @@ proc listed(text: Str) -> Result[Map[Str], Error] {
   Ok(known)
 }
 
+proc paired(runtime: Runtime, pair: Path) -> Result[Runtime, Error] {
+  pair.mkdir()?
+  let _ = fs.copy_file(runtime.xsh, fp"{pair}/xsh")?
+  let _ = fs.copy_file(runtime.xsht, fp"{pair}/xsht")?
+  if runtime.name != "xsh" { let _ = fs.copy_file(runtime.xsh, fp"{pair}/{runtime.name}")? }
+  Ok(Runtime(name: runtime.name, xsh: fp"{pair}/xsh", xsht: fp"{pair}/xsht"))
+}
+
 proc compare(arguments: List[Str]) -> Result[Int, Error] {
   if arguments.len() != 4 { return Err(CompareError.Setup(USAGE)) }
   let root = process.script_path()?.resolve()?.parent().parent()
   let known = listed(fp"{root}/scripts/zxsh-differences.txt".read_text()?)?
-  let reference = Runtime(name: "xsh", xsh: Path(arguments[0]), xsht: Path(arguments[1]))
-  let candidate = Runtime(name: "zxsh", xsh: Path(arguments[2]), xsht: Path(arguments[3]))
   let head = run.capture --text git -C $root rev-parse HEAD
   if !head.status.ok { return Err(CompareError.Setup(f"cannot read HEAD: {head.stderr.trim()}")) }
   let revision = head.stdout.trim()
   let scratch_root = fs.tempdir()?
   let scratch = scratch_root.host_path()?
-  # xsht expects its interpreter beside it under its own name.
-  let pair = fp"{scratch}/pair"
-  pair.mkdir()?
-  let _ = fs.copy_file(reference.xsh, fp"{pair}/xsh")?
-  let _ = fs.copy_file(reference.xsht, fp"{pair}/xsht")?
-  let runtimes = [Runtime(name: "xsh", xsh: fp"{pair}/xsh", xsht: fp"{pair}/xsht"), candidate]
+  # xsht expects its interpreter beside it under its own name, and a test may look for both beside the
+  # interpreter that runs it.
+  let runtimes = [
+    paired(Runtime(name: "xsh", xsh: Path(arguments[0]), xsht: Path(arguments[1])), fp"{scratch}/xsh-pair")?,
+    paired(Runtime(name: "zxsh", xsh: Path(arguments[2]), xsht: Path(arguments[3])), fp"{scratch}/zxsh-pair")?,
+  ]
 
   var differences: List[Difference] = []
   for runtime in runtimes { clone(root, fp"{scratch}/{runtime.name}/repo")? }
