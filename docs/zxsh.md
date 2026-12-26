@@ -2,7 +2,7 @@
 
 [ZXSH](https://github.com/joshuarli/big-pile-of-zig/blob/main/docs/zxsh-experimental.md) is an experimental Zig implementation of XSH. Buildlib is its first sustained trial: the same work runs under both and every difference is recorded. **The pinned Rust XSH stays Buildlib's runtime.** Consumers, the actions, the launchers and the release workflow never use ZXSH.
 
-The build is pinned by revision, size and SHA-256 in [`bootstrap/zxsh.lock`](../bootstrap/zxsh.lock). It is unsigned and runs only on Linux x86-64 with AVX2, AES, PCLMUL and ADX. [`bootstrap/zxsh-products`](../bootstrap/zxsh-products) verifies and caches it like `xsh-products`, and refuses other hosts.
+[`bootstrap/zxsh.lock`](../bootstrap/zxsh.lock) pins a commit of ZXSH, and [`bootstrap/zxsh-products`](../bootstrap/zxsh-products) builds it from source. The commit covers the source, its vendored Zig toolchain and the build steps, so no published release is needed. The first use of a revision takes about ten minutes and 2 GB of disk; the result stays in the runtime cache. Two builds in different directories have the same code and differ only in the paths in their debug information. The build runs only on Linux x86-64 with AVX2, AES, PCLMUL and ADX, and other hosts are refused.
 
 ## Run one target on ZXSH
 
@@ -33,6 +33,6 @@ Known differences are listed with their first cause in [`scripts/zxsh-difference
 
 The `zxsh` workflow runs it on every pull request. Its comparison step may fail without failing the job, so it never blocks a merge; the run's summary shows the result. It does not run on main, where a dispatched release waits for every run of its commit.
 
-## Move to another build
+## Move to another revision
 
-Take the archive's SHA-256 and revision from ZXSH's own documentation or release record, not from the archive. Update the five fields of the build row and the three `member` digests in `bootstrap/zxsh.lock`, run `make compare-zxsh`, and update the list from its `NEW` and `GONE` lines.
+The trial stays on one qualified revision and isn't moved for each ZXSH improvement. To move it, take a commit that ZXSH's roadmap or a pull request there records as qualified, put it in `bootstrap/zxsh.lock`, run `make compare-zxsh`, and update the list from its `NEW` and `GONE` lines. After the merge, dispatch the `zxsh` workflow once on main: a build cached there serves every pull request, and without it each one builds its own.

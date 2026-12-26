@@ -2,6 +2,8 @@ name: zxsh
 
 # The opt-in ZXSH trial (docs/zxsh.md). The comparison step may fail without failing its job, so it
 # blocks no merge. It does not run on main, because a dispatched release waits for every run of its commit.
+# The first run on a new ZXSH revision builds it from source. Dispatch this workflow once on main after
+# moving the revision: only a cache saved there serves every pull request.
 on:
   pull_request:
   workflow_dispatch:
@@ -20,13 +22,17 @@ jobs:
   compare:
     name: compare with ZXSH (never blocks)
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/buildlib-xsh/zxsh-*
+          key: zxsh-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bootstrap/zxsh.lock', 'bootstrap/zxsh-products') }}
       - name: compare-zxsh
         continue-on-error: true
         run: |

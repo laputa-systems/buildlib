@@ -1,7 +1,7 @@
 .PHONY: test lint coverage clean test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh compare-zxsh
 
 # The interpreter the native targets run on: xsh is the pinned Rust XSH, and `RUNTIME=zxsh` on the
-# command line opts one invocation into the experimental ZXSH build of bootstrap/zxsh.lock. The
+# command line opts one invocation into the experimental ZXSH revision of bootstrap/zxsh.lock. The
 # environment cannot select it, and a failure is never run again on the other one. See docs/zxsh.md.
 RUNTIME = xsh
 ifeq ($(filter xsh zxsh,$(RUNTIME)),)

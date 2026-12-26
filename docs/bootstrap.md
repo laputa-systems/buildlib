@@ -10,7 +10,7 @@ Buildlib runs without Python. Its bootstrap files acquire a verified XSH runtime
 | [`bootstrap/buildlib-tasks`](../bootstrap/buildlib-tasks) | Consumer launcher: verifies a repository's `bootstrap/buildlib-tasks.lock` (runtime, archive and module digests), installs the module archive into the shared cache, and runs the consumer's XSH catalog. |
 | [`bootstrap/xsh-products`](../bootstrap/xsh-products) | Acquires both the pinned `xsh` and `xsht` for the host and writes the provenance JSON the native test gates use. |
 | [`bootstrap/xsh-runtime.lock`](../bootstrap/xsh-runtime.lock), [`bootstrap/xsht-runtime.lock`](../bootstrap/xsht-runtime.lock) | Target, immutable HTTPS URL, byte size, SHA-256 and source revision for the pinned XSH runtime and `xsht`. |
-| [`bootstrap/zxsh-products`](../bootstrap/zxsh-products), [`bootstrap/zxsh.lock`](../bootstrap/zxsh.lock) | Acquires the experimental ZXSH build for [opt-in trials](zxsh.md); nothing else uses it. |
+| [`bootstrap/zxsh-products`](../bootstrap/zxsh-products), [`bootstrap/zxsh.lock`](../bootstrap/zxsh.lock) | Builds the experimental ZXSH revision for [opt-in trials](zxsh.md); nothing else uses it. |
 
 The launchers need POSIX `sh`, `curl`, CA certificates and `sha256sum`. They cache verified downloads under `${XDG_CACHE_HOME:-$HOME/.cache}/buildlib-xsh`, or `$RUNNER_TEMP/buildlib-xsh` when set. Keep the cache private to the user running the script. The runtime cache and product are checked for ownership, mode, executable bit and digest on each use; a corrupt or partial entry is rejected and reacquired.
 
