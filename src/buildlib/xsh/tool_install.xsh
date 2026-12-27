@@ -2,6 +2,8 @@
 
 use tool_cache
 use http_status
+use elf_file
+use targets
 
 let MANIFEST: RelPath = p".buildlib-manifest"
 let HEADER = "buildlib-manifest 1"
@@ -631,4 +633,71 @@ export proc check_selected(options: InstallOptions, fetch: Fetch, repair: Bool) 
 ## Run install with an explicit fetcher from an embedded invocation.
 export proc install_command(arguments: List[Str], fetch: Fetch) -> Result[Unit, Error] {
   install_selected(parse_install(arguments)?, fetch)
+}
+
+## Static executable inputs only. The compile triple describes output, never program selection.
+export type StaticEnvironment = {lock: Path, cache: Path, tools: List[Str], execution: Str, compile_target: Str}
+
+## Process output with nonzero exit preserved as status data.
+export type CapturedTool = {status: Status, stderr: Bytes, stdout: Bytes}
+
+## Execute one declared program offline from a trusted local cache, with a private PATH.
+## The host filesystem, network and working directory remain accessible.
+export proc capture_static(spec: StaticEnvironment, program: Str, arguments: List[Str]) -> Result[CapturedTool, Error] {
+  let host = targets.native_target()?
+  guard let linux = targets.linux_details(host) else {
+    return Err(tool_cache.CacheError.Invalid(f"static execution requires Linux, host {host.triple}"))
+  }
+  if host.triple != spec.execution {
+    return Err(tool_cache.CacheError.Invalid(f"static execution requires native Linux, host {host.triple}, requested {spec.execution}"))
+  }
+  let output = targets.target_for_triple(spec.compile_target)?
+  if targets.linux_details(output) == null {
+    return Err(tool_cache.CacheError.Invalid(f"unsupported compile target {output.triple}"))
+  }
+  let plans = tool_cache.installation_plans(spec.lock, spec.tools, spec.execution)?
+  let cache = path.absolute(spec.cache)?
+  let temporary = fs.tempdir_in(path.absolute(env.path("TMPDIR", fallback: p"/tmp")?)?)?
+  defer { temporary.close()? }
+  let bin = temporary.host_path()?
+  if ":" in bin.display() {
+    return Err(tool_cache.CacheError.Invalid(f"invalid PATH directory {bin}"))
+  }
+  var commands: Map[Path] = {}
+  for selected in plans {
+    let plan = selected?
+    let root = fp"{cache}/{plan.tool}/{plan.key}"
+    let names = tool_cache.program_names(plan.tool)?
+    if names.len() == 0 {
+      return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: no executable programs"))
+    }
+    let directory = tool_cache.validate_program_directory(plan.tool, root)?
+    let entry = fs.open_root(root)?
+    defer { entry.close()? }
+    match read_manifest(entry) {
+      Verified => {}
+      Failed(reason) => { return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: {reason}")) }
+      else => { return Err(tool_cache.CacheError.Invalid(f"{plan.tool}: missing {MANIFEST}")) }
+    }
+    for name in names {
+      if name in commands {
+        return Err(tool_cache.CacheError.Invalid(f"duplicate program {name}"))
+      }
+      let executable = fp"{directory}/{name}"
+      let header = elf_file.read_header(executable)?
+      if header.machine != linux.elf_machine or elf_file.image_kind(header) not in [elf_file.Executable, elf_file.PieExecutable] or
+          elf_file.PT_INTERP in header.program_types or elf_file.dependencies(executable)?.len() != 0 {
+        return Err(tool_cache.CacheError.Invalid(f"{executable}: expected static {host.machine} executable"))
+      }
+      fs.symlink(executable, fp"{bin}/{name}")?
+      commands = commands.set(name, executable)
+    }
+  }
+  if program not in commands {
+    return Err(tool_cache.CacheError.Invalid(f"undeclared program {program}"))
+  }
+  let executable = commands.get(program)?
+  let command = process.command_argv(executable, [executable.display()] + arguments,
+    env: {PATH: bin.display(), BUILDLIB_COMPILE_TARGET: output.triple}, env_clear: true)
+  Ok(process.capture(command)?)
 }

@@ -1,4 +1,7 @@
 use archive
+use binaries
+use elf_file
+use targets
 use archives
 use release_assets
 use tool_cache
@@ -2058,6 +2061,85 @@ test test_install_repairs_untraversable_cached_links { |ctx|
       assert ! (program.is_symlink() ?? false)
       assert tool_cache.cached_directory(fixture.lock, "rg", cache, TRIPLE)? == root
       assert attempts(fixture)?.len() == before + 1
+    }
+  }
+}
+
+test test_capture_static_executes_only_declared_cached_programs { |ctx|
+  let host = targets.native_target()?
+  if targets.linux_details(host) != null {
+    let output = if host.triple == LINUX { LINUX_ARM } else { LINUX }
+    let fixture = fixture_multi(ctx, "offline", [spec("rg", "t1", "", host.triple, ctx.xsh_bin)])?
+    let cache = fp"{fixture.directory}/cache"
+    let asset = tool_cache.installation_asset(fixture.lock, "rg", host.triple)?
+    let directory = fp"{cache}/rg/{asset.sha256}"
+    directory.mkdir(parents: true)?
+    let binary = fp"{directory}/rg"
+    let _ = fs.copy_file(ctx.xsh_bin, binary)?
+    binary.chmod(0o755)?
+    let manifest = fp"{directory}/.buildlib-manifest"
+    manifest.write(f"buildlib-manifest 1\nf 0755 {asset.size} {asset.sha256} rg\nend 1\n")
+    let probe = fp"{fixture.directory}/probe.xsh"
+    probe.write("""
+let bin = env.get_or("PATH", "")?
+assert bin != "" and ":" not in bin
+assert fp"{bin}/rg".resolve()?.is_file()?
+assert process.capture(process.command_argv("rg", ["rg", "--version"]))?.status.ok
+assert process.capture(process.command_argv("sh", ["sh", "-c", "exit 0"])) is Err(_)
+assert !fp"{bin}/sh".exists()?
+assert env.get("LEAK") is Err(_)
+print (env.get_or("BUILDLIB_COMPILE_TARGET", "")?)
+print (args[0])
+""")
+    let request = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg"], execution: host.triple, compile_target: output)
+    let arguments = [probe.display(), "--", "two words"]
+    let outcome = env ({LEAK: "parent", PATH: "/bin"}) {
+      tool_install.capture_static(request, "rg", arguments)?
+    }?
+    if !outcome.status.ok { eprint (outcome.stderr.utf8()?) }
+    assert outcome.status.ok
+    assert outcome.stdout.utf8()? == f"{output}\ntwo words\n"
+    assert tool_install.capture_static(request, "sh", []) is Err(tool_cache.CacheError.Invalid {message: _})
+    let unsupported = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg"], execution: host.triple, compile_target: TRIPLE)
+    assert tool_install.capture_static(unsupported, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
+    let split = fp"{fixture.directory}/split:path"
+    split.mkdir()?
+    env ({TMPDIR: split.display()}) {
+      assert tool_install.capture_static(request, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
+    }
+    let foreign = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg"], execution: output, compile_target: output)
+    assert tool_install.capture_static(foreign, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
+    let duplicate = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg", "rg"], execution: host.triple, compile_target: output)
+    assert tool_install.capture_static(duplicate, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
+    let sdk = fixture_multi(ctx, "sdk", [spec("ffmpeg-play-sdk", "t1", "", host.triple, probe)])?
+    let data = tool_install.StaticEnvironment(lock: sdk.lock, cache:, tools: ["ffmpeg-play-sdk"], execution: host.triple, compile_target: output)
+    assert tool_install.capture_static(data, "rg", []) is Err(tool_cache.CacheError.Invalid {message: _})
+    binary.chmod(0o700)?
+    assert tool_install.capture_static(request, "rg", arguments) is Err(_)
+    manifest.remove()?
+    assert tool_install.capture_static(request, "rg", arguments) is Err(_)
+    binary.remove()?
+    assert tool_install.capture_static(request, "rg", arguments) is Err(_)
+  }
+}
+
+test test_capture_static_refuses_runtime_dependencies_and_wrong_architecture { |ctx|
+  let host = targets.native_target()?
+  if let linux = targets.linux_details(host) {
+    let other = if host.triple == LINUX { elf_file.EM_AARCH64 } else { elf_file.EM_X86_64 }
+    let images = [
+      binaries.elf_image(machine: linux.elf_machine)?,
+      binaries.elf_image(machine: linux.elf_machine, etype: elf_file.ET_EXEC, interp: null, needed: ["libc.so"])?,
+      binaries.elf_image(machine: other, etype: elf_file.ET_EXEC, interp: null)?,
+    ]
+    for index in range(images.len()) {
+      let name = f"runtime-{index}"
+      let archive = make_archive(ctx, name, [archives.file("rg", images[index], 0o755)])?
+      let fixture = fixture_multi(ctx, name, [spec("rg", "t1", "", host.triple, archive)])?
+      let cache = fp"{fixture.directory}/cache"
+      let _ = install_from(fixture, "rg", cache, host.triple)?
+      let request = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg"], execution: host.triple, compile_target: host.triple)
+      assert tool_install.capture_static(request, "rg", []) is Err(tool_cache.CacheError.Invalid {message: _})
     }
   }
 }
