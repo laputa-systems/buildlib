@@ -2,19 +2,3 @@
 # `make compare-zxsh` fails on a difference that is not listed and on a listed one that is gone.
 # Each line is ID<TAB>FIRST CAUSE. A file without a case name means none of its cases match; other causes
 # may follow the first.
-command stage-xsh-release	`scripts/package_xsh.xsh` does not check; see package_test.xsh
-test src/buildlib/xsh/c_build_test.xsh	`map.get(name) ?? null` is typed as in the older XSH that ZXSH targets (version gap: that XSH refuses it too)
-test src/buildlib/xsh/safe_extract_test.xsh::test_a_link_that_escapes_once_another_is_removed_is_removed_too	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_a_refused_archive_leaves_no_chained_link_out_of_the_destination	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_an_archive_cannot_lead_an_existing_link_out_of_the_destination	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_chained_symlinks_cannot_leave_the_destination	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_removes_an_escaping_link_deeper_than_the_open_file_limit	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_removes_an_escaping_link_from_a_destination_that_is_a_symlink	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/safe_extract_test.xsh::test_removing_an_escaping_link_touches_nothing_outside	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test src/buildlib/xsh/tool_install_test.xsh::test_install_follows_link_chains_when_checking_containment	the archive is refused with another message (version gap: the XSH that ZXSH targets answers the same)
-test tests/xsh/bootstrap_test.xsh	`!(call()?)` is refused as redundant grouping (version gap: the XSH that ZXSH targets refuses it too)
-test tests/xsh/package_test.xsh	`syntax.inspect` is unsupported (ZXSH; joshuarli/big-pile-of-zig issue 170), and `if (a ?? b)` is refused as redundant grouping (version gap)
-test tests/xsh/tasks_test.xsh::test_an_interrupt_stops_the_running_step_starts_no_other_and_is_reported	after SIGINT a background process of the step is left running (ZXSH; joshuarli/big-pile-of-zig issue 171)
-test tests/xsh/zxsh_test.xsh::test_compare_accepts_equal_runtimes_and_reports_a_stale_entry	the comparison script uses `map.get(name) ?? null` (version gap: the XSH that ZXSH targets refuses it too), and a comment inside a method chain is refused (ZXSH)
-test tests/xsh/zxsh_test.xsh::test_compare_names_each_new_difference_and_passes_listed_ones	the comparison script uses `map.get(name) ?? null` (version gap: the XSH that ZXSH targets refuses it too), and a comment inside a method chain is refused (ZXSH)
-test tests/xsh/zxsh_test.xsh::test_compare_refuses_an_unexplained_entry	the comparison script uses `map.get(name) ?? null` (version gap: the XSH that ZXSH targets refuses it too), and a comment inside a method chain is refused (ZXSH)
