@@ -2069,7 +2069,13 @@ test test_capture_static_executes_only_declared_cached_programs { |ctx|
   let host = targets.native_target()?
   if targets.linux_details(host) != null {
     let output = if host.triple == LINUX { LINUX_ARM } else { LINUX }
-    let fixture = fixture_multi(ctx, "offline", [spec("rg", "t1", "", host.triple, ctx.xsh_bin)])?
+    let sdk = make_archive(ctx, "sdk", [
+      archives.directory("sdk/"), archives.file("sdk/header.h", bytes.from_text("int api(void);\n")),
+    ])?
+    let fixture = fixture_multi(ctx, "offline", [
+      spec("rg", "t1", "", host.triple, ctx.xsh_bin),
+      spec("ffmpeg-play-sdk", "t1", "1.0", host.triple, sdk),
+    ])?
     let cache = fp"{fixture.directory}/cache"
     let asset = tool_cache.installation_asset(fixture.lock, "rg", host.triple)?
     let directory = fp"{cache}/rg/{asset.sha256}"
@@ -2111,9 +2117,9 @@ print (args[0])
     assert tool_install.capture_static(foreign, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
     let duplicate = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg", "rg"], execution: host.triple, compile_target: output)
     assert tool_install.capture_static(duplicate, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
-    let sdk = fixture_multi(ctx, "sdk", [spec("ffmpeg-play-sdk", "t1", "", host.triple, probe)])?
-    let data = tool_install.StaticEnvironment(lock: sdk.lock, cache:, tools: ["ffmpeg-play-sdk"], execution: host.triple, compile_target: output)
-    assert tool_install.capture_static(data, "rg", []) is Err(tool_cache.CacheError.Invalid {message: _})
+    let _ = install_from(fixture, "ffmpeg-play-sdk", cache, host.triple)?
+    let mixed = tool_install.StaticEnvironment(lock: fixture.lock, cache:, tools: ["rg", "ffmpeg-play-sdk"], execution: host.triple, compile_target: output)
+    assert tool_install.capture_static(mixed, "rg", arguments) is Err(tool_cache.CacheError.Invalid {message: _})
     binary.chmod(0o700)?
     assert tool_install.capture_static(request, "rg", arguments) is Err(_)
     manifest.remove()?
