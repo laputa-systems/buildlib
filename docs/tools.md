@@ -135,6 +135,35 @@ must still name the opened directory at publication.
 
 Within a checkout, `bootstrap/buildlib-xsh` acquires the pinned XSH runtime and runs the CLI from `src/buildlib/xsh`; `setup/run` uses it for the setup action. Other repositories vendor the XSH bootstrap files described in [bootstrap.md](bootstrap.md).
 
+## Offline static tools
+
+After `tools install`, use the same lock and cache for offline execution.
+For example, with the fleet's `docker/owned-tools/tools.lock.json` and a
+cached Linux x86-64 jaq, pass the lock path and cache directory as arguments.
+
+```xsh
+use tool_install
+let spec = tool_install.StaticEnvironment(
+  lock: Path(args[0]), cache: Path(args[1]), tools: ["jaq"],
+  execution: "x86_64-unknown-linux-musl", compile_target: "aarch64-unknown-linux-musl")
+let result = tool_install.capture_static(spec, "jaq", ["-nc", "[env | keys, .BUILDLIB_COMPILE_TARGET, (1+2)]"])?
+assert result.status.ok
+print (result.stdout.utf8()?)
+```
+
+The execution triple must match the Linux host architecture. Each selected
+tool needs a valid install manifest and at least one declared executable.
+All programs must be native ELF executables without an interpreter or needed
+libraries. The child receives only a private PATH with the declared names
+and `BUILDLIB_COMPILE_TARGET`. This variable describes the requested output.
+The caller still supplies compiler options and any sysroot. Output is captured
+as bytes and nonzero exits return status data.
+
+Use a trusted, stable local cache. Manifest checks detect drift against the
+installed metadata, which a writer could also replace. There is no download
+or repair during selection. A program can still access the host filesystem
+and network. Results cannot be treated as confined build actions.
+
 ## GitHub action
 
 `laputa-systems/buildlib/setup@<sha>` is a composite action. It runs on the XSH

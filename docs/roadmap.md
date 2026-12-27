@@ -13,6 +13,29 @@ Verification is native: `make lint` type-checks the XSH sources with the pinned 
 
 Performance conclusion: native XSH readiness and installation measured on Linux x86-64 and macOS arm64 were faster than the former Python implementation on install and cached paths, near parity with Python and short of mise for small readiness graphs, and the offline mise targets were not met. Timing does not gate routine CI; CI checks correctness.
 
+## Distribution-independent environments
+
+The [static Linux tool API](tools.md#offline-static-tools) runs installed programs
+without inherited environment variables or a host PATH fallback. The first
+consumer proof ran the locked fleet jaq on Alpine x86-64 twice with a separate
+aarch64 output target. Run `make test-native TESTS=test_capture_static` for
+the offline regressions. This does not qualify a cross build or a sandbox.
+
+Remaining acceptance work
+
+- Bind a compile sysroot to its external SHA256, target architecture and package
+  origins. Consume the static SDK tar.gz with `usr/include` and `usr/lib` as
+  data, separate from executable and runtime inputs. Keep package resolution
+  in the producer. Require a declared loader and libraries before supporting
+  dynamic tools.
+- Prove isolation from undeclared files, host tools and network access. Test
+  missing and corrupt inputs, cold acquisition and repeated offline builds with
+  identical outputs and independently verified cache contents.
+- Build and export deterministic root filesystems for x86_64 and aarch64
+  Linux musl. Compare bytes across Alpine and glibc Linux hosts, then run the
+  exported tools on each architecture. Keep Alpine supported. Native macOS
+  arm64 support for this API and qualification await a connected host.
+
 ## Campaign: One C build engine
 
 **Done on 2026-12-23.** The owner approved it on 2026-12-22 as phase 2 of the north star. The module is [`c_build.xsh`](../src/buildlib/xsh/c_build.xsh), and Laputa builds its C packages and its Linux kernel through a pinned release of it; `pm/make.xsh` is deleted ([laputa #112](https://github.com/laputa-systems/laputa/pull/112)).
