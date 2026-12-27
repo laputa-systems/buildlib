@@ -359,30 +359,98 @@ test test_nested_package_validates_arguments_roots_and_paths { |ctx|
   }
 }
 
+# XSH's own words for an import it cannot load reach the caller, with the importer and candidates.
+test test_nested_package_reports_what_xsh_refuses { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = nested_root(ctx, "nested-bad-modules")?.resolve()?
+  let directory = temporary(ctx, "nested-bad-output")?
+  fp"{modules}/mcp/unknown.xsh".write("use missing.module\n\nexport const unknown = 1\n")
+  fp"{modules}/mcp/unknown_library.xsh".write("use stdlib.absent\n\nexport const unknown_library = 1\n")
+  fp"{modules}/mcp/alpha.xsh".write("use alpha\n\nexport const alpha_self = 1\n")
+  fp"{modules}/root_self.xsh".write("use root_self\n\nexport const root_self_const = 1\n")
+  fp"{modules}/mcp/broken.xsh".write("proc broken(\n")
+  fp"{modules}/mcp/bytes.xsh".write(bytes.from_ints([255, 254])?)
+  fp"{modules}/cycle_a.xsh".write("use cycle_b\n")
+  fp"{modules}/cycle_b.xsh".write("use cycle_a\n")
+  fp"{modules}/conflict/stdlib".mkdir(parents: true)?
+  fp"{modules}/conflict/uses_git.xsh".write("use stdlib.git\n")
+  fp"{modules}/conflict/stdlib/git.xsh".write("export const other = 1\n")
+  fp"{modules}/imports_program.xsh".write("use program\n")
+  fp"{modules}/program.xsh".write("cli main() {}\n")
+  let cases: List[ModuleCase] = [
+    {entry: "mcp/unknown.xsh", message: f"module search tried `{modules}/mcp/missing/module.xsh`, `{modules}/missing/module.xsh`"},
+    {entry: "mcp/unknown_library.xsh", message: f"module search tried `{modules}/mcp/stdlib/absent.xsh`, `{modules}/stdlib/absent.xsh`"},
+    {entry: "mcp/alpha.xsh", message: f"module search tried `{modules}/alpha.xsh`"},
+    {entry: "root_self.xsh", message: f"{modules}/root_self.xsh:1:1"},
+    {entry: "mcp/broken.xsh", message: f"{modules}/mcp/broken.xsh:"},
+    {entry: "mcp/bytes.xsh", message: "source file is not valid UTF-8"},
+    {entry: "cycle_a.xsh", message: f"`{modules}/cycle_a.xsh` imports `{modules}/cycle_b.xsh` imports `{modules}/cycle_a.xsh`"},
+    {entry: "conflict/uses_git.xsh", message: f"`{modules}/conflict/stdlib/git.xsh` is another module of that name"},
+    {entry: "imports_program.xsh", message: "`cli main` is only permitted in the entry module"},
+  ]
+  for index, item in cases {
+    let output = fp"{directory}/{index}.zip"
+    let ran = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry $item.entry $output
+    assert ran.status.exit_code()? == 2, item.entry
+    assert ran.stdout == ""
+    assert "XSH cannot resolve the modules:" in ran.stderr and item.message in ran.stderr, ran.stderr
+    assert ! output.exists()?
+  }
+}
+
+# Every library that this XSH embeds is left out of the archive, with no list here to extend.
+test test_nested_package_leaves_out_what_the_runtime_embeds { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = test.temp_dir(ctx, name: "nested-embedded")?
+  fp"{modules}/embedded.xsh".write("use fs\nuse json\nuse stdlib.git\nuse stdlib.redact\n")
+  let output = fp"{test.temp_dir(ctx, name: "nested-embedded-output")?}/nested.zip"
+  let ran = run.capture --text "$ctx.xsh_bin" $package -- --root $modules --entry embedded.xsh $output
+  assert ran.status.ok, ran.stderr
+  assert [member.name for member in zip_members(output.read_bytes()?)?] == ["embedded.xsh"]
+}
+
+test test_nested_package_requires_the_xsht_of_its_runtime { |ctx|
+  let root = fs.gitroot()?
+  let package = fp"{root}/scripts/package_xsh.xsh"
+  let modules = nested_root(ctx, "nested-tool")?
+  let directory = temporary(ctx, "nested-tool-output")?
+  let absent = fp"{directory}/absent-xsht"
+  let foreign = fp"{directory}/foreign-xsht"
+  let newer = fp"{directory}/newer-xsht"
+  let graph = "\"entries\":[\"mcp.xsh\"],\"modules\":[{\"path\":\"mcp.xsh\",\"imports\":[]}]"
+  let revision = "0000000000000000000000000000000000000000"
+  foreign.write(f"#!/bin/sh\necho '{{\"schema_version\":1,\"runtime_revision\":\"{revision}\",{graph}}}'\n", mode: 0o755)?
+  newer.write(f"#!/bin/sh\necho '{{\"schema_version\":2,\"runtime_revision\":\"{revision}\",{graph}}}'\n", mode: 0o755)?
+  for item in [
+    {tool: absent, message: f"cannot find xsht to resolve modules: {absent}"},
+    {tool: foreign, message: "xsht and the running xsh are builds of different revisions"},
+    {tool: newer, message: "unsupported module graph schema: 2"},
+  ] {
+    let output = fp"{directory}/refused.zip"
+    let ran = run.capture --text XSHT=$item.tool $ctx.xsh_bin $package -- --root $modules --entry mcp.xsh $output
+    assert ran.status.exit_code()? == 2, item.message
+    assert item.message in ran.stderr, ran.stderr
+    assert ! output.exists()?
+  }
+}
+
 test test_nested_package_rejects_invalid_module_files { |ctx|
   let root = fs.gitroot()?
   let package = fp"{root}/scripts/package_xsh.xsh"
   let modules = nested_root(ctx, "nested-bad-modules")?
   let directory = temporary(ctx, "nested-bad-output")?
-  fp"{modules}/mcp/unknown.xsh".write("use missing.module\n\nexport const unknown = 1\n")
-  fp"{modules}/mcp/unknown_library.xsh".write("use stdlib.redact\n\nexport const unknown_library = 1\n")
-  fp"{modules}/mcp/alpha.xsh".write("use alpha\n\nexport const alpha_self = 1\n")
-  fp"{modules}/root_self.xsh".write("use root_self\n\nexport const root_self_const = 1\n")
   fp"{modules}/mcp/hyphenated.xsh".write("use mcp.hy-phen as mcp_hy\n\nexport const hyphenated = 1\n")
-  fp"{modules}/mcp/broken.xsh".write("proc broken(\n")
-  fp"{modules}/mcp/bytes.xsh".write(bytes.from_ints([255, 254])?)
+  fp"{modules}/mcp/hy-phen.xsh".write("export const value = 1\n")
+  fp"{modules}/mcp/uses_link.xsh".write("use link\n")
   fs.symlink(fp"{modules}/mcp/protocol.xsh", fp"{modules}/mcp/link.xsh")?
   fs.symlink(fp"{modules}/mcp", fp"{modules}/linked")?
   fp"{modules}/mcp/dir.xsh".mkdir()
   fp"{modules}/block".write("block\n")
   let cases: List[ModuleCase] = [
-    {entry: "mcp/unknown.xsh", message: "module mcp/unknown.xsh imports unknown module: missing.module"},
-    {entry: "mcp/unknown_library.xsh", message: "module mcp/unknown_library.xsh imports unknown module: stdlib.redact"},
-    {entry: "mcp/alpha.xsh", message: "module mcp/alpha.xsh imports unknown module: alpha"},
-    {entry: "root_self.xsh", message: "module root_self.xsh imports unknown module: root_self"},
-    {entry: "mcp/hyphenated.xsh", message: "module mcp/hyphenated.xsh imports an invalid module name: mcp.hy-phen"},
-    {entry: "mcp/broken.xsh", message: "module has syntax errors: mcp/broken.xsh"},
-    {entry: "mcp/bytes.xsh", message: "module is not valid UTF-8: mcp/bytes.xsh"},
+    {entry: "mcp/hyphenated.xsh", message: "invalid module path: mcp/hy-phen.xsh"},
+    {entry: "mcp/uses_link.xsh", message: "module path is a symlink: mcp/link.xsh"},
     {entry: "mcp/link.xsh", message: "module path is a symlink: mcp/link.xsh"},
     {entry: "linked/client.xsh", message: "module path is a symlink: linked/client.xsh"},
     {entry: "mcp/dir.xsh", message: "module path is not a regular file: mcp/dir.xsh"},

@@ -1,29 +1,22 @@
 ##! Package the standalone Buildlib XSH modules and optionally emit their consumer lock.
 ##!
-##! Nested closure discovery is provisional: it reconstructs imports from syntax findings
-##! and a copied builtin list until XSH exposes its resolved module graph. See
-##! docs/module-graph.md.
+##! `xsht module-graph` resolves a nested closure with the loader that runs the modules. This
+##! script owns the archive and lock rows. See docs/module-graph.md.
 
 const NAME_PATTERN = "^[A-Za-z0-9_][A-Za-z0-9_.]*\\.xsh$"
 const SYSTEM_ATTRIBUTES = 2175008768
 const DIRECTORY_SEGMENT = "^[A-Za-z_][A-Za-z0-9_]*$"
 const FILE_SEGMENT = "^[A-Za-z_][A-Za-z0-9_]*\\.xsh$"
-const USE_STATEMENT = "^use\\s+([A-Za-z_][A-Za-z0-9_-]*(?:\\s*\\.\\s*[A-Za-z_][A-Za-z0-9_-]*)*)"
 const RUNTIME_VERSION = "\\(([0-9a-f]{40})\\)"
-const STDLIB_LIBRARIES = ["stdlib.git"]
-const STANDARD_MODULES = [
-  "applet", "archive", "bytes", "cli", "codec", "compression", "cpu", "crypto", "csv", "diff",
-  "dns", "elf", "env", "error", "fs", "group", "hash", "ini", "io", "json", "linux", "map",
-  "mime", "module", "net", "patch", "path", "process", "random", "regex", "set", "shlex",
-  "sqlite", "ssh", "syntax", "system", "template", "test", "time", "toml", "tui", "unix",
-  "user", "utils", "yaml",
-]
+const GRAPH_SCHEMA = 1
 
 error PackageError = Invalid(message: Str)
 
 type ModuleRow = {path: Str, digest: Str}
 type Member = {path: Str, data: Bytes}
 type Archive = {data: Bytes, rows: List[ModuleRow]}
+type GraphModule = {path: Str}
+type Graph = {schema_version: Int, runtime_revision: Str?, modules: List[GraphModule]}
 type Options = {output: Str?, url: Str?, root: Str?, entries: List[Str]}
 
 proc invalid(message: Str) -> Error {
@@ -82,14 +75,6 @@ proc valid_path(path: Str) -> Bool {
     }
   }
   true
-}
-
-proc parent_of(path: Str) -> Str {
-  let parts = path.split("/")
-  if parts.len() <= 1 {
-    return ""
-  }
-  parts[0..parts.len() - 1].join(separator: "/")
 }
 
 proc pack(value: Int, width: Int) -> Result[Bytes, Error] {
@@ -188,35 +173,45 @@ proc file_state(module_root: Path, relative: Str) -> Result[Bool, Error] {
   Ok(false)
 }
 
-proc imports_of(text: Str, path: Str) -> Result[List[Str], Error] {
-  let inspected = match syntax.inspect(text, false) {
-    Ok(value) => value
-    Err(_) => { return Err(invalid(f"module has syntax errors: {path}")) }
+# The revision in a runtime's version line, or null for a build without one or of a modified tree.
+proc revision_of(runtime: Path) -> Result[Str?, Error] {
+  let version = run.capture --text $runtime --version
+  if !version.status.ok {
+    return Err(invalid("cannot read XSH runtime version"))
   }
-  if inspected.diagnostics.len() > 0 {
-    return Err(invalid(f"module has syntax errors: {path}"))
+  let captured = regex.compile(RUNTIME_VERSION)?.captures(version.stdout.trim())?
+  if captured.len() < 2 or captured[1] == "" {
+    return Ok(null)
   }
-  let use_pattern = regex.compile(USE_STATEMENT)?
-  var imported: List[Str] = []
-  for finding in inspected.findings {
-    if finding.kind == "use" {
-      let statement = text.byte_slice(finding.start, finding.end - finding.start)
-      let captured = use_pattern.captures(statement)?
-      if captured.len() > 1 and captured[1] != "" {
-        let parts = [segment.trim() for segment in captured[1].split(".")]
-        imported += [parts.join(separator: ".")]
-      }
-    }
-  }
-  Ok(imported)
+  Ok(captured[1])
 }
 
-proc is_standard(name: Str) -> Bool {
-  !( "." in name ) and name in STANDARD_MODULES
+# The `xsht` of the running pair: the one XSHT names, or the sibling of this xsh.
+proc graph_tool() -> Result[Path, Error] {
+  let named = env.get_or("XSHT", "")?
+  let tool = if named != "" { Path(named) } else { fp"{applet.current_exe()?.parent()}/xsht" }
+  if !(tool.is_file() ?? false) {
+    return Err(invalid(f"cannot find xsht to resolve modules: {tool.display()}; set XSHT to the xsht of this runtime"))
+  }
+  Ok(tool)
 }
 
-proc is_builtin(name: Str) -> Bool {
-  is_standard(name) or name in STDLIB_LIBRARIES
+# Every file the entries load, sorted by path, as XSH resolves them below `base`.
+proc closure(base: Path, entries: List[Str]) -> Result[List[Str], Error] {
+  let tool = graph_tool()?
+  let options = [f"--entry={entry}" for entry in entries]
+  let resolved = run.capture --text $tool module-graph --root $base @options --format json
+  if !resolved.status.ok {
+    return Err(invalid(f"XSH cannot resolve the modules:\n{resolved.stderr.trim()}"))
+  }
+  let graph = json.decode(resolved.stdout)?.require(Graph)?
+  if graph.schema_version != GRAPH_SCHEMA {
+    return Err(invalid(f"unsupported module graph schema: {graph.schema_version}"))
+  }
+  if graph.runtime_revision != revision_of(applet.current_exe()?)? {
+    return Err(invalid("xsht and the running xsh are builds of different revisions"))
+  }
+  Ok([item.path for item in graph.modules])
 }
 
 proc nested_archive(module_root: Str, entries: List[Str]) -> Result[Archive, Error] {
@@ -227,94 +222,40 @@ proc nested_archive(module_root: Str, entries: List[Str]) -> Result[Archive, Err
   if entries.len() == 0 {
     return Err(PackageError.Invalid(message: "nested package needs at least one --entry"))
   }
-  var queued: Set[Str] = set.empty()
-  var queue: List[Str] = []
+  var named: Set[Str] = set.empty()
   for entry in entries {
     if !valid_path(entry) {
       return Err(PackageError.Invalid(message: f"invalid module path: {entry}"))
     }
-    if entry in queued {
+    if entry in named {
       return Err(PackageError.Invalid(message: f"duplicate module name: {entry}"))
     }
-    queued = queued.add(entry)
-    queue += [entry]
+    named = named.add(entry)
+    if !file_state(base, entry)? {
+      return Err(PackageError.Invalid(message: f"missing module file: {entry}"))
+    }
   }
   var members: List[Member] = []
   var rows: List[ModuleRow] = []
-  var index = 0
-  while index < queue.len() {
-    let path = queue[index]
+  for path in closure(base, entries)? {
+    if !valid_path(path) {
+      return Err(PackageError.Invalid(message: f"invalid module path: {path}"))
+    }
     if !file_state(base, path)? {
       return Err(PackageError.Invalid(message: f"missing module file: {path}"))
     }
     let data = fp"{base.display()}/{path}".read_bytes()?
-    let text = match data.utf8() {
-      Ok(value) => value
-      Err(_) => { return Err(invalid(f"module is not valid UTF-8: {path}")) }
-    }
-    for name in imports_of(text, path)? {
-      if is_builtin(name) {
-        continue
-      }
-      let relative = name.split(".").join(separator: "/") + ".xsh"
-      if !valid_path(relative) {
-        return Err(PackageError.Invalid(message: f"module {path} imports an invalid module name: {name}"))
-      }
-      let parent = parent_of(path)
-      var resolved: Str? = null
-      if parent != "" {
-        let beside = f"{parent}/{relative}"
-        if beside != path and file_state(base, beside)? {
-          resolved = beside
-        }
-      }
-      if resolved == null and relative != path and file_state(base, relative)? {
-        resolved = relative
-      }
-      guard let chosen = resolved else {
-        return Err(PackageError.Invalid(message: f"module {path} imports unknown module: {name}"))
-      }
-      if !(chosen in queued) {
-        queued = queued.add(chosen)
-        queue += [chosen]
-      }
-    }
     members += [Member(path:, data:)]
     rows += [ModuleRow(path:, digest: hash.sha256(data).hex())]
-    index += 1
   }
-  let ordered_paths = [item.path for item in members] |> sort |> collect()
-  var by_path: Map[Member] = {}
-  for item in members {
-    by_path = by_path.set(item.path, item)
-  }
-  var ordered_members: List[Member] = []
-  for path in ordered_paths {
-    ordered_members += [by_path.get(path)?]
-  }
-  var by_row: Map[ModuleRow] = {}
-  for row in rows {
-    by_row = by_row.set(row.path, row)
-  }
-  var ordered_rows: List[ModuleRow] = []
-  for path in ordered_paths {
-    ordered_rows += [by_row.get(path)?]
-  }
-  Ok(Archive(data: zip_bytes(ordered_members)?, rows: ordered_rows))
+  Ok(Archive(data: zip_bytes(members)?, rows:))
 }
 
 proc runtime_revision() -> Result[Str, Error] {
-  let exe = applet.current_exe()?
-  let version = run.capture --text $exe --version
-  if !version.status.ok {
-    return Err(invalid("cannot read XSH runtime version"))
-  }
-  let pattern = regex.compile(RUNTIME_VERSION)?
-  let captured = pattern.captures(version.stdout.trim())?
-  if captured.len() < 2 or captured[1] == "" {
+  guard let revision = revision_of(applet.current_exe()?)? else {
     return Err(invalid("XSH runtime does not report a pinned source revision"))
   }
-  Ok(captured[1])
+  Ok(revision)
 }
 
 proc write_new(output: Path, data: Bytes) -> Result[Unit, Error] {
