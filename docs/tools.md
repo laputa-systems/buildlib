@@ -17,6 +17,59 @@ The current closure is Laputa's `sdk-x86_64-linux-musl-64cb803d` release and
 LLVM `llvm-musl-23.1.5-dc0d9b9`. It runs only on x86-64 Linux. An aarch64 SDK
 has not been published or qualified; this API refuses other hosts.
 
+`sdk.capture_musl(loader, program, library_dirs, arguments, environment)` runs
+a caller-verified program through the matching extracted loader. It verifies the
+loader digest, requires explicit library directories, clears the inherited
+environment, sets an empty PATH, and returns the exit status and captured
+output. The caller must authenticate the program, libraries and other inputs.
+`--library-path` controls lookup order but musl can also search its default
+paths and executable rpaths. A guest or isolated filesystem is required to
+exclude ambient libraries; this API does not provide that isolation. `PATH`, `LD_LIBRARY_PATH` and `LD_PRELOAD`
+cannot be supplied in the environment map. Static-only execution retains its
+separate checks in `tool_install.capture_static`.
+
+The offline Forge qualification uses the pinned nightly-2026-11-09 musl rustc
+and standard library, Forge `release-573da094`, the loader above, and Alpine
+v3.24 x86-64 libgcc 15.2.0-r5. The libgcc input is specific to this proof; it
+is not part of the SDK. Put the following archives in one directory using these
+names. The script checks their SHA-256 digests before extraction:
+
+| Name | Source |
+| --- | --- |
+| `laputa-loader-x86_64-linux-musl.tar.gz` | [Laputa SDK release](https://github.com/laputa-systems/laputa/releases/tag/sdk-x86_64-linux-musl-64cb803d) |
+| `libgcc-15.2.0-r5.apk` | [Fleet mirror](https://mirror.17166969.xyz/current/sha256-393dcd32629f06d7d85409c272d142d0c082772d10b87ef55ee82f47de3be637.apk) |
+| `rustc.tar.xz` | [Rust compiler](https://static.rust-lang.org/dist/2026-11-09/rustc-nightly-x86_64-unknown-linux-musl.tar.xz) |
+| `rust-std.tar.xz` | [Rust standard library](https://static.rust-lang.org/dist/2026-11-09/rust-std-nightly-x86_64-unknown-linux-musl.tar.xz) |
+| `forge-0.2.4.nightly20261109-x86_64-unknown-linux-musl.tar.xz` | [Forge release](https://github.com/laputa-systems/forge/releases/tag/release-573da094b364e94164812d646f507bb4339048d9) |
+
+From the repository root, after obtaining those inputs, run:
+
+```sh
+mkdir -p .work/tmp
+sh bootstrap/xsh-products .work/tmp/xsh-provenance.json > .work/tmp/xsh.env
+. .work/tmp/xsh.env
+XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$PWD/.work/tmp" \
+  "$XSH" scripts/qualify_forge_musl.xsh -- INPUT_DIRECTORY "$PWD/.work/tmp/forge-hello"
+```
+
+The script compiles and runs a static x86-64 executable, checks its output,
+and requires a missing backend and missing libgcc to fail. Rustc invokes LLD through a generated
+`/bin/sh` shim that supplies the same loader and libgcc directory. This proves
+direct code generation, not Cargo integration or full Forge qualification.
+To reproduce with a clean glibc filesystem and no network, after preparing the
+inputs and the pinned XSH above, run:
+
+```sh
+inputs=$(CDPATH='' cd -- INPUT_DIRECTORY && pwd)
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v "$PWD:/work" -v "$inputs:/inputs:ro" -v "$XSH:/xsh:ro" -w /work \
+  -e XSH_MODULE_PATH=/work/src/buildlib/xsh -e TMPDIR=/work/.work/tmp \
+  debian:stable-slim /xsh scripts/qualify_forge_musl.xsh -- /inputs /work/.work/tmp/forge-hello
+```
+
+The proof used Debian stable-slim image ID
+`sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db`.
+
 The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
 ## The lock
