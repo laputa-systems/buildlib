@@ -73,6 +73,9 @@ test test_products_builds_the_pinned_revision_once { |ctx|
   fp"{base}/source/zig".remove()?
   fp"{base}/source/.git/HEAD".remove()?
   assert acquire(base)?.stdout == first.stdout
+  fp"{build}/zxsh".write("changed")?
+  let damaged = acquire(base)?
+  assert damaged.code != 0 and damaged.stdout == "", damaged.stderr
 }
 
 test test_products_refuses_another_revision_and_missing_instructions { |ctx|
