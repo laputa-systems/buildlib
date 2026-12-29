@@ -34,21 +34,23 @@ exclude ambient libraries; this API does not provide that isolation. `PATH`, `LD
 cannot be supplied in the environment map. Static-only execution retains its
 separate checks in `tool_install.capture_static`.
 
-The offline Forge qualification uses the pinned nightly-2026-11-09 musl rustc
-and standard library, Forge `release-573da094`, the loader above, and Alpine
-v3.24 x86-64 libgcc 15.2.0-r5. The libgcc input is specific to this proof; it
-is not part of the SDK. Put the following archives in one directory using these
-names. The script checks their SHA-256 digests before extraction:
+The offline x86-64 Forge qualification uses the pinned nightly-2026-11-09 musl
+rustc and standard library, Forge `release-573da094`, and Laputa's compiler-rt
+and libunwind implementation of the libgcc ABI. Stage the three archives from
+`sdk.acquire` and the following checked inputs in the same directory before
+disconnecting the network.
 
 | Name | Source |
 | --- | --- |
-| `laputa-loader-x86_64-linux-musl.tar.gz` | [Laputa SDK release](https://github.com/laputa-systems/laputa/releases/tag/sdk-x86_64-linux-musl-64cb803d) |
-| `libgcc-15.2.0-r5.apk` | [Fleet mirror](https://mirror.17166969.xyz/current/sha256-393dcd32629f06d7d85409c272d142d0c082772d10b87ef55ee82f47de3be637.apk) |
+| `gnu-stubs.tar.gz` | [Laputa gnu-stubs](https://github.com/laputa-systems/laputa/blob/bc253ffb2657ee58ca8b44f2edc3029cc84f208e/packages/gnu-stubs/PKGBUILD.xsh) PM payload |
 | `rustc.tar.xz` | [Rust compiler](https://static.rust-lang.org/dist/2026-11-09/rustc-nightly-x86_64-unknown-linux-musl.tar.xz) |
 | `rust-std.tar.xz` | [Rust standard library](https://static.rust-lang.org/dist/2026-11-09/rust-std-nightly-x86_64-unknown-linux-musl.tar.xz) |
 | `forge-0.2.4.nightly20261109-x86_64-unknown-linux-musl.tar.xz` | [Forge release](https://github.com/laputa-systems/forge/releases/tag/release-573da094b364e94164812d646f507bb4339048d9) |
 
-From the repository root, after obtaining those inputs, run:
+Until the runtime ships with the SDK, use `make build PKGS=gnu-stubs` in
+a seeded x86-64 Laputa checkout at the linked revision. Copy
+`.out/artifacts/x86_64/v2/sha256/a8c7ee28ab774e30332fb952a7fa8dc2e4c7a4cada0cf560910a5f470beee865/payload.tar.gz`
+as `gnu-stubs.tar.gz`. From the Buildlib repository root, run
 
 ```sh
 mkdir -p .work/tmp
@@ -59,9 +61,9 @@ XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$PWD/.work/tmp" \
 ```
 
 The script compiles and runs a static x86-64 executable, checks its output,
-and requires a missing backend and missing libgcc to fail. Rustc invokes LLD through a generated
-`/bin/sh` shim that supplies the same loader and libgcc directory. This proves
-direct code generation, not Cargo integration or full Forge qualification.
+and requires a missing backend and missing runtime to fail. Rustc invokes the
+SDK's LLD through a generated `/bin/sh` shim using the same loader and library
+directory. This proves direct code generation. Cargo integration remains separate.
 To reproduce with a clean glibc filesystem and no network, after preparing the
 inputs and the pinned XSH above, run:
 
