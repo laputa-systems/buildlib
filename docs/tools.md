@@ -72,6 +72,20 @@ The proof used Debian stable-slim image ID
 
 The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
+## Crabc Linux sysroots
+
+Use `crabc.acquire(lock, triple, linkage, cache, destination)` with a
+`locks.SourcesLock` and either `crabc.Static` or `crabc.Dynamic`. Pin the
+published `crabc-static-TRIPLE.tar.xz` or `crabc-dynamic-TRIPLE.tar.xz`
+by name, target, release version, URL, byte size and SHA-256. The caller
+selects the release. Use a fresh destination for each extraction.
+
+The module verifies the archive before extraction, then checks the target,
+layout, startup objects, compiler helpers and libc against its manifest.
+Dynamic products also require the matching loader. The result supplies
+the sysroot path and libc digest. A consumer must still verify its link
+inputs and run the resulting executable on the intended target.
+
 ## The lock
 
 `tools.lock.json` (schema 1) pins each tool to a producer repository, a release
