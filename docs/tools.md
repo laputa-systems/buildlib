@@ -13,6 +13,12 @@ for the extracted compiler. Paths and compiler flags are trusted caller input:
 flags can add includes or other inputs. This is not a filesystem or network
 sandbox.
 
+The module archive carries the version 1 sources lock in `sdk_sources.xsh`.
+`locks.decode_sources` validates the embedded document with the same reader
+as `locks.load_sources`. Before any download, the SDK requires exactly one
+SDK, loader and LLVM archive for the native triple. The SDK and loader must
+share a release. The loader row also pins the extracted loader's SHA-256.
+
 The current closure is Laputa's `sdk-x86_64-linux-musl-64cb803d` release and
 LLVM `llvm-musl-23.1.5-dc0d9b9`. It runs only on x86-64 Linux. An aarch64 SDK
 has not been published or qualified; this API refuses other hosts.

@@ -92,6 +92,10 @@ proc read_object(source: Path) -> Result[Document, Error] {
     Err(lock_text.LockDocumentError.Invalid {reason}) => { return Err(invalid(source, reason)) }
     Err(failure) => { return Err(failure) }
   }
+  decode_object(source, text)
+}
+
+proc decode_object(source: Path, text: Str) -> Result[Document, Error] {
   let value = match lock_text.decode_json(source, text) {
     Ok(document) => document
     Err(lock_text.LockDocumentError.Invalid {reason}) => { return Err(invalid(source, reason)) }
@@ -274,7 +278,16 @@ proc read_input(source: Path, index: Int, raw: Any, typed: Any) -> Result[Input,
 
 ## Load and validate `sources.lock.json`; input names must be unique.
 export proc load_sources(source: Path) -> Result[SourcesLock, Error] {
-  let document = read_object(source)?
+  source_inputs(read_object(source)?)
+}
+
+## Validate a sources lock shipped as text inside a pinned XSH module.
+export proc decode_sources(source: Path, text: Str) -> Result[SourcesLock, Error] {
+  source_inputs(decode_object(source, text)?)
+}
+
+proc source_inputs(document: Document) -> Result[SourcesLock, Error] {
+  let source = document.path
   let typed = match (document.typed.get("inputs") ?? null).require(List[Any]) {
     Ok(entries) => entries
     Err(_) => { return Err(invalid(source, "inputs must be a list")) }
