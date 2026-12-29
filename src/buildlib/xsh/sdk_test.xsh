@@ -1,4 +1,6 @@
+use locks
 use sdk
+use sdk_sources
 use targets
 
 proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) -> Result[Status, Error] {
@@ -15,17 +17,20 @@ proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) ->
 
 test captures_musl_command_with_explicit_environment { |ctx|
   let host = targets.native_target()?
-  if host.triple != "x86_64-unknown-linux-musl" { return }
+  if targets.linux_details(host) == null { return }
   let dir = test.temp_dir(ctx, name: "sdk-musl")?
   let loader = r"""#!/bin/sh
 printf '%s|%s|%s|%s|%s|%s' "$PATH" "$FORGE_NO_LLVM_FALLBACK" "$1" "$2" "$4" "${HOME-unset}"
 exit 7
 """
   (dir / "loader").write(loader, mode: 0o755)?
-  let pinned = "cd97123d7ef859a60f4587042965d6f11008769809f174d359081593c661328a"
-  let module = (ctx.core_dir / "sdk.xsh").read_text()?
-  assert module.split(pinned).len() == 2
-  let fixture = module.replace(pinned, with: hash.sha256(bytes.from_text(loader)).hex())
+  let lock = locks.decode_sources(p"sdk_sources.xsh", sdk_sources.LOCK)?
+  let loaders = [item for item in lock.inputs if item.role == "loader" and item.target == host.triple]
+  let pinned = loaders[0].extra.get("loader_sha256")?.require(Str)?
+  let fixture = (ctx.core_dir / "sdk.xsh").read_text()?
+  let pins = (ctx.core_dir / "sdk_sources.xsh").read_text()?
+  assert pins.split(pinned).len() == 2
+  (dir / "sdk_sources.xsh").write(pins.replace(pinned, with: hash.sha256(bytes.from_text(loader)).hex()))?
   let body = r"""
 let environment: Map[Str] = {FORGE_NO_LLVM_FALLBACK: "1"}
 let captured = capture_musl(p"loader", p"program", [p"."], ["argument"], environment)?
@@ -65,25 +70,51 @@ test refuses_unsupported_host_before_reading_archives { |ctx|
   let source = (ctx.core_dir / "targets.xsh").read_text()?
   let native = "  let host = system.uname()?\n  target_for_host(host.sysname, host.machine)"
   assert source.split(native).len() == 2
-  let arm = source.replace(native, with: "  target_for_host(\"Linux\", \"aarch64\")")
+  let mac = source.replace(native, with: "  target_for_host(\"Darwin\", \"arm64\")")
   let body = r"""
 let missing = p"missing"
+assert acquire(missing) is Err(SdkError.Invalid {message: _})
+assert !missing.exists()?
 let closure = Closure(sdk: missing, loader: missing, llvm: missing)
 match compile_static(closure, missing, missing, []) {
-  Err(SdkError.Invalid {message}) => assert message == "x86-64 SDK cannot execute on aarch64-unknown-linux-musl"
+  Err(SdkError.Invalid {message}) => assert message == "no Linux SDK for aarch64-apple-darwin"
   else => assert false, "unsupported host was not refused"
 }
 match capture_musl(missing, missing, [p"."], [], {}) {
-  Err(SdkError.Invalid {message}) => assert message == "x86-64 loader cannot execute on aarch64-unknown-linux-musl"
+  Err(SdkError.Invalid {message}) => assert message == "no Linux SDK for aarch64-apple-darwin"
   else => assert false, "unsupported loader host was not refused"
 }
 """
-  let _ = run_sdk_case(ctx, "sdk-unsupported-host", body, arm)?
+  let _ = run_sdk_case(ctx, "sdk-unsupported-host", body, mac)?
+}
+
+test selects_only_complete_matching_sdk_inputs { |ctx|
+  let source = (ctx.core_dir / "targets.xsh").read_text()?
+  let body = r"""
+let host = targets.target_for_host("Linux", "x86_64")?
+let selected = pins(host, sdk_sources.LOCK)?
+assert selected.sdk.name == "laputa-sdk-x86_64-linux-musl.tar.gz"
+assert selected.loader.target == host.triple and selected.llvm.target == host.triple
+let arm = pins(targets.target_for_host("Linux", "aarch64")?, sdk_sources.LOCK)?
+assert arm.sdk.name == "laputa-sdk-aarch64-linux-musl.tar.gz"
+assert arm.sdk.sha256 != selected.sdk.sha256 and arm.loader_sha256 != selected.loader_sha256
+assert arm.llvm.name == "clang+llvm-23.1.5-aarch64-linux-musl.tar.xz"
+let other = sdk_sources.LOCK.replace("x86_64-unknown-linux-musl", with: "aarch64-unknown-linux-musl")
+assert pins(host, other) is Err(SdkError.Invalid {message: _})
+let mismatch = sdk_sources.LOCK.replace("\"role\": \"loader\"", with: "\"role\": \"sdk\"")
+assert pins(host, mismatch) is Err(SdkError.Invalid {message: _})
+assert pins(host, sdk_sources.LOCK.replace("laputa-loader-x86_64-linux-musl.tar.gz", with: "../loader")) is Err(_)
+assert pins(host, sdk_sources.LOCK.replace("loader_sha256", with: "unverified")) is Err(_)
+assert pins(host, sdk_sources.LOCK.replace(selected.loader_sha256, with: "invalid")) is Err(SdkError.Invalid {message: _})
+let renamed = sdk_sources.LOCK.replace("\"role\": \"llvm\"", with: "\"role\": \"loader\"")
+assert pins(host, renamed) is Err(SdkError.Invalid {message: _})
+"""
+  let _ = run_sdk_case(ctx, "sdk-target", body, source)?
 }
 
 test refuses_corrupt_sdk_before_execution { |ctx|
   let host = targets.native_target()?
-  if host.triple == "x86_64-unknown-linux-musl" {
+  if targets.linux_details(host) != null {
     let dir = test.temp_dir(ctx, name: "sdk-corrupt")?
     let archive = fp"{dir}/corrupt"
     archive.write("not the SDK")?

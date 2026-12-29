@@ -21,16 +21,13 @@ consumer proof ran the locked fleet jaq on Alpine x86-64 twice with a separate
 aarch64 output target. Run `make test-native TESTS=test_capture_static` for
 the offline regressions. This does not qualify a cross build or a sandbox.
 
-The `sdk` module acquires and verifies the published x86-64 Laputa SDK,
-its matching loader and LLVM compiler, then compiles a C source as a static
-PIE with no host PATH. A real usr su-exec build produced identical bytes on
-glibc Linux and Alpine. The module is not a sandbox; aarch64 publication and
-qualification remain open.
+The [SDK module](tools.md#laputa-static-c-sdk) selects the published Laputa
+SDK, matching loader and LLVM compiler by native Linux triple. On x86-64 and
+ARM64, usr's su-exec built as a static PIE with no host PATH and matched
+byte for byte between glibc Linux and Alpine on each architecture.
 
 Remaining acceptance work
 
-- Extend the verified SDK and compiler closure to aarch64 after its producer
-  publishes matching inputs, and qualify it on a native host.
 - Prove isolation from undeclared files, host tools and network access. Test
   missing and corrupt inputs, cold acquisition and repeated offline builds with
   identical outputs and independently verified cache contents.
