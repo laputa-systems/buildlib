@@ -1,14 +1,9 @@
+use archives
+
 type Run = {code: Int, stdout: Str, stderr: Str}
 
-const FAKE_ZIG = """#!/bin/sh
-set -eu
-[ "$*" = "build zxsh-experimental" ]
-mkdir -p zig-out/experimental
-for tool in zxsh zxsht xsh-test-helper; do printf '#!/bin/sh\nexit 0\n' > "$tool"; chmod 755 "$tool"; done
-tar -czf "zig-out/experimental/zxsh-experimental-$(git rev-parse HEAD)-x86_64-linux-musl.tar.gz" zxsh zxsht xsh-test-helper
-"""
-const COMMIT = "git init -q . && git add zig && git -c user.name=t -c user.email=t@example.invalid commit -qm fake && git rev-parse HEAD"
-const FEATURES = "flags : avx2 bmi2 fma movbe aes pclmulqdq adx\n"
+const REVISION = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const FEATURES = "flags : cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma movbe xsave abm aes pclmulqdq adx\n"
 
 proc start(program: Path, arguments: List[Str], directory: Path, environment: Map[Str]) -> Result[Run, Error] {
   let out = fs.temp_sibling(fp"{directory}/out")?
@@ -20,7 +15,7 @@ proc start(program: Path, arguments: List[Str], directory: Path, environment: Ma
   Ok(Run(code: status.shell_code()?, stdout: out.read_text()?, stderr: err.read_text()?))
 }
 
-# A launcher directory whose lock pins a small repository; its `zig` packs three shell scripts.
+# A launcher directory whose lock pins a small archive of three shell scripts.
 proc launcher(ctx: TestContext, name: Str) -> Result[Path, Error] {
   let root = fs.gitroot()?
   let base = test.temp_dir(ctx, name: name)?
@@ -28,27 +23,25 @@ proc launcher(ctx: TestContext, name: Str) -> Result[Path, Error] {
   for file in ["zxsh-products", "buildlib-tasks"] {
     fp"{base}/bootstrap/{file}".write(fp"{root}/bootstrap/{file}".read_bytes()?, mode: 0o755)?
   }
-  fp"{base}/source".mkdir()?
-  fp"{base}/source/zig".write(FAKE_ZIG, mode: 0o755)?
-  let committed = start(p"/bin/sh", ["-c", COMMIT], fp"{base}/source", {})?
-  assert committed.code == 0, committed.stderr
-  fp"{base}/bootstrap/zxsh.lock".write(f"https://zxsh.invalid/source {committed.stdout}")?
+  let tool = bytes.from_text(f"#!/bin/sh\necho 'xsh 0.0.1 ({REVISION})'\n")
+  let archive = archives.write_tar(fp"{base}/build.tar.gz", [
+    archives.file(member, tool, 0o755) for member in ["zxsh", "zxsht", "xsh-test-helper"]
+  ])?
+  let packed = archive.read_bytes()?
+  let digest = hash.sha256(tool).hex()
+  fp"{base}/bootstrap/zxsh.lock".write(
+    f"x86_64-unknown-linux-musl https://example.invalid/zxsh.tar.gz {packed.len()} {hash.sha256(packed).hex()} {REVISION}\n" +
+    f"member zxsh {digest}\nmember zxsht {digest}\nmember xsh-test-helper {digest}\n")?
   fp"{base}/cpuinfo".write(FEATURES)?
   Ok(base)
-}
-
-proc pinned(base: Path) -> Result[Str, Error] {
-  Ok(fp"{base}/bootstrap/zxsh.lock".read_text()?.trim().split(" ")[1])
 }
 
 proc acquire(base: Path) -> Result[Run, Error] {
   start(fp"{base}/bootstrap/zxsh-products", [fp"{base}/provenance.json".display()], base, {
     XDG_CACHE_HOME: fp"{base}/cache".display(),
     RUNNER_TEMP: "",
+    BUILDLIB_ZXSH_ASSET: fp"{base}/build.tar.gz".display(),
     BUILDLIB_CPUINFO: fp"{base}/cpuinfo".display(),
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: f"url.{base}/source.insteadOf",
-    GIT_CONFIG_VALUE_0: "https://zxsh.invalid/source",
   })
 }
 
@@ -57,7 +50,7 @@ proc supported() -> Result[Bool, Error] {
   Ok(host.sysname == "Linux" and host.machine == "x86_64")
 }
 
-test test_products_builds_the_pinned_revision_once { |ctx|
+test test_products_acquires_the_pinned_build_once { |ctx|
   let base = launcher(ctx, "zxsh-products")?
   let first = acquire(base)?
   if !supported()? {
@@ -65,22 +58,24 @@ test test_products_builds_the_pinned_revision_once { |ctx|
     return
   }
   assert first.code == 0, first.stderr
-  let revision = pinned(base)?
-  let build = f"{base}/cache/buildlib-xsh/zxsh-{revision}"
+  let digest = hash.sha256(fp"{base}/build.tar.gz".read_bytes()?).hex()
+  let build = f"{base}/cache/buildlib-xsh/zxsh-{digest}"
   assert first.stdout == f"XSH={build}/zxsh\nXSHT={build}/zxsht\n", first.stdout
   let provenance = json.decode(fp"{base}/provenance.json".read_text()?)?.require(Map[Any])?
-  assert provenance.get("source")?.require(Str)? == revision
-  fp"{base}/source/zig".remove()?
-  fp"{base}/source/.git/HEAD".remove()?
+  assert provenance.get("source")?.require(Str)? == REVISION
+  assert fp"{build}/xsh".read_bytes()? == fp"{build}/zxsh".read_bytes()?
+  assert fp"{build}/xsht".read_bytes()? == fp"{build}/zxsht".read_bytes()?
+  fp"{base}/build.tar.gz".remove()?
   assert acquire(base)?.stdout == first.stdout
 }
 
-test test_products_refuses_another_revision_and_missing_instructions { |ctx|
+test test_products_refuses_changed_bytes_and_missing_instructions { |ctx|
   if !supported()? { return }
   let changed = launcher(ctx, "zxsh-changed")?
-  fp"{changed}/bootstrap/zxsh.lock".write(f"https://zxsh.invalid/source {"a".repeat(40)?}\n")?
+  let packed = fp"{changed}/build.tar.gz"
+  packed.write(bytes.concat([packed.read_bytes()?, bytes.from_text("x")]))?
   let refused = acquire(changed)?
-  assert refused.code == 1 and "cannot fetch the ZXSH source" in refused.stderr, refused.stderr
+  assert refused.code == 1 and "build size or SHA-256 mismatch" in refused.stderr, refused.stderr
   assert refused.stdout == ""
 
   let old = launcher(ctx, "zxsh-old-cpu")?
@@ -95,6 +90,32 @@ test test_products_refuses_another_revision_and_missing_instructions { |ctx|
   Path(good.stdout.lines()[0].replace("XSH=", with: "")).write("changed")?
   let damaged = acquire(cached)?
   assert damaged.code == 1 and "invalid cached build" in damaged.stderr, damaged.stderr
+}
+
+test test_products_refuses_lock_identity_and_alias_damage { |ctx|
+  if !supported()? { return }
+  let wrong = launcher(ctx, "zxsh-identity")?
+  let lock = fp"{wrong}/bootstrap/zxsh.lock"
+  lock.write(lock.read_text()?.replace(REVISION, with: "b".repeat(40)?))?
+  let identity = acquire(wrong)?
+  assert identity.code == 1 and identity.stdout == "" and "revision does not match the lock" in identity.stderr, identity.stderr
+
+  let duplicate = launcher(ctx, "zxsh-duplicate")?
+  let repeated = fp"{duplicate}/bootstrap/zxsh.lock"
+  let original = repeated.read_text()?
+  repeated.write(original + original.lines()[1] + "\n")?
+  let refused = acquire(duplicate)?
+  assert refused.code == 1 and refused.stdout == "" and "duplicate member: zxsh" in refused.stderr, refused.stderr
+
+  let alias = launcher(ctx, "zxsh-alias")?
+  let good = acquire(alias)?
+  assert good.code == 0, good.stderr
+  let installed = Path(good.stdout.lines()[1].replace("XSHT=", with: ""))
+  let sibling = fp"{installed.parent()}/xsht"
+  sibling.remove()?
+  sibling.write("wrong")?
+  let damaged = acquire(alias)?
+  assert damaged.code == 1 and damaged.stdout == "" and "invalid cached build" in damaged.stderr, damaged.stderr
 }
 
 # An xsht that reports the outcomes that `outcomes` beside it names, and an xsh that runs no script.
