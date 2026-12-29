@@ -29,7 +29,7 @@ build_valid() {
     [ ! -L "$1" ] && [ -d "$1" ] || return 1
     for member in SHA256SUMS zxsh zxsht xsh-test-helper; do [ ! -L "$1/$member" ] || return 1; done
     private "$1" "$1/SHA256SUMS" "$1/zxsh" "$1/zxsht" "$1/xsh-test-helper" &&
-        (cd "$1" && [ "$(wc -l < SHA256SUMS)" -eq 3 ] && sha256sum -c --status SHA256SUMS)
+        (cd "$1" && [ "$(wc -l < SHA256SUMS)" -eq 3 ] && sha256sum -c SHA256SUMS >/dev/null)
 }
 
 select_cache
