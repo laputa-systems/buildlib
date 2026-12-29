@@ -80,6 +80,32 @@ The proof used Debian stable-slim image ID
 
 The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
+## Crabc Linux sysroots
+
+Use `crabc.acquire(lock, triple, linkage, cache, destination)` with a
+`locks.SourcesLock` and either `crabc.Static` or `crabc.Dynamic`. Pin the
+published `crabc-static-TRIPLE.tar.xz` or `crabc-dynamic-TRIPLE.tar.xz`
+by name, target, release version, URL, byte size and SHA-256. The caller
+selects the release. Use a fresh destination for each extraction.
+
+The module verifies the archive before extraction, then checks the target,
+layout, startup objects, compiler helpers and libc against its manifest.
+Dynamic products also require the matching loader. On ARM64, acquisition
+checks both packaged copies of the merged loader and libc, then restores
+their shared inode before publication. Preserve hard links when relocating
+that sysroot. The result supplies
+the sysroot path and libc digest. A consumer must still verify its link
+inputs and run the resulting executable on the intended target.
+
+For a Rust static PIE built with the XSH Crabc linker, call
+`crabc.static_link(provider, target_directory, binary)` in the same trusted
+build before stripping or moving outputs. Keep the target directory private
+and pass the absolute paths used by the linker. Verification requires one
+matching output beside a mold trace, the selected target's hardened ELF,
+ordered startup objects and members from the acquired libc. It returns
+binary, trace and libc digests plus the target and libc member count.
+The trace describes link inputs. Record execution tests separately.
+
 ## The lock
 
 `tools.lock.json` (schema 1) pins each tool to a producer repository, a release
