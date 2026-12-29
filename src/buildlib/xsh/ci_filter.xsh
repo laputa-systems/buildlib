@@ -6,7 +6,7 @@
 ##!     xsh ci_filter.xsh -- paths TABLE PATH...
 ##!     xsh ci_filter.xsh -- action
 ##!
-##! TABLE is the one checked-in table of a repository; its format is in ci/README.md. The
+##! TABLE is the one checked-in table of a repository; its format is in ci-filter/example-table.txt. The
 ##! modes read the run's context from the environment GitHub Actions sets: GITHUB_EVENT_NAME,
 ##! GITHUB_REF, GITHUB_REPOSITORY and GITHUB_WORKFLOW_REF, plus CHANGES_BEFORE (the event's
 ##! `before`) for a push, CI_NEEDS (`toJSON(needs)`) for aggregate and GH_TOKEN for the `gh`
@@ -21,8 +21,10 @@
 ##! filtered push therefore reports green only on top of a green tip, so it cannot hide a red
 ##! main. Any other event, a push to a tag, a push of several commits or a force-push, a tip
 ##! whose run failed, is still running or cannot be looked up, a failed diff and a path no rule
-##! names all turn every group on: a filter that cannot tell what changed runs everything. The
-##! lookup needs `gh` and GH_TOKEN with actions: read.
+##! names all turn every group on: a filter that cannot tell what changed runs everything.
+##! A changed table or workflow, an empty diff and non-UTF-8 paths also run every group.
+##! A newly added table runs every group; an inaccessible or malformed preceding table fails.
+##! The lookup needs `gh` and GH_TOKEN with actions: read.
 ##!
 ##! `release-since` decides whether a release workflow may skip SHA. It prints `skip=true` when
 ##! no path changed since the newest published release maps to any group, so the products would
@@ -529,19 +531,73 @@ proc print_lines(lines: List[Str]) [io] {
   }
 }
 
-# A move is listed under both of its paths, so a file moved out of a covered
-# directory still counts.
-proc changed(base: Str, head: Str) [process, error] -> Result[List[Str]] {
-  git("diff", "--name-only", "--no-renames", base, head)?.lines()
+pure nul_paths(data: Bytes) -> Result[List[Str], Error] {
+  return [] when data.is_empty()
+  let fields = data.split(bytes.from_ints([0])?)
+  fail "unterminated Git path list" unless fields[-1].is_empty()
+  var result = []
+  for field in fields[..fields.len() - 1] {
+    fail "empty Git path" when field.is_empty()
+    result += [field.utf8()?]
+  }
+
+  result
 }
 
-proc mapping(table: Table, source: Basis) [process, error, io] {
+proc changed(base: Str, head: Str) [process, error] -> Result[List[Str]] {
+  let response = run.capture --bytes git diff --name-only -z --no-renames --no-ext-diff --no-textconv $base $head --
+  guard response.status.ok else { fail f"git diff failed: {response.stderr.decode_lossy().trim()}" }
+  nul_paths(response.stdout)
+}
+
+proc tracked_table(path: Str) [fs, process, error] -> Result[Str, Error] {
+  let file = fp"{path}"
+  fail "the filter table is not a regular file" unless file.is_file()?
+  let top = git("rev-parse", "--show-toplevel")?.lines()
+  fail "cannot determine the repository root" unless top.len() == 1
+  let root = fp"{top[0]}".resolve()?
+  let relative = file.resolve()?.strip_prefix(root)?
+  let literal = f":(literal){path}"
+  let indexed = run.capture --bytes git ls-files --full-name --error-unmatch -z -- $literal
+  fail "the filter table is not a tracked path" unless indexed.status.ok
+  let paths = nul_paths(indexed.stdout)?
+  fail "the filter table path is ambiguous" unless paths == [f"{relative}"]
+  let clean = run.capture --bytes git diff --quiet --no-ext-diff HEAD -- $literal
+  fail "the filter table has uncommitted changes" unless clean.status.ok
+  Ok(paths[0])
+}
+
+proc previous_table(base: Str, path: Str) [process, error] -> Result[Table?, Error] {
+  let literal = f":(top,literal){path}"
+  let found = run.capture --bytes git ls-tree --full-tree -z $base -- $literal
+  fail "cannot inspect the preceding filter table" unless found.status.ok
+  return Ok(null) when found.stdout.is_empty()
+  Ok(parse_table(git("show", f"{base}:{path}")?)?)
+}
+
+proc mapping(table: Table, path: Str, source: Basis) [fs, process, error, io] {
   match source {
-    Since(base) => match changed(base, "HEAD") {
-      Ok(paths) => print_lines(report(table, touched(table, paths)))
-      Err(failure) => {
-        eprint f"ci_filter: {describe(DiffFailed(failure.message))}; running everything"
+    Since(base) => {
+      let table_path = tracked_table(path)?
+      guard let old = previous_table(base, table_path)? else {
         print_lines(report(table, table.groups))
+        return
+      }
+      let groups = table.groups + [group for group in old.groups if group not in table.groups]
+      let combined = Table(groups:, rules: table.rules)
+      match changed(base, "HEAD") {
+        Ok(paths) => {
+          let protected = [entry for entry in paths if entry == table_path or entry in [".github", ".github/workflows"] or entry.starts_with(".github/workflows/")]
+          if paths.is_empty() or ! protected.is_empty() {
+            print_lines(report(combined, groups))
+          } else {
+            print_lines(report(table, touched(table, paths)))
+          }
+        }
+        Err(failure) => {
+          eprint f"ci_filter: {describe(DiffFailed(failure.message))}; running everything"
+          print_lines(report(combined, groups))
+        }
       }
     }
     RunAllGroups(reason) => {
@@ -563,7 +619,7 @@ proc verdict(skippable: Skippable) [env, error, io] {
 proc perform(action: Action) [fs, process, env, error, io] {
   match action {
     Inputs => perform(from_inputs(env.get("FILTER_MODE") ?? "", env.get("FILTER_TABLE") ?? "", env.get("FILTER_SHA") ?? "", env.get("FILTER_SKIPPABLE") ?? "")?)
-    Changes(path) => mapping(load(path)?, basis())
+    Changes(path) => mapping(load(path)?, path, basis())
     ReleaseSince(path, sha) => match release_decision(load(path)?, sha) {
       Skip(tag) => {
         print "skip=true"

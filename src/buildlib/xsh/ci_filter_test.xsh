@@ -294,7 +294,7 @@ proc commit_files(root: Path, files: Map[Str]) {
 proc base_repository(ctx: TestContext) -> Result[Path] {
   let root = test.temp_dir(ctx, name: "ci-filter-repo")?
   let _ = git(root, "init", "-q", "-b", "master")?
-  commit_files(root, {"src/lib.rs": "fn main() {}\n", "TODO.md": "tickets\n", "docs/roadmap.md": "plan\n", "docs/snippets/a.xsh": "snippet\n", "ci-table.txt": "table\n"})
+  commit_files(root, {"src/lib.rs": "fn main() {}\n", "TODO.md": "tickets\n", "docs/roadmap.md": "plan\n", "docs/snippets/a.xsh": "snippet\n", "ci-table.txt": TABLE})
   root
 }
 
@@ -320,7 +320,7 @@ proc fixtures(ctx: TestContext, root: Path) -> Result[Path] {
 
 ## Runs the changes mode in the checkout against a fake gh that serves the run list for the
 ## tip $FAKE_SHA and an empty list for any other commit, or fails when $FAKE_FAIL is set.
-proc ci(ctx: TestContext, at: Checkout, event: Str, before = "", ref = "refs/heads/master", rows: List[changes.RunRow] = [], tip = "", fail_lookup = false, workflow_ref = WORKFLOW_REF) -> Result[Capture] {
+proc ci(ctx: TestContext, at: Checkout, event: Str, before = "", ref = "refs/heads/master", rows: List[changes.RunRow] = [], tip = "", fail_lookup = false, workflow_ref = WORKFLOW_REF, table_path: Path? = null, diff_mode = "", working_dir: Path? = null) -> Result[Capture] {
   let fake = test.temp_dir(ctx, name: "ci-filter-gh")?
   let page: changes.RunPage = changes.RunPage(rows.len(), rows)
   fp"{fake}/runs.json".write(json.encode(page)?)
@@ -333,19 +333,63 @@ case "$*" in
   *) echo "unexpected gh request: $*" >&2; exit 70 ;;
 esac
 """, mode: 0o755)
+  fp"{fake}/git".write(r"""#!/bin/sh
+if [ "$1" = ls-tree ] && [ "$FAKE_DIFF" = base-fail ]; then exit 42; fi
+if [ "$1" = diff ] && [ "$2" = --name-only ]; then
+  case "$FAKE_DIFF" in
+    fail) exit 42 ;;
+    truncated) printf 'docs/rfc/a.md'; exit 0 ;;
+  esac
+fi
+exec "$REAL_GIT" "$@"
+""", mode: 0o755)
   let path = e"PATH"?
+  let real_git = process.which("git")?
   let script = fp"{fs.cwd()?}/ci_filter.xsh"
-  let table = fixtures(ctx, at.root)?
-  cd (at.root) {
+  let selected_table = table_path ?? (at.root / "ci-table.txt")
+  cd (working_dir ?? at.root) {
     env ({
       PATH: f"{fake}:{path}", GITHUB_EVENT_NAME: event, GITHUB_REF: ref, CHANGES_BEFORE: before,
       GITHUB_REPOSITORY: REPO, GITHUB_WORKFLOW_REF: workflow_ref,
       FAKE_SHA: tip, FAKE_FAIL: if fail_lookup { "yes" } else { "" },
+      FAKE_DIFF: diff_mode, REAL_GIT: f"{real_git}",
     }) {
-      let result = run.capture --text $ctx.xsh_bin $script -- changes $table
+      let result = run.capture --text $ctx.xsh_bin $script -- changes $selected_table
       {status: result.status, stdout: result.stdout, stderr: result.stderr}
     }?
   }?
+}
+
+test test_the_table_and_diff_are_relative_to_the_repository_from_a_subdirectory { |ctx|
+  let root = base_repository(ctx)?
+  let at = merge(root, "subdirectory", {"TODO.md": "more\n"})?
+  let got = ci(ctx, at, "pull_request", working_dir: root / "docs")?
+  assert got.status.ok and got.stdout == reported(false)?, got.stderr
+  let altered = TABLE.replace("@groups test", with: "@groups test\n.github/workflows/* -")
+  commit_files(root, {"ci-table.txt": altered})
+  let workflow = merge(root, "subdirectory-workflow", {".github/workflows/ci.yml": "name: test\n"})?
+  let checked = ci(ctx, workflow, "pull_request", working_dir: root / "docs")?
+  assert checked.status.ok and checked.stdout == reported(true)?, checked.stderr
+}
+
+test test_a_failed_or_truncated_git_diff_runs_every_group { |ctx|
+  let root = base_repository(ctx)?
+  let at = merge(root, "bad-diff", {"TODO.md": "more\n"})?
+  for mode in ["fail", "truncated"] {
+    let got = ci(ctx, at, "pull_request", diff_mode: mode)?
+    assert got.status.ok and got.stdout == reported(true)?, f"{mode}: {got.stderr}"
+  }
+}
+
+test test_an_inaccessible_or_malformed_preceding_table_fails { |ctx|
+  let root = base_repository(ctx)?
+  let at = merge(root, "base-check", {"TODO.md": "more\n"})?
+  let unavailable = ci(ctx, at, "pull_request", diff_mode: "base-fail")?
+  assert ! unavailable.status.ok and unavailable.stdout == ""
+  commit_files(root, {"ci-table.txt": "not a table\n"})
+  let repaired = merge(root, "repair-table", {"ci-table.txt": TABLE})?
+  let malformed = ci(ctx, repaired, "pull_request")?
+  assert ! malformed.status.ok and malformed.stdout == ""
 }
 
 # The exact output of a run that reports the test group on or off.
@@ -389,6 +433,98 @@ test test_a_path_keeps_its_leading_space { |ctx|
   let root = base_repository(ctx)?
   let spaced = merge(root, "spaced", {" TODO.md": "x\n"})?
   let _ = expect_ci(ctx, "a file whose name starts with a space", spaced, true, "pull_request")?
+}
+
+test test_a_path_with_a_newline_is_classified_exactly { |ctx|
+  let root = base_repository(ctx)?
+  let docs = merge(root, "newline", {"docs/rfc/name\n.md": "text\n"})?
+  let _ = expect_ci(ctx, "a newline in a skipped path", docs, false, "pull_request")?
+}
+
+test test_table_and_workflow_changes_run_every_group_even_if_the_table_skips_them { |ctx|
+  let root = base_repository(ctx)?
+  let altered = TABLE.replace("@groups test", with: "@groups test\nci-table.txt -\n.github/workflows/* -")
+  let table_change = merge(root, "table", {"ci-table.txt": altered})?
+  let _ = expect_ci(ctx, "a table edit", table_change, true, "pull_request")?
+  let workflow = merge(root, "workflow-override", {".github/workflows/new.yml": "name: test\n"})?
+  let _ = expect_ci(ctx, "a workflow edit", workflow, true, "pull_request")?
+}
+
+test test_a_workflow_moved_to_a_skipped_path_runs_every_group { |ctx|
+  let root = base_repository(ctx)?
+  let altered = TABLE.replace("@groups test", with: "@groups test\n.github/workflows/* -")
+  commit_files(root, {"ci-table.txt": altered, ".github/workflows/ci.yml": "name: test\n"})
+  let _ = git(root, "switch", "-q", "-c", "move-workflow")?
+  (root / "docs/rfc").mkdir()
+  let _ = git(root, "mv", ".github/workflows/ci.yml", "docs/rfc/old.md")?
+  let _ = git(root, "commit", "-q", "-m", "move workflow")?
+  let head = git(root, "rev-parse", "HEAD")?
+  let _ = git(root, "switch", "-q", "master")?
+  let _ = git(root, "merge", "-q", "--no-ff", "-m", "merge move", "move-workflow")?
+  let at = Checkout(root:, merge: git(root, "rev-parse", "HEAD")?, base: git(root, "rev-parse", "HEAD^1")?, head:)
+  let _ = expect_ci(ctx, "a workflow moved to docs", at, true, "pull_request")?
+}
+
+test test_a_removed_group_still_runs_when_the_table_changes { |ctx|
+  let root = base_repository(ctx)?
+  let edited = TABLE.replace("@groups test", with: "@groups replacement")
+  let at = merge(root, "removed-group", {"ci-table.txt": edited})?
+  let got = ci(ctx, at, "pull_request")?
+  assert got.status.ok and got.stdout == "replacement=true\ntest=true\ngroups={\"replacement\":true,\"test\":true}\n", got.stderr
+}
+
+test test_untracked_or_dirty_tables_do_not_report_a_filtered_result { |ctx|
+  let root = base_repository(ctx)?
+  let at = merge(root, "docs-untrusted", {"TODO.md": "more\n"})?
+  let other = root / "untracked-table.txt"
+  other.write(TABLE)
+  let untracked = ci(ctx, at, "pull_request", table_path: other)?
+  assert ! untracked.status.ok and untracked.stdout == ""
+  let alias = root / "table-link.txt"
+  alias.symlink(to: root / "ci-table.txt")
+  let linked = ci(ctx, at, "pull_request", table_path: alias)?
+  assert ! linked.status.ok and linked.stdout == ""
+  (root / "ci-table.txt").write(TABLE + "\nTODO.md *\n")
+  let dirty = ci(ctx, at, "pull_request")?
+  assert ! dirty.status.ok and dirty.stdout == ""
+}
+
+test test_a_table_absent_from_the_base_runs_every_group { |ctx|
+  let root = base_repository(ctx)?
+  let _ = git(root, "rm", "-q", "ci-table.txt")?
+  let _ = git(root, "commit", "-q", "-m", "remove table")?
+  let at = merge(root, "new-table", {"ci-table.txt": TABLE})?
+  let got = ci(ctx, at, "pull_request")?
+  assert got.status.ok and got.stdout == reported(true)?, got.stderr
+}
+
+test test_non_utf8_git_paths_run_every_group { |ctx|
+  let root = base_repository(ctx)?
+  let _ = git(root, "switch", "-q", "-c", "raw-path")?
+  (root / "docs/rfc").mkdir()
+  cd (root) {
+    let create = "printf x > \"docs/rfc/$(printf '\\377').md\""
+    run sh -c $create
+  }
+  let _ = git(root, "add", "-A")?
+  let _ = git(root, "commit", "-q", "-m", "raw path")?
+  let head = git(root, "rev-parse", "HEAD")?
+  let _ = git(root, "switch", "-q", "master")?
+  let _ = git(root, "merge", "-q", "--no-ff", "-m", "merge raw path", "raw-path")?
+  let at = Checkout(root:, merge: git(root, "rev-parse", "HEAD")?, base: git(root, "rev-parse", "HEAD^1")?, head:)
+  let _ = expect_ci(ctx, "a non-UTF-8 path", at, true, "pull_request")?
+}
+
+test test_an_empty_diff_runs_every_group { |ctx|
+  let root = base_repository(ctx)?
+  let base = git(root, "rev-parse", "HEAD")?
+  let _ = git(root, "switch", "-q", "-c", "empty")?
+  let _ = git(root, "commit", "-q", "--allow-empty", "-m", "empty")?
+  let head = git(root, "rev-parse", "HEAD")?
+  let _ = git(root, "switch", "-q", "master")?
+  let _ = git(root, "merge", "-q", "--no-ff", "-m", "merge empty", "empty")?
+  let at = Checkout(root:, merge: git(root, "rev-parse", "HEAD")?, base:, head:)
+  let _ = expect_ci(ctx, "an empty diff", at, true, "pull_request")?
 }
 
 test test_a_pull_request_counts_only_its_own_change_when_the_base_moved_on { |ctx|
