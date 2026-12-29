@@ -1,5 +1,22 @@
 # Owned tools from pinned releases
 
+## Laputa static C SDK
+
+The `sdk` XSH module acquires the x86-64 Laputa SDK, its matching musl loader,
+and the owned LLVM compiler as one pinned closure. `sdk.acquire(directory)`
+downloads missing archives and verifies their sizes and SHA-256 digests; it
+reuses verified files offline. `sdk.compile_static(closure, source, output,
+flags)` verifies the archives again, extracts them into temporary directories,
+and compiles and links one C source as a static PIE. It invokes Clang and LLD
+through the declared loader with an empty PATH. `TMPDIR` must have enough space
+for the extracted compiler. Paths and compiler flags are trusted caller input:
+flags can add includes or other inputs. This is not a filesystem or network
+sandbox.
+
+The current closure is Laputa's `sdk-x86_64-linux-musl-64cb803d` release and
+LLVM `llvm-musl-23.1.5-dc0d9b9`. It runs only on x86-64 Linux. An aarch64 SDK
+has not been published or qualified; this API refuses other hosts.
+
 The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
 ## The lock
