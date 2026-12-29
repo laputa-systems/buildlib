@@ -1,5 +1,6 @@
 use crabc
 use locks
+use targets
 
 const X86 = "x86_64-unknown-linux-musl"
 const ARM = "aarch64-unknown-linux-musl"
@@ -43,6 +44,7 @@ test verifies_released_layouts_and_refuses_reuse { |ctx|
   let dest = dir / "product"
   let provider = crabc.acquire(lock, X86, crabc.Static, dir, dest)?
   assert provider.root == dest / f"crabc-static-{X86}/sysroot"
+  assert provider.target == targets.target_for_triple(X86)?
   assert provider.libc_sha256 == b"usr/lib/libc.a".sha256().hex()
   assert crabc.acquire(lock, X86, crabc.Static, dir, dest) is Err(_)
   let dynamic = test.temp_dir(ctx, name: "dynamic")?
@@ -58,7 +60,7 @@ test refuses_mixed_inputs_before_extraction { |ctx|
   let wrong = {...lock.inputs[0], target: ARM}
   assert crabc.acquire({...lock, inputs: [wrong]}, X86, crabc.Static, dir, dest) is Err(_)
   assert crabc.acquire(lock, X86, crabc.Dynamic, dir, dest) is Err(_)
-  assert crabc.acquire(lock, "aarch64-apple-darwin", crabc.Static, dir, dest) is Err(_)
+  assert crabc.acquire(lock, "aarch64-apple-darwin", crabc.Static, dir, dest) is Err(targets.TargetError.Unsupported)
   assert !dest.exists()?
 }
 

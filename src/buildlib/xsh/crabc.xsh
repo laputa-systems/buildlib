@@ -8,7 +8,7 @@ use targets
 export enum Linkage: Str { Static = "static", Dynamic = "dynamic" }
 
 ## Target-specific link inputs measured against the manifest in the locked archive.
-export type Provider = {root: Path, target: Str, linkage: Linkage, libc_sha256: Str}
+export type Provider = {root: Path, target: targets.Target, linkage: Linkage, libc_sha256: Str}
 
 type Manifest = {format: Str, target: Str}
 type Files = {files: Map[Str]}
@@ -28,13 +28,13 @@ proc verify(root: Path, target: targets.Target, linkage: Linkage) -> Result[Prov
   for name in [libc, "usr/lib/crti.o", "usr/lib/crtn.o", "usr/lib/libcrabc-builtins.a", @startup] {
     guard hashing.sha256_file(root / name)? == files.get(name)? else { fail f"Crabc digest mismatch: {name}" }
   }
-  Ok(Provider(root:, target: triple, linkage:, libc_sha256: files.get(libc)?))
+  Ok(Provider(root:, target:, linkage:, libc_sha256: files.get(libc)?))
 }
 
 ## Extract into a fresh directory. The sources lock authenticates the archive before extraction.
 export proc acquire(lock: locks.SourcesLock, triple: Str, linkage: Linkage, cache: Path, destination: Path) -> Result[Provider, Error] {
   let target = targets.target_for_triple(triple)?
-  if targets.linux_details(target) == null { fail "Crabc requires a Linux target" }
+  if targets.linux_details(target) == null { return Err(targets.TargetError.Unsupported(f"Crabc requires a Linux target: {triple}")) }
   let stem = f"crabc-{linkage}-{triple}"
   let input = locks.find_input(lock, f"{stem}.tar.xz")?
   guard input.target == triple and input.size != null else { fail "wrong Crabc lock target or missing size" }
