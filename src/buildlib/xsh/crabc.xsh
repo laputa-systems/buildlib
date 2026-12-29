@@ -26,7 +26,15 @@ proc verify(root: Path, target: targets.Target, linkage: Linkage) -> Result[Prov
     ["usr/lib/Scrt1.o", "usr/lib/crabc-dynamic-attach.o", f"lib/ld-crabc-{target.machine}.so.1"]
   }
   for name in [libc, "usr/lib/crti.o", "usr/lib/crtn.o", "usr/lib/libcrabc-builtins.a", @startup] {
+    guard fs.stat(root / name, follow_symlinks: false)?.kind == "file" else { fail f"expected regular Crabc input: {name}" }
     guard hashing.sha256_file(root / name)? == files.get(name)? else { fail f"Crabc digest mismatch: {name}" }
+  }
+  if linkage == Dynamic and target.machine == "aarch64" {
+    # Crabc's owned_dynamic_package extractor restores the merged ELF from two regular tar entries.
+    let loader = "lib/ld-crabc-aarch64.so.1"
+    guard files.get(loader)? == files.get(libc)? else { fail "Crabc loader differs from libc" }
+    (root / loader).unlink()?
+    fs.link(root / libc, root / loader, follow_symlinks: false)?
   }
   Ok(Provider(root:, target:, linkage:, libc_sha256: files.get(libc)?))
 }

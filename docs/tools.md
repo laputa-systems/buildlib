@@ -90,7 +90,10 @@ selects the release. Use a fresh destination for each extraction.
 
 The module verifies the archive before extraction, then checks the target,
 layout, startup objects, compiler helpers and libc against its manifest.
-Dynamic products also require the matching loader. The result supplies
+Dynamic products also require the matching loader. On ARM64, acquisition
+checks both packaged copies of the merged loader and libc, then restores
+their shared inode before publication. Preserve hard links when relocating
+that sysroot. The result supplies
 the sysroot path and libc digest. A consumer must still verify its link
 inputs and run the resulting executable on the intended target.
 

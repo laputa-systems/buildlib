@@ -18,9 +18,13 @@ proc fixture(dir: Path, triple: Str, linkage: crabc.Linkage, changed = "") -> Re
   for name in [@names, "usr/lib/crti.o", "usr/lib/crtn.o", "usr/lib/libcrabc-builtins.a"] {
     let path = root / name
     path.parent().mkdir(parents: true)?
-    path.write(name)?
+    path.write(if name == "lib/ld-crabc-aarch64.so.1" and changed != "split" { "usr/lib/libc.so" } else { name })?
     files[name] = hash.sha256(path)?.hex()
     if changed == name { path.write("different")? }
+    if changed == "alias" and name == "lib/ld-crabc-aarch64.so.1" {
+      path.unlink()?
+      path.symlink(to: p"../usr/lib/libc.so")?
+    }
   }
   let manifest = root / "share/crabc/manifest.json"
   manifest.parent().mkdir(parents: true)?
@@ -51,6 +55,18 @@ test verifies_released_layouts_and_refuses_reuse { |ctx|
   let shared = fixture(dynamic, ARM, crabc.Dynamic)?
   let runtime = crabc.acquire(shared, ARM, crabc.Dynamic, dynamic, dynamic / "runtime")?
   assert runtime.root == dynamic / "runtime" and runtime.libc_sha256 == b"usr/lib/libc.so".sha256().hex()
+  let libc = fs.stat(runtime.root / "usr/lib/libc.so", follow_symlinks: false)?
+  let loader = fs.stat(runtime.root / "lib/ld-crabc-aarch64.so.1", follow_symlinks: false)?
+  assert loader.kind == "file" and libc.dev == loader.dev and libc.ino == loader.ino
+}
+
+test rejects_split_arm_loader_before_publication { |ctx|
+  for changed in ["split", "alias", "lib/ld-crabc-aarch64.so.1"] {
+    let dir = test.temp_dir(ctx, name: Path(changed).name())?
+    let lock = fixture(dir, ARM, crabc.Dynamic, changed)?
+    assert crabc.acquire(lock, ARM, crabc.Dynamic, dir, dir / "product") is Err(_)
+    assert !(dir / "product").exists()?
+  }
 }
 
 test refuses_mixed_inputs_before_extraction { |ctx|
