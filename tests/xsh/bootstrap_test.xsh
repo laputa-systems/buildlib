@@ -220,6 +220,36 @@ test test_launcher_creates_a_missing_tmpdir { |ctx|
   assert tmpdir.is_dir()?
 }
 
+proc portable_env(base: Path) -> Result[Map[Str], Error> {
+  let bindir = fp"{base}/bin"
+  bindir.mkdir()
+  fp"{bindir}/uname".write("#!/bin/sh\ncase \"$1\" in -s) echo Linux;; -m) echo x86_64;; esac\n", mode: 0o755)?
+  let cpuinfo = fp"{base}/cpuinfo"
+  cpuinfo.write("flags : fpu sse sse2 ssse3 sse4_1 pni lahf_lm cx16\n")?
+  let extras = (launcher_env(base)?).set("PATH", f"{bindir}:{env.get_or("PATH", "/usr/bin:/bin")?}")
+  Ok(extras.set("SYNC_CPUINFO", cpuinfo.display()))
+}
+
+test test_launcher_selects_the_portable_runtime_on_a_pre_v3_host { |ctx|
+  let base = seeded_launcher(ctx, "launcher-portable")?
+  let portable = bytes.from_text("#!/bin/sh\necho portable-runtime \"$@\"\n")
+  let portable_digest = hash.sha256(portable).hex()
+  let source = ["0" for _ in range(40)].join(separator: "")
+  fp"{base}/bootstrap/xsh-runtime-portable.lock".write(f"x86_64-unknown-linux-musl https://example.invalid/xsh-portable {portable.len()} {portable_digest} {source}\n")
+  fp"{base}/cache/buildlib-xsh/{portable_digest}".write(portable, mode: 0o700)?
+  let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], base, portable_env(base)?)?
+  assert ran.code == 0, ran.stderr
+  assert "portable-runtime" in ran.stdout, ran.stdout
+}
+
+test test_launcher_refuses_a_pre_v3_host_without_a_portable_lock { |ctx|
+  let base = seeded_launcher(ctx, "launcher-portable-missing")?
+  let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], base, portable_env(base)?)?
+  assert ran.code != 0
+  assert "portable.lock" in ran.stderr, ran.stderr
+  assert ran.stdout == ""
+}
+
 test test_launcher_refuses_a_tampered_runtime_cache { |ctx|
   let tampers = ["symlink", "not-executable", "group-writable", "changed-bytes", "writable-cache"]
   for tamper in tampers {

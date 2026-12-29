@@ -79,6 +79,22 @@ select_target() {
     esac
 }
 
+missing_features() {
+    cpuinfo=${SYNC_CPUINFO:-/proc/cpuinfo} flags='' missing=''
+    if [ -r "$cpuinfo" ]; then
+        while IFS=: read -r field value; do
+            case "$field" in flags*) flags="$value "; break ;; esac
+        done < "$cpuinfo"
+    fi
+    if [ -z "$flags" ]; then
+        [ -z "${SYNC_CPUINFO:-}" ] || fail "no CPU flags in SYNC_CPUINFO: $cpuinfo"
+        return 0
+    fi
+    for feature in cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes pclmulqdq; do
+        case "$flags" in *" $feature "*) ;; *) missing="$missing $feature" ;; esac
+    done
+}
+
 select_cache() {
     if [ -n "${RUNNER_TEMP:-}" ]; then
         cache=$RUNNER_TEMP/buildlib-xsh
@@ -92,6 +108,15 @@ select_cache() {
 # module records.
 parse_lock() {
     lock_file=$1
+    if [ "${target:-}" = x86_64-unknown-linux-musl ]; then
+        missing=''
+        missing_features
+        if [ -n "$missing" ]; then
+            portable=${lock_file%.lock}-portable.lock
+            [ -f "$portable" ] || fail "this CPU lacks$missing, which the standard runtime needs, and there is no $portable"
+            lock_file=$portable
+        fi
+    fi
     [ -f "$lock_file" ] || fail "lock is not a readable file: $lock_file"
     runtime_url='' runtime_size='' runtime_digest='' runtime_source=''
     archive_url='' archive_size='' archive_digest=''
