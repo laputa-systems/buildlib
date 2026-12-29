@@ -2,7 +2,7 @@
 
 ## Laputa static C SDK
 
-The `sdk` XSH module acquires the x86-64 Laputa SDK, its matching musl loader,
+The `sdk` XSH module acquires the native Laputa SDK, its matching musl loader,
 and the owned LLVM compiler as one pinned closure. `sdk.acquire(directory)`
 downloads missing archives and verifies their sizes and SHA-256 digests; it
 reuses verified files offline. `sdk.compile_static(closure, source, output,
@@ -19,9 +19,9 @@ as `locks.load_sources`. Before any download, the SDK requires exactly one
 SDK, loader and LLVM archive for the native triple. The SDK and loader must
 share a release. The loader row also pins the extracted loader's SHA-256.
 
-The current closure is Laputa's `sdk-x86_64-linux-musl-64cb803d` release and
-LLVM `llvm-musl-23.1.5-dc0d9b9`. It runs only on x86-64 Linux. An aarch64 SDK
-has not been published or qualified; this API refuses other hosts.
+Linux x86-64 and ARM64 use the matching `sdk-ARCH-linux-musl-64cb803d`
+and `llvm-musl-23.1.5-dc0d9b9` releases. The SDK executes on the native
+architecture only. macOS callers keep their native ABI.
 
 `sdk.capture_musl(loader, program, library_dirs, arguments, environment)` runs
 a caller-verified program through the matching extracted loader. It verifies the

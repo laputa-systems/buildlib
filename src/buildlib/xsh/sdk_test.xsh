@@ -1,4 +1,6 @@
+use locks
 use sdk
+use sdk_sources
 use targets
 
 proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) -> Result[Status, Error] {
@@ -15,14 +17,16 @@ proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) ->
 
 test captures_musl_command_with_explicit_environment { |ctx|
   let host = targets.native_target()?
-  if host.triple != "x86_64-unknown-linux-musl" { return }
+  if targets.linux_details(host) == null { return }
   let dir = test.temp_dir(ctx, name: "sdk-musl")?
   let loader = r"""#!/bin/sh
 printf '%s|%s|%s|%s|%s|%s' "$PATH" "$FORGE_NO_LLVM_FALLBACK" "$1" "$2" "$4" "${HOME-unset}"
 exit 7
 """
   (dir / "loader").write(loader, mode: 0o755)?
-  let pinned = "cd97123d7ef859a60f4587042965d6f11008769809f174d359081593c661328a"
+  let lock = locks.decode_sources(p"sdk_sources.xsh", sdk_sources.LOCK)?
+  let loaders = [item for item in lock.inputs if item.role == "loader" and item.target == host.triple]
+  let pinned = loaders[0].extra.get("loader_sha256")?.require(Str)?
   let fixture = (ctx.core_dir / "sdk.xsh").read_text()?
   let pins = (ctx.core_dir / "sdk_sources.xsh").read_text()?
   assert pins.split(pinned).len() == 2
@@ -91,6 +95,10 @@ let host = targets.target_for_host("Linux", "x86_64")?
 let selected = pins(host, sdk_sources.LOCK)?
 assert selected.sdk.name == "laputa-sdk-x86_64-linux-musl.tar.gz"
 assert selected.loader.target == host.triple and selected.llvm.target == host.triple
+let arm = pins(targets.target_for_host("Linux", "aarch64")?, sdk_sources.LOCK)?
+assert arm.sdk.name == "laputa-sdk-aarch64-linux-musl.tar.gz"
+assert arm.sdk.sha256 != selected.sdk.sha256 and arm.loader_sha256 != selected.loader_sha256
+assert arm.llvm.name == "clang+llvm-23.1.5-aarch64-linux-musl.tar.xz"
 let other = sdk_sources.LOCK.replace("x86_64-unknown-linux-musl", with: "aarch64-unknown-linux-musl")
 assert pins(host, other) is Err(SdkError.Invalid {message: _})
 let mismatch = sdk_sources.LOCK.replace("\"role\": \"loader\"", with: "\"role\": \"sdk\"")
@@ -106,7 +114,7 @@ assert pins(host, renamed) is Err(SdkError.Invalid {message: _})
 
 test refuses_corrupt_sdk_before_execution { |ctx|
   let host = targets.native_target()?
-  if host.triple == "x86_64-unknown-linux-musl" {
+  if targets.linux_details(host) != null {
     let dir = test.temp_dir(ctx, name: "sdk-corrupt")?
     let archive = fp"{dir}/corrupt"
     archive.write("not the SDK")?
