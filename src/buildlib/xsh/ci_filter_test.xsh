@@ -320,9 +320,10 @@ proc fixtures(ctx: TestContext, root: Path) -> Result[Path] {
 
 ## Runs the changes mode in the checkout against a fake gh that serves the run list for the
 ## tip $FAKE_SHA and an empty list for any other commit, or fails when $FAKE_FAIL is set.
-proc ci(ctx: TestContext, at: Checkout, event: Str, before = "", ref = "refs/heads/master", rows: List[changes.RunRow] = [], tip = "", fail_lookup = false, workflow_ref = WORKFLOW_REF, table_path: Path? = null, diff_mode = "", working_dir: Path? = null) -> Result[Capture] {
+proc ci(ctx: TestContext, at: Checkout, event: Str, before = "", ref = "refs/heads/master", rows: List[changes.RunRow] = [], tip = "", fail_lookup = false, incomplete_runs = false, workflow_ref = WORKFLOW_REF, table_path: Path? = null, diff_mode = "", working_dir: Path? = null) -> Result[Capture] {
   let fake = test.temp_dir(ctx, name: "ci-filter-gh")?
-  let page: changes.RunPage = changes.RunPage(rows.len(), rows)
+  let total = if incomplete_runs { rows.len() + 1 } else { rows.len() }
+  let page: changes.RunPage = changes.RunPage(total, rows)
   fp"{fake}/runs.json".write(json.encode(page)?)
   fp"{fake}/gh".write(r"""#!/bin/sh
 dir=$(dirname "$0")
@@ -335,9 +336,13 @@ esac
 """, mode: 0o755)
   fp"{fake}/git".write(r"""#!/bin/sh
 if [ "$1" = ls-tree ] && [ "$FAKE_DIFF" = base-fail ]; then exit 42; fi
+if [ "$3" = show ] && [ "$FAKE_DIFF" = partial-show ]; then
+  "$REAL_GIT" "$@"
+  exit 42
+fi
 if [ "$1" = diff ] && [ "$2" = --name-only ]; then
   case "$FAKE_DIFF" in
-    fail) exit 42 ;;
+    fail) printf 'docs/rfc/a.md\000'; exit 42 ;;
     truncated) printf 'docs/rfc/a.md'; exit 0 ;;
   esac
 fi
@@ -386,6 +391,8 @@ test test_an_inaccessible_or_malformed_preceding_table_fails { |ctx|
   let at = merge(root, "base-check", {"TODO.md": "more\n"})?
   let unavailable = ci(ctx, at, "pull_request", diff_mode: "base-fail")?
   assert ! unavailable.status.ok and unavailable.stdout == ""
+  let partial = ci(ctx, at, "pull_request", diff_mode: "partial-show")?
+  assert ! partial.status.ok and partial.stdout == "" and "git show" in partial.stderr, partial.stderr
   commit_files(root, {"ci-table.txt": "not a table\n"})
   let repaired = merge(root, "repair-table", {"ci-table.txt": TABLE})?
   let malformed = ci(ctx, repaired, "pull_request")?
@@ -604,6 +611,8 @@ test test_a_failed_lookup_runs_everything_and_says_why { |ctx|
   let found = expect_ci(ctx, "a failed run lookup", docs, true, "push", before: docs.base, fail_lookup: true)?
   assert "fixture API failure" in found.stderr, found.stderr
   let passing = [run_row(number: 4)]
+  let incomplete = ci(ctx, docs, "push", before: docs.base, rows: passing, tip: docs.base, incomplete_runs: true)?
+  assert incomplete.status.ok and incomplete.stdout == reported(true)? and "incomplete run list" in incomplete.stderr, incomplete.stderr
   let skipped = expect_ci(ctx, "a passing tip", docs, false, "push", before: docs.base, rows: passing, tip: docs.base)?
   assert skipped.stderr == "", skipped.stderr
 }
@@ -843,6 +852,9 @@ test test_the_command_line_is_checked { |ctx|
   for arguments in [[], ["changes"], ["changes", "table", "extra"], ["release-since", "table"], ["release-since", "table", "sha", "extra"], ["aggregate", "a", "b"], ["paths"], ["action", "extra"], ["ci", "table", "o/r", "ci.yml"], ["other"]] {
     let result = run.capture --text $ctx.xsh_bin $script -- @arguments
     assert ! result.status.ok and result.stdout == "", f"{arguments.join(" ")}: {result.stderr}"
+    if arguments.is_empty() {
+      assert "expected changes, release-since, aggregate or paths" in result.stderr, result.stderr
+    }
   }
 
   let missing = run.capture --text $ctx.xsh_bin $script -- paths /nonexistent/table.txt TODO.md
