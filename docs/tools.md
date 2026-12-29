@@ -97,6 +97,15 @@ that sysroot. The result supplies
 the sysroot path and libc digest. A consumer must still verify its link
 inputs and run the resulting executable on the intended target.
 
+For a Rust static PIE built with the XSH Crabc linker, call
+`crabc.static_link(provider, target_directory, binary)` in the same trusted
+build before stripping or moving outputs. Keep the target directory private
+and pass the absolute paths used by the linker. Verification requires one
+matching output beside a mold trace, the selected target's hardened ELF,
+ordered startup objects and members from the acquired libc. It returns
+binary, trace and libc digests plus the target and libc member count.
+The trace describes link inputs. Record execution tests separately.
+
 ## The lock
 
 `tools.lock.json` (schema 1) pins each tool to a producer repository, a release

@@ -1,4 +1,5 @@
 ##! Acquire a released Crabc sysroot from a consumer's Buildlib sources lock.
+use elf_file
 use hashing
 use locks
 use safe_extract
@@ -9,6 +10,9 @@ export enum Linkage: Str { Static = "static", Dynamic = "dynamic" }
 
 ## Target-specific link inputs measured against the manifest in the locked archive.
 export type Provider = {root: Path, target: targets.Target, linkage: Linkage, libc_sha256: Str}
+
+## Evidence from the paired linker output and trace, before any post-link edits.
+export type StaticLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, libc_members: Int}
 
 type Manifest = {format: Str, target: Str}
 type Files = {files: Map[Str]}
@@ -56,4 +60,52 @@ export proc acquire(lock: locks.SourcesLock, triple: Str, linkage: Linkage, cach
   let provider = verify(if linkage == Static { tree / stem / "sysroot" } else { tree }, target, linkage)?
   tree.rename(to: destination, overwrite: false)?
   Ok({...provider, root: if linkage == Static { destination / stem / "sysroot" } else { destination }})
+}
+
+## Check one Cargo static PIE against its adjacent mold trace in a trusted, private build directory.
+export proc static_link(provider: Provider, build: Path, binary: Path) -> Result[StaticLink, Error] {
+  guard provider.linkage == Static else { fail "expected a static Crabc provider" }
+  guard let linux = targets.linux_details(provider.target) else { fail "expected a Linux target" }
+  let root = path.absolute(provider.root)?
+  let cargo = path.absolute(build)?
+  let digest = hashing.sha256_file(binary)?
+  let image = elf_file.inspect(binary)?
+  guard image.interpreter == null and image.dependencies.is_empty() else { fail "dynamic dependency in static Crabc product" }
+  let problems = elf_file.hardening_violations(binary, machine: linux.elf_machine)?
+  guard problems.is_empty() else { fail problems.join(", ") }
+  let suffix = ".crabc-link-trace"
+  var matches: List[Path] = []
+  for entry in fs.walk(cargo)? {
+    continue unless entry.kind == "file" and entry.name.ends_with(suffix)
+    let text = entry.path.display()
+    let output = Path(text[..text.byte_len() - suffix.byte_len()])
+    if output.exists()? and hashing.sha256_file(output)? == digest { matches += [entry.path] }
+  }
+  guard matches.len() == 1 else { fail f"expected one matching Crabc link trace, found {matches.len()}" }
+  let trace = matches[0].read_text()?
+  let lib = root / "usr/lib"
+  let libc = lib / "libc.a"
+  guard hashing.sha256_file(libc)? == provider.libc_sha256 else { fail "Crabc libc changed after acquisition" }
+  let crt = [f"{lib}/{name}" for name in ["rcrt1.o", "crti.o", "crtn.o"]]
+  var seen: List[Str] = []
+  var members = 0
+  for line in trace.lines() {
+    guard line.starts_with("trace: ") else { fail "expected a mold trace record" }
+    let input = line[7..]
+    guard "/../" not in input else { fail "noncanonical linker input" }
+    if input in crt {
+      seen += [input]
+    } else if input.starts_with(f"{libc}(") and input.ends_with(")") and !input.ends_with("()") {
+      members += 1
+    } else {
+      let file = input.split("(")[0]
+      let rust = file.starts_with(f"{cargo}/") and (file.ends_with(".o") or file.ends_with(".rlib"))
+      guard rust or file == f"{lib}/libcrabc-builtins.a" or file == f"{root.parent()}/unwind/libcrabc-unwind.a" else {
+        fail f"unexpected static linker input: {input}"
+      }
+    }
+  }
+  guard seen == crt and members > 0 else { fail "incomplete Crabc startup or libc link" }
+  Ok(StaticLink(triple: provider.target.triple, binary_sha256: digest, libc_sha256: provider.libc_sha256,
+                trace_sha256: bytes.from_text(trace).sha256().hex(), libc_members: members))
 }

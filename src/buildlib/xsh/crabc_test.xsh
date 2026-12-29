@@ -1,3 +1,4 @@
+use binaries
 use crabc
 use locks
 use targets
@@ -87,4 +88,50 @@ test rejects_provider_mismatch_inside_valid_archives { |ctx|
     assert crabc.acquire(lock, X86, crabc.Static, dir, dir / "product") is Err(_)
     assert !(dir / "product").exists()?
   }
+}
+
+test static_link_requires_matching_output_and_owned_inputs { |ctx|
+  let dir = test.temp_dir(ctx, name: "cargo")?
+  let lock = fixture(dir, X86, crabc.Static)?
+  let provider = crabc.acquire(lock, X86, crabc.Static, dir, dir / "provider")?
+  let lib = provider.root / "usr/lib"
+  let build = dir / "target"
+  build.mkdir()
+  let exe = build / "app"
+  let trace = build / "app.crabc-link-trace"
+  let shipped = dir / "shipped"
+  let data = binaries.elf_image(interp: null, flags_1: 134217728)?
+  exe.write(data)
+  shipped.write(data)
+  let start = f"trace: {lib}/rcrt1.o\ntrace: {lib}/crti.o\ntrace: {build}/app.o\n"
+  let member = f"trace: {lib}/libc.a(io.o)\n"
+  let end = f"trace: {lib}/crtn.o\n"
+  let good = start + member + end
+  for bad in [start + end, member + end, good + "trace: /usr/lib/libc.a(io.o)\n",
+              good + f"wrong: {build}/app.o\n",
+              good + f"trace: {build}/../other.o\n", good + f"trace: {build}/libc.a(io.o)\n"] {
+    trace.write(bad)
+    assert crabc.static_link(provider, build, shipped) is Err(_)
+  }
+  trace.write(good)
+  let verified = crabc.static_link(provider, build, shipped)?
+  assert verified.libc_members == 1 and verified.libc_sha256 == provider.libc_sha256
+  assert verified.binary_sha256 == data.sha256().hex() and verified.trace_sha256 == bytes.from_text(good).sha256().hex()
+  assert crabc.static_link({...provider, linkage: crabc.Dynamic}, build, shipped) is Err(_)
+  for invalid in [binaries.elf_image()?, binaries.elf_image(interp: null, flags_1: 134217728, relro: false)?,
+                  binaries.elf_image(interp: null, flags_1: 134217728, needed: ["libc.so"])?] {
+    exe.write(invalid)
+    shipped.write(invalid)
+    assert crabc.static_link(provider, build, shipped) is Err(_)
+  }
+  shipped.write(data)
+  exe.write("changed")
+  assert crabc.static_link(provider, build, shipped) is Err(_)
+  exe.write(data)
+  (build / "second").write(data)
+  (build / "second.crabc-link-trace").write(good)
+  assert crabc.static_link(provider, build, shipped) is Err(_)
+  (build / "second").unlink()
+  (lib / "libc.a").write("other")
+  assert crabc.static_link(provider, build, shipped) is Err(_)
 }
