@@ -1,22 +1,23 @@
-##! Acquire the immutable archive for a revision-bound native kit.
-##
-## An acquired archive is not an installed kit. A consumer must independently
-## verify the complete manifest and installed members before use.
+##! Acquire the immutable archive for a revision-bound native kit; installed members require independent verification.
 use hashing
 use locks
 
+## An invalid pin and an unavailable offline archive are distinct failures.
 export error NativeKitError = Invalid | Unavailable
 
+## The complete revision, target, profile, toolchain and translator identity.
 export type Identity = {
   runtime_revision: Str, target: Str, profile: Str,
   toolchain_envelope: Str, translator_sha256: Str,
 }
 
+## The trusted pin binding that identity to an archive and manifest digest.
 export type Pin = {
   schema: Int, identity: Identity, archive: locks.Input,
   manifest_sha256: Str,
 }
 
+## Verified archive evidence only, not evidence of installed members.
 export type ArchiveReceipt = {
   path: Path, identity: Identity, archive_sha256: Str,
   manifest_sha256: Str, acquisition: Str,
