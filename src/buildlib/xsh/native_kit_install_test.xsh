@@ -50,7 +50,7 @@ proc fixture(root: Path, fault: Str = "") -> Result[Fixture, Error] {
     target: TARGET, profile: "verification", features: "allocator-bun,native-lex,net,ssh,tools",
     source_root: "/producer/source", target_root: "/producer/target", crabc_root: "/outside/kit/crabc",
     crabc_archive_sha256: envelope, compiler: tool, backend: tool, linker: tool,
-    compiler_version: "fixture", sysroot: "/not/executed", envelope:, argv: ["fixture"],
+    compiler_version: "fixture", sysroot: "/not/executed", envelope: envelope, argv: ["fixture"],
     output_name: "fixture", producer_output_sha256: envelope, members: rows, crabc: no_crabc,
   })? + "\n"
   let manifest_sha256 = hash.sha256(bytes.from_text(if fault == "manifest" { "wrong manifest" } else { manifest })).hex()
