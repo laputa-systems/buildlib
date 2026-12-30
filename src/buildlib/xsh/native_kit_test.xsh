@@ -50,3 +50,36 @@ test test_archive_identity_mismatch_is_refused { |ctx|
   assert native_kit.acquire_archive(spec, other, cache, true) is Err(native_kit.NativeKitError.Invalid {message: _})
   assert !fp"{cache}/{spec.archive.sha256}".exists()?
 }
+
+test test_schema_and_identity_refused_even_with_a_verified_archive { |ctx|
+  let cache = test.temp_dir(ctx, name: "native-kit-schema")?
+  let spec = pin()
+  let destination = fp"{cache}/{spec.archive.sha256}"
+  destination.write(BYTES)?
+  locks.verify_file(destination, spec.archive)?
+  assert native_kit.acquire_archive(spec, identity(), cache, true)?.acquisition == "hit"
+  let unsupported: native_kit.Pin = {...spec, schema: 2}
+  assert native_kit.acquire_archive(unsupported, identity(), cache, true) is Err(native_kit.NativeKitError.Invalid {message: _})
+  # Profile and translator do not participate in the archive role/target/version check.
+  let other_profile: native_kit.Identity = {...identity(), profile: "release"}
+  let other_translator: native_kit.Identity = {...identity(), translator_sha256: hash.sha256(bytes.from_text("other translator")).hex()}
+  for other in [other_profile, other_translator] {
+    assert native_kit.acquire_archive(spec, other, cache, true) is Err(native_kit.NativeKitError.Invalid {message: _})
+  }
+  assert destination.read_text()? == BYTES
+}
+
+test test_empty_archive_with_matching_digest_and_size_is_refused { |ctx|
+  let cache = test.temp_dir(ctx, name: "native-kit-empty")?
+  let spec = pin()
+  let data = bytes.from_text("")
+  let empty_archive: locks.Input = {...spec.archive, sha256: hash.sha256(data).hex(), size: 0}
+  let empty_pin: native_kit.Pin = {...spec, archive: empty_archive}
+  let destination = fp"{cache}/{empty_archive.sha256}"
+  destination.write(data)?
+  # The existing byte verifier really accepts this stored object; the native-kit
+  # positive-size requirement must be responsible for the refusal.
+  locks.verify_file(destination, empty_archive)?
+  assert native_kit.acquire_archive(empty_pin, identity(), cache, true) is Err(native_kit.NativeKitError.Invalid {message: _})
+  assert destination.read_text()? == ""
+}
