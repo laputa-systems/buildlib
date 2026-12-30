@@ -4,7 +4,7 @@ Read the [Buildlib Charter](docs/charter.md) before design or priority decisions
 
 `laputa-buildlib` is the XSH library and pinned tool installer that the laputa-systems build repositories share. It implements the [build repository contract](https://github.com/laputa-systems/stuff/blob/main/docs/build-repos.md).
 
-See [docs/roadmap.md](docs/roadmap.md) for active work and [TODO.md](TODO.md) for deferred work.
+See [docs/roadmap.md](docs/roadmap.md) for active work and [work/tickets](work/tickets) for deferred work.
 
 ## Commands
 
@@ -19,7 +19,7 @@ See [docs/roadmap.md](docs/roadmap.md) for active work and [TODO.md](TODO.md) fo
 - Lock schema, manifest fields, and target triples follow the build repository contract; change the contract first.
 - `src/buildlib/xsh/` keeps its path: consumers and the release archive read modules from there.
 
-Deferred work is tracked in [TODO.md](TODO.md).
+Deferred work is tracked in [work/tickets](work/tickets).
 
 ## Verification
 

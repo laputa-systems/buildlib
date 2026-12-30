@@ -1,6 +1,6 @@
 # Roadmap
 
-This is the single plan for this repository. Current state and open work are below; deferred work is tracked in [TODO.md](../TODO.md).
+This is the single plan for this repository. Current state and open work are below; deferred work is tracked in [work/tickets](../work/tickets).
 
 ## Status
 
