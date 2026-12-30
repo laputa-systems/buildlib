@@ -69,6 +69,8 @@ export const PF_R = 4
 const NT_GNU_BUILD_ID = 3
 const EHDR_SIZE = 64
 const PHDR_SIZE = 56
+const SHDR_SIZE = 64
+const SHT_NOBITS = 8
 # Segments are read whole, so a header claiming more than this is refused as truncated.
 const SEGMENT_LIMIT = 1073741824
 
@@ -289,9 +291,14 @@ proc read_dynamic(source: Path) -> Result[Dynamic, Error] {
 
 proc dynamic_string(strings: Bytes, offset: Int) -> Result[Str, Error] {
   if offset < 0 or offset >= strings.len() {
-    return Err(unreadable(f"dynamic string offset {offset} outside strtab"))
+    return Err(unreadable(f"string offset {offset} outside its table"))
   }
   image_bytes.decode_lossy(image_bytes.until_nul(strings.slice(offset)))
+}
+
+proc section_data(source: Path, table: Bytes, base: Int) -> Result[Bytes, Error] {
+  if base + SHDR_SIZE > table.len() { return Err(unreadable(f"{source}: truncated section headers")) }
+  read_range(source, bytes.unpack_le(table, 8, offset: base + 24)?, bytes.unpack_le(table, 8, offset: base + 32)?, "section")
 }
 
 proc strings_for(source: Path, tags: List[Int]) -> Result[List[Str], Error] {
@@ -364,6 +371,27 @@ export proc inspect(source: Path) -> Result[Report, Error] {
     bind_now: has_bind_now(source)?,
     stack_nx: stack_nx(source)?,
   ))
+}
+
+## The strings of the `.comment` section, one for each compiler or linker that named itself.
+export proc comments(source: Path) -> Result[List[Str], Error] {
+  let raw = read_range(source, 0, EHDR_SIZE, "ELF header")?
+  let count = bytes.unpack_le(raw, 2, offset: 60)?
+  if count == 0 { return Ok([]) }
+  let size = bytes.unpack_le(raw, 2, offset: 58)?
+  if size != SHDR_SIZE { return Err(unreadable(f"{source}: unexpected section header size {size}")) }
+  let table = read_range(source, bytes.unpack_le(raw, 8, offset: 40)?, count * SHDR_SIZE, "section headers")?
+  let names_at = bytes.unpack_le(raw, 2, offset: 62)? * SHDR_SIZE
+  let names = section_data(source, table, names_at)?
+  var found: List[Str] = []
+  for index in range(count) {
+    let base = index * SHDR_SIZE
+    if bytes.unpack_le(table, 4, offset: base + 4)? == SHT_NOBITS { continue }
+    if dynamic_string(names, bytes.unpack_le(table, 4, offset: base)?)? != ".comment" { continue }
+    let text = image_bytes.decode_lossy(section_data(source, table, base)?)?
+    found += [entry for entry in text.split("\u{0}") if entry != ""]
+  }
+  Ok(found)
 }
 
 ## List the ways an image falls short of the release hardening baseline.

@@ -120,10 +120,17 @@ Each `--binary` is checked with `crabc.static_link` after Cargo succeeds, and
 its evidence is written to `BINARY.crabc-link.json`. A failed build leaves no
 evidence file. The check admits object files and Rust libraries from the
 target directory, so it needs `-Z build-std`, and it rejects every other
-library except Crabc's own. Omit `--binary` to run tests or to build with the
-prebuilt standard library: nothing is checked then. C code that a build script
-compiles reaches the link inside a Rust library. The check does not reject it,
-and it still uses the host's headers.
+library except Crabc's own. It also rejects a program with GCC-built objects,
+which its `.comment` section names. Omit `--binary` to run tests or to build with the
+prebuilt standard library: nothing is checked then.
+
+C code that a build script compiles with the `cc` crate uses `clang` and
+Crabc's headers. `CC_<triple>` names another compiler that takes `--sysroot`,
+and `CFLAGS_<triple>` adds flags; both spell the triple with underscores. Other
+build systems, such as a crate's own CMake or configure run, must be given the
+sysroot themselves. A build that links programs with the C compiler, as
+jemalloc's configure does, is not supported. C code reaches the link inside a Rust library, so the check
+admits it.
 
 Pass `--linkage dynamic` to build a program that loads Crabc's libc at run
 time through `/lib/ld-crabc-MACHINE.so.1`. The lock must name both archives of

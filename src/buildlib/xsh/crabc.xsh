@@ -189,6 +189,13 @@ export pure cargo_environment(provider: Provider, linker: Path, host_linker: Str
   Ok(settings)
 }
 
+## Settings that make the `cc` crate compile C for the target against Crabc's headers. `compiler` must accept
+## `--sysroot`, and `cflags` follow it.
+export pure c_environment(static: Provider, compiler: Str, cflags: Str) -> Map[Str] {
+  let name = static.target.triple.replace("-", with: "_")
+  {[f"CC_{name}"]: compiler, [f"CFLAGS_{name}"]: f"--sysroot={static.root} {cflags}".trim()}
+}
+
 type Trace = {sha256: Str, inputs: List[Str]}
 
 # The trace beside the one output in `build` that has the binary's bytes.
@@ -226,6 +233,8 @@ proc check_image(provider: Provider, binary: Path, interpreter: Str?, dependenci
   }
   let problems = elf_file.hardening_violations(binary, machine: linux.elf_machine)?
   guard problems.is_empty() else { fail problems.join(", ") }
+  let gcc = [entry for entry in elf_file.comments(binary)? if entry.starts_with("GCC:")]
+  guard gcc.is_empty() else { fail f"links GCC-built objects: {gcc.join("; ")}" }
 }
 
 ## Check one Cargo static PIE against its adjacent linker trace in a trusted, private build directory.

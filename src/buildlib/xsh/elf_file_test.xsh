@@ -264,6 +264,22 @@ test test_inspect_reports_a_hardened_musl_executable { |ctx|
     dependencies: ["libc.musl-x86_64.so.1"], rpaths: ["$ORIGIN/../lib"], relro: true, bind_now: true, stack_nx: true)
 }
 
+test test_comments_name_every_recorded_tool { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-comments")?
+  let named = binaries.elf_image(comment: "mold 3.1.0\u{0}\u{0}GCC: (GNU) 15.2.0")?
+  assert elf_file.comments(place(dir, "tool", named)?)? == ["mold 3.1.0", "GCC: (GNU) 15.2.0"]
+  assert elf_file.comments(place(dir, "stripped", binaries.elf_image()?)?)? == []
+  assert elf_file.comments(place(dir, "cut", named.slice(0, named.len() - 1))?) is Err(_)
+  # The header gives the size of a section header at 58 and the index of the section names at 62.
+  let size = bytes.concat([named.slice(0, 58), bytes.from_text("\u{3f}\u{0}"), named.slice(60)])
+  let past = bytes.concat([named.slice(0, 62), bytes.from_text("\u{3}\u{0}"), named.slice(64)])
+  for broken in [{data: size, message: "unexpected section header size 63"}, {data: past, message: "truncated section headers"}] {
+    if let Err(error) = elf_file.comments(place(dir, "broken", broken.data)?) {
+      assert broken.message in error.message, error.message
+    } else { fail f"accepted: {broken.message}" }
+  }
+}
+
 test test_soname_reads_the_declared_library_identity { |ctx|
   let dir = test.temp_dir(ctx, name: "elf-soname")?
   let library = place(dir, "libavutil.so.60.8.100",
