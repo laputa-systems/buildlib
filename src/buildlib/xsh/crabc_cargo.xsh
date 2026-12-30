@@ -25,7 +25,7 @@ proc write_linker(path: Path, inputs: crabc.LinkInputs, linker: Str) -> Result[U
 
 # Extract one product of the release into a directory that names its archive.
 proc install(lock: locks.SourcesLock, target: Str, linkage: crabc.Linkage, cache: Path, build: Path) -> Result[crabc.Provider, Error] {
-  let product = build / "crabc" / locks.find_input(lock, f"crabc-{linkage}-{target}.tar.xz")?.sha256
+  let product = crabc.products(build) / locks.find_input(lock, f"crabc-{linkage}-{target}.tar.xz")?.sha256
   product.remove()?
   crabc.acquire(lock, target, linkage, cache, product)
 }
@@ -45,6 +45,11 @@ cli main(...args: List[Str]) {
   for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
     guard env.get(name) is Err(_) else { fail f"{name} would replace the Crabc link flags" }
   }
+  let shared = match options.linkage {
+    "static" => false
+    "dynamic" => true
+    else => { fail f"unknown linkage: {options.linkage}" }
+  }
   let build = path.absolute(options.target_dir)?
   build.mkdir(parents: true)?
   # Extraction replaces the sysroot, so a second build in this directory waits for the first.
@@ -52,11 +57,7 @@ cli main(...args: List[Str]) {
   let lock = locks.load_sources(options.lock)?
   let cache = path.absolute(options.cache)?
   let static = install(lock, options.target, crabc.Static, cache, build)?
-  let runtime = match options.linkage {
-    "static" => null
-    "dynamic" => install(lock, options.target, crabc.Dynamic, cache, build)?
-    else => { fail f"unknown linkage: {options.linkage}" }
-  }
+  let runtime = if shared { install(lock, options.target, crabc.Dynamic, cache, build)? } else { null }
   let provider = runtime ?? static
   # Cargo relinks when the linker's path changes, so the path names the release and the linkage.
   let linker = static.root.parent() / f"{options.linkage}-linker"
@@ -73,8 +74,8 @@ cli main(...args: List[Str]) {
   }?
   exit status.shell_code()? unless status.ok
   for receipt in receipts {
-    if let shared = runtime {
-      json.write(receipt.path, crabc.shared_link(static, shared, build, receipt.binary, options.rust_std)?)?
+    if let provider = runtime {
+      json.write(receipt.path, crabc.shared_link(static, provider, build, receipt.binary, options.rust_std)?)?
     } else { json.write(receipt.path, crabc.static_link(static, build, receipt.binary)?)? }
   }
 }

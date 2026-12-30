@@ -110,9 +110,9 @@ place of the target's libc, startup objects, compiler helpers and unwinder:
   -- build --release -Z build-std
 ```
 
-It needs a nightly Cargo and `mold` on `PATH`, and links statically. Build scripts and procedural
-macros link with `CARGO_HOST_LINKER`, or `cc` when it is unset. Pass flags for
-the target in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`: `RUSTFLAGS` would replace the
+It needs a nightly Cargo and `mold` on `PATH`, and links statically unless told
+otherwise below. Build scripts and procedural macros link with
+`CARGO_HOST_LINKER`, or `cc` when it is unset. Pass flags for the target in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`: `RUSTFLAGS` would replace the
 link flags, so the command refuses it. A linker argument that the module does
 not know fails the build.
 
@@ -128,10 +128,11 @@ and it still uses the host's headers.
 Pass `--linkage dynamic` to build a program that loads Crabc's libc at run
 time through `/lib/ld-crabc-MACHINE.so.1`. The lock must name both archives of
 one release, because only the static one carries the unwinder. Each `--binary`
-is then checked with `crabc.shared_link`: its loader is Crabc's, its only
+is then checked with `crabc.shared_link`: it names Crabc's loader, its only
 library is `libc.so`, and it may take Rust inputs from `--rust-std DIR` as well
-as the target directory. Install the matching loader before running the
-program. `--linker ld.lld` links with LLD instead of mold in either mode.
+as the target directory. The check does not see which loader the host has at that
+path, so install the matching one before running the program. `--linker ld.lld`
+links with LLD instead of mold in either mode, whatever `-fuse-ld` Cargo passes.
 
 To check a link from another build, call
 `crabc.static_link(provider, target_directory, binary)` in the same trusted

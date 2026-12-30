@@ -203,9 +203,13 @@ proc find_trace(build: Path, digest: Str) -> Result[Trace, Error] {
   Ok(Trace(sha256: bytes.from_text(text).sha256().hex(), inputs:))
 }
 
-pure from_rust(input: Str, roots: List[Path]) -> Bool {
+## Where `crabc_cargo` extracts releases inside a Cargo target directory.
+export pure products(build: Path) -> Path { build / "crabc" }
+
+pure from_rust(input: Str, build: Path, rust_std: List[Path] = []) -> Bool {
   let file = input.split("(")[0]
-  (file.ends_with(".o") or file.ends_with(".rlib")) and (roots |> any { |root| file.starts_with(f"{root}/") })
+  (file.ends_with(".o") or file.ends_with(".rlib")) and !file.starts_with(f"{products(build)}/") and
+    ([build, @rust_std] |> any { |root| file.starts_with(f"{root}/") })
 }
 
 proc check_image(provider: Provider, binary: Path, interpreter: Str?, dependencies: List[Str]) -> Result[Unit, Error] {
@@ -238,7 +242,7 @@ export proc static_link(provider: Provider, build: Path, binary: Path) -> Result
       members += 1
     } else {
       let file = input.split("(")[0]
-      guard from_rust(input, [cargo]) or file == f"{lib}/libcrabc-builtins.a" or file == path.absolute(inputs.unwinder)?.display() else {
+      guard from_rust(input, cargo) or file == f"{lib}/libcrabc-builtins.a" or file == path.absolute(inputs.unwinder)?.display() else {
         fail f"unexpected static linker input: {input}"
       }
     }
@@ -260,12 +264,12 @@ export proc shared_link(static: Provider, runtime: Provider, build: Path, binary
   let lib = path.absolute(runtime.root)? / "usr/lib"
   guard hashing.sha256_file(lib / "libc.so")? == runtime.libc_sha256 else { fail "Crabc libc changed after acquisition" }
   let expected = [f"{lib}/{name}" for name in [@startup(false), "crti.o", "libc.so", "crtn.o"]]
-  let roots = if let directory = rust_std { [cargo, path.absolute(directory)?] } else { [cargo] }
+  let prebuilt = if let directory = rust_std { [path.absolute(directory)?] } else { [] }
   let owned = [f"{lib}/libcrabc-builtins.a", path.absolute(inputs.unwinder)?.display()]
   let others = [input for input in trace.inputs if input not in expected]
   guard [input for input in trace.inputs if input in expected] == expected else { fail "incomplete Crabc startup or libc link" }
   for input in others {
-    guard from_rust(input, roots) or input.split("(")[0] in owned else { fail f"unexpected shared linker input: {input}" }
+    guard from_rust(input, cargo, prebuilt) or input.split("(")[0] in owned else { fail f"unexpected shared linker input: {input}" }
   }
   Ok(SharedLink(triple: runtime.target.triple, binary_sha256: digest, libc_sha256: runtime.libc_sha256,
                 trace_sha256: trace.sha256, interpreter:))

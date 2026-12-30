@@ -174,7 +174,8 @@ test static_link_requires_matching_output_and_owned_inputs { |ctx|
   let good = start + member + end
   for bad in [start + end, member + end, good + "trace: /usr/lib/libc.a(io.o)\n",
               good + f"wrong: {build}/app.o\n",
-              good + f"trace: {build}/../other.o\n", good + f"trace: {build}/libc.a(io.o)\n"] {
+              good + f"trace: {build}/../other.o\n", good + f"trace: {build}/libc.a(io.o)\n",
+              good + f"trace: {crabc.products(build)}/other/usr/lib/Scrt1.o\n"] {
     trace.write(bad)
     assert crabc.static_link(provider, build, shipped) is Err(_)
   }
@@ -217,7 +218,7 @@ test shared_link_requires_the_crabc_loader_and_owned_inputs { |ctx|
   let start = f"{lib}/Scrt1.o\n{lib}/crabc-dynamic-attach.o\n{lib}/crti.o\n{build}/app.o\n"
   let end = f"{static.root.parent()}/unwind/libcrabc-unwind.a(unwind.o)\n{lib}/libcrabc-builtins.a(udiv.o)\n{lib}/libc.so\n{lib}/crtn.o\n"
   for bad in [end, start, start.replace(f"{lib}/crabc-dynamic-attach.o\n", with: "") + end, start + "/usr/lib/libz.so\n" + end,
-              start + "/rust/lib/libstd-1.rlib(std.o)\n" + end] {
+              start + f"{crabc.products(build)}/other/usr/lib/rcrt1.o\n" + end, start + "/rust/lib/libstd-1.rlib(std.o)\n" + end] {
     trace.write(bad)
     assert crabc.shared_link(static, runtime, build, exe) is Err(_), bad
   }
