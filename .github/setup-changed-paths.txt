@@ -1,22 +1,31 @@
 # The paths that make a pull request run setup.yml's macOS host, in the table format of ci-filter:
-# the first matching rule decides. Every push to main runs it, whatever changed.
+# the first matching rule decides. Every push to main runs it, whatever changed. setup.yml's own
+# `paths` list repeats them, because GitHub reads that one before it starts a runner, and
+# tests/xsh/setup_test.xsh holds both equal to what the setup action loads.
 @groups macos
 
 .github/workflows/setup.yml          macos
 .github/setup*                       macos
 setup/**                             macos
 ci-filter/**                         macos
+bootstrap/zxsh*                      -
 bootstrap/**                         macos
 Makefile                             macos
+scripts/tasks.xsh                    macos
 tests/xsh/selection_smoke.xsh        macos
 tests/xsh/tasks_test.xsh             macos
 src/buildlib/xsh/tool_*              macos
+src/buildlib/xsh/tools_*             macos
 src/buildlib/xsh/task_runner*        macos
 src/buildlib/xsh/confined_task.xsh   macos
+src/buildlib/xsh/ci_filter.xsh       macos
 src/buildlib/xsh/install*            macos
 src/buildlib/xsh/safe_extract*       macos
 src/buildlib/xsh/targets*            macos
+src/buildlib/xsh/image_bytes*        macos
+src/buildlib/xsh/elf_file*           macos
 src/buildlib/xsh/macho_file*         macos
+src/buildlib/xsh/python_json*        macos
 src/buildlib/xsh/locks*              macos
 src/buildlib/xsh/lock_text*          macos
 src/buildlib/xsh/hashing*            macos
