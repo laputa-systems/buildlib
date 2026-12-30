@@ -99,7 +99,7 @@ inputs and run the resulting executable on the intended target.
 
 ### Build a Rust program with Crabc
 
-`crabc_cargo.xsh` runs one Cargo command with the pinned static Crabc in
+`crabc_cargo.xsh` runs one Cargo command with the pinned Crabc in
 place of the target's libc, startup objects, compiler helpers and unwinder:
 
 ```sh
@@ -110,9 +110,9 @@ place of the target's libc, startup objects, compiler helpers and unwinder:
   -- build --release -Z build-std
 ```
 
-It needs a nightly Cargo and `mold` on `PATH`. Build scripts and procedural
-macros link with `CARGO_HOST_LINKER`, or `cc` when it is unset. Pass flags for
-the target in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`: `RUSTFLAGS` would replace the
+It needs a nightly Cargo and `mold` on `PATH`, and links statically unless told
+otherwise below. Build scripts and procedural macros link with
+`CARGO_HOST_LINKER`, or `cc` when it is unset. Pass flags for the target in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`: `RUSTFLAGS` would replace the
 link flags, so the command refuses it. A linker argument that the module does
 not know fails the build.
 
@@ -125,11 +125,20 @@ prebuilt standard library: nothing is checked then. C code that a build script
 compiles reaches the link inside a Rust library. The check does not reject it,
 and it still uses the host's headers.
 
+Pass `--linkage dynamic` to build a program that loads Crabc's libc at run
+time through `/lib/ld-crabc-MACHINE.so.1`. The lock must name both archives of
+one release, because only the static one carries the unwinder. Each `--binary`
+is then checked with `crabc.shared_link`: it names Crabc's loader, its only
+library is `libc.so`, and it may take Rust inputs from `--rust-std DIR` as well
+as the target directory. The check does not see which loader the host has at that
+path, so install the matching one before running the program. `--linker ld.lld`
+links with LLD instead of mold in either mode, whatever `-fuse-ld` Cargo passes.
+
 To check a link from another build, call
 `crabc.static_link(provider, target_directory, binary)` in the same trusted
 build before stripping or moving outputs. Keep the target directory private
 and pass the absolute paths used by the linker. Verification requires one
-matching output beside a mold trace, the selected target's hardened ELF,
+matching output beside a linker trace, the selected target's hardened ELF,
 ordered startup objects and members from the acquired libc. It returns
 binary, trace and libc digests plus the target and libc member count.
 The trace describes link inputs. Record execution tests separately.
