@@ -982,6 +982,7 @@ test test_install_rejects_links_that_leave_the_unwrapped_payload { |ctx|
   for target in ["../..", "../../cmake-4.4.5/bin/cmake", "x/./../../..", "x//../../.."] {
     let archive = make_archive(ctx, f"payload-link-{target.byte_len()}", [
       archives.directory("cmake-4.4.5/"), archives.directory("cmake-4.4.5/bin/"),
+      archives.directory("cmake-4.4.5/bin/x/"),
       archives.file("cmake-4.4.5/bin/cmake", bytes.from_text("#!/bin/sh\n"), 0o700),
       archives.symlink("cmake-4.4.5/bin/up", target),
     ])?
@@ -1234,8 +1235,13 @@ test test_install_rejects_verified_archive_with_untraversable_program_link { |ct
     ])?
     let fixture = fixture_multi(ctx, "untraversable", [spec("rg", "t1", "", TRIPLE, archive)])?
     let cache = fp"{fixture.directory}/cache"
+    let expected = if target == "missing/../real" {
+      "Unsafe: symbolic link target has `..` after a name that is not a directory"
+    } else {
+      "rg: verified archive lacks a usable declared executable"
+    }
     match install_from(fixture, "rg", cache, TRIPLE) {
-      Err(failure) => assert failure.message == "rg: verified archive lacks a usable declared executable", failure.message
+      Err(failure) => assert failure.message == expected, failure.message
       Ok(_) => fail f"{target} was installed"
     }
     assert child_names(fp"{cache}/rg")? == []
