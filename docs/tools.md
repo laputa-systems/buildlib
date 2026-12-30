@@ -120,7 +120,8 @@ Each `--binary` is checked with `crabc.static_link` after Cargo succeeds, and
 its evidence is written to `BINARY.crabc-link.json`. A failed build leaves no
 evidence file. The check admits object files and Rust libraries from the
 target directory, so it needs `-Z build-std`, and it rejects every other
-library except Crabc's own. Omit `--binary` to run tests or to build with the
+library except Crabc's own. It also rejects a program with GCC-built objects,
+which its `.comment` section names. Omit `--binary` to run tests or to build with the
 prebuilt standard library: nothing is checked then.
 
 C code that a build script compiles with the `cc` crate uses `clang` and

@@ -170,6 +170,21 @@ proc elf_offsets(kind_count: Int, needed: List[Str], runpath: Str?, soname: Str?
   Ok(ElfLayout(interp_bytes:, interp_at:, strtab:, strtab_at:, dynamic:, dynamic_at:, note_at:, total: note_at + note.len()))
 }
 
+# The image followed by a .comment section, its section names and three section headers.
+proc with_comment(image: Bytes, text: Str) -> Result[Bytes, Error] {
+  let content = bytes.concat([bytes.from_text(text), bytes.zero(1)?])
+  let names = bytes.concat([bytes.zero(1)?, bytes.from_text(".comment"), bytes.zero(1)?])
+  let content_at = image.len()
+  let names_at = content_at + content.len()
+  let headers_at = names_at + names.len()
+  var headers = bytes.zero(64)?
+  for section in [{name: 1, offset: content_at, size: content.len()}, {name: 0, offset: names_at, size: names.len()}] {
+    headers = bytes.concat([headers, le(section.name, 4)?, le(1, 4)?, bytes.zero(16)?, le(section.offset, 8)?, le(section.size, 8)?, bytes.zero(24)?])
+  }
+  let start = bytes.concat([image.slice(0, 40), le(headers_at, 8)?, image.slice(48, 10), le(64, 2)?, le(3, 2)?, le(2, 2)?])
+  Ok(bytes.concat([start, image.slice(64), content, names, headers]))
+}
+
 ## Build one 64-bit little-endian ELF image with the named layout knobs.
 export proc elf_image(
   machine: Int = elf_file.EM_X86_64,
@@ -184,6 +199,7 @@ export proc elf_image(
   stack_flags: Int? = elf_file.PF_R + elf_file.PF_W,
   build_id: Bytes? = null,
   load_flags: Int = elf_file.PF_R + elf_file.PF_X,
+  comment: Str? = null,
 ) -> Result[Bytes, Error] {
   var note = bytes.from_text("")
   if let identifier = build_id {
@@ -228,5 +244,5 @@ export proc elf_image(
   if layout.note_at > image.len() { image = bytes.concat([image, bytes.zero(layout.note_at - image.len())?]) }
   image = bytes.concat([image, note])
   assert image.len() == layout.total, f"{image.len()} != {layout.total}"
-  Ok(image)
+  if let text = comment { with_comment(image, text) } else { Ok(image) }
 }

@@ -193,7 +193,8 @@ test static_link_requires_matching_output_and_owned_inputs { |ctx|
   assert verified.binary_sha256 == data.sha256().hex() and verified.trace_sha256 == bytes.from_text(good).sha256().hex()
   assert crabc.static_link({...provider, linkage: crabc.Dynamic}, build, shipped) is Err(_)
   for invalid in [binaries.elf_image()?, binaries.elf_image(interp: null, flags_1: 134217728, relro: false)?,
-                  binaries.elf_image(interp: null, flags_1: 134217728, needed: ["libc.so"])?] {
+                  binaries.elf_image(interp: null, flags_1: 134217728, needed: ["libc.so"])?,
+                  binaries.elf_image(interp: null, flags_1: 134217728, comment: "mold 3.1.0\u{0}GCC: (Alpine 15.2.0) 15.2.0")?] {
     exe.write(invalid)
     shipped.write(invalid)
     assert crabc.static_link(provider, build, shipped) is Err(_)

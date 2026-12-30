@@ -233,6 +233,8 @@ proc check_image(provider: Provider, binary: Path, interpreter: Str?, dependenci
   }
   let problems = elf_file.hardening_violations(binary, machine: linux.elf_machine)?
   guard problems.is_empty() else { fail problems.join(", ") }
+  let gcc = [entry for entry in elf_file.comments(binary)? if entry.starts_with("GCC:")]
+  guard gcc.is_empty() else { fail f"links GCC-built objects: {gcc.join("; ")}" }
 }
 
 ## Check one Cargo static PIE against its adjacent linker trace in a trusted, private build directory.

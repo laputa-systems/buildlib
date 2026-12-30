@@ -264,6 +264,14 @@ test test_inspect_reports_a_hardened_musl_executable { |ctx|
     dependencies: ["libc.musl-x86_64.so.1"], rpaths: ["$ORIGIN/../lib"], relro: true, bind_now: true, stack_nx: true)
 }
 
+test test_comments_name_every_recorded_tool { |ctx|
+  let dir = test.temp_dir(ctx, name: "elf-comments")?
+  let named = binaries.elf_image(comment: "mold 3.1.0\u{0}\u{0}GCC: (GNU) 15.2.0")?
+  assert elf_file.comments(place(dir, "tool", named)?)? == ["mold 3.1.0", "GCC: (GNU) 15.2.0"]
+  assert elf_file.comments(place(dir, "stripped", binaries.elf_image()?)?)? == []
+  assert elf_file.comments(place(dir, "cut", named.slice(0, named.len() - 1))?) is Err(_)
+}
+
 test test_soname_reads_the_declared_library_identity { |ctx|
   let dir = test.temp_dir(ctx, name: "elf-soname")?
   let library = place(dir, "libavutil.so.60.8.100",
