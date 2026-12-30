@@ -117,11 +117,13 @@ link flags, so the command refuses it. A linker argument that the module does
 not know fails the build.
 
 Each `--binary` is checked with `crabc.static_link` after Cargo succeeds, and
-its evidence is written to `BINARY.crabc-link.json`. The check admits only
-Rust inputs from the target directory, so it needs `-Z build-std`. It also
-rejects native libraries from anywhere else. Omit `--binary` to run tests or
-to build with the prebuilt standard library. C code that a build script
-compiles still uses the host's headers.
+its evidence is written to `BINARY.crabc-link.json`. A failed build leaves no
+evidence file. The check admits object files and Rust libraries from the
+target directory, so it needs `-Z build-std`, and it rejects every other
+library except Crabc's own. Omit `--binary` to run tests or to build with the
+prebuilt standard library: nothing is checked then. C code that a build script
+compiles reaches the link inside a Rust library. The check does not reject it,
+and it still uses the host's headers.
 
 To check a link from another build, call
 `crabc.static_link(provider, target_directory, binary)` in the same trusted

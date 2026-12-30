@@ -220,7 +220,6 @@ test cargo_entry_links_and_records_a_binary { |ctx|
   let receipt = build / "app.crabc-link.json"
   assert !cargo_entry(ctx, dir, "build", {RUSTFLAGS: "-C opt-level=1"})?.ok and !receipt.exists()?
   assert "RUSTFLAGS" in (dir / "err").read_text()?
-  assert !cargo_entry(ctx, dir, "refused")?.ok and !receipt.exists()?
   # The second build replaces the first one's sysroot.
   for _ in range(2) {
     assert cargo_entry(ctx, dir, "build")?.ok, (dir / "err").read_text()?
@@ -228,4 +227,5 @@ test cargo_entry_links_and_records_a_binary { |ctx|
     assert recorded.libc_members == 1 and recorded.libc_sha256 == b"usr/lib/libc.a".sha256().hex()
     assert recorded.binary_sha256 == hash.sha256(build / "app")?.hex()
   }
+  assert cargo_entry(ctx, dir, "refused")?.shell_code()? == 7 and !receipt.exists()?
 }

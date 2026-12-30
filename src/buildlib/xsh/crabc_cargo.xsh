@@ -44,11 +44,12 @@ cli main(...args: List[Str]) {
   var settings = crabc.cargo_environment(provider, linker, env.get_or("CARGO_HOST_LINKER", "cc")?, env.get_or(flags, "")?)?
   settings["CARGO_TARGET_DIR"] = build.display()
   settings["CARGO_BUILD_TARGET"] = options.target
+  # A failed build must not leave a receipt for the binary it was replacing.
+  let receipts = [{binary, path: Path(f"{binary}.crabc-link.json")} for binary in options.binary]
+  for receipt in receipts { receipt.path.remove()? }
   let status = env (settings) {
     process.run(process.command_argv("cargo", ["cargo"] + options.cargo))?
   }?
-  exit 1 unless status.ok
-  for binary in options.binary {
-    json.write(Path(f"{binary}.crabc-link.json"), crabc.static_link(provider, build, binary)?)?
-  }
+  exit status.shell_code()? unless status.ok
+  for receipt in receipts { json.write(receipt.path, crabc.static_link(provider, build, receipt.binary)?)? }
 }

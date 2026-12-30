@@ -6,5 +6,5 @@ cli main(...args: List[Str]) {
   let link = crabc.plan_link(env.path("CRABC_SYSROOT")?, args)?
   let trace = Path(f"{link.output}.crabc-link-trace")
   let status = process.run(process.command_argv("mold", ["mold"] + link.arguments, stdout: trace))?
-  exit 1 unless status.ok
+  exit status.shell_code()? unless status.ok
 }
