@@ -14,6 +14,12 @@ export type Provider = {root: Path, target: targets.Target, linkage: Linkage, li
 ## Evidence from the paired linker output and trace, before any post-link edits.
 export type StaticLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, libc_members: Int}
 
+## The same evidence for a program that loads libc at run time. `interpreter` is the loader it names.
+export type SharedLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, interpreter: Str}
+
+## The parts of a release that one link takes. A static link has no interpreter.
+export type LinkInputs = {sysroot: Path, unwinder: Path, interpreter: Str?}
+
 type Manifest = {format: Str, target: Str}
 type Files = {files: Map[Str]}
 type StaticManifest = {installed: Files}
@@ -62,9 +68,19 @@ export proc acquire(lock: locks.SourcesLock, triple: Str, linkage: Linkage, cach
   Ok({...provider, root: if linkage == Static { destination / stem / "sysroot" } else { destination }})
 }
 
+## The inputs of a static link, or of a link that shares `runtime`'s libc. Only the static archive of a release
+## carries the unwinder, so a shared link needs both.
+export pure link_inputs(static: Provider, runtime: Provider? = null) -> Result[LinkInputs, Error] {
+  guard static.linkage == Static else { fail "expected a static Crabc provider" }
+  let unwinder = static.root.parent() / "unwind/libcrabc-unwind.a"
+  guard let shared = runtime else { return Ok(LinkInputs(sysroot: static.root, unwinder:, interpreter: null)) }
+  guard shared.linkage == Dynamic and shared.target == static.target else { fail "expected a dynamic Crabc provider for the same target" }
+  Ok(LinkInputs(sysroot: shared.root, unwinder:, interpreter: f"/lib/ld-crabc-{shared.target.machine}.so.1"))
+}
+
 enum Argument {
   Option(List[Str]), Object, Archive, Native, Search,
-  Output, Unwind, Pie, Supplied, Unadmitted,
+  Output, Unwind, Pie(Bool), Supplied, Unadmitted,
 }
 
 # The names rustc passes to a C compiler driver. Anything else fails, so a new rustc cannot change the link unnoticed.
@@ -72,13 +88,13 @@ pure classify(argument: Str) -> Argument {
   let plain = if argument.starts_with("-Wl,") { argument.byte_slice(4) } else { argument }
   return .Output when argument == "-o"
   return .Search when argument == "-L"
-  return .Pie when argument in ["-static-pie", "-pie"]
+  return .Pie(argument == "-static-pie") when argument in ["-static-pie", "-pie"]
   return .Unwind when argument in ["-lunwind", "-lgcc_s", "-lgcc", "-lgcc_eh"]
   return .Supplied when argument in [
     "-lc", "-lpthread", "-lm", "-ldl", "-lrt", "-lutil",
     "-static", "-no-pie", "-nodefaultlibs", "-nostartfiles", "-m64", "-Wl,--as-needed", "-Wl,-Bstatic",
     "-Wl,-Bdynamic", "-Wl,--eh-frame-hdr", "-Wl,-z,noexecstack", "-Wl,--gc-sections", "-Wl,-z,relro,-z,now", "-Wl,-O1",
-  ] or argument.starts_with("-B") or rx"/libcompiler_builtins-[^/]*\.rlib$".matches(argument)
+  ] or argument.starts_with("-B") or argument.starts_with("-fuse-ld=") or rx"/libcompiler_builtins-[^/]*\.rlib$".matches(argument)
   return .Option(["--fix-cortex-a53-843419"]) when argument == "-mfix-cortex-a53-843419"
   return .Option([plain]) when plain in ["--strip-all", "--strip-debug", "--build-id=sha1", "--icf=safe"] or plain.starts_with("--defsym=__isoc23_")
   return .Native when rx"^-[lL].".matches(argument)
@@ -88,12 +104,15 @@ pure classify(argument: Str) -> Argument {
   return .Unadmitted
 }
 
-## One mold command line and the file it writes.
+# The objects before `crti.o`, in link order.
+pure startup(static: Bool) -> List[Str] { if static { ["rcrt1.o"] } else { ["Scrt1.o", "crabc-dynamic-attach.o"] } }
+
+## The arguments for mold or `ld.lld` and the file they write.
 export type Link = {output: Path, arguments: List[Str]}
 
-## Turn the arguments rustc gives a C compiler driver into the static PIE link Crabc qualifies: its startup
-## objects, libc, compiler helpers and unwinder in place of the ones rustc and the host would supply.
-export pure plan_link(sysroot: Path, arguments: List[Str]) -> Result[Link, Error] {
+## Turn the arguments rustc gives a C compiler driver into the PIE link Crabc qualifies: its startup objects,
+## libc, compiler helpers and unwinder in place of the ones rustc and the host would supply.
+export pure plan_link(inputs: LinkInputs, arguments: List[Str]) -> Result[Link, Error] {
   var options: List[Str] = []
   var objects: List[Str] = []
   var archives: List[Str] = []
@@ -110,7 +129,10 @@ export pure plan_link(sysroot: Path, arguments: List[Str]) -> Result[Link, Error
       Object => { objects += [argument] }
       Archive => { archives += [argument] }
       Native => { native += [argument] }
-      Pie => { pie = true }
+      Pie(static) => {
+        guard static == (inputs.interpreter == null) else { fail f"{argument} does not match the selected Crabc linkage" }
+        pie = true
+      }
       Unwind => { unwind = true }
       Supplied => {}
       Unadmitted => fail f"unadmitted Crabc linker argument: {argument}"
@@ -122,24 +144,32 @@ export pure plan_link(sysroot: Path, arguments: List[Str]) -> Result[Link, Error
     }
   }
   guard let file = output else { fail "Crabc link without an output" }
-  guard pie else { fail "Crabc links only static PIE executables" }
-  let lib = sysroot / "usr/lib"
-  let unwinder = if unwind { [f"{sysroot.parent()}/unwind/libcrabc-unwind.a"] } else { [] }
+  guard pie else { fail "Crabc links only PIE executables" }
+  let lib = inputs.sysroot / "usr/lib"
+  let unwinder = if unwind { [inputs.unwinder.display()] } else { [] }
+  # The attach object has an optional import that the loader resolves only while it stays in the symbol table.
+  let mode = if let interpreter = inputs.interpreter {
+    ["-pie", "--dynamic-linker", interpreter, "-z", "dynamic-undefined-weak"]
+  } else { ["-static", "-pie", "--no-dynamic-linker"] }
+  let runtime = if inputs.interpreter == null { [f"{lib}/libc.a", f"{lib}/libcrabc-builtins.a"] } else {
+    [f"{lib}/libcrabc-builtins.a", f"{lib}/libc.so"]
+  }
   Ok(Link(output: fp"{file}", arguments: [
-    "-static", "-pie", "--no-dynamic-linker", "--no-undefined", "--eh-frame-hdr", "--gc-sections",
+    @mode, "--no-undefined", "--eh-frame-hdr", "--gc-sections",
     "-z", "text", "-z", "noexecstack", "-z", "relro", "-z", "now", "-e", "_start", "--trace", "-o", file,
-    @options, f"{lib}/rcrt1.o", f"{lib}/crti.o", @objects, @archives, @native, @unwinder,
-    f"{lib}/libc.a", f"{lib}/libcrabc-builtins.a", f"{lib}/crtn.o",
+    @options, @[f"{lib}/{name}" for name in startup(inputs.interpreter == null)], f"{lib}/crti.o",
+    @objects, @archives, @native, @unwinder, @runtime, f"{lib}/crtn.o",
   ]))
 }
 
 ## The Cargo settings that link `provider`'s target through `linker`. Build scripts and procedural macros keep
 ## `host_linker`, because the host may be the same musl triple. `rustflags` are the caller's own flags for the target.
 export pure cargo_environment(provider: Provider, linker: Path, host_linker: Str, rustflags: Str) -> Result[Map[Str], Error] {
-  guard provider.linkage == Static else { fail "expected a static Crabc provider" }
   let name = provider.target.triple.upper().replace("-", with: "_")
+  let static = provider.linkage == Static
+  let feature = if static { "+" } else { "-" }
   # rustc makes a static PIE by default only on x86-64.
-  let pie = if provider.target.machine == "aarch64" { " -C link-arg=-static-pie" } else { "" }
+  let pie = if static and provider.target.machine == "aarch64" { " -C link-arg=-static-pie" } else { "" }
   var settings: Map[Str] = {
     CARGO_UNSTABLE_TARGET_APPLIES_TO_HOST: "true",
     CARGO_TARGET_APPLIES_TO_HOST: "false",
@@ -148,55 +178,95 @@ export pure cargo_environment(provider: Provider, linker: Path, host_linker: Str
   }
   settings[f"CARGO_TARGET_{name}_LINKER"] = linker.display()
   settings[f"CARGO_TARGET_{name}_RUSTFLAGS"] = (
-    f"{rustflags} --cfg=rustix_use_libc -C target-feature=+crt-static -C link-self-contained=no{pie}"
+    f"{rustflags} --cfg=rustix_use_libc -C target-feature={feature}crt-static -C link-self-contained=no{pie}"
   ).trim()
   Ok(settings)
 }
 
-## Check one Cargo static PIE against its adjacent mold trace in a trusted, private build directory.
-export proc static_link(provider: Provider, build: Path, binary: Path) -> Result[StaticLink, Error] {
-  guard provider.linkage == Static else { fail "expected a static Crabc provider" }
-  guard let linux = targets.linux_details(provider.target) else { fail "expected a Linux target" }
-  let root = path.absolute(provider.root)?
-  let cargo = path.absolute(build)?
-  let digest = hashing.sha256_file(binary)?
-  let image = elf_file.inspect(binary)?
-  guard image.interpreter == null and image.dependencies.is_empty() else { fail "dynamic dependency in static Crabc product" }
-  let problems = elf_file.hardening_violations(binary, machine: linux.elf_machine)?
-  guard problems.is_empty() else { fail problems.join(", ") }
+type Trace = {sha256: Str, inputs: List[Str]}
+
+# The trace beside the one output in `build` that has the binary's bytes.
+proc find_trace(build: Path, digest: Str) -> Result[Trace, Error] {
   let suffix = ".crabc-link-trace"
   var matches: List[Path] = []
-  for entry in fs.walk(cargo)? {
+  for entry in fs.walk(build)? {
     continue unless entry.kind == "file" and entry.name.ends_with(suffix)
     let text = entry.path.display()
     let output = Path(text[..text.byte_len() - suffix.byte_len()])
     if output.exists()? and hashing.sha256_file(output)? == digest { matches += [entry.path] }
   }
-  guard matches.len() == 1 else { fail f"expected one matching Crabc link trace, found {matches.len()}" }
-  let trace = matches[0].read_text()?
-  let lib = root / "usr/lib"
+  guard matches.len() == 1 else { fail f"expected one Crabc link trace for these bytes, found {matches.len()}" }
+  let text = matches[0].read_text()?
+  # mold labels each line, and ld.lld writes only the input.
+  let inputs = [if line.starts_with("trace: ") { line[7..] } else { line } for line in text.lines()]
+  for input in inputs { guard "/../" not in input else { fail f"noncanonical linker input: {input}" } }
+  Ok(Trace(sha256: bytes.from_text(text).sha256().hex(), inputs:))
+}
+
+pure from_rust(input: Str, roots: List[Path]) -> Bool {
+  let file = input.split("(")[0]
+  (file.ends_with(".o") or file.ends_with(".rlib")) and (roots |> any { |root| file.starts_with(f"{root}/") })
+}
+
+proc check_image(provider: Provider, binary: Path, interpreter: Str?, dependencies: List[Str]) -> Result[Unit, Error] {
+  guard let linux = targets.linux_details(provider.target) else { fail "expected a Linux target" }
+  let image = elf_file.inspect(binary)?
+  guard image.interpreter == interpreter and image.dependencies == dependencies and image.rpaths.is_empty() else {
+    fail f"wrong run-time dependencies in {provider.linkage} Crabc product"
+  }
+  let problems = elf_file.hardening_violations(binary, machine: linux.elf_machine)?
+  guard problems.is_empty() else { fail problems.join(", ") }
+}
+
+## Check one Cargo static PIE against its adjacent linker trace in a trusted, private build directory.
+export proc static_link(provider: Provider, build: Path, binary: Path) -> Result[StaticLink, Error] {
+  let inputs = link_inputs(provider)?
+  let digest = hashing.sha256_file(binary)?
+  check_image(provider, binary, null, [])?
+  let cargo = path.absolute(build)?
+  let trace = find_trace(cargo, digest)?
+  let lib = path.absolute(provider.root)? / "usr/lib"
   let libc = lib / "libc.a"
   guard hashing.sha256_file(libc)? == provider.libc_sha256 else { fail "Crabc libc changed after acquisition" }
   let crt = [f"{lib}/{name}" for name in ["rcrt1.o", "crti.o", "crtn.o"]]
   var seen: List[Str] = []
   var members = 0
-  for line in trace.lines() {
-    guard line.starts_with("trace: ") else { fail "expected a mold trace record" }
-    let input = line[7..]
-    guard "/../" not in input else { fail "noncanonical linker input" }
+  for input in trace.inputs {
     if input in crt {
       seen += [input]
     } else if input.starts_with(f"{libc}(") and input.ends_with(")") and !input.ends_with("()") {
       members += 1
     } else {
       let file = input.split("(")[0]
-      let rust = file.starts_with(f"{cargo}/") and (file.ends_with(".o") or file.ends_with(".rlib"))
-      guard rust or file == f"{lib}/libcrabc-builtins.a" or file == f"{root.parent()}/unwind/libcrabc-unwind.a" else {
+      guard from_rust(input, [cargo]) or file == f"{lib}/libcrabc-builtins.a" or file == path.absolute(inputs.unwinder)?.display() else {
         fail f"unexpected static linker input: {input}"
       }
     }
   }
   guard seen == crt and members > 0 else { fail "incomplete Crabc startup or libc link" }
   Ok(StaticLink(triple: provider.target.triple, binary_sha256: digest, libc_sha256: provider.libc_sha256,
-                trace_sha256: bytes.from_text(trace).sha256().hex(), libc_members: members))
+                trace_sha256: trace.sha256, libc_members: members))
+}
+
+## Check one Cargo PIE that shares `runtime`'s libc in the same way. `rust_std` is the directory of a prebuilt
+## standard library that the link may also take Rust inputs from.
+export proc shared_link(static: Provider, runtime: Provider, build: Path, binary: Path, rust_std: Path? = null) -> Result[SharedLink, Error] {
+  let inputs = link_inputs(static, runtime)?
+  guard let interpreter = inputs.interpreter else { fail "expected a dynamic Crabc provider" }
+  let digest = hashing.sha256_file(binary)?
+  check_image(runtime, binary, interpreter, ["libc.so"])?
+  let cargo = path.absolute(build)?
+  let trace = find_trace(cargo, digest)?
+  let lib = path.absolute(runtime.root)? / "usr/lib"
+  guard hashing.sha256_file(lib / "libc.so")? == runtime.libc_sha256 else { fail "Crabc libc changed after acquisition" }
+  let expected = [f"{lib}/{name}" for name in [@startup(false), "crti.o", "libc.so", "crtn.o"]]
+  let roots = if let directory = rust_std { [cargo, path.absolute(directory)?] } else { [cargo] }
+  let owned = [f"{lib}/libcrabc-builtins.a", path.absolute(inputs.unwinder)?.display()]
+  let others = [input for input in trace.inputs if input not in expected]
+  guard [input for input in trace.inputs if input in expected] == expected else { fail "incomplete Crabc startup or libc link" }
+  for input in others {
+    guard from_rust(input, roots) or input.split("(")[0] in owned else { fail f"unexpected shared linker input: {input}" }
+  }
+  Ok(SharedLink(triple: runtime.target.triple, binary_sha256: digest, libc_sha256: runtime.libc_sha256,
+                trace_sha256: trace.sha256, interpreter:))
 }
