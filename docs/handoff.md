@@ -4,7 +4,7 @@ Everything the Buildlib packaging thread owned is committed and pushed. Nothing 
 
 ## Repository state
 
-- `laputa-systems/buildlib` `main`: `e5200e710f3904e19e6303488517ac2adc18ddb8` (fetched 2026-12-30).
+- `laputa-systems/buildlib` `main`: `a111c92dd9b6f8fa07aa6d54abd0c0817d9a252e` (handoff merge; tagged releases follow main).
 - Newest release: `release-ea20aedb33f23a2a2824f8c12ce446c5e673e143` (tag on origin).
 - Open PRs, left for the owner:
   - [#202](https://github.com/laputa-systems/buildlib/pull/202) feat(native-kit): acquire verified revision-bound archives — all checks green, mergeable.
