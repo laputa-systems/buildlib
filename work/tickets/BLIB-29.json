@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/buildlib",
+    "id": "BLIB-29"
+  },
+  "title": "An interrupted library acquisition exits 1 instead of the signal status",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The task runtime in bootstrap/buildlib-tasks reports 129, 130, 131 or 143 when a signal stops it. Library acquisition in the same file, and bootstrap/zxsh-products, trap the same signals with 'exit 1', so a caller cannot tell an interrupted fetch from a failed one.",
+  "recommendation": "Reuse the interrupted handler that the runtime fetch already has.",
+  "done_when": [
+    "Library acquisition removes its staging directory and exits with 128 plus the signal number on HUP, INT, QUIT and TERM.",
+    "A test sends a signal during acquisition and checks the status and the staging directory."
+  ],
+  "scope": [
+    "bootstrap/buildlib-tasks",
+    "bootstrap/zxsh-products"
+  ]
+}
