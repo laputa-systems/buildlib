@@ -156,3 +156,19 @@ test test_archive_bytes_reverified_on_installed_cache_hit { |ctx|
   f.archive.write("changed archive")?
   refused(f, "no matching native kit archive")?
 }
+
+test test_installed_tree_refuses_a_link_to_a_component_prefix_sibling { |ctx|
+  let f = fixture(test.temp_dir(ctx, name: "kit-prefix")?)?
+  let installed = acquire(f)?
+  let sibling = installed.path.parent() / f"{installed.path.name()}-other"
+  sibling.mkdir()?
+  let outside = sibling / "outside"
+  outside.write("outside")?
+  assert sibling.strip_prefix(installed.path) is Err(_)
+  assert (installed.path / "artifacts").strip_prefix(installed.path)?.display() == "artifacts"
+  let file = installed.path / "artifacts/dependency.rlib"
+  file.unlink()?
+  file.symlink(to: outside)?
+  refused(f, "not a canonical regular file")?
+  assert outside.read_text()? == "outside"
+}

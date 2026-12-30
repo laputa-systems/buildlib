@@ -101,13 +101,10 @@ proc verify_tree(root: Path, receipt: native_kit.ArchiveReceipt) -> Result[Unit,
   if wanted.get("bin/native-lex")?.sha256 != expected.translator_sha256 {
     return Err(invalid("native kit translator digest mismatch"))
   }
-  let prefix = f"{root}/"
   var observed = 0
   for item in fs.walk(root, gitignore: false, hidden: true)? {
     continue when item.path == root
-    let shown = item.path.display()
-    if !shown.starts_with(prefix) { return Err(invalid("native kit member is outside the installed tree")) }
-    let name = shown.byte_slice(prefix.byte_len())
+    let name = item.path.strip_prefix(root)?.display()
     if item.kind == "dir" {
       if name not in directories or item.path.resolve()? != item.path {
         return Err(invalid(f"native kit has an unexpected directory: {name}"))
