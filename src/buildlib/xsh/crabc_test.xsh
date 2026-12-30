@@ -90,7 +90,12 @@ test shares_libc_through_the_crabc_loader {
     "-o", "/build/app", f"{lib}/Scrt1.o", f"{lib}/crabc-dynamic-attach.o", f"{lib}/crti.o", "/build/main.o",
     "/static/unwind/libcrabc-unwind.a", f"{lib}/libcrabc-builtins.a", f"{lib}/libc.so", f"{lib}/crtn.o",
   ]
-  assert crabc.link_inputs(static, {...runtime, target: targets.target_for_triple(ARM)?}) is Err(_)
+  let arm = targets.target_for_triple(ARM)?
+  let arm_inputs = crabc.link_inputs({...static, target: arm}, {...runtime, target: arm})?
+  let arm_link = crabc.plan_link(arm_inputs, ["-pie", "-o", "/build/app", "/build/main.o"])?
+  assert "/lib/ld-crabc-aarch64.so.1" in arm_link.arguments and f"{lib}/Scrt1.o" in arm_link.arguments
+  assert f"{lib}/crabc-dynamic-attach.o" not in arm_link.arguments
+  assert crabc.link_inputs(static, {...runtime, target: arm}) is Err(_)
   assert crabc.link_inputs(runtime) is Err(_) and crabc.link_inputs(static, static) is Err(_)
 }
 
@@ -215,9 +220,9 @@ test shared_link_requires_the_crabc_loader_and_owned_inputs { |ctx|
   let data = binaries.elf_image(machine: 183, interp: loader, needed: ["libc.so"], flags_1: 134217728)?
   exe.write(data)
   let lib = runtime.root / "usr/lib"
-  let start = f"{lib}/Scrt1.o\n{lib}/crabc-dynamic-attach.o\n{lib}/crti.o\n{build}/app.o\n"
+  let start = f"{lib}/Scrt1.o\n{lib}/crti.o\n{build}/app.o\n"
   let end = f"{static.root.parent()}/unwind/libcrabc-unwind.a(unwind.o)\n{lib}/libcrabc-builtins.a(udiv.o)\n{lib}/libc.so\n{lib}/crtn.o\n"
-  for bad in [end, start, start.replace(f"{lib}/crabc-dynamic-attach.o\n", with: "") + end, start + "/usr/lib/libz.so\n" + end,
+  for bad in [end, start, start.replace(f"{lib}/Scrt1.o\n", with: "") + end, start.replace(f"{lib}/crti.o", with: f"{lib}/crabc-dynamic-attach.o\n{lib}/crti.o") + end, start + "/usr/lib/libz.so\n" + end,
               start + f"{crabc.products(build)}/other/usr/lib/rcrt1.o\n" + end, start + "/rust/lib/libstd-1.rlib(std.o)\n" + end] {
     trace.write(bad)
     assert crabc.shared_link(static, runtime, build, exe) is Err(_), bad

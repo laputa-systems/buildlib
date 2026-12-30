@@ -104,8 +104,14 @@ pure classify(argument: Str) -> Argument {
   return .Unadmitted
 }
 
-# The objects before `crti.o`, in link order.
-pure startup(static: Bool) -> List[Str] { if static { ["rcrt1.o"] } else { ["Scrt1.o", "crabc-dynamic-attach.o"] } }
+# The objects before `crti.o`, in link order. Crabc's ARM64 `Scrt1.o` already contains the attach object.
+pure startup(interpreter: Str?) -> List[Str] {
+  match interpreter {
+    null => ["rcrt1.o"]
+    "/lib/ld-crabc-aarch64.so.1" => ["Scrt1.o"]
+    else => ["Scrt1.o", "crabc-dynamic-attach.o"]
+  }
+}
 
 ## The arguments for mold or `ld.lld` and the file they write.
 export type Link = {output: Path, arguments: List[Str]}
@@ -157,7 +163,7 @@ export pure plan_link(inputs: LinkInputs, arguments: List[Str]) -> Result[Link, 
   Ok(Link(output: fp"{file}", arguments: [
     @mode, "--no-undefined", "--eh-frame-hdr", "--gc-sections",
     "-z", "text", "-z", "noexecstack", "-z", "relro", "-z", "now", "-e", "_start", "--trace", "-o", file,
-    @options, @[f"{lib}/{name}" for name in startup(inputs.interpreter == null)], f"{lib}/crti.o",
+    @options, @[f"{lib}/{name}" for name in startup(inputs.interpreter)], f"{lib}/crti.o",
     @objects, @archives, @native, @unwinder, @runtime, f"{lib}/crtn.o",
   ]))
 }
@@ -263,7 +269,7 @@ export proc shared_link(static: Provider, runtime: Provider, build: Path, binary
   let trace = find_trace(cargo, digest)?
   let lib = path.absolute(runtime.root)? / "usr/lib"
   guard hashing.sha256_file(lib / "libc.so")? == runtime.libc_sha256 else { fail "Crabc libc changed after acquisition" }
-  let expected = [f"{lib}/{name}" for name in [@startup(false), "crti.o", "libc.so", "crtn.o"]]
+  let expected = [f"{lib}/{name}" for name in [@startup(interpreter), "crti.o", "libc.so", "crtn.o"]]
   let prebuilt = if let directory = rust_std { [path.absolute(directory)?] } else { [] }
   let owned = [f"{lib}/libcrabc-builtins.a", path.absolute(inputs.unwinder)?.display()]
   let others = [input for input in trace.inputs if input not in expected]
