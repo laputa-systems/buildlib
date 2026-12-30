@@ -109,6 +109,9 @@ test keeps_host_programs_off_the_crabc_linker { |ctx|
   let intel = crabc.cargo_environment({...provider, target: targets.target_for_triple(X86)?}, p"/crabc/linker", "cc", "")?
   assert "-static-pie" not in intel.get("CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS")?
   assert "target-feature=+crt-static" in flags
+  let c = crabc.c_environment(provider, "clang", "-DX")
+  assert c.get("CC_aarch64_unknown_linux_musl")? == "clang"
+  assert c.get("CFLAGS_aarch64_unknown_linux_musl")? == "--sysroot=/crabc/sysroot -DX"
   let shared = crabc.cargo_environment({...provider, linkage: crabc.Dynamic}, p"/crabc/linker", "cc", "")?
   assert shared.get("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS")?.ends_with("target-feature=-crt-static -C link-self-contained=no")
 }
@@ -247,6 +250,7 @@ test shared_link_requires_the_crabc_loader_and_owned_inputs { |ctx|
 # and reports the inputs that its arguments name.
 const FAKE_CARGO = """#!/bin/sh
 [ "$1" = build ] || exit 7
+echo "$CC_x86_64_unknown_linux_musl $CFLAGS_x86_64_unknown_linux_musl" > c
 case $CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS in
   *=+crt-static*) pie=-static-pie ;;
   *) pie=-pie ;;
@@ -306,6 +310,10 @@ test cargo_entry_links_and_records_a_binary { |ctx|
     assert recorded.libc_members == 1 and recorded.libc_sha256 == b"usr/lib/libc.a".sha256().hex()
     assert recorded.binary_sha256 == hash.sha256(build / "app")?.hex()
   }
+  assert (dir / "c").read_text()?.starts_with("clang --sysroot=")
+  assert cargo_entry(ctx, dir, "build", {CC_x86_64_unknown_linux_musl: "gcc", CFLAGS_x86_64_unknown_linux_musl: "-Os"})?.ok
+  let kept = (dir / "c").read_text()?
+  assert kept.starts_with("gcc --sysroot=") and kept.ends_with("/sysroot -Os\n")
   assert cargo_entry(ctx, dir, "refused")?.shell_code()? == 7 and !receipt.exists()?
   (dir / "ld.lld").write(FAKE_LLD, mode: 0o755)?
   (dir / "image").write(binaries.elf_image(interp: "/lib/ld-crabc-x86_64.so.1", needed: ["libc.so"], flags_1: 134217728)?)?

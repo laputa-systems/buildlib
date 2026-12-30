@@ -64,6 +64,9 @@ cli main(...args: List[Str]) {
   write_linker(linker, crabc.link_inputs(static, runtime)?, options.linker)?
   let flags = f"CARGO_TARGET_{options.target.upper().replace("-", with: "_")}_RUSTFLAGS"
   var settings = crabc.cargo_environment(provider, linker, env.get_or("CARGO_HOST_LINKER", "cc")?, env.get_or(flags, "")?)?
+  let triple = options.target.replace("-", with: "_")
+  let c = crabc.c_environment(static, env.get_or(f"CC_{triple}", "clang")?, env.get_or(f"CFLAGS_{triple}", "")?)
+  for name in c.keys() { settings[name] = c.get(name)? }
   settings["CARGO_TARGET_DIR"] = build.display()
   settings["CARGO_BUILD_TARGET"] = options.target
   # A failed build must not leave a receipt for the binary it was replacing.

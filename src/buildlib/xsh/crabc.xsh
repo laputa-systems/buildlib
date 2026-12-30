@@ -189,6 +189,13 @@ export pure cargo_environment(provider: Provider, linker: Path, host_linker: Str
   Ok(settings)
 }
 
+## Settings that make the `cc` crate compile C for the target against Crabc's headers. `compiler` must accept
+## `--sysroot`, and `cflags` follow it.
+export pure c_environment(static: Provider, compiler: Str, cflags: Str) -> Map[Str] {
+  let name = static.target.triple.replace("-", with: "_")
+  {[f"CC_{name}"]: compiler, [f"CFLAGS_{name}"]: f"--sysroot={static.root} {cflags}".trim()}
+}
+
 type Trace = {sha256: Str, inputs: List[Str]}
 
 # The trace beside the one output in `build` that has the binary's bytes.
