@@ -97,7 +97,33 @@ that sysroot. The result supplies
 the sysroot path and libc digest. A consumer must still verify its link
 inputs and run the resulting executable on the intended target.
 
-For a Rust static PIE built with the XSH Crabc linker, call
+### Build a Rust program with Crabc
+
+`crabc_cargo.xsh` runs one Cargo command with the pinned static Crabc in
+place of the target's libc, startup objects, compiler helpers and unwinder:
+
+```sh
+"$XSH" path/to/buildlib/crabc_cargo.xsh -- -- \
+  --lock sources.lock.json --target x86_64-unknown-linux-musl \
+  --cache "$HOME/.cache/buildlib-crabc" --target-dir target \
+  --binary target/x86_64-unknown-linux-musl/release/app \
+  -- build --release -Z build-std
+```
+
+It needs a nightly Cargo and `mold` on `PATH`. Build scripts and procedural
+macros link with `CARGO_HOST_LINKER`, or `cc` when it is unset. Pass flags for
+the target in `CARGO_TARGET_<TRIPLE>_RUSTFLAGS`: `RUSTFLAGS` would replace the
+link flags, so the command refuses it. A linker argument that the module does
+not know fails the build.
+
+Each `--binary` is checked with `crabc.static_link` after Cargo succeeds, and
+its evidence is written to `BINARY.crabc-link.json`. The check admits only
+Rust inputs from the target directory, so it needs `-Z build-std`. It also
+rejects native libraries from anywhere else. Omit `--binary` to run tests or
+to build with the prebuilt standard library. C code that a build script
+compiles still uses the host's headers.
+
+To check a link from another build, call
 `crabc.static_link(provider, target_directory, binary)` in the same trusted
 build before stripping or moving outputs. Keep the target directory private
 and pass the absolute paths used by the linker. Verification requires one

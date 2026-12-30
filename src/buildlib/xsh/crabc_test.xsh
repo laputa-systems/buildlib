@@ -43,6 +43,47 @@ proc fixture(dir: Path, triple: Str, linkage: crabc.Linkage, changed = "") -> Re
   Ok(locks.SourcesLock(path: dir / "sources.lock.json", inputs: [item]))
 }
 
+pure linked(arguments: List[Str]) -> Result[crabc.Link, Error] {
+  crabc.plan_link(p"/crabc/sysroot", ["-static-pie", "-o", "/build/app", @arguments])
+}
+
+test links_crabc_in_place_of_the_host_runtime {
+  let link = linked([
+    "-m64", "-B/toolchain/gcc-ld", "/build/main.o", "/build/libdep.rlib", "/rust/libcompiler_builtins-0a1b.rlib",
+    "-Wl,-Bstatic", "-lgcc_eh", "-lgcc", "-lc", "-L", "/build/native", "-lsqlite3", "-Wl,--gc-sections",
+    "-Wl,--strip-all", "-mfix-cortex-a53-843419", "-nodefaultlibs",
+  ])?
+  assert link.output == p"/build/app"
+  let lib = "/crabc/sysroot/usr/lib"
+  let output = [index for index in range(link.arguments.len()) if link.arguments[index] == "-o"][0]
+  assert link.arguments[output..] == [
+    "-o", "/build/app", "--strip-all", "--fix-cortex-a53-843419", f"{lib}/rcrt1.o", f"{lib}/crti.o",
+    "/build/main.o", "/build/libdep.rlib", "-L/build/native", "-lsqlite3", "/crabc/unwind/libcrabc-unwind.a",
+    f"{lib}/libc.a", f"{lib}/libcrabc-builtins.a", f"{lib}/crtn.o",
+  ]
+  assert "/crabc/unwind/libcrabc-unwind.a" not in linked(["/build/main.o"])?.arguments
+}
+
+test refuses_links_crabc_does_not_qualify {
+  for arguments in [["-shared"], ["@/build/response"], ["-Wl,-T,script.ld"], ["/build/notes.txt"], ["-L"], ["-o"]] {
+    assert linked(arguments) is Err(_)
+  }
+  assert crabc.plan_link(p"/crabc/sysroot", ["-static-pie", "/build/main.o"]) is Err(_)
+  assert crabc.plan_link(p"/crabc/sysroot", ["-o", "/build/app", "/build/main.o"]) is Err(_)
+}
+
+test keeps_host_programs_off_the_crabc_linker { |ctx|
+  let provider: crabc.Provider = {root: p"/crabc/sysroot", target: targets.target_for_triple(ARM)?, linkage: crabc.Static, libc_sha256: ""}
+  let settings = crabc.cargo_environment(provider, p"/crabc/linker", "clang", "-C target-cpu=native")?
+  assert settings.get("CARGO_HOST_LINKER")? == "clang" and settings.get("CARGO_TARGET_APPLIES_TO_HOST")? == "false"
+  assert settings.get("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER")? == "/crabc/linker"
+  let flags = settings.get("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS")?
+  assert flags.starts_with("-C target-cpu=native ") and flags.ends_with(" -C link-arg=-static-pie")
+  let intel = crabc.cargo_environment({...provider, target: targets.target_for_triple(X86)?}, p"/crabc/linker", "cc", "")?
+  assert "-static-pie" not in intel.get("CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS")?
+  assert crabc.cargo_environment({...provider, linkage: crabc.Dynamic}, p"/crabc/linker", "cc", "") is Err(_)
+}
+
 test verifies_released_layouts_and_refuses_reuse { |ctx|
   let dir = test.temp_dir(ctx, name: "static")?
   let lock = fixture(dir, X86, crabc.Static)?
@@ -134,4 +175,57 @@ test static_link_requires_matching_output_and_owned_inputs { |ctx|
   (build / "second").unlink()
   (lib / "libc.a").write("other")
   assert crabc.static_link(provider, build, shipped) is Err(_)
+}
+
+# Stand-ins for the two programs the entry runs: Cargo links one object, and mold copies a prepared image and
+# reports the inputs that its arguments name.
+const FAKE_CARGO = """#!/bin/sh
+[ "$1" = build ] || exit 7
+"$CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER" -static-pie -o "$CARGO_TARGET_DIR/app" "$CARGO_TARGET_DIR/app.o"
+"""
+const FAKE_MOLD = """#!/bin/sh
+while [ "$1" != -o ]; do shift; done
+cp "$IMAGE" "$2"
+shift 2
+for input; do
+  case $input in
+    */libc.a) echo "trace: $input(io.o)" ;;
+    *) echo "trace: $input" ;;
+  esac
+done
+"""
+
+proc cargo_entry(ctx: TestContext, dir: Path, command: Str, additions: Map[Str] = {}) -> Result[Status, Error] {
+  env ({PATH: f"{dir}:/usr/bin:/bin", IMAGE: (dir / "image").display()}) {
+    env (additions) {
+      process.run(process.command_argv(ctx.xsh_bin, [
+        ctx.xsh_bin.display(), (ctx.core_dir / "crabc_cargo.xsh").display(), "--", "--",
+        "--lock", "lock.json", "--target", X86, "--cache", ".", "--binary", "target/app", "--", command,
+      ], cwd: dir, stderr: dir / "err"))?
+    }?
+  }
+}
+
+test cargo_entry_links_and_records_a_binary { |ctx|
+  let dir = test.temp_dir(ctx, name: "it's")?
+  let input = fixture(dir, X86, crabc.Static)?.inputs[0]
+  json.write(dir / "lock.json", {schema_version: 1, inputs: [{
+    name: input.name, version: input.version, sha256: input.sha256, size: input.size, target: X86,
+    urls: [f"https://example.invalid/{input.name}"],
+  }]})?
+  (dir / "cargo").write(FAKE_CARGO, mode: 0o755)?
+  (dir / "mold").write(FAKE_MOLD, mode: 0o755)?
+  (dir / "image").write(binaries.elf_image(interp: null, flags_1: 134217728)?)?
+  let build = dir / "target"
+  let receipt = build / "app.crabc-link.json"
+  assert !cargo_entry(ctx, dir, "build", {RUSTFLAGS: "-C opt-level=1"})?.ok and !receipt.exists()?
+  assert "RUSTFLAGS" in (dir / "err").read_text()?
+  assert !cargo_entry(ctx, dir, "refused")?.ok and !receipt.exists()?
+  # The second build replaces the first one's sysroot.
+  for _ in range(2) {
+    assert cargo_entry(ctx, dir, "build")?.ok, (dir / "err").read_text()?
+    let recorded = json.read(receipt)?.require(crabc.StaticLink)?
+    assert recorded.libc_members == 1 and recorded.libc_sha256 == b"usr/lib/libc.a".sha256().hex()
+    assert recorded.binary_sha256 == hash.sha256(build / "app")?.hex()
+  }
 }

@@ -1,4 +1,4 @@
-##! Acquire a released Crabc sysroot from a consumer's Buildlib sources lock.
+##! Acquire a released Crabc sysroot from a consumer's Buildlib sources lock and link Rust programs with it.
 use elf_file
 use hashing
 use locks
@@ -60,6 +60,97 @@ export proc acquire(lock: locks.SourcesLock, triple: Str, linkage: Linkage, cach
   let provider = verify(if linkage == Static { tree / stem / "sysroot" } else { tree }, target, linkage)?
   tree.rename(to: destination, overwrite: false)?
   Ok({...provider, root: if linkage == Static { destination / stem / "sysroot" } else { destination }})
+}
+
+enum Argument {
+  Option(List[Str]), Object, Archive, Native, Search,
+  Output, Unwind, Pie, Supplied, Unadmitted,
+}
+
+# The names rustc passes to a C compiler driver. Anything else fails, so a new rustc cannot change the link unnoticed.
+pure classify(argument: Str) -> Argument {
+  let plain = if argument.starts_with("-Wl,") { argument.byte_slice(4) } else { argument }
+  return .Output when argument == "-o"
+  return .Search when argument == "-L"
+  return .Pie when argument in ["-static-pie", "-pie"]
+  return .Unwind when argument in ["-lunwind", "-lgcc_s", "-lgcc", "-lgcc_eh"]
+  return .Supplied when argument in [
+    "-lc", "-lpthread", "-lm", "-ldl", "-lrt", "-lutil",
+    "-static", "-no-pie", "-nodefaultlibs", "-nostartfiles", "-m64", "-Wl,--as-needed", "-Wl,-Bstatic",
+    "-Wl,-Bdynamic", "-Wl,--eh-frame-hdr", "-Wl,-z,noexecstack", "-Wl,--gc-sections", "-Wl,-z,relro,-z,now", "-Wl,-O1",
+  ] or argument.starts_with("-B") or rx"/libcompiler_builtins-[^/]*\.rlib$".matches(argument)
+  return .Option(["--fix-cortex-a53-843419"]) when argument == "-mfix-cortex-a53-843419"
+  return .Option([plain]) when plain in ["--strip-all", "--strip-debug", "--build-id=sha1", "--icf=safe"] or plain.starts_with("--defsym=__isoc23_")
+  return .Native when rx"^-[lL].".matches(argument)
+  return .Unadmitted when argument.starts_with("-") or argument.starts_with("@")
+  return .Object when argument.ends_with(".o")
+  if argument.ends_with(".rlib") or argument.ends_with(".a") { return .Archive }
+  return .Unadmitted
+}
+
+## One mold command line and the file it writes.
+export type Link = {output: Path, arguments: List[Str]}
+
+## Turn the arguments rustc gives a C compiler driver into the static PIE link Crabc qualifies: its startup
+## objects, libc, compiler helpers and unwinder in place of the ones rustc and the host would supply.
+export pure plan_link(sysroot: Path, arguments: List[Str]) -> Result[Link, Error] {
+  var options: List[Str] = []
+  var objects: List[Str] = []
+  var archives: List[Str] = []
+  var native: List[Str] = []
+  var output: Str? = null
+  var pie = false
+  var unwind = false
+  var index = 0
+  while index < arguments.len() {
+    let argument = arguments[index]
+    index += 1
+    match classify(argument) {
+      Option(found) => { options += found }
+      Object => { objects += [argument] }
+      Archive => { archives += [argument] }
+      Native => { native += [argument] }
+      Pie => { pie = true }
+      Unwind => { unwind = true }
+      Supplied => {}
+      Unadmitted => fail f"unadmitted Crabc linker argument: {argument}"
+      else => {
+        guard index < arguments.len() else { fail f"missing value for {argument}" }
+        if argument == "-o" { output = arguments[index] } else { native += [f"-L{arguments[index]}"] }
+        index += 1
+      }
+    }
+  }
+  guard let file = output else { fail "Crabc link without an output" }
+  guard pie else { fail "Crabc links only static PIE executables" }
+  let lib = sysroot / "usr/lib"
+  let unwinder = if unwind { [f"{sysroot.parent()}/unwind/libcrabc-unwind.a"] } else { [] }
+  Ok(Link(output: fp"{file}", arguments: [
+    "-static", "-pie", "--no-dynamic-linker", "--no-undefined", "--eh-frame-hdr", "--gc-sections",
+    "-z", "text", "-z", "noexecstack", "-z", "relro", "-z", "now", "-e", "_start", "--trace", "-o", file,
+    @options, f"{lib}/rcrt1.o", f"{lib}/crti.o", @objects, @archives, @native, @unwinder,
+    f"{lib}/libc.a", f"{lib}/libcrabc-builtins.a", f"{lib}/crtn.o",
+  ]))
+}
+
+## The Cargo settings that link `provider`'s target through `linker`. Build scripts and procedural macros keep
+## `host_linker`, because the host may be the same musl triple. `rustflags` are the caller's own flags for the target.
+export pure cargo_environment(provider: Provider, linker: Path, host_linker: Str, rustflags: Str) -> Result[Map[Str], Error] {
+  guard provider.linkage == Static else { fail "expected a static Crabc provider" }
+  let name = provider.target.triple.upper().replace("-", with: "_")
+  # rustc makes a static PIE by default only on x86-64.
+  let pie = if provider.target.machine == "aarch64" { " -C link-arg=-static-pie" } else { "" }
+  var settings: Map[Str] = {
+    CARGO_UNSTABLE_TARGET_APPLIES_TO_HOST: "true",
+    CARGO_TARGET_APPLIES_TO_HOST: "false",
+    CARGO_UNSTABLE_HOST_CONFIG: "true",
+    CARGO_HOST_LINKER: host_linker,
+  }
+  settings[f"CARGO_TARGET_{name}_LINKER"] = linker.display()
+  settings[f"CARGO_TARGET_{name}_RUSTFLAGS"] = (
+    f"{rustflags} --cfg=rustix_use_libc -C target-feature=+crt-static -C link-self-contained=no{pie}"
+  ).trim()
+  Ok(settings)
 }
 
 ## Check one Cargo static PIE against its adjacent mold trace in a trusted, private build directory.
