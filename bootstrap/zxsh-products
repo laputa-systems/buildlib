@@ -1,9 +1,8 @@
 #!/bin/sh
-# Builds the experimental ZXSH revision that bootstrap/zxsh.lock pins, for opt-in trials only. Nothing
-# selects it by default, and nothing that fails under it is run again under XSH.
-# The commit pins every input: the source, its vendored Zig toolchain and the build. The first use of a
-# revision takes about ten minutes; the result is kept in the runtime cache.
-# Usage: zxsh-products PROVENANCE.json; prints XSH=PATH and XSHT=PATH, like xsh-products.
+# Acquires the qualified experimental ZXSH archive for opt-in trials only.
+# Nothing selects it by default, and nothing failing under it is rerun under XSH.
+# The source revision, archive and every executable digest are locked.
+# Usage: zxsh-products PROVENANCE.json; prints XSH=PATH and XSHT=PATH.
 set -eu
 buildlib_program=zxsh-products
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -13,23 +12,34 @@ here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 [ "$#" -eq 1 ] || usage_error 'usage: zxsh-products PROVENANCE.json'
 provenance=$1
 select_target
-
-read -r repository revision extra < "$here/zxsh.lock" || fail 'incomplete lock'
+[ "$(wc -l < "$here/zxsh.lock")" -eq 1 ] || fail 'invalid ZXSH release lock'
+read -r url revision size archive_digest zxsh_digest zxsht_digest helper_digest extra < "$here/zxsh.lock" || fail 'incomplete lock'
 [ -z "$extra" ] && is_revision "$revision" || fail 'invalid lock'
-case "$repository" in https://?*) ;; *) fail 'source URL must use HTTPS' ;; esac
+case "$url" in
+    https://*/zxsh-experimental-"$revision"/zxsh-experimental-"$revision"-x86_64-linux-musl.tar.gz) ;;
+    *) fail 'ZXSH release URL must name the locked revision' ;;
+esac
+case "$size" in ''|0|0*|*[!0-9]*) fail 'invalid archive size' ;; esac
+for digest in "$archive_digest" "$zxsh_digest" "$zxsht_digest" "$helper_digest"; do
+    is_digest "$digest" || fail 'invalid ZXSH release digest'
+done
 [ "$target" = x86_64-unknown-linux-musl ] || fail "no ZXSH build for $target"
 
-# The build uses these instructions unconditionally and would die of SIGILL without them.
-for feature in avx2 bmi2 fma movbe aes pclmulqdq adx; do
+# The release uses these instructions unconditionally.
+for feature in cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes pclmulqdq; do
     grep -qw -m1 -- "$feature" "${BUILDLIB_CPUINFO:-/proc/cpuinfo}" || fail "this CPU lacks $feature, which the ZXSH build needs"
 done
 
-# SHA256SUMS holds what this script built, so later damage is found.
+# Lock digests, not a cached self-generated checksum file, authorize warm use.
 build_valid() {
     [ ! -L "$1" ] && [ -d "$1" ] || return 1
-    for member in SHA256SUMS zxsh zxsht xsh-test-helper; do [ ! -L "$1/$member" ] || return 1; done
-    private "$1" "$1/SHA256SUMS" "$1/zxsh" "$1/zxsht" "$1/xsh-test-helper" &&
-        (cd "$1" && [ "$(wc -l < SHA256SUMS)" -eq 3 ] && sha256sum -c SHA256SUMS >/dev/null)
+    for member in zxsh zxsht xsh-test-helper; do
+        [ ! -L "$1/$member" ] && [ -f "$1/$member" ] && [ -x "$1/$member" ] || return 1
+    done
+    private "$1" "$1/zxsh" "$1/zxsht" "$1/xsh-test-helper" &&
+        has_digest "$1/zxsh" "$zxsh_digest" &&
+        has_digest "$1/zxsht" "$zxsht_digest" &&
+        has_digest "$1/xsh-test-helper" "$helper_digest"
 }
 
 select_cache
@@ -37,32 +47,38 @@ umask 077
 [ ! -L "$cache" ] || fail 'runtime cache is a symlink'
 mkdir -p "$cache"
 private "$cache" || fail "runtime cache must be owned by uid $uid and not group- or world-writable: $cache"
-build=$cache/zxsh-$revision
+build=$cache/zxsh-$revision-$archive_digest
 if [ ! -e "$build" ] && [ ! -L "$build" ]; then
-    command -v git >/dev/null 2>&1 || fail 'need git'
     stage=$(mktemp -d "$cache/.zxsh.XXXXXXXX")
     trap 'rm -rf -- "$stage"' 0
     trap 'exit 1' HUP INT QUIT TERM
-    printf 'zxsh-products: building ZXSH %s, about ten minutes\n' "$revision" >&2
-    git init -q "$stage/source"
-    git -C "$stage/source" fetch -q --depth 1 "$repository" "$revision" || fail 'cannot fetch the ZXSH source'
-    git -C "$stage/source" checkout -q --detach "$revision" || fail 'cannot check out the ZXSH source'
-    (cd "$stage/source" && ZIG_GLOBAL_CACHE_DIR="$stage/zig-cache" ./zig build zxsh-experimental) >&2 ||
-        fail 'cannot build ZXSH'
+    archive=$stage/release.tar.gz
+    if [ -n "${BUILDLIB_ZXSH_RELEASE_ASSET:-}" ]; then
+        case "$BUILDLIB_ZXSH_RELEASE_ASSET" in /*) ;; *) fail 'BUILDLIB_ZXSH_RELEASE_ASSET must be absolute' ;; esac
+        [ -f "$BUILDLIB_ZXSH_RELEASE_ASSET" ] && [ ! -L "$BUILDLIB_ZXSH_RELEASE_ASSET" ] || fail 'invalid preseeded ZXSH archive'
+        cp "$BUILDLIB_ZXSH_RELEASE_ASSET" "$archive" || fail 'cannot copy ZXSH archive'
+    else
+        command -v curl >/dev/null 2>&1 || fail 'need curl'
+        curl --fail --location --max-time 120 --proto '=https' --proto-redir '=https' \
+            --max-filesize "$size" --output "$archive" "$url" || fail 'cannot download ZXSH release'
+    fi
+    verify_file "$archive" "$size" "$archive_digest" || fail 'ZXSH archive size or SHA-256 mismatch'
+    # Authenticate first, then accept only the four regular, flat release members.
+    tar -tzf "$archive" > "$stage/members" || fail 'cannot list ZXSH archive'
+    LC_ALL=C sort "$stage/members" > "$stage/sorted"
+    printf '%s\n' manifest.json xsh-test-helper zxsh zxsht > "$stage/expected"
+    cmp -s "$stage/sorted" "$stage/expected" || fail 'unexpected ZXSH archive members'
+    LC_ALL=C tar -tvzf "$archive" > "$stage/types" || fail 'cannot inspect ZXSH archive'
+    [ "$(wc -l < "$stage/types")" -eq 4 ] && ! grep -qv '^-' "$stage/types" || fail 'non-regular ZXSH archive member'
     mkdir "$stage/build"
-    tar -xzf "$stage/source/zig-out/experimental/zxsh-experimental-$revision-x86_64-linux-musl.tar.gz" \
-        -C "$stage/build" zxsh zxsht xsh-test-helper || fail 'cannot extract the ZXSH build'
+    tar -xzf "$archive" -C "$stage/build" zxsh zxsht xsh-test-helper || fail 'cannot extract ZXSH release'
     chmod 700 "$stage/build/zxsh" "$stage/build/zxsht" "$stage/build/xsh-test-helper"
-    (cd "$stage/build" && sha256sum zxsh zxsht xsh-test-helper > SHA256SUMS)
-    build_valid "$stage/build" || fail 'incomplete ZXSH build'
-    # Without -T a concurrent winner would receive this directory inside its own.
-    mv -T -- "$stage/build" "$build" 2>/dev/null || [ -d "$build" ] || fail 'cannot publish the ZXSH build'
+    build_valid "$stage/build" || fail 'ZXSH executable digest or ownership mismatch'
+    mv -T -- "$stage/build" "$build" 2>/dev/null || [ -d "$build" ] || fail 'cannot publish ZXSH release'
     rm -rf -- "$stage"
     trap - 0 HUP INT QUIT TERM
 fi
 build_valid "$build" || fail "invalid cached build: remove $build and retry"
-
-digest_of() { sed -n "s/^\([0-9a-f]\{64\}\)  $1\$/\1/p" "$build/SHA256SUMS"; }
-printf '{"source": "%s", "build": "zxsh-experimental", "target": "%s", "sha256": {"zxsh": "%s", "zxsht": "%s"}}\n' \
-    "$revision" "$target" "$(digest_of zxsh)" "$(digest_of zxsht)" > "$provenance"
+printf '{"source":"%s","build":"zxsh-experimental-release","target":"%s","archive_sha256":"%s","sha256":{"zxsh":"%s","zxsht":"%s","xsh-test-helper":"%s"}}\n' \
+    "$revision" "$target" "$archive_digest" "$zxsh_digest" "$zxsht_digest" "$helper_digest" > "$provenance"
 printf 'XSH=%s/zxsh\nXSHT=%s/zxsht\n' "$build" "$build"
