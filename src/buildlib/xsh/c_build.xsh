@@ -781,7 +781,7 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
   }
 }
 
-## Whether `run_tasks` without `confinement` would run any of these tasks.
+## Whether `run_tasks` without `confinement` would run any of these tasks, which it must accept. They are not checked here.
 export proc out_of_date(tasks: List[MakeTask]) [fs, env, error] -> Result[Bool, Error] {
   for task in tasks {
     return true when should_run(task, null)?
@@ -797,7 +797,7 @@ export proc out_of_date(tasks: List[MakeTask]) [fs, env, error] -> Result[Bool, 
 ##
 ## A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It can also open `pool` and, when a task starts early on it, its `early_signal` FIFO. It needs Linux with Landlock ABI 6 and fails anywhere else. Its stamp records the access, so it runs again when the access changes and when it starts or stops being confined.
 ##
-## `finished` is an existing file. The name of each task is added to it as a line of its own as soon as the task is finished or found up to date, so that another process can use the outputs while the rest still runs.
+## `finished` is an existing file. The name of each task is added to it as a line of its own as soon as the task is finished or found up to date, so that another process can use the outputs while the rest still runs. A failure to write it ends the run like a failed task.
 export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}, confinement: Confinement? = null, finished: Path? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   let no_names: List[Str] = []
