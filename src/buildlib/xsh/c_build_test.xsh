@@ -182,6 +182,31 @@ json.write(output, {arguments: args, environment: env.get("TASK_LABEL") ?? ""})?
   assert second_counter.read_text()? == "x"
 }
 
+test make_tasks_run_again_without_a_whole_depfile_or_stamp { |ctx|
+  let root = test.temp_dir(ctx, name: "make torn records")?
+  let output = fp"{root}/output"
+  let count = fp"{root}/count"
+  let depfile = fp"{root}/depfile"
+  let compile = {
+    ...task("compile", root, ["/bin/sh", "-c", "printf x >> count; printf 'output: input\\n' > depfile; cp input output"], [output], []),
+    depfile: depfile,
+  }
+  fp"{root}/input".write("text")
+  make.run_tasks([compile], 1)
+  make.run_tasks([compile], 1)
+  test.eq(count.read_text()?, "x")?
+  # What a power cut can leave of a file that was not synchronized.
+  depfile.write("")
+  make.run_tasks([compile], 1)
+  test.eq(count.read_text()?, "xx")?
+  depfile.remove()
+  make.run_tasks([compile], 1)
+  test.eq(count.read_text()?, "xxx")?
+  compile.stamp.write("")
+  make.run_tasks([compile], 1)
+  test.eq(count.read_text()?, "xxxx")?
+}
+
 test make_tasks_rebuild_for_subsecond_input_changes [fs, process, env, error] { |ctx|
   let root = test.temp_dir(ctx, name: "make subsecond input")?
   let input = fp"{root}/input"

@@ -442,11 +442,9 @@ pure dep_path(cwd: Path, dep: Str) -> Path {
   fp"{cwd}/{dep}"
 }
 
-proc depfile_inputs(depfile: Path, cwd: Path) -> Result[List[Path]] {
-  guard depfile.exists() else {
-    let deps = []
-    return deps
-  }
+# What the depfile lists, or null when it is missing or has no rule: a crash can leave it empty beside a complete stamp.
+proc depfile_inputs(depfile: Path, cwd: Path) -> Result[List[Path]?] {
+  return null unless depfile.exists()
 
   let normalized = depfile.read_text()?.replace(
     """\\
@@ -456,24 +454,11 @@ proc depfile_inputs(depfile: Path, cwd: Path) -> Result[List[Path]] {
 
   let first = normalized.split("\n")[0]
 
-  if ! (":" in first) {
-    let deps = []
-    return deps
-  }
+  return null unless ":" in first
 
   let parts = first.split(":")
   let deps_text = parts[1]
   [dep_path(cwd, dep) for dep in deps_text.words() if dep != "\\"]
-}
-
-proc all_inputs(task: MakeTask) -> Result[List[Path]] {
-  var inputs: List[Path] = task.inputs
-
-  if has_path(task.depfile) {
-    inputs += depfile_inputs(task.depfile, task.cwd)?
-  }
-
-  inputs
 }
 
 proc output_missing(task: MakeTask) -> Result[Bool] {
@@ -503,9 +488,11 @@ proc oldest_output_mtime(outputs: List[Path]) -> Result[Int] {
 proc input_newer(task: MakeTask) -> Result[Bool] {
   return true when task.outputs.is_empty()
 
+  let listed = if has_path(task.depfile) { depfile_inputs(task.depfile, task.cwd)? } else { [] }
+  return true when listed == null
   let oldest_output = oldest_output_mtime(task.outputs)?
 
-  for input in all_inputs(task)? {
+  for input in [@task.inputs, @listed] {
     guard input.exists() else {
       return true
     }
@@ -543,8 +530,6 @@ proc should_run(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
   return true when output_missing(task)
 
   return true when stamp_changed(task, access)
-
-  return true when has_path(task.depfile) and ! task.depfile.exists()
 
   input_newer(task)?
 }
@@ -620,10 +605,11 @@ pure all_stamped(names: List[Str], tasks: Map[MakeTask]) -> Result[Bool] {
   true
 }
 
+# The stamp is not synchronized: a stamp that is cut short differs from the signature, and nothing synchronizes the outputs it vouches for.
 proc publish_stamp(task: MakeTask, access: TaskAccess?) [fs, env, error] -> Result[Unit, Error] {
   return Ok() when ! has_path(task.stamp) or output_missing(task)?
 
-  match task.stamp.write_atomic(command_signature(task, access)?) {
+  match task.stamp.write(command_signature(task, access)?) {
     Ok(_) => {}
     Err(_) => {}
   }
