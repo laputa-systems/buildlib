@@ -1,14 +1,12 @@
 type Run = {code: Int, stdout: Str, stderr: Str}
 
-const FAKE_ZIG = """#!/bin/sh
+const RELEASE_FIXTURE = """#!/bin/sh
 set -eu
-[ "$*" = "build zxsh-experimental" ]
-mkdir -p zig-out/experimental
 for tool in zxsh zxsht xsh-test-helper; do printf '#!/bin/sh\nexit 0\n' > "$tool"; chmod 755 "$tool"; done
-tar -czf "zig-out/experimental/zxsh-experimental-$(git rev-parse HEAD)-x86_64-linux-musl.tar.gz" zxsh zxsht xsh-test-helper
+printf '{}\n' > manifest.json
+tar -czf ../release.tar.gz zxsh zxsht xsh-test-helper manifest.json
 """
-const COMMIT = "git init -q . && git add zig && git -c user.name=t -c user.email=t@example.invalid commit -qm fake && git rev-parse HEAD"
-const FEATURES = "flags : avx2 bmi2 fma movbe aes pclmulqdq adx\n"
+const FEATURES = "flags : cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave adx aes pclmulqdq\n"
 
 proc start(program: Path, arguments: List[Str], directory: Path, environment: Map[Str]) -> Result[Run, Error] {
   let out = fs.temp_sibling(fp"{directory}/out")?
@@ -20,7 +18,7 @@ proc start(program: Path, arguments: List[Str], directory: Path, environment: Ma
   Ok(Run(code: status.shell_code()?, stdout: out.read_text()?, stderr: err.read_text()?))
 }
 
-# A launcher directory whose lock pins a small repository; its `zig` packs three shell scripts.
+# A launcher directory whose lock authenticates a tiny four-member release.
 proc launcher(ctx: TestContext, name: Str) -> Result[Path, Error] {
   let root = fs.gitroot()?
   let base = test.temp_dir(ctx, name: name)?
@@ -28,11 +26,18 @@ proc launcher(ctx: TestContext, name: Str) -> Result[Path, Error] {
   for file in ["zxsh-products", "buildlib-tasks"] {
     fp"{base}/bootstrap/{file}".write(fp"{root}/bootstrap/{file}".read_bytes()?, mode: 0o755)?
   }
-  fp"{base}/source".mkdir()?
-  fp"{base}/source/zig".write(FAKE_ZIG, mode: 0o755)?
-  let committed = start(p"/bin/sh", ["-c", COMMIT], fp"{base}/source", {})?
-  assert committed.code == 0, committed.stderr
-  fp"{base}/bootstrap/zxsh.lock".write(f"https://zxsh.invalid/source {committed.stdout}")?
+  let tree = fp"{base}/release"
+  tree.mkdir()?
+  let created = start(p"/bin/sh", ["-c", RELEASE_FIXTURE], tree, {})?
+  assert created.code == 0, created.stderr
+  let revision = "1".repeat(40)?
+  let archive = fp"{base}/release.tar.gz"
+  let archive_digest = hash.sha256(archive)?.hex()
+  let zxsh_digest = hash.sha256(tree / "zxsh")?.hex()
+  let zxsht_digest = hash.sha256(tree / "zxsht")?.hex()
+  let helper_digest = hash.sha256(tree / "xsh-test-helper")?.hex()
+  let size = archive.metadata()?.size
+  fp"{base}/bootstrap/zxsh.lock".write(f"https://zxsh.invalid/zxsh-experimental-{revision}/zxsh-experimental-{revision}-x86_64-linux-musl.tar.gz {revision} {size} {archive_digest} {zxsh_digest} {zxsht_digest} {helper_digest}\n")?
   fp"{base}/cpuinfo".write(FEATURES)?
   Ok(base)
 }
@@ -41,14 +46,26 @@ proc pinned(base: Path) -> Result[Str, Error] {
   Ok(fp"{base}/bootstrap/zxsh.lock".read_text()?.trim().split(" ")[1])
 }
 
+proc archive_hash(base: Path) -> Result[Str, Error] {
+  Ok(fp"{base}/bootstrap/zxsh.lock".read_text()?.trim().split(" ")[3])
+}
+
+proc relock_archive(base: Path) -> Result[Unit, Error] {
+  let lock = fp"{base}/bootstrap/zxsh.lock"
+  let row = lock.read_text()?.trim().split(" ")
+  let archive = fp"{base}/release.tar.gz"
+  let size = archive.metadata()?.size
+  let digest = hash.sha256(archive)?.hex()
+  lock.write([row[0], row[1], f"{size}", digest, @row[4..]].join(separator: " ") + "\n")?
+  Ok()
+}
+
 proc acquire(base: Path) -> Result[Run, Error] {
   start(fp"{base}/bootstrap/zxsh-products", [fp"{base}/provenance.json".display()], base, {
     XDG_CACHE_HOME: fp"{base}/cache".display(),
     RUNNER_TEMP: "",
     BUILDLIB_CPUINFO: fp"{base}/cpuinfo".display(),
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: f"url.{base}/source.insteadOf",
-    GIT_CONFIG_VALUE_0: "https://zxsh.invalid/source",
+    BUILDLIB_ZXSH_RELEASE_ASSET: fp"{base}/release.tar.gz".display(),
   })
 }
 
@@ -57,7 +74,7 @@ proc supported() -> Result[Bool, Error] {
   Ok(host.sysname == "Linux" and host.machine == "x86_64")
 }
 
-test test_products_builds_the_pinned_revision_once { |ctx|
+test test_products_acquires_the_pinned_release_once { |ctx|
   let base = launcher(ctx, "zxsh-products")?
   let first = acquire(base)?
   if !supported()? {
@@ -66,12 +83,13 @@ test test_products_builds_the_pinned_revision_once { |ctx|
   }
   assert first.code == 0, first.stderr
   let revision = pinned(base)?
-  let build = f"{base}/cache/buildlib-xsh/zxsh-{revision}"
+  let build = f"{base}/cache/buildlib-xsh/zxsh-{revision}-{archive_hash(base)?}"
   assert first.stdout == f"XSH={build}/zxsh\nXSHT={build}/zxsht\n", first.stdout
   let provenance = json.decode(fp"{base}/provenance.json".read_text()?)?.require(Map[Any])?
   assert provenance.get("source")?.require(Str)? == revision
-  fp"{base}/source/zig".remove()?
-  fp"{base}/source/.git/HEAD".remove()?
+  assert provenance.get("build")?.require(Str)? == "zxsh-experimental-release"
+  assert provenance.get("archive_sha256")?.require(Str)? == archive_hash(base)?
+  fp"{base}/release.tar.gz".remove()?
   assert acquire(base)?.stdout == first.stdout
   fp"{build}/zxsh".write("changed")?
   let damaged = acquire(base)?
@@ -81,10 +99,37 @@ test test_products_builds_the_pinned_revision_once { |ctx|
 test test_products_refuses_another_revision_and_missing_instructions { |ctx|
   if !supported()? { return }
   let changed = launcher(ctx, "zxsh-changed")?
-  fp"{changed}/bootstrap/zxsh.lock".write(f"https://zxsh.invalid/source {"a".repeat(40)?}\n")?
+  let lock = fp"{changed}/bootstrap/zxsh.lock"
+  let row = lock.read_text()?.trim().split(" ")
+  lock.write(row[0] + " " + "a".repeat(40)? + " " + row[2..].join(separator: " ") + "\n")?
   let refused = acquire(changed)?
-  assert refused.code == 1 and "cannot fetch the ZXSH source" in refused.stderr, refused.stderr
+  assert refused.code == 1 and "ZXSH release URL must name the locked revision" in refused.stderr, refused.stderr
   assert refused.stdout == ""
+
+  let bad = launcher(ctx, "zxsh-bad-archive")?
+  fp"{bad}/release.tar.gz".write("corrupt")?
+  let unauthenticated = acquire(bad)?
+  assert unauthenticated.code == 1 and "ZXSH archive size or SHA-256 mismatch" in unauthenticated.stderr, unauthenticated.stderr
+  assert unauthenticated.stdout == ""
+
+  let extra = launcher(ctx, "zxsh-extra-member")?
+  let extra_tree = fp"{extra}/release"
+  fp"{extra_tree}/unexpected".write("extra")?
+  assert start(p"/bin/sh", ["-c", "tar -czf ../release.tar.gz zxsh zxsht xsh-test-helper manifest.json unexpected"], extra_tree, {})?.code == 0
+  relock_archive(extra)?
+  let extra_result = acquire(extra)?
+  assert extra_result.code == 1 and "unexpected ZXSH archive members" in extra_result.stderr, extra_result.stderr
+  assert extra_result.stdout == ""
+
+  let link = launcher(ctx, "zxsh-link-member")?
+  let link_tree = fp"{link}/release"
+  fp"{link_tree}/zxsh".remove()?
+  fp"{link_tree}/zxsh".symlink(to: p"zxsht")?
+  assert start(p"/bin/sh", ["-c", "tar -czf ../release.tar.gz zxsh zxsht xsh-test-helper manifest.json"], link_tree, {})?.code == 0
+  relock_archive(link)?
+  let link_result = acquire(link)?
+  assert link_result.code == 1 and "non-regular ZXSH archive member" in link_result.stderr, link_result.stderr
+  assert link_result.stdout == ""
 
   let old = launcher(ctx, "zxsh-old-cpu")?
   fp"{old}/cpuinfo".write(FEATURES.replace(" adx", with: ""))?
