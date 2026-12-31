@@ -1,7 +1,44 @@
 name: setup action
 
 on:
+  # The paths these jobs load, and no others: 14 short jobs would each wait for a runner to prove
+  # nothing about another change. A push to main runs them all.
   pull_request:
+    paths:
+      - '.github/workflows/setup.yml'
+      - '.github/setup*'
+      - 'setup/**'
+      - 'ci-filter/**'
+      - 'bootstrap/**'
+      - 'Makefile'
+      - 'scripts/tasks.xsh'
+      - 'tests/xsh/selection_smoke.xsh'
+      - 'tests/xsh/tasks_test.xsh'
+      - 'src/buildlib/xsh/tool_*'
+      - 'src/buildlib/xsh/tools_*'
+      - 'src/buildlib/xsh/task_runner*'
+      - 'src/buildlib/xsh/confined_task.xsh'
+      - 'src/buildlib/xsh/ci_filter.xsh'
+      - 'src/buildlib/xsh/install*'
+      - 'src/buildlib/xsh/safe_extract*'
+      - 'src/buildlib/xsh/targets*'
+      - 'src/buildlib/xsh/image_bytes*'
+      - 'src/buildlib/xsh/elf_file*'
+      - 'src/buildlib/xsh/macho_file*'
+      - 'src/buildlib/xsh/python_json*'
+      - 'src/buildlib/xsh/locks*'
+      - 'src/buildlib/xsh/lock_text*'
+      - 'src/buildlib/xsh/hashing*'
+      - 'src/buildlib/xsh/http_status*'
+      - 'src/buildlib/xsh/check_graph*'
+      - '!bootstrap/zxsh*'
+      - 'forge-restore/**'
+      - 'forge-save/**'
+      - 'kache-restore/**'
+      - 'kache-save/**'
+      - 'tests/fixtures/forge.env'
+      - 'tests/fixtures/setup-static-smoke.sh'
+      - 'tests/xsh/kache_smoke.xsh'
   push:
     branches: [main]
 
@@ -44,6 +81,17 @@ jobs:
         run: |
           include=$(jq -c --argjson macos "$MACOS" 'map(select($macos or .os != "xcode-27"))' .github/setup-hosts.json)
           printf 'include=%s\n' "$include" >> "$GITHUB_OUTPUT"
+      - name: Require executor python to be refused with the last release name
+        env:
+          BUILDLIB_EXECUTOR: python
+        run: |
+          set +e
+          output=$("$GITHUB_WORKSPACE/setup/run" tools cache-key --lock .github/setup-smoke.lock.json rg 2>&1)
+          status=$?
+          set -e
+          test "$status" = 2
+          grep -Fq 'v0.16.1' <<<"$output"
+          printf '%s\n' "$output"
 
   install:
     needs: hosts
@@ -121,29 +169,6 @@ jobs:
           SMOKE_LOCK: .github/setup-smoke.lock.json
           SMOKE_TOOLS: ${{ matrix.tools }}
         run: '"$RUNNER_TEMP"/buildlib-xsh/[0-9a-f]* tests/xsh/selection_smoke.xsh -- check'
-
-  refuse-python:
-    name: setup refuses the removed python executor
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Require executor python to be refused with the last release name
-        env:
-          BUILDLIB_EXECUTOR: python
-        run: |
-          set +e
-          output=$("$GITHUB_WORKSPACE/setup/run" tools cache-key --lock .github/setup-smoke.lock.json rg 2>&1)
-          status=$?
-          set -e
-          test "$status" = 2
-          grep -Fq 'v0.16.1' <<<"$output"
-          printf '%s\n' "$output"
-
 
   # The Linux pilot must not wait for an unrelated legacy macOS runner.
   static-install:

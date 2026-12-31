@@ -1,5 +1,8 @@
+use ci_filter as changes
 use hashing
 
+type LoadedModule = {path: Str}
+type ModuleGraph = {modules: List[LoadedModule]}
 type Run = {code: Int, stdout: Str, stderr: Str}
 
 proc run_shell(program: Path, argv: List[Str], directory: Path, extras: Map[Str] = {}) -> Result[Run, Error] {
@@ -71,4 +74,29 @@ test test_setup_run_accepts_xsh_and_refuses_python { |ctx|
   assert unknown.code == 2
   assert unknown.stdout == ""
   assert unknown.stderr == "buildlib setup: unknown executor bogus (expected xsh)\n", unknown.stderr
+}
+
+# A pull request runs setup.yml only for the paths it names, so a module the setup action loads and the
+# workflow does not name would change unproved.
+test test_setup_workflow_runs_for_every_module_it_loads { |ctx|
+  let root = fs.gitroot()?
+  let modules = fp"{root}/src/buildlib/xsh"
+  let table = fp"{root}/.github/setup-changed-paths.txt".read_text()?
+  let rules = changes.parse_table(table)?
+  let workflow = fp"{root}/.github/workflows/setup.yml".read_text()?.lines()
+  let xsht = fp"{ctx.xsh_bin.parent()}/xsht"
+  let graph = run.capture --text $xsht module-graph --root $modules --entry install.xsh --entry tools_cache_key.xsh --entry tools_cached.xsh --entry tools_install.xsh --entry ci_filter.xsh --entry task_runner.xsh --format json
+  assert graph.status.ok, graph.stderr
+  let loaded = json.decode(graph.stdout)?.require(ModuleGraph)?.modules
+  assert loaded.len() > 10
+  for item in loaded {
+    let path = f"src/buildlib/xsh/{item.path}"
+    assert changes.report(rules, changes.touched(rules, [path]))[0] == "macos=true", path
+  }
+  for line in table.lines() {
+    let words = line.words()
+    if words.len() == 2 and words[1] == "macos" and words[0] != "@groups" {
+      assert f"      - '{words[0]}'" in workflow, words[0]
+    }
+  }
 }
