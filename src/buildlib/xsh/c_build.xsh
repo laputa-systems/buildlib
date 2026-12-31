@@ -523,7 +523,7 @@ proc stamp_changed(task: MakeTask, access: TaskAccess?) -> Result[Bool] {
 
   return true unless task.stamp.exists()
 
-  task.stamp.read_text()? != command_signature(task, access)?
+  task.stamp.read_bytes()? != bytes.from_text(command_signature(task, access)?)
 }
 
 proc should_run(task: MakeTask, access: TaskAccess?) -> Result[Bool] {

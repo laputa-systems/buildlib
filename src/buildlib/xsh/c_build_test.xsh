@@ -205,6 +205,10 @@ test make_tasks_run_again_without_a_whole_depfile_or_stamp { |ctx|
   compile.stamp.write("")
   make.run_tasks([compile], 1)
   test.eq(count.read_text()?, "xxxx")?
+  compile.stamp.write(b"{\"argv\":[\"\xc3")
+  make.run_tasks([compile], 1)
+  make.run_tasks([compile], 1)
+  assert count.read_text()? == "xxxxx"
 }
 
 test make_tasks_rebuild_for_subsecond_input_changes [fs, process, env, error] { |ctx|
