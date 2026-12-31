@@ -182,6 +182,27 @@ json.write(output, {arguments: args, environment: env.get("TASK_LABEL") ?? ""})?
   assert second_counter.read_text()? == "x"
 }
 
+test make_tasks_tell_another_process_what_is_finished_while_the_rest_runs { |ctx|
+  let root = test.temp_dir(ctx, name: "make finished tasks")?
+  let finished = fp"{root}/finished"
+  finished.write("")?
+  let first = task("first", root, ["/bin/sh", "-c", "printf x > first"], [fp"{root}/first"])
+  # It ends only after it has seen the first one in the file.
+  let watching = "i=0; while ! [ \"$(cat finished)\" = first ]; do i=$((i + 1)); [ $i -lt 1000 ] || exit 1; sleep 0.01; done; printf x > second"
+  let second = task("second", root, ["/bin/sh", "-c", watching], [fp"{root}/second"], [], ["first"])
+  assert make.out_of_date([first, second])?
+  make.run_tasks([first, second], 2, finished:)?
+  test.eq(finished.read_text()?, "first\nsecond\n")?
+
+  # Tasks that need not run are finished too.
+  assert ! make.out_of_date([first, second])?
+  finished.write("")?
+  make.run_tasks([first, second], 2, finished:)?
+  test.eq(finished.read_text()?, "first\nsecond\n")?
+  fp"{root}/second".remove()?
+  assert make.out_of_date([first, second])?
+}
+
 test make_tasks_run_again_without_a_whole_depfile_or_stamp { |ctx|
   let root = test.temp_dir(ctx, name: "make torn records")?
   let output = fp"{root}/output"

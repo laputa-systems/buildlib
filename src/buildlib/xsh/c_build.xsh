@@ -781,6 +781,14 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
   }
 }
 
+## Whether `run_tasks` without `confinement` would run any of these tasks.
+export proc out_of_date(tasks: List[MakeTask]) [fs, env, error] -> Result[Bool, Error] {
+  for task in tasks {
+    return true when should_run(task, null)?
+  }
+  false
+}
+
 ## Run every task that is out of date, at most `jobs_count` at once. Of the tasks that can start, the one with the longest chain of dependents goes first; equal ones start in the order they became ready. A failure cancels running peers. A task's stamp is removed before its command starts and written when the task is finished and every output exists, so a later run never trusts the output of a command that failed or was killed.
 ##
 ## `pool` is a FIFO with one byte for each job the build may run, as GNU Make's jobserver uses it; the caller keeps it open for reading and writing. Each running task holds one of its tokens, and the tools a task starts can share the rest. The token of a finished task goes to the next task that can start before anything else gets it. The pool has all its tokens again when this returns, also after a failed task, except those that a cancelled task's own tools had taken.
@@ -788,7 +796,9 @@ proc return_tokens(pool: Path, held: Int, requests: List[ProcessHandle]) [fs, pr
 ## `early` names, for a task, those of its `deps` whose early output is enough for it to start. Such a dependency needs a stamp. Its command writes one byte to the `early_signal` FIFO of that stamp when the early output is complete; without that byte the task starts when the dependency has ended. A task is finished when its command has ended and every task it started early on is finished. Tasks that depend on all of it wait for that, and so does its stamp. Its `inputs` must not list what such a dependency writes later.
 ##
 ## A task that `confinement` names can use only its inputs, the directories of its outputs and the access listed for it, and no TCP. It can also open `pool` and, when a task starts early on it, its `early_signal` FIFO. It needs Linux with Landlock ABI 6 and fails anywhere else. Its stamp records the access, so it runs again when the access changes and when it starts or stops being confined.
-export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}, confinement: Confinement? = null) [fs, process, env, error] -> Result[Unit, Error] {
+##
+## `finished` is an existing file. The name of each task is added to it as a line of its own as soon as the task is finished or found up to date, so that another process can use the outputs while the rest still runs.
+export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null, early: Map[List[Str]] = {}, confinement: Confinement? = null, finished: Path? = null) [fs, process, env, error] -> Result[Unit, Error] {
   check_tasks(tasks, jobs_count)
   let no_names: List[Str] = []
   var task_by_name: Map[MakeTask] = {}
@@ -839,6 +849,7 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
   }
   check_early(task_by_name, early)
   let accesses = confined_access(task_by_name, confinement)?
+  let news: FsFile? = if finished == null { null } else { fs.open_file(finished)? }
 
   let chain = chain_lengths(tasks, dependents)
   make_progress(f"xsh-make-dynamic-start tasks {tasks.len()} jobs {jobs_count}")
@@ -852,6 +863,9 @@ export proc run_tasks(tasks: List[MakeTask], jobs_count: Int, pool: Path? = null
       continue when open > 0
 
       done_count += 1
+      if news != null {
+        news.write_at(news.size()?, f"{name}\n")?
+      }
       let waiting = dependents.get(name) ?? no_names
       if name in rebuilt {
         let task = task_by_name.get(name)?
