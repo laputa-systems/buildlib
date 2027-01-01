@@ -197,7 +197,7 @@ xsh_file.write(original_xsh)?
   assert !empty.status.ok and "invalid tool archive" in empty.stderr.utf8()?
   assert !(dir / "refused").exists()?
   runtime.write(good)?
-  # Repin a valid archive missing each command, so rejection is not just a digest failure.
+  # A matching digest isolates the missing command from archive integrity checks.
   for name in ["id", "touch"] {
     let member = tool_tree / "core/core" / name
     let archive_path = tools / names[1]

@@ -147,17 +147,16 @@ The native target selects its matching XSH and epsh archives. The core archive
 is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
 shebangs, and relative links to the core commands `cat`, `head`, `id`, `mkdir`,
 `mkfifo`, `mktemp`, `mv`, `rm`, `sleep`, `su`, `tee`, `touch`, and `wc`.
-The `id` and `touch` links serve Boxes' container qualification; the compiler-only
-root is unchanged. The root also supplies `/tmp`, `/dev`, and `/proc` mount
-points. Epsh's included license, notices, and SPDX file are retained in
+Boxes uses `id` to check the workspace owner and `touch` to verify timeout
+handling. These links are confined to the optional Boxes root. The root
+also supplies `/tmp`, `/dev`, and `/proc` mount points. Epsh's included license, notices, and SPDX file are retained in
 `/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
 points for the account files Boxes supplies.
 
-Fixture tests establish link resolution and refusal of incomplete core archives,
-not real consumer qualification. Verified artifacts and clean/offline rebuild
-comparisons on Alpine and glibc for both native architectures, disposable Boxes
-workloads with tool and compiler/link evidence, and rollback remain gates before
-the default image switch. No publication or switch is implied by these links.
+Before switching the default image, compare clean and offline exports on
+Alpine and glibc hosts for each native architecture. Verify the published
+artifacts in disposable Boxes sessions, record which tools, headers and
+libraries real builds use, and confirm rollback.
 
 ## Crabc Linux sysroots
 
