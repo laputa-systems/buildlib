@@ -120,6 +120,37 @@ with a separate `chroot` invocation for each executable.
   /opt/laputa/sdk/usr/lib/libclang_rt.builtins-x86_64.a /opt/laputa/sdk/usr/lib/crtn.o
 ```
 
+### Optional Boxes tools
+
+For a disposable Boxes development root, supply a separate directory of the
+following exact release archives with `--boxes-dir TOOL_ARCHIVES` after the
+two positional arguments. Supply the option once with a nonempty path.
+The exporter reads local files only. It copies and
+verifies each pinned SHA-256 before safe extraction. Missing, damaged, or
+wrong-target archives leave the destination absent. The manifest includes
+the three extra inputs and the digest of the resulting root. The original
+two-argument command and its three-input output are unchanged.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-x86_64-unknown-linux-musl.tar.xz` | `48b8ee26fcab0f6f5afb293bedd25045fc2d0b111cecea7442b853936e3cc409` |
+| `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-aarch64-unknown-linux-musl.tar.xz` | `9663099075baf6f714357b7a0291f3ccda734de3589f32223ed29fd02a8c10b1` |
+| `core-release-086ec50a9bb82feea909bd6fce8f08732afc6029.tar.xz` | `a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf` |
+| `epsh-x86_64-unknown-linux-musl-static.tar.xz` | `12fc56af2c64b5f06e803bc15e2fb3904be211bb40b3d39c2df0f07bdff9d097` |
+| `epsh-aarch64-unknown-linux-musl-static.tar.xz` | `5de6faf648129bacd3518ac8eae52da99d8d0399cfe9df58e9672f8d66e46dda` |
+
+The XSH and core archives come from the
+[XSH release](https://github.com/laputa-systems/xsh/releases/tag/release-086ec50a9bb82feea909bd6fce8f08732afc6029);
+the epsh archives come from the
+[ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70).
+The native target selects its matching XSH and epsh archives. The core archive
+is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
+shebangs, the Boxes-required command links, and `/tmp`, `/dev`, and `/proc`
+mount points. Epsh's included license, notices, and SPDX file are retained in
+`/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
+points for the account files Boxes supplies. Qualify the exported root in disposable Boxes sessions on each native
+architecture before switching the default image.
+
 ## Crabc Linux sysroots
 
 Use `crabc.acquire(lock, triple, linkage, cache, destination)` with a

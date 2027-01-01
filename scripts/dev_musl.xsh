@@ -1,8 +1,12 @@
-##! Export the pinned native compiler root from three already-cached SDK archives.
+##! Export an offline compiler root with optional Boxes tools.
 
 use dev_musl
 
-cli main(cache: Path, output: Path) {
-  let result = dev_musl.build(cache, output)?
+cli main(cache: Path, output: Path, boxes_dir: List[Path] = []) {
+  let boxes = if boxes_dir.is_empty() { null } else {
+    fail "expected a single nonempty --boxes-dir" if boxes_dir.len() != 1 or boxes_dir[0].display() == ""
+    boxes_dir[0]
+  }
+  let result = dev_musl.build(cache, output, boxes:)?
   print (json.encode(result)?)
 }

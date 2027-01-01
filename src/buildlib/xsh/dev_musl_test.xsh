@@ -44,7 +44,32 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   pins = pins.replace(loader_pin, with: hash.sha256(bytes.from_text(loader_text)).hex())
   (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Fixture pins.\nexport const LOCK = " + json.encode(pins)? + "\n")?
   (dir / "sdk.xsh").write((ctx.core_dir / "sdk.xsh").read_text()?)?
-  (dir / "dev_musl.xsh").write((ctx.core_dir / "dev_musl.xsh").read_text()?)?
+  let tools = dir / "tool-cache"
+  tools.mkdir()?
+  let rev = "086ec50a9bb82feea909bd6fce8f08732afc6029"
+  let names = [f"xsh-release-{rev}-{host.triple}.tar.xz", f"core-release-{rev}.tar.xz", f"epsh-{host.triple}-static.tar.xz"]
+  let tool_tree = dir / "tool-tree"
+  (tool_tree / "xsh").mkdir()?
+  (tool_tree / "xsh/xsh").write("xsh fixture", mode: 0o755)?
+  (tool_tree / "core/core/lib").mkdir()?
+  (tool_tree / "core/core/lib/helper.xsh").write("helper")?
+  for name in ["cat", "head", "mkdir", "mkfifo", "mktemp", "mv", "rm", "sleep", "su", "tee", "wc"] {
+    (tool_tree / "core/core" / name).write("applet", mode: 0o755)?
+  }
+  (tool_tree / "epsh").mkdir()?
+  (tool_tree / "epsh" / f"epsh-{host.triple}-static").write("epsh fixture", mode: 0o755)?
+  for name in ["LICENSE", "THIRD-PARTY-NOTICES.txt", f"epsh-{host.triple}-static.spdx.json"] {
+    (tool_tree / "epsh" / name).write("notice")?
+  }
+  for i in range(3) {
+    archive.create(dest: tools / names[i], root: tool_tree / ["xsh", "core", "epsh"][i], entries: [p"."], format: .Tar, compression: .Xz)?
+  }
+  var source = (ctx.core_dir / "dev_musl.xsh").read_text()?
+  let xsh_pin = if host.machine == "x86_64" { "48b8ee26fcab0f6f5afb293bedd25045fc2d0b111cecea7442b853936e3cc409" } else { "9663099075baf6f714357b7a0291f3ccda734de3589f32223ed29fd02a8c10b1" }
+  let epsh_pin = if host.machine == "x86_64" { "12fc56af2c64b5f06e803bc15e2fb3904be211bb40b3d39c2df0f07bdff9d097" } else { "5de6faf648129bacd3518ac8eae52da99d8d0399cfe9df58e9672f8d66e46dda" }
+  let old_pins = [xsh_pin, "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf", epsh_pin]
+  for i in range(3) { source = source.replace(old_pins[i], with: hash.sha256(tools / names[i])?.hex()) }
+  (dir / "dev_musl.xsh").write(source)?
   let body = r"""
 use dev_musl
 use targets
@@ -90,6 +115,44 @@ for item in first.inputs {
   assert !p"rejected".exists()?
   file.write(original)?
 }
+let boxes = dev_musl.build(p"cache", p"boxes", boxes: p"tool-cache")?
+let boxes_again = dev_musl.build(p"cache", p"setgid/boxes", boxes: p"tool-cache")?
+assert boxes == boxes_again
+assert boxes.inputs.len() == 6
+assert (p"boxes/root.tar").read_bytes()? == (p"setgid/boxes/root.tar").read_bytes()?
+archive.extract(p"boxes/root.tar", p"boxes-extracted", .Tar, compression: .Plain)?
+assert (p"boxes-extracted/bin").readlink()? == p"usr/bin"
+assert (p"boxes-extracted/usr/bin/sh").readlink()? == p"epsh"
+assert (p"boxes-extracted/usr/bin/xsh").read_text()? == "xsh fixture"
+assert (p"boxes-extracted/usr/bin/epsh").read_text()? == "epsh fixture"
+assert (p"boxes-extracted/usr/bin/mkfifo").readlink()? == p"../lib/xsh/core/mkfifo"
+assert (p"boxes-extracted/usr/lib/xsh/core/lib/helper.xsh").read_text()? == "helper"
+assert (p"boxes-extracted/usr/share/licenses/epsh/LICENSE").read_text()? == "notice"
+assert (p"boxes-extracted/etc/passwd").read_text()? == ""
+assert (p"boxes-extracted/etc/group").read_text()? == ""
+let entries = archive.list(p"boxes/root.tar", .Tar, compression: .Plain)? |> collect()
+let tmp_modes = [entry.mode ?? 0 for entry in entries if entry.path.display() == "tmp"]
+assert tmp_modes.len() == 1 and f"{tmp_modes[0]}" == "1023"
+for item in boxes.inputs[3..] {
+  let file = p"tool-cache" / item.name
+  let original = file.read_bytes()?
+  file.write(bytes.concat([b"x", original[1..]]))?
+  assert dev_musl.build(p"cache", p"rejected-boxes", boxes: p"tool-cache") is Err(_)
+  assert !p"rejected-boxes".exists()?
+  file.remove()?
+  assert dev_musl.build(p"cache", p"rejected-boxes", boxes: p"tool-cache") is Err(_)
+  assert !p"rejected-boxes".exists()?
+  file.write(original)?
+}
+let xsh_file = p"tool-cache" / boxes.inputs[3].name
+let original_xsh = xsh_file.read_bytes()?
+p"wrong-arch".mkdir()?
+(p"wrong-arch/xsh").write("other target executable", mode: 0o755)?
+archive.create(dest: p"wrong-arch.tar.xz", root: p"wrong-arch", entries: [p"."], format: .Tar, compression: .Xz)?
+xsh_file.write(p"wrong-arch.tar.xz".read_bytes()?)?
+assert dev_musl.build(p"cache", p"wrong-target", boxes: p"tool-cache") is Err(_)
+assert !p"wrong-target".exists()?
+xsh_file.write(original_xsh)?
 """
   (dir / "case.xsh").write(body)?
   let command = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), (dir / "case.xsh").display()],
@@ -107,4 +170,41 @@ for item in first.inputs {
   let repeated = process.capture(cli)?
   assert !repeated.status.ok
   assert (dir / "cli/root.tar").read_bytes()? == (dir / "first/root.tar").read_bytes()?
+  let boxes_cli = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "boxes-cli", "--boxes-dir", "tool-cache"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let ran_boxes = process.capture(boxes_cli)?
+  assert ran_boxes.status.ok, ran_boxes.stderr.utf8()?
+  assert ran_boxes.stdout.utf8()? == (dir / "boxes/manifest.json").read_text()?
+  assert (dir / "boxes-cli/root.tar").read_bytes()? == (dir / "boxes/root.tar").read_bytes()?
+  for options in [["--boxes-dir", ""], ["--boxes-dir", "tool-cache", "--boxes-dir", "tool-cache"]] {
+    let invalid = process.capture(process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "refused"] + options,
+      cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()}))?
+    assert !invalid.status.ok
+    assert !(dir / "refused").exists()?
+  }
+  let refused = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "refused", "--boxes-dir", "tool-cache"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let runtime = tools / names[0]
+  let good = runtime.read_bytes()?
+  runtime.write(b"")?
+  let empty = process.capture(refused)?
+  assert !empty.status.ok and "invalid tool archive" in empty.stderr.utf8()?
+  assert !(dir / "refused").exists()?
+  runtime.write(good)?
+  for i in range(3) {
+    let member = [tool_tree / "xsh/xsh", tool_tree / "core/core/tee", tool_tree / "epsh" / f"epsh-{host.triple}-static"][i]
+    let archive_path = tools / names[i]
+    let original = archive_path.read_bytes()?
+    member.remove()?
+    member.mkdir()?
+    archive_path.remove()?
+    archive.create(dest: archive_path, root: tool_tree / ["xsh", "core", "epsh"][i], entries: [p"."], format: .Tar, compression: .Xz)?
+    let repinned = source.replace(hash.sha256(original).hex(), with: hash.sha256(archive_path)?.hex())
+    (dir / "dev_musl.xsh").write(repinned)?
+    let invalid = process.capture(refused)?
+    let reason = if i == 1 { "missing core command tee" } else { "tool executables must be regular files" }
+    assert !invalid.status.ok and reason in invalid.stderr.utf8()?, invalid.stderr.utf8()?
+    assert !(dir / "refused").exists()?
+    archive_path.write(original)?
+  }
 }
