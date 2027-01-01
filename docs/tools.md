@@ -80,6 +80,46 @@ The proof used Debian stable-slim image ID
 
 The XSH installer in [`src/buildlib/xsh/`](../src/buildlib/xsh) installs owned tools from their GitHub releases, verified against a consumer-pinned lock. The tool table in [`tool_cache.xsh`](../src/buildlib/xsh/tool_cache.xsh) lists the supported products and their producers.
 
+## Offline dev-musl compiler root
+
+The [exporter](../scripts/dev_musl.xsh) builds a filesystem for the native
+Linux target from the three cached archives selected by `sdk.native_pins()`.
+Use the filenames in [the SDK lock](../src/buildlib/xsh/sdk_sources.xsh).
+Populate the cache separately with `sdk.acquire` or copy the pinned files.
+From the Buildlib checkout, choose an output directory that does not exist.
+
+```sh
+mkdir -p .work/tmp
+sh bootstrap/xsh-products .work/tmp/xsh-provenance.json > .work/tmp/xsh.env
+. .work/tmp/xsh.env
+XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$PWD/.work/tmp" \
+  "$XSH" scripts/dev_musl.xsh -- CACHE "$PWD/.work/tmp/dev-musl"
+```
+
+The command prints the same schema 1 manifest it writes to `manifest.json`.
+Each input has a role, release version, filename, size and SHA-256. The
+manifest also names the target triple and gives the size and digest of
+`root.tar`. The materializer copies the three inputs to a private directory,
+checks the copies and extracts those same bytes. Missing or damaged inputs
+leave the output absent. The exporter publishes the directory with one
+rename and refuses to replace a previous export.
+
+The root contains `/opt/laputa/{llvm,sdk,loader}` and the native loader
+link in `/lib`. It has no shell. Invoke the compiler and linker by absolute
+path. For example, inside an extracted x86-64 root with a writable
+`/workspace`, set `TMPDIR=/workspace` and run these commands from the host
+with a separate `chroot` invocation for each executable.
+
+```sh
+/opt/laputa/llvm/bin/clang-23 --target=x86_64-linux-musl --sysroot=/opt/laputa/sdk \
+  -nostdinc -isystem /opt/laputa/llvm/lib/clang/23/include \
+  -isystem /opt/laputa/sdk/usr/include -fPIE -O2 -Wall -Werror -c /workspace/run.c -o /workspace/run.o
+/opt/laputa/llvm/bin/ld.lld -static -pie --no-dynamic-linker -z relro -z now \
+  -o /workspace/run /opt/laputa/sdk/usr/lib/rcrt1.o \
+  /opt/laputa/sdk/usr/lib/crti.o /workspace/run.o /opt/laputa/sdk/usr/lib/libc.a \
+  /opt/laputa/sdk/usr/lib/libclang_rt.builtins-x86_64.a /opt/laputa/sdk/usr/lib/crtn.o
+```
+
 ## Crabc Linux sysroots
 
 Use `crabc.acquire(lock, triple, linkage, cache, destination)` with a
