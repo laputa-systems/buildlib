@@ -148,8 +148,12 @@ is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
 shebangs, and relative links to the core commands `cat`, `head`, `id`, `mkdir`,
 `mkfifo`, `mktemp`, `mv`, `rm`, `sleep`, `su`, `tee`, `touch`, and `wc`.
 Boxes uses `id` to check the workspace owner and `touch` to verify timeout
-handling. These links are confined to the optional Boxes root. The root
-also supplies `/tmp`, `/dev`, and `/proc` mount points. Epsh's included license, notices, and SPDX file are retained in
+handling. The optional root also links `/usr/bin/cc` to the shipped Clang and
+replaces LLVM's `clang.cfg` in the exported copy. Plain `cc` uses the SDK,
+LLD and compiler-rt to link static executables. For a different link mode,
+use `--no-default-config` with an explicit toolchain configuration.
+The compiler-only root keeps the original LLVM configuration. The root also supplies
+`/tmp`, `/dev`, and `/proc` mount points. Epsh's included license, notices, and SPDX file are retained in
 `/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
 points for the account files Boxes supplies.
 
