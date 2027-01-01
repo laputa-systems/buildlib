@@ -3,8 +3,7 @@ use sdk
 use sdk_sources
 use targets
 
-proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) -> Result[Status, Error] {
-  let dir = test.temp_dir(ctx, name:)?
+proc run_sdk_case_in(ctx: TestContext, dir: Path, body: Str, target_source: Str) -> Result[Status, Error] {
   let module = (ctx.core_dir / "sdk.xsh").read_text()?
   (dir / "case.xsh").write(module + "\n" + body)?
   (dir / "targets.xsh").write(target_source)?
@@ -13,6 +12,10 @@ proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) ->
   let result = process.capture(command)?
   assert result.status.ok, result.stderr.utf8()?
   Ok(result.status)
+}
+
+proc run_sdk_case(ctx: TestContext, name: Str, body: Str, target_source: Str) -> Result[Status, Error] {
+  run_sdk_case_in(ctx, test.temp_dir(ctx, name:)?, body, target_source)
 }
 
 test captures_musl_command_with_explicit_environment { |ctx|
@@ -76,6 +79,11 @@ let missing = p"missing"
 assert acquire(missing) is Err(SdkError.Invalid {message: _})
 assert !missing.exists()?
 let closure = Closure(sdk: missing, loader: missing, llvm: missing)
+match materialize(closure, p"installed") {
+  Err(SdkError.Invalid {message}) => assert message == "no Linux SDK for aarch64-apple-darwin"
+  else => assert false, "unsupported materialization host was not refused"
+}
+assert !p"installed".exists()?
 match compile_static(closure, missing, missing, []) {
   Err(SdkError.Invalid {message}) => assert message == "no Linux SDK for aarch64-apple-darwin"
   else => assert false, "unsupported host was not refused"
@@ -123,4 +131,136 @@ test refuses_corrupt_sdk_before_execution { |ctx|
     assert sdk.compile_static(closure, p"missing.c", output, []) is Err(sdk.SdkError.Invalid {message: _})
     assert !output.exists()?
   }
+}
+
+test materializes_verified_closure_and_preserves_compile_contract { |ctx|
+  let host = targets.native_target()?
+  if targets.linux_details(host) == null { return }
+  let dir = test.temp_dir(ctx, name: "sdk-materialize")?
+  let inputs = locks.decode_sources(p"sdk_sources.xsh", sdk_sources.LOCK)?
+  let selected = [item for item in inputs.inputs if item.target == host.triple]
+  assert selected.len() == 3
+  let sdk_tree = dir / "sdk-tree"
+  (sdk_tree / "usr/include").mkdir(parents: true)?
+  (sdk_tree / "usr/include/fixture.h").write("sdk input")?
+  let loader_tree = dir / "loader-tree"
+  loader_tree.mkdir()?
+  let loader_text = "#!/bin/sh\nexec \"$@\"\n"
+  let loader_file = loader_tree / f"ld-musl-{host.machine}.so.1"
+  loader_file.write(loader_text, mode: 0o755)?
+  let llvm_input = [item for item in selected if item.role == "llvm"][0]
+  let llvm_tree = dir / "llvm-tree"
+  let llvm_name = llvm_input.name.replace(".tar.xz", with: "")
+  let bin = llvm_tree / llvm_name / "bin"
+  bin.mkdir(parents: true)?
+  let tool = "if [ \"$1\" = \"--fail\" ]; then exit 7; fi\nwhile [ \"$1\" != \"-o\" ]; do shift; done\nprintf output > \"$2\"\n"
+  (bin / "clang-23").write("#!/bin/sh\nprintf '%s\\n' \"$@\" > compiler.args\n" + tool, mode: 0o755)?
+  (bin / "ld.lld").write("#!/bin/sh\nprintf '%s\\n' \"$@\" > linker.args\n" + tool, mode: 0o755)?
+  let archives = [dir / "sdk.tar.gz", dir / "loader.tar.gz", dir / "llvm.tar.xz"]
+  archive.create(dest: archives[0], root: sdk_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
+  archive.create(dest: archives[1], root: loader_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
+  archive.create(dest: archives[2], root: llvm_tree, entries: [p"."], format: .Tar, compression: .Xz)?
+  var lock_text = sdk_sources.LOCK
+  for i in range(3) {
+    let item = [item for item in selected if item.role == ["sdk", "loader", "llvm"][i]][0]
+    assert item.size != null
+    lock_text = lock_text.replace(item.sha256, with: hash.sha256(archives[i])?.hex())
+    lock_text = lock_text.replace(f"\"size\": {item.size}", with: f"\"size\": {archives[i].metadata()?.size}")
+  }
+  let loader_input = [item for item in selected if item.role == "loader"][0]
+  let loader_pin = loader_input.extra.get("loader_sha256")?.require(Str)?
+  lock_text = lock_text.replace(loader_pin, with: hash.sha256(bytes.from_text(loader_text)).hex())
+  (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Test-only closure.\nexport const LOCK = " + json.encode(lock_text)? + "\n")?
+  let body = r"""
+let spec = Closure(sdk: p"sdk.tar.gz", loader: p"loader.tar.gz", llvm: p"llvm.tar.xz")
+let installed = materialize(spec, p"installed")?
+assert installed.sdk == path.absolute(p"installed/sdk")?
+assert installed.loader == path.absolute(fp"installed/loader/ld-musl-{targets.native_target()?.machine}.so.1")?
+assert (installed.sdk / "usr/include/fixture.h").read_text()? == "sdk input"
+assert installed.llvm.is_dir()?
+assert (installed.llvm / "bin/clang-23").is_file()?
+p"sdk-link".symlink(to: p"sdk.tar.gz")?
+let linked = materialize(Closure(sdk: p"sdk-link", loader: spec.loader, llvm: spec.llvm), p"linked")?
+assert (linked.sdk / "usr/include/fixture.h").read_text()? == "sdk input"
+assert materialize(spec, p"installed") is Err(_)
+assert (installed.sdk / "usr/include/fixture.h").read_text()? == "sdk input"
+p"empty".mkdir()?
+assert materialize(spec, p"empty") is Err(_)
+let contents = fs.children(p"empty")? |> collect()
+assert contents.is_empty()
+p"link".symlink(to: p"missing")?
+assert materialize(spec, p"link") is Err(_)
+assert p"link".is_symlink()?
+p"source.c".write("ignored")?
+compile_static(spec, p"source.c", p"output", [])?
+assert p"output".read_text()? == "output"
+let compiler_args = p"compiler.args".read_text()?
+assert f"--target={targets.native_target()?.machine}-linux-musl\n" in compiler_args
+assert "-nostdinc\n" in compiler_args and "-fPIE\n" in compiler_args and "-c\n" in compiler_args
+let linker_args = p"linker.args".read_text()?
+assert "-static\n-pie\n--no-dynamic-linker\n-z\nrelro\n-z\nnow\n" in linker_args
+assert "rcrt1.o\n" in linker_args and "libc.a\n" in linker_args and "crtn.o\n" in linker_args
+assert compile_static(spec, p"source.c", p"output", ["--fail"]) is Err(_)
+assert p"output".read_text()? == "output"
+p"bad-archive".write("corrupt")?
+for broken in [Closure(sdk: p"bad-archive", loader: spec.loader, llvm: spec.llvm), Closure(sdk: spec.sdk, loader: p"bad-archive", llvm: spec.llvm), Closure(sdk: spec.sdk, loader: spec.loader, llvm: p"bad-archive")] {
+  assert materialize(broken, p"rejected") is Err(_)
+  assert !p"rejected".exists()?
+  assert compile_static(broken, p"source.c", p"output", []) is Err(_)
+  assert p"output".read_text()? == "output"
+}
+let sources = [spec.sdk, spec.loader, spec.llvm]
+for i in range(sources.len()) {
+  let original = sources[i].read_bytes()?
+  p"wrong-hash".write(bytes.concat([b"x", original[1..]]))?
+  let broken = if i == 0 { Closure(sdk: p"wrong-hash", loader: spec.loader, llvm: spec.llvm) } else if i == 1 {
+    Closure(sdk: spec.sdk, loader: p"wrong-hash", llvm: spec.llvm)
+  } else { Closure(sdk: spec.sdk, loader: spec.loader, llvm: p"wrong-hash") }
+  assert materialize(broken, p"rejected") is Err(SdkError.Invalid {message: _})
+  assert !p"rejected".exists()?
+}
+"""
+  let target_source = (ctx.core_dir / "targets.xsh").read_text()?
+  let _ = run_sdk_case_in(ctx, dir, body, target_source)?
+  let real_loader_digest = hash.sha256(bytes.from_text(loader_text)).hex()
+  let wrong_loader_digest = hash.sha256(bytes.from_text("wrong loader")).hex()
+  let wrong_lock = lock_text.replace(real_loader_digest, with: wrong_loader_digest)
+  (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Test-only closure.\nexport const LOCK = " + json.encode(wrong_lock)? + "\n")?
+  let mismatch = r"""
+let spec = Closure(sdk: p"sdk.tar.gz", loader: p"loader.tar.gz", llvm: p"llvm.tar.xz")
+assert materialize(spec, p"bad-loader-output") is Err(SdkError.Invalid {message: _})
+assert !p"bad-loader-output".exists()?
+assert compile_static(spec, p"source.c", p"output", []) is Err(SdkError.Invalid {message: _})
+assert p"output".read_text()? == "output"
+"""
+  let _ = run_sdk_case_in(ctx, dir, mismatch, target_source)?
+  let linked_tree = dir / "linked-loader-tree"
+  linked_tree.mkdir()?
+  (linked_tree / "real-loader").write(loader_text, mode: 0o755)?
+  (linked_tree / f"ld-musl-{host.machine}.so.1").symlink(to: p"real-loader")?
+  let linked_archive = dir / "linked-loader.tar.gz"
+  archive.create(dest: linked_archive, root: linked_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
+  var linked_lock = lock_text.replace(hash.sha256(archives[1])?.hex(), with: hash.sha256(linked_archive)?.hex())
+  linked_lock = linked_lock.replace(f"\"size\": {archives[1].metadata()?.size}", with: f"\"size\": {linked_archive.metadata()?.size}")
+  (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Test-only closure.\nexport const LOCK = " + json.encode(linked_lock)? + "\n")?
+  let linked_loader = r"""
+let spec = Closure(sdk: p"sdk.tar.gz", loader: p"linked-loader.tar.gz", llvm: p"llvm.tar.xz")
+assert materialize(spec, p"linked-loader-output") is Err(SdkError.Invalid {message: _})
+assert !p"linked-loader-output".exists()?
+"""
+  let _ = run_sdk_case_in(ctx, dir, linked_loader, target_source)?
+  let other_tree = dir / "wrong-llvm-tree"
+  other_tree.mkdir()?
+  (other_tree / "not-the-compiler").write("missing compiler root")?
+  let wrong_archive = dir / "wrong-llvm.tar.xz"
+  archive.create(dest: wrong_archive, root: other_tree, entries: [p"."], format: .Tar, compression: .Xz)?
+  var wrong_llvm_lock = lock_text.replace(hash.sha256(archives[2])?.hex(), with: hash.sha256(wrong_archive)?.hex())
+  wrong_llvm_lock = wrong_llvm_lock.replace(f"\"size\": {archives[2].metadata()?.size}", with: f"\"size\": {wrong_archive.metadata()?.size}")
+  (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Test-only closure.\nexport const LOCK = " + json.encode(wrong_llvm_lock)? + "\n")?
+  let missing_llvm = r"""
+let spec = Closure(sdk: p"sdk.tar.gz", loader: p"loader.tar.gz", llvm: p"wrong-llvm.tar.xz")
+assert materialize(spec, p"wrong-llvm-output") is Err(_)
+assert !p"wrong-llvm-output".exists()?
+"""
+  let _ = run_sdk_case_in(ctx, dir, missing_llvm, target_source)?
 }
