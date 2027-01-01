@@ -178,7 +178,7 @@ test test_concurrent_cold_launchers_publish_one_runtime { |ctx|
     assert fp"{cold.base}/{output}".read_text()?.lines() == ["--startup", entry, "--", "--", "tools", "cached", "rg"]
   }
   assert (fs.children(cold.fetches)? |> collect()).len() == 2
-  assert ([child.name for child in fs.children(cold.cache)?] |> sort |> collect()) == [digest, f"{digest}.verified"]
+  assert ([child.name for child in fs.children(cold.cache)?] |> sort |> collect()) == [f".verified-{digest}", digest]
 }
 
 test test_launcher_refuses_an_unsupported_host_before_any_download { |ctx|
@@ -523,7 +523,7 @@ test test_consumer_entry_installs_from_a_local_archive_cold { |ctx|
     assert hashing.sha256_file(fp"{library}/{entry.key}")? == entry.value
   }
   let cache_names = [entry.name for entry in fs.children(fp"{consumer.cache}/buildlib-xsh")?] |> sort |> collect()
-  let expected_names = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
+  let expected_names = [consumer.runtime_digest, f".verified-{consumer.runtime_digest}", f"buildlib-{consumer.archive_digest}", f".verified-buildlib-{consumer.archive_digest}"] |> sort |> collect()
   assert cache_names == expected_names
   assert ! consumer.log.exists()?
 }
@@ -561,7 +561,7 @@ test test_a_verified_cache_is_not_hashed_again_until_it_changes { |ctx|
   assert warm.code == 0, warm.stderr
   let cache = fp"{consumer.cache}/buildlib-xsh"
   for product in [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] {
-    fp"{cache}/{product}.verified".write("stale\n")
+    fp"{cache}/.verified-{product}".write("stale\n")
   }
   assert run_consumer(ctx, consumer, ["tasks", "--json"])?.code != 0
 }
@@ -852,7 +852,7 @@ test test_nested_consumer_installs_from_a_local_archive_cold_and_warms_the_cache
   let consumer = nested_consumer(ctx, "nested-cold")?
   run_nested_catalog(ctx, consumer, true)?
   check_nested_library(consumer)?
-  let expected = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
+  let expected = [consumer.runtime_digest, f".verified-{consumer.runtime_digest}", f"buildlib-{consumer.archive_digest}", f".verified-buildlib-{consumer.archive_digest}"] |> sort |> collect()
   assert cache_entries(consumer)? == expected
   assert no_staging_directories(consumer.cache)?
   assert ! consumer.log.exists()?
@@ -940,7 +940,7 @@ test test_nested_consumer_rejects_and_repairs_a_damaged_cache { |ctx|
     check_nested_library(consumer)?
     assert consumer.log.read_text()? == log_before
     assert no_staging_directories(consumer.cache)?
-    let expected = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
+    let expected = [consumer.runtime_digest, f".verified-{consumer.runtime_digest}", f"buildlib-{consumer.archive_digest}", f".verified-buildlib-{consumer.archive_digest}"] |> sort |> collect()
     assert cache_entries(consumer)? == expected
     if let target = link_target {
       assert target.is_dir()?

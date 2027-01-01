@@ -185,10 +185,11 @@ verify_file() {
     [ "$((actual + 0))" = "$2" ] && has_digest "$1" "$3"
 }
 
-# PRODUCT.verified records the pinned digests of a cached product and the metadata its PATHS had
-# before they were hashed. Any write, replacement or chmod since then changes the metadata.
+# .verified-PRODUCT records the pinned digests of a cached product and the metadata its PATHS had
+# before they were hashed. Any write, replacement or chmod since then changes the metadata. CI jobs
+# find the runtime with a [0-9a-f]* glob, which skips a dotfile.
 unchanged() {
-    uc_record=$1.verified uc_pins=$2 uc_state=''
+    uc_record=${1%/*}/.verified-${1##*/} uc_pins=$2 uc_state=''
     shift 2
     case "$target" in
         *-apple-darwin) uc_stat=$(/usr/bin/stat -f '%d %i %z %p %u %Fm %Fc' "$@") || return 1 ;;
