@@ -950,7 +950,7 @@ _kSecValueData
 _kSecValueRef
 library /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1453.40.1 1.0 System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration.tbd
 library /System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers 709.0 1.0 System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers.tbd
-library /usr/lib/libSystem.B.dylib 1359.40.3 1.0 usr/lib/libSystem.tbd usr/lib/libc.tbd usr/lib/libm.tbd
+library /usr/lib/libSystem.B.dylib 1359.40.3 1.0 usr/lib/libSystem.tbd usr/lib/libc.tbd usr/lib/libm.tbd usr/lib/libproc.tbd
 _CCRandomGenerateBytes
 __Block_copy
 __Block_release
