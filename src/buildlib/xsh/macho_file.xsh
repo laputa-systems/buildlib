@@ -312,15 +312,18 @@ export proc build_version(source: Path) -> Result[BuildVersion?, Error] {
 
 ## Every library this image loads by name (`LC_LOAD_DYLIB` and friends).
 export proc dependencies(source: Path) -> Result[List[Str], Error] {
-  command_strings(source, [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB])
+  command_strings(source, LOADED_DYLIBS)
 }
+
+# The commands that load a library, each of which takes the next symbol ordinal.
+const LOADED_DYLIBS = [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB]
 
 ## Every library this image loads, in the order that symbol ordinals count them.
 export proc linked_libraries(source: Path) -> Result[List[LinkedLibrary], Error] {
   let parsed = commands_of(source)?
   var found: List[LinkedLibrary] = []
   for command in parsed.commands {
-    if command.cmd in [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB] {
+    if command.cmd in LOADED_DYLIBS {
       let values = words(source, command, parsed.big, 4)?
       found += [LinkedLibrary(
         install_name: command_string(source, command, parsed.big)?,

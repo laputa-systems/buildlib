@@ -64,7 +64,7 @@ export proc stub_path(install_name: Str) -> Result[Str, Error] {
   if install_name.starts_with("/System/Library/Frameworks/") {
     Ok(f"System/Library/Frameworks/{name}.framework/{name}.tbd")
   } else if install_name.starts_with("/usr/lib/") {
-    Ok(f"usr/lib/{name.split(".")[0]}.tbd")
+    Ok(f"{Path(install_name).parent().relative_to(p"/").display()}/{name.split(".")[0]}.tbd")
   } else {
     Err(invalid(f"{install_name} is not a public system library"))
   }
@@ -100,6 +100,8 @@ export proc learn(known: List[Library], images: List[Path]) -> Result[List[Libra
   for {key, value} in libraries {
     result += [{...value, symbols: symbols.get(key)?.keys()}]
   }
+  # Names come from the images: one with a space or newline would read back as something else.
+  if parse(render(result))? != result { return Err(invalid("an image names a library or symbol the table cannot hold")) }
   Ok(result)
 }
 

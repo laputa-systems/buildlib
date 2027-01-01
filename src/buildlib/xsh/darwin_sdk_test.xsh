@@ -98,6 +98,22 @@ test test_learning_merges_images_and_keeps_known_identities { |ctx|
   assert darwin_sdk.parse(darwin_sdk.render(learned))? == learned
 }
 
+test test_learning_refuses_names_the_table_cannot_hold { |ctx|
+  let dir = test.temp_dir(ctx, name: "darwin-sdk")?
+  let hostile = image(dir / "hostile", [lib_system()?], [Bound(symbol: "_a\nlibrary /usr/lib/libevil.dylib 1.0 1.0 usr/lib/libevil.tbd", ordinal: 1)])?
+  assert darwin_sdk.learn([], [hostile]) is Err(_)
+  let spaced = image(dir / "spaced", [dylib("/usr/lib/libfoo bar.dylib", 65536, 65536)?], [])?
+  assert darwin_sdk.learn([], [spaced]) is Err(_)
+  let twins = image(dir / "twins", [dylib("/usr/lib/libz.dylib", 65536, 65536)?, dylib("/usr/lib/libz.1.dylib", 65536, 65536)?], [])?
+  assert darwin_sdk.learn([], [twins]) is Err(_)
+}
+
+test test_stub_paths_follow_the_sdk_layout {
+  assert darwin_sdk.stub_path("/usr/lib/libobjc.A.dylib")? == "usr/lib/libobjc.tbd"
+  assert darwin_sdk.stub_path("/usr/lib/swift/libswiftCore.dylib")? == "usr/lib/swift/libswiftCore.tbd"
+  assert darwin_sdk.stub_path("/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit")? == "System/Library/Frameworks/AppKit.framework/AppKit.tbd"
+}
+
 test test_a_private_library_is_not_learned { |ctx|
   let dir = test.temp_dir(ctx, name: "darwin-sdk")?
   let path = image(dir / "app", [dylib("/System/Library/PrivateFrameworks/X.framework/Versions/A/X", 65536, 65536)?], [])?
@@ -151,6 +167,17 @@ test test_drift_and_foreign_files_are_refused { |ctx|
     Ok(_) => assert false, "a foreign file was accepted"
   }
   assert darwin_sdk.write(fp"{dir}/other", ["Missing"], libraries:) is Err(_)
+}
+
+test test_a_symlinked_directory_is_not_written_through { |ctx|
+  let dir = test.temp_dir(ctx, name: "darwin-sdk")?
+  let libraries = darwin_sdk.parse(SAMPLE)?
+  let root = dir / "sdk"
+  (dir / "outside/lib").mkdir(parents: true)?
+  root.mkdir()?
+  fs.symlink(p"../outside", root / "usr")?
+  assert darwin_sdk.write(root, [], libraries:) is Err(_)
+  assert !(dir / "outside/lib/libSystem.tbd").exists()?
 }
 
 test test_malformed_tables_are_refused {
