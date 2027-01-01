@@ -69,6 +69,9 @@ let loader_name = f"ld-musl-{host.machine}.so.1"
 assert (p"extracted/lib" / loader_name).readlink()? == fp"../opt/laputa/loader/{loader_name}"
 assert (base / "loader" / loader_name).read_text()? == "verified loader fixture"
 assert dev_musl.build(p"cache", p"first") is Err(_)
+let occupied = dev_musl.build(p"missing-cache", p"first")
+assert occupied is Err(_)
+if let Err(problem) = occupied { assert "output already exists" in problem.message }
 assert (p"first/manifest.json").read_text()? == (p"setgid/second/manifest.json").read_text()?
 p"existing".mkdir()?
 assert dev_musl.build(p"cache", p"existing") is Err(_)

@@ -192,7 +192,7 @@ assert (installed.llvm / "bin/clang-23").is_file()?
 p"sdk-link".symlink(to: p"sdk.tar.gz")?
 let linked = materialize(Closure(sdk: p"sdk-link", loader: spec.loader, llvm: spec.llvm), p"linked")?
 assert (linked.sdk / "usr/include/fixture.h").read_text()? == "sdk input"
-assert materialize(spec, p"installed") is Err(_)
+assert materialize(spec, p"installed") is Err(SdkError.Invalid {message: _})
 assert (installed.sdk / "usr/include/fixture.h").read_text()? == "sdk input"
 p"empty".mkdir()?
 assert materialize(spec, p"empty") is Err(_)
@@ -213,6 +213,10 @@ assert "rcrt1.o\n" in linker_args and "libc.a\n" in linker_args and "crtn.o\n" i
 assert compile_static(spec, p"source.c", p"output", ["--fail"]) is Err(_)
 assert p"output".read_text()? == "output"
 p"bad-archive".write("corrupt")?
+let refused = p"wrong-size"
+refused.mkdir()?
+assert snapshot(p"bad-archive", selected.sdk, refused) is Err(SdkError.Invalid {message: _})
+assert (fs.children(refused)? |> collect()).is_empty()
 for broken in [Closure(sdk: p"bad-archive", loader: spec.loader, llvm: spec.llvm), Closure(sdk: spec.sdk, loader: p"bad-archive", llvm: spec.llvm), Closure(sdk: spec.sdk, loader: spec.loader, llvm: p"bad-archive")] {
   assert materialize(broken, p"rejected") is Err(_)
   assert !p"rejected".exists()?

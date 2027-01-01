@@ -98,16 +98,19 @@ proc verify(source: Path, expected: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-proc snapshot(source: Path, pin: locks.Input, directory: Path) -> Result[Path, Error] {
-  let info = fs.stat(source, follow_symlinks: true)?
+proc require_archive(file: Path, pin: locks.Input, follow_symlinks: Bool) -> Result[Unit, Error] {
+  let info = fs.stat(file, follow_symlinks:)?
   guard info.kind == "file" and info.size == pin.size else {
-    return Err(SdkError.Invalid(f"{source}: expected a regular archive of the pinned size"))
+    return Err(SdkError.Invalid(f"{file}: expected a regular archive of the pinned size"))
   }
+  Ok()
+}
+
+proc snapshot(source: Path, pin: locks.Input, directory: Path) -> Result[Path, Error] {
+  require_archive(source, pin, follow_symlinks: true)?
   let archive = directory / pin.name
   let _ = fs.copy_file(source, archive, overwrite: false)?
-  if fs.stat(archive, follow_symlinks: false)?.size != pin.size {
-    return Err(SdkError.Invalid(f"{source}: archive size mismatch"))
-  }
+  require_archive(archive, pin, follow_symlinks: false)?
   verify(archive, pin.sha256)?
   Ok(archive)
 }
