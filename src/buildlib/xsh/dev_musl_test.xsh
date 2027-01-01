@@ -4,6 +4,12 @@ use locks
 use sdk_sources
 use targets
 
+enum LlvmVariant: Str {
+  Missing = "missing", Directory = "directory", Symlink = "symlink", Escape = "escape", Empty = "empty",
+  NotExecutable = "not-executable", ConfigMissing = "config-missing", ConfigDirectory = "config-directory",
+  ConfigSymlink = "config-symlink", ConfigDangling = "config-dangling", BinSymlink = "bin-symlink"
+}
+
 test exports_a_deterministic_verified_compiler_root { |ctx|
   let host = targets.native_target()?
   if targets.linux_details(host) == null { return }
@@ -18,6 +24,9 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   let sdk_tree = dir / "sdk-tree"
   (sdk_tree / "usr/include").mkdir()?
   (sdk_tree / "usr/include/example.h").write("fixture\n")?
+  (sdk_tree / "usr/include/stdio.h").write("/* SDK header fixture */\n")?
+  (sdk_tree / "usr/lib").mkdir()?
+  for name in ["crt1.o", "crti.o", "crtn.o", "libc.a"] { (sdk_tree / "usr/lib" / name).write("SDK fixture")? }
   let loader_tree = dir / "loader-tree"
   loader_tree.mkdir()?
   let loader_text = "verified loader fixture"
@@ -28,7 +37,10 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   bin.mkdir()?
   (bin / "clang-23").write("compiler", mode: 0o755)?
   (bin / "clang").symlink(to: p"clang-23")?
+  (bin / "clang.cfg").write("-B<CFGDIR>/../lib/musl\n")?
   (bin / "ld.lld").write("linker", mode: 0o755)?
+  (llvm_tree / llvm_name / "lib/musl").mkdir()?
+  (llvm_tree / llvm_name / "lib/musl/runtime.a").write("runtime fixture")?
   let archives = [cache / sdk_input.name, cache / loader_input.name, cache / llvm_input.name]
   archive.create(dest: archives[0], root: sdk_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
   archive.create(dest: archives[1], root: loader_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
@@ -90,6 +102,7 @@ assert (base / "llvm/bin/clang-23").read_text()? == "compiler"
 assert fs.stat(base / "llvm/bin/clang-23")?.mode.bit_and(0o777) == 0o755
 assert fs.stat(base / "sdk/usr/include")?.mode.bit_and(0o7777) == 0o755
 assert (base / "llvm/bin/clang").readlink()? == p"clang-23"
+assert (base / "llvm/bin/clang.cfg").read_text()? == "-B<CFGDIR>/../lib/musl\n"
 let loader_name = f"ld-musl-{host.machine}.so.1"
 assert (p"extracted/lib" / loader_name).readlink()? == fp"../opt/laputa/loader/{loader_name}"
 assert (base / "loader" / loader_name).read_text()? == "verified loader fixture"
@@ -124,6 +137,13 @@ assert (p"boxes/root.tar").read_bytes()? == (p"setgid/boxes/root.tar").read_byte
 archive.extract(p"boxes/root.tar", p"boxes-extracted", .Tar, compression: .Plain)?
 assert (p"boxes-extracted/bin").readlink()? == p"usr/bin"
 assert (p"boxes-extracted/usr/bin/sh").readlink()? == p"epsh"
+let cc = p"boxes-extracted/usr/bin/cc"
+assert cc.readlink()? == p"../../opt/laputa/llvm/bin/clang-23"
+assert cc.read_text()? == "compiler"
+let config = p"boxes-extracted/opt/laputa/llvm/bin/clang.cfg"
+assert fs.stat(config, follow_symlinks: false)?.kind == "file"
+assert fs.stat(config)?.mode.bit_and(0o777) == 0o644
+assert config.read_text()? == "--sysroot=/opt/laputa/sdk\n-fuse-ld=lld\n--rtlib=compiler-rt\n--unwindlib=none\n-L/opt/laputa/sdk/usr/lib\n-L/opt/laputa/llvm/lib/musl\n-static\n"
 assert (p"boxes-extracted/usr/bin/xsh").read_text()? == "xsh fixture"
 assert (p"boxes-extracted/usr/bin/epsh").read_text()? == "epsh fixture"
 assert (p"boxes-extracted/usr/bin/mkfifo").readlink()? == p"../lib/xsh/core/mkfifo"
@@ -228,5 +248,47 @@ xsh_file.write(original_xsh)?
     assert !invalid.status.ok and reason in invalid.stderr.utf8()?, invalid.stderr.utf8()?
     assert !(dir / "refused").exists()?
     archive_path.write(original)?
+  }
+  # Matching digests isolate layout failures during extraction and assembly.
+  (dir / "dev_musl.xsh").write(source)?
+  let variants: List[LlvmVariant] = [.Missing, .Directory, .Symlink, .Escape, .Empty, .NotExecutable, .ConfigMissing, .ConfigDirectory, .ConfigSymlink, .ConfigDangling, .BinSymlink]
+  let configs: List[LlvmVariant] = [.ConfigMissing, .ConfigDirectory, .ConfigSymlink, .ConfigDangling]
+  for variant in variants {
+    let tree = dir / f"llvm-{variant}"
+    let prefix = tree / llvm_name
+    let case_bin = prefix / (if variant == .BinSymlink { "realbin" } else { "bin" })
+    case_bin.mkdir()?
+    (case_bin / "ld.lld").write("linker", mode: 0o755)?
+    let clang = case_bin / "clang-23"
+    match variant {
+      Directory => { clang.mkdir()? }
+      Symlink => { clang.symlink(to: p"ld.lld")? }
+      Escape => { clang.symlink(to: p"../../../../outside")? }
+      Empty => { clang.write("", mode: 0o755)? }
+      NotExecutable => { clang.write("compiler", mode: 0o644)? }
+      Missing => {}
+      else => { clang.write("compiler", mode: 0o755)? }
+    }
+    let config = case_bin / "clang.cfg"
+    match variant {
+      ConfigDirectory => { config.mkdir()? }
+      ConfigSymlink => { config.symlink(to: p"clang-23")? }
+      ConfigDangling => { config.symlink(to: p"missing")? }
+      ConfigMissing => {}
+      else => { config.write("-B<CFGDIR>/../lib/musl\n")? }
+    }
+    if variant == .BinSymlink { (prefix / "bin").symlink(to: p"realbin")? }
+    let altered = dir / f"llvm-{variant}.tar.xz"
+    archive.create(dest: altered, root: tree, entries: [p"."], format: .Tar, compression: .Xz)?
+    let original = archives[2].read_bytes()?
+    archives[2].write(altered.read_bytes()?)?
+    let altered_pins = pins.replace(hash.sha256(original).hex(), with: hash.sha256(archives[2])?.hex())
+      .replace(f"\"size\": {original.len()}", with: f"\"size\": {fs.stat(archives[2])?.size}")
+    (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Fixture pins.\nexport const LOCK = " + json.encode(altered_pins)? + "\n")?
+    let invalid = process.capture(refused)?
+    let reason = if variant == .BinSymlink { "LLVM bin must be a directory" } else if variant == .Escape { "archive link escapes the root" } else if variant in configs { "clang.cfg" } else { "clang-23" }
+    assert !invalid.status.ok and reason in invalid.stderr.utf8()?, invalid.stderr.utf8()?
+    assert !(dir / "refused").exists()?
+    archives[2].write(original)?
   }
 }

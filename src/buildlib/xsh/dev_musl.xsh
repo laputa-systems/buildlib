@@ -79,6 +79,20 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
   for pin in pins { safe_extract.extract(snapshots / pin.name, extracted / f"{pin.role}")? }
   let bin = root / "usr/bin"
   bin.mkdir()?
+  let llvm_bin = root / "opt/laputa/llvm/bin"
+  guard fs.stat(llvm_bin, follow_symlinks: false)?.kind == "dir" else { fail "LLVM bin must be a directory" }
+  let compiler = fs.stat(llvm_bin / "clang-23", follow_symlinks: false)?
+  guard compiler.kind == "file" and compiler.size > 0 and compiler.mode.bit_and(0o111) != 0 else {
+    fail "LLVM clang-23 must be a nonempty executable regular file"
+  }
+  let destination = llvm_bin / "clang.cfg"
+  guard fs.stat(destination, follow_symlinks: false)?.kind == "file" else { fail "LLVM clang.cfg must be a regular file" }
+  let config = scratch / "clang.cfg"
+  let flags = ["--sysroot=/opt/laputa/sdk", "-fuse-ld=lld", "--rtlib=compiler-rt", "--unwindlib=none",
+    "-L/opt/laputa/sdk/usr/lib", "-L/opt/laputa/llvm/lib/musl", "-static"]
+  config.write(flags.join(separator: "\n") + "\n", mode: 0o644)?
+  config.rename(to: destination, overwrite: true)?
+  (bin / "cc").symlink(to: p"../../opt/laputa/llvm/bin/clang-23")?
   let lib = root / "usr/lib/xsh"
   lib.mkdir()?
   fs.rename_noreplace(extracted / "core/core", lib / "core")?
