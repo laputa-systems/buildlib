@@ -3,9 +3,10 @@
 set -eu
 # The XSH runtime creates its temporary files in TMPDIR and, unlike Python, does not fall back when
 # that directory is missing, so create it.
-[ -z "${TMPDIR-}" ] || mkdir -p -- "$TMPDIR"
+[ -z "${TMPDIR-}" ] || [ -d "$TMPDIR" ] || mkdir -p -- "$TMPDIR"
 buildlib_program=buildlib-xsh
-here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+case "$0" in */*) here=${0%/*} ;; *) here=. ;; esac
+here=$(CDPATH='' cd -- "${here:-/}" && pwd)
 # shellcheck source=buildlib-tasks
 . "$here/buildlib-tasks"
 
