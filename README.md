@@ -11,7 +11,8 @@ The shipped implementation is the modules under [`src/buildlib/xsh/`](src/buildl
 | [`git_checkout.xsh`](src/buildlib/xsh/git_checkout.xsh) | The commits that a lockfile pins in git repositories, with their submodules, checked out into the same cache without Cargo. |
 | [`safe_extract.xsh`](src/buildlib/xsh/safe_extract.xsh) | Archive extraction without writing outside the destination. Regular files, directories, contained symlinks and hardlinks to earlier files are supported; an `accept` callback sees every validated `Member` before writing, and `limits` bounds what an archive may unpack to. |
 | [`release_assets.xsh`](src/buildlib/xsh/release_assets.xsh) | Per-target manifests, reproducible `.tar.xz` archives, and sorted `SHA256SUMS` writing and verification. |
-| [`macho_file.xsh`](src/buildlib/xsh/macho_file.xsh) | Thin Mach-O metadata and UUID/signature normalization. `signature_status` requires macOS `codesign`. |
+| [`macho_file.xsh`](src/buildlib/xsh/macho_file.xsh) | Thin Mach-O metadata, imported symbols and UUID/signature normalization. `signature_status` requires macOS `codesign`. |
+| [`darwin_sdk.xsh`](src/buildlib/xsh/darwin_sdk.xsh) | Text stubs of the macOS system libraries, so a Rust program links with `rust-lld` and without Xcode or the Command Line Tools. See [macOS link stubs](docs/darwin-sdk.md). |
 | [`elf_file.xsh`](src/buildlib/xsh/elf_file.xsh) | 64-bit little-endian ELF metadata, hardening checks, and build-id normalization. |
 | [`targets.xsh`](src/buildlib/xsh/targets.xsh) | Supported release triples and their platform, architecture, and loader mappings. |
 | [`hashing.xsh`](src/buildlib/xsh/hashing.xsh) | SHA-256 and byte size of files. |

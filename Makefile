@@ -27,7 +27,7 @@ lint:
 	$(call pair,lint-pair); \
 	xsht="$$pair/xsht"; \
 	(cd "$$root/src/buildlib/xsh" && "$$xsht" check .); \
-	(cd "$$root/scripts" && "$$xsht" check tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh compare_zxsh.xsh); \
+	(cd "$$root/scripts" && "$$xsht" check darwin_sdk.xsh tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh compare_zxsh.xsh); \
 	(cd "$$root/tests/xsh" && "$$xsht" check .)
 
 coverage:
