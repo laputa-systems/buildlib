@@ -28,6 +28,10 @@ export const MH_BUNDLE = 8
 ## Header flag of a position-independent executable.
 export const MH_PIE = 2097152
 
+## Load command `LC_SYMTAB`.
+export const LC_SYMTAB = 2
+## Load command `LC_DYSYMTAB`.
+export const LC_DYSYMTAB = 11
 ## Load command `LC_ID_DYLIB`.
 export const LC_ID_DYLIB = 13
 ## Load command `LC_LOAD_DYLIB`.
@@ -60,6 +64,12 @@ export type LoadCommand = {cmd: Int, payload: Bytes, offset: Int}
 
 ## The deployment floor and SDK of an image.
 export type BuildVersion = {platform: Int, minos: Str, sdk: Str}
+
+## One library an image loads, with the versions its linker recorded.
+export type LinkedLibrary = {install_name: Str, current: Str, compatibility: Str}
+
+## One undefined symbol and the library the linker bound it to.
+export type Import = {symbol: Str, install_name: Str}
 
 ## A report-ready summary of one image.
 export type Report = {arch: Str, kind: Str, is_64: Bool, pie: Bool, platform: Str?, minos: Str?, sdk: Str?,
@@ -303,6 +313,70 @@ export proc build_version(source: Path) -> Result[BuildVersion?, Error] {
 ## Every library this image loads by name (`LC_LOAD_DYLIB` and friends).
 export proc dependencies(source: Path) -> Result[List[Str], Error] {
   command_strings(source, [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB])
+}
+
+## Every library this image loads, in the order that symbol ordinals count them.
+export proc linked_libraries(source: Path) -> Result[List[LinkedLibrary], Error] {
+  let parsed = commands_of(source)?
+  var found: List[LinkedLibrary] = []
+  for command in parsed.commands {
+    if command.cmd in [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB] {
+      let values = words(source, command, parsed.big, 4)?
+      found += [LinkedLibrary(
+        install_name: command_string(source, command, parsed.big)?,
+        current: format_version(values[2]),
+        compatibility: format_version(values[3]),
+      )]
+    }
+  }
+  Ok(found)
+}
+
+proc only_command(source: Path, parsed: Commands, kind: Int, name: Str) -> Result[LoadCommand, Error] {
+  let found = [command for command in parsed.commands if command.cmd == kind]
+  if found.len() != 1 {
+    return Err(unreadable(f"{source}: expected one {name}, found {found.len()}"))
+  }
+  Ok(found[0])
+}
+
+## Every undefined symbol of a linked 64-bit image that names its library, in symbol table order.
+##
+## Symbols left to dynamic lookup or to the main executable name no library and are refused:
+## a caller that records who exports what cannot use them.
+export proc imports(source: Path) -> Result[List[Import], Error] {
+  let found = layout(source)?
+  if !found.is_64 {
+    return Err(unreadable(f"{source}: imports are read from 64-bit images only"))
+  }
+  let parsed = commands_of(source)?
+  let libraries = linked_libraries(source)?
+  let symtab = words(source, only_command(source, parsed, LC_SYMTAB, "LC_SYMTAB")?, parsed.big, 4)?
+  let dynamic = words(source, only_command(source, parsed, LC_DYSYMTAB, "LC_DYSYMTAB")?, parsed.big, 6)?
+  let first = dynamic[4]
+  let count = dynamic[5]
+  let file_size = fs.stat(source, follow_symlinks: true)?.size
+  if first + count > symtab[1] or symtab[0] + symtab[1] * 16 > file_size or symtab[2] + symtab[3] > file_size {
+    return Err(unreadable(f"{source}: symbol table runs past the file"))
+  }
+  if count == 0 { return Ok([]) }
+  let entries = bytes.read_at(source, symtab[0] + first * 16, count * 16)?
+  let strings = bytes.read_at(source, symtab[2], symtab[3])?
+  var symbols: List[Import] = []
+  for index in range(count) {
+    let name_at = word(entries, index * 16, parsed.big)?
+    if name_at >= strings.len() {
+      return Err(unreadable(f"{source}: symbol name offset {name_at} is outside the string table"))
+    }
+    let symbol = image_bytes.until_nul(strings.slice(name_at)).utf8()?
+    # Undefined symbols keep the library's one-based position in the high byte of n_desc.
+    let ordinal = entries.byte_at(index * 16 + (if parsed.big { 6 } else { 7 })) ?? 0
+    if ordinal == 0 or ordinal > libraries.len() {
+      return Err(unreadable(f"{source}: {symbol} names no library (ordinal {ordinal})"))
+    }
+    symbols += [Import(symbol:, install_name: libraries[ordinal - 1].install_name)]
+  }
+  Ok(symbols)
 }
 
 ## This image's own install name, for a dylib (`LC_ID_DYLIB`).

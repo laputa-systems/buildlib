@@ -41,6 +41,7 @@ Public XSH modules and their native tests live beside the module:
 - `git_checkout`: pinned commits, submodules, hooks, offline use and concurrent checkouts in `git_checkout_test.xsh`.
 - `release_assets`: asset names, manifest ordering and validation, deterministic archives, and `SHA256SUMS` in `release_assets_test.xsh`.
 - `elf_file` and `macho_file`: header decoding, hardening, linkage and normalization over fixture images in `elf_file_test.xsh` and `macho_file_test.xsh`.
+- `darwin_sdk` and `darwin_abi`: table parsing, learning from byte-built images, stub contents and drift in `darwin_sdk_test.xsh`; the entry in `tests/xsh/darwin_sdk_entry_test.xsh`. A real link needs a Mac. See [docs/darwin-sdk.md](docs/darwin-sdk.md).
 - `safe_extract`: member validation, tar and zip extraction, hardlink copies and refusal cases in `safe_extract_test.xsh`; tool-install escape attempts in `tool_install_test.xsh`.
 - `hashing`, `targets`, `http_status`, `python_json`, `lock_text`, `image_bytes`, `lifecycle`: native tests beside each module.
 - `check_config`, `check_graph`, `readiness`, `buildlib.xsh`: readiness configuration, graph scheduling, native reports, JSON reports and the `check`/`exec` entries in `check_config_test.xsh`, `check_graph_test.xsh`, `readiness_test.xsh` and `buildlib_test.xsh`.

@@ -334,6 +334,13 @@ test test_launcher_routes_tasks_to_scripts_tasks_sh { |ctx|
   }
 }
 
+test test_launcher_routes_darwin_sdk_to_its_script { |ctx|
+  let base = seeded_launcher(ctx, "launcher-darwin-sdk")?
+  let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["darwin-sdk", "check", "a b"], base, launcher_env(base)?)?
+  assert ran.code == 0, ran.stderr
+  assert ran.stdout.lines() == [fp"{base}/scripts/darwin_sdk.xsh".display(), "--", "check", "a b"]
+}
+
 proc consumer_paths(ctx: TestContext, name: Str) -> Result[ConsumerPaths, Error] {
   let base = test.temp_dir(ctx, name: name)?
   let cache = fp"{base}/cache"
