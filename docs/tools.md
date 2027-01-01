@@ -145,11 +145,18 @@ the epsh archives come from the
 [ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70).
 The native target selects its matching XSH and epsh archives. The core archive
 is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
-shebangs, the Boxes-required command links, and `/tmp`, `/dev`, and `/proc`
-mount points. Epsh's included license, notices, and SPDX file are retained in
+shebangs, and relative links to the core commands `cat`, `head`, `id`, `mkdir`,
+`mkfifo`, `mktemp`, `mv`, `rm`, `sleep`, `su`, `tee`, `touch`, and `wc`.
+Boxes uses `id` to check the workspace owner and `touch` to verify timeout
+handling. These links are confined to the optional Boxes root. The root
+also supplies `/tmp`, `/dev`, and `/proc` mount points. Epsh's included license, notices, and SPDX file are retained in
 `/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
-points for the account files Boxes supplies. Qualify the exported root in disposable Boxes sessions on each native
-architecture before switching the default image.
+points for the account files Boxes supplies.
+
+Before switching the default image, compare clean and offline exports on
+Alpine and glibc hosts for each native architecture. Verify the published
+artifacts in disposable Boxes sessions, record which tools, headers and
+libraries real builds use, and confirm rollback.
 
 ## Crabc Linux sysroots
 

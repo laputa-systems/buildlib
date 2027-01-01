@@ -92,7 +92,7 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
   (bin / "xsh").chmod(0o755)?
   (bin / "epsh").chmod(0o755)?
   (bin / "sh").symlink(to: p"epsh")?
-  for name in ["cat", "head", "mkdir", "mkfifo", "mktemp", "mv", "rm", "sleep", "su", "tee", "wc"] {
+  for name in ["cat", "head", "id", "mkdir", "mkfifo", "mktemp", "mv", "rm", "sleep", "su", "tee", "touch", "wc"] {
     guard fs.stat(lib / "core" / name, follow_symlinks: false)?.kind == "file" else { fail f"missing core command {name}" }
     (bin / name).symlink(to: fp"../lib/xsh/core/{name}")?
   }
