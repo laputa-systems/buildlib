@@ -110,31 +110,41 @@ test test_cli_errors_match_python_messages { |ctx|
   assert ! fp"{directory}/l.json".exists()?
 }
 
+enum Entry: Str { CacheKey = "cache-key", Cached = "cached", Install = "install" }
+
 test test_narrow_entries_answer_as_install_xsh { |ctx|
   let directory = setup(ctx, "install-narrow")?
   let lock = fp"{directory}/tools.lock.json"
   let empty_cache = fp"{directory}/empty"
   empty_cache.mkdir()?
   let base = ["--lock", lock.display(), "--target", TRIPLE]
-  let env_extras: Map[Str] = {PATH: "/usr/bin:/bin", HOME: directory.display(), XDG_CACHE_HOME: fp"{directory}/xdg".display()}
-  for command in ["cache-key", "cached", "install"] {
-    var cases: List[List[Str]] = [[], ["-h"], ["--help"], ["--bogus"], ["--lock"], ["rg", "--lock", fp"{directory}/missing".display()],
+  let env_extras: Map[Str] = {PATH: "/usr/bin:/bin", HOME: directory.display(), XDG_CACHE_HOME: fp"{directory}/xdg".display(),
+    https_proxy: "http://127.0.0.1:0", HTTPS_PROXY: "http://127.0.0.1:0", no_proxy: "", NO_PROXY: ""}
+  var unavailable = 0
+  let commands: List[Entry] = [.CacheKey, .Cached, .Install]
+  for entry in commands {
+    let command = f"{entry}"
+    let cases: List[List[Str]] = [[], ["-h"], ["--help"], ["--bogus"], ["--lock"], ["rg", "--lock", fp"{directory}/missing".display()],
       ["--", "rg", @base], ["nope", @base], ["rg", "--lock", lock.display(), "--target", "bogus"]]
-    if command == "cache-key" {
-      cases += [["rg", @base]]
-    } else if command == "cached" {
-      cases += [["rg", @base, "--cache", empty_cache.display()]]
-    } else {
-      cases += [["rg", "--lock", lock.display(), "--cache", empty_cache.display(), "--target", TRIPLE],
-                ["rg", @base]]
+    let valid: List[List[Str]] = match entry {
+      CacheKey => [["rg", @base]]
+      Cached => [["rg", @base, "--cache", empty_cache.display()]]
+      Install => [["rg", "--lock", lock.display(), "--cache", empty_cache.display(), "--target", TRIPLE], ["rg", @base]]
     }
-    for case in cases {
+    for case in [@cases, @valid] {
       let full: List[Str] = ["tools", command, @case]
       let narrow = run_entry(ctx, fp"{ctx.core_dir}/tools_{command.replace("-", with: "_")}.xsh", ["--", @full], directory, env_extras)?
       let wide = run_entry(ctx, fp"{ctx.core_dir}/install.xsh", full, directory, env_extras)?
       assert narrow.code == wide.code and narrow.stdout == wide.stdout and narrow.stderr == wide.stderr, f"{full.join(separator: " ")}: {narrow.code}/{narrow.stdout}/{narrow.stderr} != {wide.code}/{wide.stdout}/{wide.stderr}"
+      if entry == .Install and case in valid {
+        unavailable += 1
+        assert narrow.code == 1 and narrow.stdout == "", narrow.stderr
+        assert "no URL served the pinned bytes" in narrow.stderr, narrow.stderr
+        assert "proxy 127.0.0.1:0:" in narrow.stderr, narrow.stderr
+      }
     }
   }
+  assert unavailable == 2
 }
 
 test test_cache_key_and_cached_output { |ctx|
