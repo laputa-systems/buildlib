@@ -67,8 +67,11 @@ test test_imports_without_a_library_or_outside_the_file_are_refused { |ctx|
 test test_images_without_one_readable_symbol_table_are_refused { |ctx|
   let dir = test.temp_dir(ctx, name: "darwin-sdk")?
   let narrow = dir / "narrow"
-  narrow.write(binaries.macho_image([], cputype: 7)?.slice(0, 28))
-  assert macho_file.imports(narrow) is Err(_)
+  narrow.write(bytes.concat([binaries.le(4277009102, 4)?, binaries.le(7, 4)?, binaries.le(0, 4)?, binaries.le(2, 4)?, bytes.zero(12)?]))
+  match macho_file.imports(narrow) {
+    Err(failure) => assert "imports are read from 64-bit images only" in failure.message, failure.message
+    Ok(_) => assert false, "a 32-bit image was accepted"
+  }
   let stripped = dir / "stripped"
   stripped.write(binaries.macho_image([lib_system()?])?)
   match macho_file.imports(stripped) {
