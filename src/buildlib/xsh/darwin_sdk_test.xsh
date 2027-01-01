@@ -64,6 +64,27 @@ test test_imports_without_a_library_or_outside_the_file_are_refused { |ctx|
   }
 }
 
+test test_images_without_one_readable_symbol_table_are_refused { |ctx|
+  let dir = test.temp_dir(ctx, name: "darwin-sdk")?
+  let narrow = dir / "narrow"
+  narrow.write(binaries.macho_image([], cputype: 7)?.slice(0, 28))
+  assert macho_file.imports(narrow) is Err(_)
+  let stripped = dir / "stripped"
+  stripped.write(binaries.macho_image([lib_system()?])?)
+  match macho_file.imports(stripped) {
+    Err(failure) => assert "expected one LC_SYMTAB, found 0" in failure.message, failure.message
+    Ok(_) => assert false, "an image without a symbol table was accepted"
+  }
+  let path = image(dir / "app", [lib_system()?], [Bound(symbol: "_abort", ordinal: 1)])?
+  let whole = path.read_bytes()?
+  let entry = whole.len() - 8 - 16
+  path.write(bytes.concat([whole.slice(0, entry), binaries.le(8, 4)?, whole.slice(entry + 4)]))
+  match macho_file.imports(path) {
+    Err(failure) => assert "symbol name offset 8 is outside the string table" in failure.message, failure.message
+    Ok(_) => assert false, "a name outside the string table was accepted"
+  }
+}
+
 test test_learning_merges_images_and_keeps_known_identities { |ctx|
   let dir = test.temp_dir(ctx, name: "darwin-sdk")?
   let path = image(dir / "app", [dylib("@rpath/libown.dylib", 65536, 65536)?, appkit()?, dylib("/usr/lib/libSystem.B.dylib", 65536, 65536)?],
@@ -122,7 +143,10 @@ test test_drift_and_foreign_files_are_refused { |ctx|
   darwin_sdk.check(root, libraries:)?
   (root / "usr/lib/libextra.tbd").write("foreign")
   assert darwin_sdk.check(root, libraries:) is Err(_)
-  assert darwin_sdk.write(root, [], libraries:) is Err(_)
+  match darwin_sdk.write(root, [], libraries:) {
+    Err(failure) => assert "libextra.tbd is not a stub of the table" in failure.message, failure.message
+    Ok(_) => assert false, "a foreign file was accepted"
+  }
   assert darwin_sdk.write(fp"{dir}/other", ["Missing"], libraries:) is Err(_)
 }
 
