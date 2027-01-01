@@ -15,7 +15,8 @@ export type Closure = {sdk: Path, loader: Path, llvm: Path}
 ## Verified native SDK root, extracted loader, and compiler root.
 export type Installation = {sdk: Path, loader: Path, llvm: Path}
 
-type Pins = {sdk: locks.Input, loader: locks.Input, llvm: locks.Input, loader_sha256: Str}
+## Archive and loader identities selected together for a single SDK target.
+export type Pins = {sdk: locks.Input, loader: locks.Input, llvm: locks.Input, loader_sha256: Str}
 
 proc select_input(lock: locks.SourcesLock, target: Str, role: Str) -> Result[locks.Input, Error] {
   let rows = [item for item in lock.inputs if item.target == target and item.role == role]
@@ -44,13 +45,18 @@ proc pins(host: targets.Target, text: Str) -> Result[Pins, Error] {
   Ok(Pins(sdk:, loader:, llvm:, loader_sha256: digest))
 }
 
+## Read the native SDK identities without fetching any archives.
+export proc native_pins() -> Result[Pins, Error] {
+  pins(targets.native_target()?, sdk_sources.LOCK)
+}
+
 ## A musl process result; nonzero exits remain status data.
 export type MuslOutput = {status: Status, stderr: Bytes, stdout: Bytes}
 
 ## Run a caller-verified executable through the pinned loader with explicit libraries and environment.
 export proc capture_musl(loader: Path, program: Path, library_dirs: List[Path], arguments: List[Str],
                          environment: Map[Str]) -> Result[MuslOutput, Error] {
-  let inputs = pins(targets.native_target()?, sdk_sources.LOCK)?
+  let inputs = native_pins()?
   verify(loader, inputs.loader_sha256)?
   if library_dirs.len() == 0 {
     return Err(SdkError.Invalid("musl execution requires explicit library directories"))
@@ -78,7 +84,7 @@ export proc capture_musl(loader: Path, program: Path, library_dirs: List[Path], 
 
 ## Acquire the native Laputa SDK release and its paired compiler and loader.
 export proc acquire(directory: Path) -> Result[Closure, Error] {
-  let inputs = pins(targets.native_target()?, sdk_sources.LOCK)?
+  let inputs = native_pins()?
   let sdk = locks.fetch_input(inputs.sdk, directory / inputs.sdk.name)?
   let loader = locks.fetch_input(inputs.loader, directory / inputs.loader.name)?
   let llvm = locks.fetch_input(inputs.llvm, directory / inputs.llvm.name)?
@@ -92,14 +98,18 @@ proc verify(source: Path, expected: Str) -> Result[Unit, Error] {
   Ok()
 }
 
-proc verify_closure(spec: Closure, inputs: Pins) -> Result[Unit, Error] {
-  for item in [{file: spec.sdk, pin: inputs.sdk}, {file: spec.loader, pin: inputs.loader}, {file: spec.llvm, pin: inputs.llvm}] {
-    if fs.stat(item.file, follow_symlinks: true)?.size != item.pin.size {
-      return Err(SdkError.Invalid(f"{item.file}: archive size mismatch"))
-    }
-    verify(item.file, item.pin.sha256)?
+proc snapshot(source: Path, pin: locks.Input, directory: Path) -> Result[Path, Error] {
+  let info = fs.stat(source, follow_symlinks: true)?
+  guard info.kind == "file" and info.size == pin.size else {
+    return Err(SdkError.Invalid(f"{source}: expected a regular archive of the pinned size"))
   }
-  Ok()
+  let archive = directory / pin.name
+  let _ = fs.copy_file(source, archive, overwrite: false)?
+  if fs.stat(archive, follow_symlinks: false)?.size != pin.size {
+    return Err(SdkError.Invalid(f"{source}: archive size mismatch"))
+  }
+  verify(archive, pin.sha256)?
+  Ok(archive)
 }
 
 proc extract_closure(spec: Closure, destination: Path, host: targets.Target, inputs: Pins) -> Result[Installation, Error] {
@@ -107,14 +117,18 @@ proc extract_closure(spec: Closure, destination: Path, host: targets.Target, inp
   if root.exists(follow_symlinks: false)? { return Err(SdkError.Invalid(f"{root}: SDK destination already exists")) }
   let stage = fs.tempdir_in(root.parent())?
   defer { stage.close()? }
-  let tree = stage.host_path()? / "closure"
+  let staging = stage.host_path()?
+  let sdk_archive = snapshot(spec.sdk, inputs.sdk, staging)?
+  let loader_archive = snapshot(spec.loader, inputs.loader, staging)?
+  let llvm_archive = snapshot(spec.llvm, inputs.llvm, staging)?
+  let tree = staging / "closure"
   tree.mkdir()?
   let sdk = tree / "sdk"
   let loader_root = tree / "loader"
   let llvm_root = tree / "llvm"
-  safe_extract.extract(spec.sdk, sdk)?
-  safe_extract.extract(spec.loader, loader_root)?
-  safe_extract.extract(spec.llvm, llvm_root)?
+  safe_extract.extract(sdk_archive, sdk)?
+  safe_extract.extract(loader_archive, loader_root)?
+  safe_extract.extract(llvm_archive, llvm_root)?
   let loader_name = f"ld-musl-{host.machine}.so.1"
   let loader = loader_root / loader_name
   guard fs.stat(loader, follow_symlinks: false)?.kind == "file" else {
@@ -133,7 +147,6 @@ proc extract_closure(spec: Closure, destination: Path, host: targets.Target, inp
 export proc materialize(spec: Closure, root: Path) -> Result[Installation, Error] {
   let host = targets.native_target()?
   let inputs = pins(host, sdk_sources.LOCK)?
-  verify_closure(spec, inputs)?
   extract_closure(spec, root, host, inputs)
 }
 
@@ -151,7 +164,6 @@ export proc compile_static(spec: Closure, source: Path, output: Path, extra_flag
   let host = targets.native_target()?
   let inputs = pins(host, sdk_sources.LOCK)?
   let target = f"{host.machine}-linux-musl"
-  verify_closure(spec, inputs)?
   let temporary = fs.tempdir_in(path.absolute(env.path("TMPDIR", fallback: p"/tmp")?)?)?
   defer { temporary.close()? }
   let root = temporary.host_path()?

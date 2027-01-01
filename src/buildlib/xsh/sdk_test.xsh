@@ -173,6 +173,16 @@ test materializes_verified_closure_and_preserves_compile_contract { |ctx|
   (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Test-only closure.\nexport const LOCK = " + json.encode(lock_text)? + "\n")?
   let body = r"""
 let spec = Closure(sdk: p"sdk.tar.gz", loader: p"loader.tar.gz", llvm: p"llvm.tar.xz")
+let copies = p"copies"
+copies.mkdir()?
+let selected = native_pins()?
+let saved = snapshot(spec.sdk, selected.sdk, copies)?
+let original_archive = spec.sdk.read_bytes()?
+spec.sdk.write("cache entry replaced")?
+assert saved.read_bytes()? == original_archive
+safe_extract.extract(saved, p"snapshot-root")?
+assert p"snapshot-root/usr/include/fixture.h".read_text()? == "sdk input"
+spec.sdk.write(original_archive)?
 let installed = materialize(spec, p"installed")?
 assert installed.sdk == path.absolute(p"installed/sdk")?
 assert installed.loader == path.absolute(fp"installed/loader/ld-musl-{targets.native_target()?.machine}.so.1")?
