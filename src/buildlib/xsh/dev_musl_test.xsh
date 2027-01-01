@@ -176,4 +176,35 @@ xsh_file.write(original_xsh)?
   assert ran_boxes.status.ok, ran_boxes.stderr.utf8()?
   assert ran_boxes.stdout.utf8()? == (dir / "boxes/manifest.json").read_text()?
   assert (dir / "boxes-cli/root.tar").read_bytes()? == (dir / "boxes/root.tar").read_bytes()?
+  for options in [["--boxes-dir", ""], ["--boxes-dir", "tool-cache", "--boxes-dir", "tool-cache"]] {
+    let invalid = process.capture(process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "refused"] + options,
+      cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()}))?
+    assert !invalid.status.ok
+    assert !(dir / "refused").exists()?
+  }
+  let refused = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "refused", "--boxes-dir", "tool-cache"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let runtime = tools / names[0]
+  let good = runtime.read_bytes()?
+  runtime.write(b"")?
+  let empty = process.capture(refused)?
+  assert !empty.status.ok and "invalid tool archive" in empty.stderr.utf8()?
+  assert !(dir / "refused").exists()?
+  runtime.write(good)?
+  for i in range(3) {
+    let member = [tool_tree / "xsh/xsh", tool_tree / "core/core/tee", tool_tree / "epsh" / f"epsh-{host.triple}-static"][i]
+    let archive_path = tools / names[i]
+    let original = archive_path.read_bytes()?
+    member.remove()?
+    member.mkdir()?
+    archive_path.remove()?
+    archive.create(dest: archive_path, root: tool_tree / ["xsh", "core", "epsh"][i], entries: [p"."], format: .Tar, compression: .Xz)?
+    let repinned = source.replace(hash.sha256(original).hex(), with: hash.sha256(archive_path)?.hex())
+    (dir / "dev_musl.xsh").write(repinned)?
+    let invalid = process.capture(refused)?
+    let reason = if i == 1 { "missing core command tee" } else { "tool executables must be regular files" }
+    assert !invalid.status.ok and reason in invalid.stderr.utf8()?, invalid.stderr.utf8()?
+    assert !(dir / "refused").exists()?
+    archive_path.write(original)?
+  }
 }

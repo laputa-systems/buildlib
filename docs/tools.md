@@ -124,8 +124,9 @@ with a separate `chroot` invocation for each executable.
 
 For a disposable Boxes development root, supply a separate directory of the
 following exact release archives with `--boxes-dir TOOL_ARCHIVES` after the
-two positional arguments. The exporter reads local files only. It copies and
-verifies each pinned SHA-256 before safe extraction; missing, damaged, or
+two positional arguments. Supply the option once with a nonempty path.
+The exporter reads local files only. It copies and
+verifies each pinned SHA-256 before safe extraction. Missing, damaged, or
 wrong-target archives leave the destination absent. The manifest includes
 the three extra inputs and the digest of the resulting root. The original
 two-argument command and its three-input output are unchanged.
@@ -142,13 +143,13 @@ The XSH and core archives come from the
 [XSH release](https://github.com/laputa-systems/xsh/releases/tag/release-086ec50a9bb82feea909bd6fce8f08732afc6029);
 the epsh archives come from the
 [ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70).
-The native target selects its matching XSH and epsh archives; the core archive
+The native target selects its matching XSH and epsh archives. The core archive
 is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
 shebangs, the Boxes-required command links, and `/tmp`, `/dev`, and `/proc`
 mount points. Epsh's included license, notices, and SPDX file are retained in
 `/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
-points for the account files Boxes supplies. This root is an input to Boxes qualification,
-not proof of a usable image or of either architecture's release gates.
+points for the account files Boxes supplies. Qualify the exported root in disposable Boxes sessions on each native
+architecture before switching the default image.
 
 ## Crabc Linux sysroots
 
