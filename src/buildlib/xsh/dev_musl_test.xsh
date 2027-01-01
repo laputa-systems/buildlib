@@ -1,0 +1,110 @@
+##! Offline compiler-root packaging and refusal tests with a locally pinned fixture.
+
+use locks
+use sdk_sources
+use targets
+
+test exports_a_deterministic_verified_compiler_root { |ctx|
+  let host = targets.native_target()?
+  if targets.linux_details(host) == null { return }
+  let dir = test.temp_dir(ctx, name: "dev-musl")?
+  let cache = dir / "cache"
+  cache.mkdir()?
+  let selected = [item for item in locks.decode_sources(p"sdk_sources.xsh", sdk_sources.LOCK)?.inputs if item.target == host.triple]
+  assert selected.len() == 3
+  let sdk_input = [item for item in selected if item.role == "sdk"][0]
+  let loader_input = [item for item in selected if item.role == "loader"][0]
+  let llvm_input = [item for item in selected if item.role == "llvm"][0]
+  let sdk_tree = dir / "sdk-tree"
+  (sdk_tree / "usr/include").mkdir()?
+  (sdk_tree / "usr/include/example.h").write("fixture\n")?
+  let loader_tree = dir / "loader-tree"
+  loader_tree.mkdir()?
+  let loader_text = "verified loader fixture"
+  (loader_tree / f"ld-musl-{host.machine}.so.1").write(loader_text, mode: 0o755)?
+  let llvm_tree = dir / "llvm-tree"
+  let llvm_name = llvm_input.name.replace(".tar.xz", with: "")
+  let bin = llvm_tree / llvm_name / "bin"
+  bin.mkdir()?
+  (bin / "clang-23").write("compiler", mode: 0o755)?
+  (bin / "clang").symlink(to: p"clang-23")?
+  (bin / "ld.lld").write("linker", mode: 0o755)?
+  let archives = [cache / sdk_input.name, cache / loader_input.name, cache / llvm_input.name]
+  archive.create(dest: archives[0], root: sdk_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
+  archive.create(dest: archives[1], root: loader_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
+  archive.create(dest: archives[2], root: llvm_tree, entries: [p"."], format: .Tar, compression: .Xz)?
+  var pins = sdk_sources.LOCK
+  for i in range(3) {
+    let item = [sdk_input, loader_input, llvm_input][i]
+    assert item.size != null
+    pins = pins.replace(item.sha256, with: hash.sha256(archives[i])?.hex())
+    pins = pins.replace(f"\"size\": {item.size}", with: f"\"size\": {archives[i].metadata()?.size}")
+  }
+  let loader_pin = loader_input.extra.get("loader_sha256")?.require(Str)?
+  pins = pins.replace(loader_pin, with: hash.sha256(bytes.from_text(loader_text)).hex())
+  (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Fixture pins.\nexport const LOCK = " + json.encode(pins)? + "\n")?
+  (dir / "sdk.xsh").write((ctx.core_dir / "sdk.xsh").read_text()?)?
+  (dir / "dev_musl.xsh").write((ctx.core_dir / "dev_musl.xsh").read_text()?)?
+  let body = r"""
+use dev_musl
+use targets
+let first = dev_musl.build(p"cache", p"first")?
+p"setgid".mkdir()?
+p"setgid".chmod(0o2755)?
+let second = dev_musl.build(p"cache", p"setgid/second")?
+assert first == second
+assert (p"first/root.tar").read_bytes()? == (p"setgid/second/root.tar").read_bytes()?
+assert (p"first/manifest.json").read_text()? == (p"setgid/second/manifest.json").read_text()?
+assert first.archive.size == fs.stat(p"first/root.tar")?.size
+assert first.archive.sha256 == hash.sha256(p"first/root.tar")?.hex()
+archive.extract(p"first/root.tar", p"extracted", .Tar, compression: .Plain)?
+let host = targets.native_target()?
+let base = p"extracted/opt/laputa"
+assert (base / "sdk/usr/include/example.h").read_text()? == "fixture\n"
+assert (base / "llvm/bin/clang-23").read_text()? == "compiler"
+assert fs.stat(base / "llvm/bin/clang-23")?.mode.bit_and(0o777) == 0o755
+assert fs.stat(base / "sdk/usr/include")?.mode.bit_and(0o7777) == 0o755
+assert (base / "llvm/bin/clang").readlink()? == p"clang-23"
+let loader_name = f"ld-musl-{host.machine}.so.1"
+assert (p"extracted/lib" / loader_name).readlink()? == fp"../opt/laputa/loader/{loader_name}"
+assert (base / "loader" / loader_name).read_text()? == "verified loader fixture"
+assert dev_musl.build(p"cache", p"first") is Err(_)
+assert dev_musl.build(p"missing-cache", p"first") is Err(dev_musl.ExportError.DestinationExists {message: _})
+assert (p"first/manifest.json").read_text()? == (p"setgid/second/manifest.json").read_text()?
+p"existing".mkdir()?
+assert dev_musl.build(p"cache", p"existing") is Err(_)
+assert (fs.children(p"existing")? |> collect()).is_empty()
+p"output-link".symlink(to: p"missing")?
+assert dev_musl.build(p"cache", p"output-link") is Err(_)
+assert p"output-link".is_symlink()?
+assert !p"missing".exists()?
+for item in first.inputs {
+  let file = p"cache" / item.name
+  let original = file.read_bytes()?
+  file.write(bytes.concat([b"x", original[1..]]))?
+  assert dev_musl.build(p"cache", p"rejected") is Err(_)
+  assert !p"rejected".exists()?
+  file.write(original)?
+  file.remove()?
+  assert dev_musl.build(p"cache", p"rejected") is Err(_)
+  assert !p"rejected".exists()?
+  file.write(original)?
+}
+"""
+  (dir / "case.xsh").write(body)?
+  let command = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), (dir / "case.xsh").display()],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let result = process.capture(command)?
+  assert result.status.ok, result.stderr.utf8()?
+  let entry = dir / "dev_musl_entry.xsh"
+  entry.write((ctx.core_dir.parent().parent().parent() / "scripts/dev_musl.xsh").read_text()?)?
+  let cli = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "cli"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let ran = process.capture(cli)?
+  assert ran.status.ok, ran.stderr.utf8()?
+  assert ran.stdout.utf8()? == (dir / "first/manifest.json").read_text()?
+  assert (dir / "cli/root.tar").read_bytes()? == (dir / "first/root.tar").read_bytes()?
+  let repeated = process.capture(cli)?
+  assert !repeated.status.ok
+  assert (dir / "cli/root.tar").read_bytes()? == (dir / "first/root.tar").read_bytes()?
+}
