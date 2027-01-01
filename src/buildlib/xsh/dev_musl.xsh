@@ -5,6 +5,9 @@ use locks
 use sdk
 use targets
 
+## The requested output directory was already occupied before staging.
+export error ExportError = DestinationExists
+
 ## The three roles in the pinned SDK closure.
 export enum Role: Str { Sdk = "sdk", Loader = "loader", Llvm = "llvm" }
 ## A selected input's immutable identity, independent of its host location.
@@ -35,7 +38,7 @@ export proc build(cache: Path, output: Path) -> Result[Manifest, Error] {
   let inputs = sdk.native_pins()?
   let spec = sdk.Closure(sdk: cache / inputs.sdk.name, loader: cache / inputs.loader.name, llvm: cache / inputs.llvm.name)
   let destination = path.absolute(output)?
-  if destination.exists(follow_symlinks: false)? { fail f"output already exists: {destination}" }
+  if destination.exists(follow_symlinks: false)? { return Err(ExportError.DestinationExists(f"output already exists: {destination}")) }
   let parent = destination.parent()
   let stage = fs.tempdir_in(parent)?
   defer { stage.close()? }
