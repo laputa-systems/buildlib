@@ -506,6 +506,33 @@ _FSEventStreamStart
 _FSEventStreamStop
 library /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText 910.0 1.0 System/Library/Frameworks/CoreText.framework/CoreText.tbd
 library /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo 776.2 1.2 System/Library/Frameworks/CoreVideo.framework/CoreVideo.tbd
+library /System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit 1.0 1.0 System/Library/Frameworks/CryptoKit.framework/CryptoKit.tbd
+_$s9CryptoKit03ChaC4PolyO4open_5using14authenticating10Foundation4DataVAC9SealedBoxV_AA12SymmetricKeyVxtKAG0I8ProtocolRzlFZ
+_$s9CryptoKit03ChaC4PolyO4seal_5using5nonce14authenticatingAC9SealedBoxVx_AA12SymmetricKeyVAC5NonceVSgq_tK10Foundation12DataProtocolRzAoPR_r0_lFZ
+_$s9CryptoKit03ChaC4PolyO5NonceVMa
+_$s9CryptoKit03ChaC4PolyO5NonceVMn
+_$s9CryptoKit0aB5ErrorO22incorrectParameterSizeyA2CmFWC
+_$s9CryptoKit0aB5ErrorOMa
+_$s9CryptoKit0aB5ErrorOs0C0AAMc
+_$s9CryptoKit12SharedSecretV23hkdfDerivedSymmetricKey5using4salt10sharedInfo15outputByteCountAA0gH0Vxm_q_q0_SitAA12HashFunctionRz10Foundation12DataProtocolR_AlMR0_r1_lF
+_$s9CryptoKit12SharedSecretVMa
+_$s9CryptoKit12SymmetricKeyVMa
+_$s9CryptoKit13SecureEnclaveO11isAvailableSbvgZ
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0V016sharedSecretFromfG04withAA06SharedJ0VAaDOAFO06PublicF0V_tKF
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0V06publicF0AaDOAFO06PublicF0Vvg
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0V18dataRepresentation10Foundation4DataVvg
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0V18dataRepresentation21authenticationContextAI10Foundation4DataV_So9LAContextCSgtKcfC
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0V20compactRepresentable13accessControl21authenticationContextAISb_So09SecAccessL3RefaSo9LAContextCSgtKcfC
+_$s9CryptoKit13SecureEnclaveO4P256O12KeyAgreementO07PrivateF0VMa
+_$s9CryptoKit4P256O12KeyAgreementO06PublicD0V18x963Representation10Foundation4DataVvg
+_$s9CryptoKit4P256O12KeyAgreementO06PublicD0V18x963RepresentationAGx_tKc10Foundation15ContiguousBytesRzlufC
+_$s9CryptoKit4P256O12KeyAgreementO06PublicD0VMa
+_$s9CryptoKit4P256O12KeyAgreementO07PrivateD0V016sharedSecretFromdE04withAA06SharedH0VAE06PublicD0V_tKF
+_$s9CryptoKit4P256O12KeyAgreementO07PrivateD0V06publicD0AE06PublicD0Vvg
+_$s9CryptoKit4P256O12KeyAgreementO07PrivateD0V20compactRepresentableAGSb_tcfC
+_$s9CryptoKit4P256O12KeyAgreementO07PrivateD0VMa
+_$s9CryptoKit6SHA256VAA12HashFunctionAAMc
+_$s9CryptoKit6SHA256VMa
 library /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation 5027.1.8 300.0 System/Library/Frameworks/Foundation.framework/Foundation.tbd
 _NSClassFromString
 _NSContainsRect
@@ -524,6 +551,7 @@ _NSIntersectsRect
 _NSIsEmptyRect
 _NSLocalizedDescriptionKey
 _NSMouseInRect
+_NSOSStatusErrorDomain
 _NSOffsetRect
 _NSPointFromString
 _NSPointInRect
@@ -560,6 +588,9 @@ _CGImageSourceCreateImageAtIndex
 _CGImageSourceCreateThumbnailAtIndex
 _CGImageSourceCreateWithURL
 _kCGImageDestinationLossyCompressionQuality
+library /System/Library/Frameworks/LocalAuthentication.framework/Versions/A/LocalAuthentication 2319.40.43 1.0 System/Library/Frameworks/LocalAuthentication.framework/LocalAuthentication.tbd
+_LAErrorDomain
+_OBJC_CLASS_$_LAContext
 library /System/Library/Frameworks/Metal.framework/Versions/A/Metal 383.1 1.0 System/Library/Frameworks/Metal.framework/Metal.tbd
 library /System/Library/Frameworks/PDFKit.framework/Versions/A/PDFKit 1537.1.4 1.0 System/Library/Frameworks/PDFKit.framework/PDFKit.tbd
 library /System/Library/Frameworks/Quartz.framework/Versions/A/Quartz 0.0 1.0 System/Library/Frameworks/Quartz.framework/Quartz.tbd System/Library/Frameworks/QuickLookUI.framework/QuickLookUI.tbd
@@ -917,6 +948,7 @@ _kSecUseAuthenticationUISkip
 _kSecUseKeychain
 _kSecValueData
 _kSecValueRef
+library /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration 1453.40.1 1.0 System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration.tbd
 library /System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers 709.0 1.0 System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers.tbd
 library /usr/lib/libSystem.B.dylib 1359.40.3 1.0 usr/lib/libSystem.tbd usr/lib/libc.tbd usr/lib/libm.tbd
 _CCRandomGenerateBytes
@@ -950,8 +982,10 @@ ___sincos_stret
 ___stack_chk_fail
 ___stack_chk_guard
 ___stderrp
+___stdoutp
 ___strlcat_chk
 ___strlcpy_chk
+___udivti3
 __dispatch_main_q
 __dyld_get_image_header
 __dyld_get_image_name
@@ -964,11 +998,17 @@ _abort
 _accept
 _access
 _acl_free
+_acl_from_text
 _acl_get_fd
+_acl_get_fd_np
+_acl_init
+_acl_set_fd_np
+_acl_to_text
 _atoi
 _bind
 _bzero
 _calloc
+_cfmakeraw
 _chdir
 _chmod
 _chown
@@ -983,11 +1023,13 @@ _copyfile
 _copyfile_state_alloc
 _copyfile_state_free
 _copyfile_state_get
+_copyfile_state_set
 _cos
 _dirfd
 _dispatch_after_f
 _dispatch_apply
 _dispatch_async_f
+_dispatch_once_f
 _dispatch_queue_create
 _dispatch_release
 _dispatch_retain
@@ -1004,22 +1046,29 @@ _dup2
 _execve
 _execvp
 _exit
+_exp2
 _fchdir
+_fchflags
 _fchmod
 _fchmodat
 _fchown
 _fchownat
 _fclonefileat
+_fclose
 _fcntl
 _fcopyfile
 _fdopendir
+_fflush
+_fgets
 _fgetxattr
 _fileno
 _flistxattr
 _flock
 _fmod
+_fopen
 _fork
 _fprintf
+_fread
 _free
 _freeaddrinfo
 _fremovexattr
@@ -1034,9 +1083,11 @@ _fsync
 _ftruncate
 _futimens
 _futimes
+_fwrite
 _gai_strerror
 _getaddrinfo
 _getattrlist
+_getattrlistbulk
 _getcwd
 _getegid
 _getentropy
@@ -1048,6 +1099,7 @@ _getgroups
 _gethostname
 _gethostuuid
 _getloadavg
+_getnameinfo
 _getpeereid
 _getpeername
 _getpgid
@@ -1064,6 +1116,7 @@ _getsockopt
 _gettimeofday
 _getuid
 _getxattr
+_grantpt
 _host_processor_info
 _host_statistics64
 _hypot
@@ -1106,6 +1159,7 @@ _memset
 _memset_pattern16
 _mkdir
 _mkdirat
+_mkdtemp
 _mkfifo
 _mmap
 _mprotect
@@ -1116,10 +1170,17 @@ _open
 _openat
 _opendir
 _openpty
+_os_release
+_os_unfair_lock_lock
+_os_unfair_lock_unlock
 _pause
+_pclose
+_perror
 _pipe
 _poll
+_popen
 _posix_memalign
+_posix_openpt
 _posix_spawn
 _posix_spawn_file_actions_adddup2
 _posix_spawn_file_actions_addopen
@@ -1133,8 +1194,10 @@ _posix_spawnattr_setsigdefault
 _posix_spawnp
 _pread
 _preadv
+_proc_listallpids
 _proc_listpids
 _proc_pid_rusage
+_proc_pidfdinfo
 _proc_pidinfo
 _proc_pidpath
 _pthread_attr_destroy
@@ -1149,7 +1212,9 @@ _pthread_create
 _pthread_detach
 _pthread_get_stackaddr_np
 _pthread_get_stacksize_np
+_pthread_getspecific
 _pthread_join
+_pthread_kill
 _pthread_main_np
 _pthread_mutex_destroy
 _pthread_mutex_init
@@ -1161,6 +1226,7 @@ _pthread_mutexattr_init
 _pthread_mutexattr_settype
 _pthread_self
 _pthread_setname_np
+_pthread_setspecific
 _pthread_sigmask
 _pthread_threadid_np
 _pwrite
@@ -1186,6 +1252,8 @@ _rewinddir
 _rmdir
 _sched_yield
 _seekdir
+_select
+_select$DARWIN_EXTSN$NOCANCEL
 _send
 _sendmsg
 _sendto
@@ -1205,18 +1273,26 @@ _sigaction
 _sigaddset
 _sigaltstack
 _sigemptyset
+_siginterrupt
+_sigismember
 _signal
+_sigprocmask
+_sigwait
 _sin
+_sleep
 _socket
 _socketpair
 _srandomdev
+_sscanf
 _stat
 _statfs
 _statvfs
 _strchr
 _strcmp
 _strcspn
+_strerror
 _strerror_r
+_strftime
 _strlen
 _strncmp
 _strnlen
@@ -1233,15 +1309,20 @@ _sysdir_start_search_path_enumeration
 _task_info
 _task_name_for_pid
 _tcgetattr
+_tcgetpgrp
+_tcgetsid
 _tcsetattr
+_tcsetpgrp
 _time
 _umask
 _uname
 _unlink
 _unlinkat
+_unlockpt
 _unsetenv
 _utimes
 _vm_deallocate
+_voucher_adopt
 _wait4
 _waitid
 _waitpid
@@ -1250,6 +1331,9 @@ _writev
 dyld_stub_binder
 library /usr/lib/libbsm.0.dylib 1.0 1.0 usr/lib/libbsm.tbd
 _audit_token_to_pid
+library /usr/lib/libc++.1.dylib 2200.32 1.0 usr/lib/libc++.tbd
+__ZdlPv
+__Znwm
 library /usr/lib/libiconv.2.dylib 7.0 7.0 usr/lib/libiconv.tbd
 library /usr/lib/libobjc.A.dylib 228.0 1.0 usr/lib/libobjc.tbd
 _class_addIvar
@@ -1280,6 +1364,7 @@ _method_getNumberOfArguments
 _method_getTypeEncoding
 _method_setImplementation
 _objc_alloc
+_objc_allocWithZone
 _objc_allocateClassPair
 _objc_allocateProtocol
 _objc_autoreleasePoolPop
@@ -1309,4 +1394,97 @@ _protocol_getName
 _protocol_isEqual
 _sel_getName
 _sel_registerName
+library /usr/lib/libutil.dylib 1.0 1.0 usr/lib/libutil.tbd
+library /usr/lib/swift/libswiftCore.dylib 0.0 0.0 usr/lib/swift/libswiftCore.tbd
+_$sBOWV
+_$sSS10describingSSx_tclufC
+_$sSS8UTF8ViewV13_foreignCountSiyF
+_$sSS8UTF8ViewV13_foreignIndex5afterSS0D0VAF_tF
+_$sSS8UTF8ViewV13_foreignIndex_8offsetBySS0D0VAF_SitF
+_$sSS8UTF8ViewV17_foreignSubscript8positions5UInt8VSS5IndexV_tF
+_$sSS8UTF8ViewVN
+_$sSS9UTF16ViewV5index_8offsetBySS5IndexVAF_SitF
+_$ss11_StringGutsV8copyUTF84intoSiSgSrys5UInt8VG_tF
+_$ss13_StringObjectV10sharedUTF8SRys5UInt8VGvg
+_$ss23_ContiguousArrayStorageCMn
+_$ss27_stringCompareWithSmolCheck__9expectingSbs11_StringGutsV_ADs01_G16ComparisonResultOtF
+_$ss5ErrorMp
+_$ss5ErrorP19_getEmbeddedNSErroryXlSgyFTq
+_$ss5ErrorP5_codeSivgTq
+_$ss5ErrorP7_domainSSvgTq
+_$ss5ErrorP9_userInfoyXlSgvgTq
+_$ss5ErrorPsE19_getEmbeddedNSErroryXlSgyF
+_$ss5ErrorPsE5_codeSivg
+_$ss5ErrorPsE7_domainSSvg
+_$ss5ErrorPsE9_userInfoyXlSgvg
+_$ss5Int32VMn
+_$ss5UInt8VMn
+_$ss6ResultOMn
+__swiftEmptyArrayStorage
+__swift_stdlib_operatingSystemVersion
+_swift_allocError
+_swift_allocObject
+_swift_beginAccess
+_swift_bridgeObjectRelease
+_swift_bridgeObjectRetain
+_swift_deallocObject
+_swift_dynamicCast
+_swift_errorRelease
+_swift_errorRetain
+_swift_getExistentialTypeMetadata
+_swift_getForeignTypeMetadata
+_swift_getTypeByMangledNameInContext
+_swift_getWitnessTable
+_swift_isUniquelyReferenced_nonNull_native
+_swift_once
+_swift_release
+_swift_retain
+_swift_willThrow
+library /usr/lib/swift/libswiftCoreFoundation.dylib 120.100 1.0 usr/lib/swift/libswiftCoreFoundation.tbd
+__swift_FORCE_LOAD_$_swiftCoreFoundation
+library /usr/lib/swift/libswiftDarwin.dylib 428.40.1 1.0 usr/lib/swift/libswiftDarwin.tbd
+__swift_FORCE_LOAD_$_swift_Builtin_float
+library /usr/lib/swift/libswiftDispatch.dylib 1605.40.4 1.0 usr/lib/swift/libswiftDispatch.tbd
+_$sSo21OS_dispatch_semaphoreC8DispatchE4waityyF
+_$sSo21OS_dispatch_semaphoreC8DispatchE6signalSiyF
+__swift_FORCE_LOAD_$_swiftDispatch
+library /usr/lib/swift/libswiftFoundation.dylib 1.0 1.0 usr/lib/swift/libswiftFoundation.tbd
+_$s10Foundation13__DataStorageC12_deallocatorySv_SitcSgvg
+_$s10Foundation13__DataStorageC5bytes6length4copy11deallocator6offsetACSvSg_SiSbySv_SitcSgSitcfc
+_$s10Foundation13__DataStorageC5bytes6lengthACSVSg_Sitcfc
+_$s10Foundation13__DataStorageC6_bytesSvSgvg
+_$s10Foundation13__DataStorageC6lengthACSi_tcfc
+_$s10Foundation13__DataStorageC7_lengthSivg
+_$s10Foundation13__DataStorageC7_offsetSivg
+_$s10Foundation13__DataStorageCMa
+_$s10Foundation15ContiguousBytesMp
+_$s10Foundation15ContiguousBytesP010withUnsafeC0yqd__qd__SWKXEKlFTj
+_$s10Foundation22_convertErrorToNSErrorySo0E0Cs0C0_pF
+_$s10Foundation4DataV10LargeSliceV21ensureUniqueReferenceyyF
+_$s10Foundation4DataV13_copyContents12initializingAC8IteratorV_SitSrys5UInt8VG_tF
+_$s10Foundation4DataV14RangeReferenceCMa
+_$s10Foundation4DataV15_RepresentationO10resetBytes2inySnySiG_tF
+_$s10Foundation4DataV15_RepresentationO15replaceSubrange_4with5countySnySiG_SVSgSitF
+_$s10Foundation4DataV15_RepresentationO6append10contentsOfySW_tF
+_$s10Foundation4DataV15_RepresentationON
+_$s10Foundation4DataV15_RepresentationOyACSnySiGcig
+_$s10Foundation4DataV15_RepresentationOys5UInt8VSicig
+_$s10Foundation4DataV6appendyyACF
+_$s10Foundation4DataV8IteratorVMa
+_$s10Foundation4DataV9copyBytes2to5countySpys5UInt8VG_SitF
+_$s10Foundation4DataVAA0B8ProtocolAAMc
+_$s10Foundation4DataVAA15ContiguousBytesAAWP
+_$s10Foundation4DataVMn
+_$s10Foundation4DataVN
+_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF
+_$sSS10FoundationE36_unconditionallyBridgeFromObjectiveCySSSo8NSStringCSgFZ
+__swift_FORCE_LOAD_$_swiftFoundation
+library /usr/lib/swift/libswiftIOKit.dylib 1.0 1.0 usr/lib/swift/libswiftIOKit.tbd
+__swift_FORCE_LOAD_$_swiftIOKit
+library /usr/lib/swift/libswiftObjectiveC.dylib 973.1 1.0 usr/lib/swift/libswiftObjectiveC.tbd
+__swift_FORCE_LOAD_$_swiftObjectiveC
+library /usr/lib/swift/libswiftXPC.dylib 167.0.2 1.0 usr/lib/swift/libswiftXPC.tbd
+__swift_FORCE_LOAD_$_swiftXPC
+library /usr/lib/swift/libswiftos.dylib 1090.40.3 1.0 usr/lib/swift/libswiftos.tbd
+__swift_FORCE_LOAD_$_swiftos
 """
