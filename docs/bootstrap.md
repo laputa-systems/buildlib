@@ -12,7 +12,7 @@ Buildlib runs without Python. Its bootstrap files acquire a verified XSH runtime
 | [`bootstrap/xsh-runtime.lock`](../bootstrap/xsh-runtime.lock), [`bootstrap/xsht-runtime.lock`](../bootstrap/xsht-runtime.lock) | Target, immutable HTTPS URL, byte size, SHA-256 and source revision for the pinned XSH runtime and `xsht`. |
 | [`bootstrap/zxsh-products`](../bootstrap/zxsh-products), [`bootstrap/zxsh.lock`](../bootstrap/zxsh.lock) | Builds the experimental ZXSH revision for [opt-in trials](zxsh.md); nothing else uses it. |
 
-The launchers need POSIX `sh`, `curl`, CA certificates and `sha256sum`. They cache verified downloads under `${XDG_CACHE_HOME:-$HOME/.cache}/buildlib-xsh`, or `$RUNNER_TEMP/buildlib-xsh` when set. Keep the cache private to the user running the script. The runtime cache and product are checked for ownership, mode, executable bit and digest on each use; a corrupt or partial entry is rejected and reacquired.
+The launchers need POSIX `sh`, `curl`, CA certificates and `sha256sum`. They cache verified downloads under `${XDG_CACHE_HOME:-$HOME/.cache}/buildlib-xsh`, or `$RUNNER_TEMP/buildlib-xsh` when set. Keep the cache private to the user running the script. Each start checks the cache directory's ownership and mode and verifies the cached runtime and modules; a corrupt or partial entry is rejected and reacquired. After a product passes its digest check, the launcher writes its device, inode, size, mode, owner and modification and change times to `PRODUCT.verified`, and later starts skip the hashing while those still match. Anyone who can write that file can also replace the cached product, so it adds no trust beyond the private cache.
 
 In a checkout, run the entries with:
 

@@ -178,13 +178,13 @@ test test_concurrent_cold_launchers_publish_one_runtime { |ctx|
     assert fp"{cold.base}/{output}".read_text()?.lines() == ["--startup", entry, "--", "--", "tools", "cached", "rg"]
   }
   assert (fs.children(cold.fetches)? |> collect()).len() == 2
-  assert [child.name for child in fs.children(cold.cache)?] == [digest]
+  assert ([child.name for child in fs.children(cold.cache)?] |> sort |> collect()) == [digest, f"{digest}.verified"]
 }
 
 test test_launcher_refuses_an_unsupported_host_before_any_download { |ctx|
   for host in [{system: "Linux", machine: "riscv64"}, {system: "Darwin", machine: "x86_64"}, {system: "FreeBSD", machine: "arm64"}] {
     let cold = cold_launcher(ctx, f"launcher-host-{host.system}")?
-    let uname = f"#!/bin/sh\ncase \"$1\" in -s) echo {host.system} ;; -m) echo {host.machine} ;; esac\n"
+    let uname = f"#!/bin/sh\necho {host.system} {host.machine}\n"
     fp"{cold.base}/bin/uname".write(uname, mode: 0o755)?
     let ran = run_script(fp"{cold.base}/bootstrap/buildlib-xsh", ["tools", "cached", "rg"], cold.base, cold.environment)?
     assert ran.code == 1 and ran.stdout == "", ran.stderr
@@ -223,7 +223,7 @@ test test_launcher_creates_a_missing_tmpdir { |ctx|
 proc portable_env(base: Path) -> Result[Map[Str], Error> {
   let bindir = fp"{base}/bin"
   bindir.mkdir()
-  fp"{bindir}/uname".write("#!/bin/sh\ncase \"$1\" in -s) echo Linux;; -m) echo x86_64;; esac\n", mode: 0o755)?
+  fp"{bindir}/uname".write("#!/bin/sh\necho Linux x86_64\n", mode: 0o755)?
   let cpuinfo = fp"{base}/cpuinfo"
   cpuinfo.write("flags : fpu sse sse2 ssse3 sse4_1 pni lahf_lm cx16\n")?
   let extras = (launcher_env(base)?).set("PATH", f"{bindir}:{env.get_or("PATH", "/usr/bin:/bin")?}")
@@ -523,7 +523,7 @@ test test_consumer_entry_installs_from_a_local_archive_cold { |ctx|
     assert hashing.sha256_file(fp"{library}/{entry.key}")? == entry.value
   }
   let cache_names = [entry.name for entry in fs.children(fp"{consumer.cache}/buildlib-xsh")?] |> sort |> collect()
-  let expected_names = [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] |> sort |> collect()
+  let expected_names = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
   assert cache_names == expected_names
   assert ! consumer.log.exists()?
 }
@@ -550,10 +550,27 @@ test test_consumer_entry_warms_a_preseeded_cache_offline { |ctx|
   assert ! consumer.log.exists()?
 }
 
+test test_a_verified_cache_is_not_hashed_again_until_it_changes { |ctx|
+  let consumer = consumer(ctx, "consumer-verified")?
+  seed_consumer_cache(consumer, ctx.xsh_bin)?
+  assert run_consumer(ctx, consumer, ["tasks", "--json"])?.code == 0
+  for hasher in ["openssl", "sha256sum"] {
+    fp"{consumer.fakebin}/{hasher}".write("#!/bin/sh\nexit 1\n", mode: 0o755)?
+  }
+  let warm = run_consumer(ctx, consumer, ["tasks", "--json"])?
+  assert warm.code == 0, warm.stderr
+  let cache = fp"{consumer.cache}/buildlib-xsh"
+  for product in [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] {
+    fp"{cache}/{product}.verified".write("stale\n")
+  }
+  assert run_consumer(ctx, consumer, ["tasks", "--json"])?.code != 0
+}
+
 test test_consumer_entry_rejects_and_reacquires_a_damaged_cache { |ctx|
-  for damage in ["changed", "missing", "runtime"] {
+  for damage in ["changed", "missing", "extra", "restored-mtime", "runtime"] {
     let consumer = consumer(ctx, f"consumer-damage-{damage}")?
     seed_consumer_cache(consumer, ctx.xsh_bin)?
+    assert run_consumer(ctx, consumer, ["tasks", "--json"])?.code == 0
     let library = fp"{consumer.cache}/buildlib-xsh/buildlib-{consumer.archive_digest}"
     let runtime = fp"{consumer.cache}/buildlib-xsh/{consumer.runtime_digest}"
     if damage == "changed" {
@@ -561,6 +578,15 @@ test test_consumer_entry_rejects_and_reacquires_a_damaged_cache { |ctx|
       module.write(module.read_text()? + "\n# tampered\n")
     } else if damage == "missing" {
       fp"{library}/task_runner.xsh".remove()?
+    } else if damage == "extra" {
+      fp"{library}/stale.xsh".write("##! Stale.\n")
+    } else if damage == "restored-mtime" {
+      let module = fp"{library}/task_runner.xsh"
+      let reference = fp"{consumer.base}/reference"
+      run touch "-r" $module $reference
+      let body = module.read_bytes()?
+      module.write(bytes.concat([bytes.from_text(" "), body.slice(1, body.len())]))
+      run touch "-r" $reference $module
     } else {
       runtime.write("#!/bin/sh\nexit 0\n", mode: 0o700)?
     }
@@ -826,7 +852,7 @@ test test_nested_consumer_installs_from_a_local_archive_cold_and_warms_the_cache
   let consumer = nested_consumer(ctx, "nested-cold")?
   run_nested_catalog(ctx, consumer, true)?
   check_nested_library(consumer)?
-  let expected = [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] |> sort |> collect()
+  let expected = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
   assert cache_entries(consumer)? == expected
   assert no_staging_directories(consumer.cache)?
   assert ! consumer.log.exists()?
@@ -914,7 +940,7 @@ test test_nested_consumer_rejects_and_repairs_a_damaged_cache { |ctx|
     check_nested_library(consumer)?
     assert consumer.log.read_text()? == log_before
     assert no_staging_directories(consumer.cache)?
-    let expected = [consumer.runtime_digest, f"buildlib-{consumer.archive_digest}"] |> sort |> collect()
+    let expected = [consumer.runtime_digest, f"{consumer.runtime_digest}.verified", f"buildlib-{consumer.archive_digest}", f"buildlib-{consumer.archive_digest}.verified"] |> sort |> collect()
     assert cache_entries(consumer)? == expected
     if let target = link_target {
       assert target.is_dir()?
