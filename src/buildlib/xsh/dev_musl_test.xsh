@@ -53,8 +53,8 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   (tool_tree / "xsh/xsh").write("xsh fixture", mode: 0o755)?
   (tool_tree / "core/core/lib").mkdir()?
   (tool_tree / "core/core/lib/helper.xsh").write("helper")?
-  for name in ["cat", "head", "mkdir", "mkfifo", "mktemp", "mv", "rm", "sleep", "su", "tee", "wc"] {
-    (tool_tree / "core/core" / name).write("applet", mode: 0o755)?
+  for name in ["cat", "head", "id", "mkdir", "mkfifo", "mktemp", "mv", "rm", "sleep", "su", "tee", "touch", "wc"] {
+    (tool_tree / "core/core" / name).write(f"applet {name}", mode: 0o755)?
   }
   (tool_tree / "epsh").mkdir()?
   (tool_tree / "epsh" / f"epsh-{host.triple}-static").write("epsh fixture", mode: 0o755)?
@@ -93,6 +93,7 @@ assert (base / "llvm/bin/clang").readlink()? == p"clang-23"
 let loader_name = f"ld-musl-{host.machine}.so.1"
 assert (p"extracted/lib" / loader_name).readlink()? == fp"../opt/laputa/loader/{loader_name}"
 assert (base / "loader" / loader_name).read_text()? == "verified loader fixture"
+assert !p"extracted/usr".exists()?
 assert dev_musl.build(p"cache", p"first") is Err(_)
 assert dev_musl.build(p"missing-cache", p"first") is Err(dev_musl.ExportError.DestinationExists {message: _})
 assert (p"first/manifest.json").read_text()? == (p"setgid/second/manifest.json").read_text()?
@@ -126,6 +127,11 @@ assert (p"boxes-extracted/usr/bin/sh").readlink()? == p"epsh"
 assert (p"boxes-extracted/usr/bin/xsh").read_text()? == "xsh fixture"
 assert (p"boxes-extracted/usr/bin/epsh").read_text()? == "epsh fixture"
 assert (p"boxes-extracted/usr/bin/mkfifo").readlink()? == p"../lib/xsh/core/mkfifo"
+for name in ["id", "touch"] {
+  assert (p"boxes-extracted/usr/bin" / name).readlink()? == fp"../lib/xsh/core/{name}"
+  assert (p"boxes-extracted/usr/bin" / name).read_text()? == f"applet {name}"
+  assert (p"boxes-extracted/bin" / name).read_text()? == f"applet {name}"
+}
 assert (p"boxes-extracted/usr/lib/xsh/core/lib/helper.xsh").read_text()? == "helper"
 assert (p"boxes-extracted/usr/share/licenses/epsh/LICENSE").read_text()? == "notice"
 assert (p"boxes-extracted/etc/passwd").read_text()? == ""
@@ -191,6 +197,22 @@ xsh_file.write(original_xsh)?
   assert !empty.status.ok and "invalid tool archive" in empty.stderr.utf8()?
   assert !(dir / "refused").exists()?
   runtime.write(good)?
+  # Repin a valid archive missing each command, so rejection is not just a digest failure.
+  for name in ["id", "touch"] {
+    let member = tool_tree / "core/core" / name
+    let archive_path = tools / names[1]
+    let original = archive_path.read_bytes()?
+    member.remove()?
+    archive_path.remove()?
+    archive.create(dest: archive_path, root: tool_tree / "core", entries: [p"."], format: .Tar, compression: .Xz)?
+    let repinned = source.replace(hash.sha256(original).hex(), with: hash.sha256(archive_path)?.hex())
+    (dir / "dev_musl.xsh").write(repinned)?
+    let invalid = process.capture(refused)?
+    assert !invalid.status.ok and name in invalid.stderr.utf8()?, invalid.stderr.utf8()?
+    assert !(dir / "refused").exists()?
+    archive_path.write(original)?
+    member.write(f"applet {name}", mode: 0o755)?
+  }
   for i in range(3) {
     let member = [tool_tree / "xsh/xsh", tool_tree / "core/core/tee", tool_tree / "epsh" / f"epsh-{host.triple}-static"][i]
     let archive_path = tools / names[i]
