@@ -12,6 +12,9 @@ export error SdkError = Invalid
 ## Local archives for the published SDK, matching loader, and compiler.
 export type Closure = {sdk: Path, loader: Path, llvm: Path}
 
+## Verified native SDK root, extracted loader, and compiler root.
+export type Installation = {sdk: Path, loader: Path, llvm: Path}
+
 type Pins = {sdk: locks.Input, loader: locks.Input, llvm: locks.Input, loader_sha256: Str}
 
 proc select_input(lock: locks.SourcesLock, target: Str, role: Str) -> Result[locks.Input, Error] {
@@ -89,6 +92,51 @@ proc verify(source: Path, expected: Str) -> Result[Unit, Error] {
   Ok()
 }
 
+proc verify_closure(spec: Closure, inputs: Pins) -> Result[Unit, Error] {
+  for item in [{file: spec.sdk, pin: inputs.sdk}, {file: spec.loader, pin: inputs.loader}, {file: spec.llvm, pin: inputs.llvm}] {
+    if fs.stat(item.file, follow_symlinks: true)?.size != item.pin.size {
+      return Err(SdkError.Invalid(f"{item.file}: archive size mismatch"))
+    }
+    verify(item.file, item.pin.sha256)?
+  }
+  Ok()
+}
+
+proc extract_closure(spec: Closure, destination: Path, host: targets.Target, inputs: Pins) -> Result[Installation, Error] {
+  let root = path.absolute(destination)?
+  if root.exists(follow_symlinks: false)? { return Err(SdkError.Invalid(f"{root}: SDK destination already exists")) }
+  let stage = fs.tempdir_in(root.parent())?
+  defer { stage.close()? }
+  let tree = stage.host_path()? / "closure"
+  tree.mkdir()?
+  let sdk = tree / "sdk"
+  let loader_root = tree / "loader"
+  let llvm_root = tree / "llvm"
+  safe_extract.extract(spec.sdk, sdk)?
+  safe_extract.extract(spec.loader, loader_root)?
+  safe_extract.extract(spec.llvm, llvm_root)?
+  let loader_name = f"ld-musl-{host.machine}.so.1"
+  let loader = loader_root / loader_name
+  guard fs.stat(loader, follow_symlinks: false)?.kind == "file" else {
+    return Err(SdkError.Invalid("extracted SDK loader is not a regular file"))
+  }
+  verify(loader, inputs.loader_sha256)?
+  let llvm_name = inputs.llvm.name.replace(".tar.xz", with: "")
+  guard fs.stat(llvm_root / llvm_name, follow_symlinks: false)?.kind == "dir" else {
+    return Err(SdkError.Invalid("extracted LLVM root is not a directory"))
+  }
+  fs.rename_noreplace(tree, root)?
+  Ok(Installation(sdk: root / "sdk", loader: root / "loader" / loader_name, llvm: root / "llvm" / llvm_name))
+}
+
+## Verify and extract the native closure into a new destination, leaving it absent on failure.
+export proc materialize(spec: Closure, root: Path) -> Result[Installation, Error] {
+  let host = targets.native_target()?
+  let inputs = pins(host, sdk_sources.LOCK)?
+  verify_closure(spec, inputs)?
+  extract_closure(spec, root, host, inputs)
+}
+
 proc invoke(loader: Path, program: Path, args: List[Str]) -> Result[Unit, Error] {
   let command = process.command_argv(loader, [loader.display(), program.display()] + args, env: {PATH: ""}, env_clear: true)
   let result = process.capture(command)?
@@ -103,20 +151,14 @@ export proc compile_static(spec: Closure, source: Path, output: Path, extra_flag
   let host = targets.native_target()?
   let inputs = pins(host, sdk_sources.LOCK)?
   let target = f"{host.machine}-linux-musl"
-  verify(spec.sdk, inputs.sdk.sha256)?
-  verify(spec.loader, inputs.loader.sha256)?
-  verify(spec.llvm, inputs.llvm.sha256)?
+  verify_closure(spec, inputs)?
   let temporary = fs.tempdir_in(path.absolute(env.path("TMPDIR", fallback: p"/tmp")?)?)?
   defer { temporary.close()? }
   let root = temporary.host_path()?
-  let sdk = fp"{root}/sdk"
-  let loader_root = fp"{root}/loader"
-  let llvm_root = fp"{root}/llvm"
-  safe_extract.extract(spec.sdk, sdk)?
-  safe_extract.extract(spec.loader, loader_root)?
-  safe_extract.extract(spec.llvm, llvm_root)?
-  let loader = fp"{loader_root}/ld-musl-{host.machine}.so.1"
-  let llvm = llvm_root / inputs.llvm.name.replace(".tar.xz", with: "")
+  let installation = extract_closure(spec, root / "closure", host, inputs)?
+  let sdk = installation.sdk
+  let loader = installation.loader
+  let llvm = installation.llvm
   let object = fp"{root}/input.o"
   let lib = fp"{sdk}/usr/lib"
   let src = path.absolute(source)?
