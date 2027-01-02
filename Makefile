@@ -1,4 +1,4 @@
-.PHONY: test lint coverage clean test-native stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh compare-zxsh
+.PHONY: test lint coverage clean test-native test-darwin-cc stage-xsh-release test-release-gate test-ci-filter test-vm mutate-xsh compare-zxsh
 
 # The interpreter the native targets run on: xsh is the pinned Rust XSH, and `RUNTIME=zxsh` on the
 # command line opts one invocation into the experimental ZXSH revision of bootstrap/zxsh.lock. The
@@ -27,8 +27,19 @@ lint:
 	$(call pair,lint-pair); \
 	xsht="$$pair/xsht"; \
 	(cd "$$root/src/buildlib/xsh" && "$$xsht" check .); \
-	(cd "$$root/scripts" && "$$xsht" check darwin_sdk.xsh tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh compare_zxsh.xsh); \
-	(cd "$$root/tests/xsh" && "$$xsht" check .)
+	(cd "$$root/scripts" && "$$xsht" check darwin_sdk.xsh darwin_cc.xsh tasks.xsh package_xsh.xsh stage_xsh_release.xsh mutate_xsh.xsh compare_zxsh.xsh); \
+	(cd "$$root/tests/xsh" && "$$xsht" check .); \
+	XSH_MODULE_PATH="$$root/src/buildlib/xsh" "$$xsht" check "$$root/tests/qualification/darwin_cc.xsh"
+
+# Real cross-link qualification; callers supply the locked Zig cache and a Rust toolchain with
+# the matching Darwin target standard library. No Apple SDK or host tools are used.
+test-darwin-cc:
+	@set -eu; \
+	root=$$PWD; \
+	$(call pair,darwin-cc-pair); \
+	XSH_MODULE_PATH="$$root/src/buildlib/xsh" TMPDIR="$$root/.work/tmp" \
+	  "$$pair/xsh" "$$root/tests/qualification/darwin_cc.xsh" -- \
+	  "$(DARWIN_CC_LOCK)" "$(DARWIN_CC_CACHE)" "$(DARWIN_CC_SYSROOT)" "$(DARWIN_CC_RUSTC)" "$(DARWIN_CC_LLD)"
 
 coverage:
 	@set -eu; \

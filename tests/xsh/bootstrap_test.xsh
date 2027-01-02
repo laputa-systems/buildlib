@@ -334,11 +334,14 @@ test test_launcher_routes_tasks_to_scripts_tasks_sh { |ctx|
   }
 }
 
-test test_launcher_routes_darwin_sdk_to_its_script { |ctx|
+test test_launcher_routes_darwin_sdk_and_cc_to_their_scripts { |ctx|
   let base = seeded_launcher(ctx, "launcher-darwin-sdk")?
   let ran = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["darwin-sdk", "check", "a b"], base, launcher_env(base)?)?
   assert ran.code == 0, ran.stderr
   assert ran.stdout.lines() == [fp"{base}/scripts/darwin_sdk.xsh".display(), "--", "check", "a b"]
+  let cc = run_shell(fp"{base}/bootstrap/buildlib-xsh", ["darwin-cc", "lock", "cache", "a b"], base, launcher_env(base)?)?
+  assert cc.code == 0, cc.stderr
+  assert cc.stdout.lines() == [fp"{base}/scripts/darwin_cc.xsh".display(), "--", "lock", "cache", "a b"]
 }
 
 proc consumer_paths(ctx: TestContext, name: Str) -> Result[ConsumerPaths, Error] {
