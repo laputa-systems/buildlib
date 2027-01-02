@@ -168,3 +168,39 @@ jobs:
           gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir published
           diff -qr assets published
           (cd published && sha256sum -c SHA256SUMS)
+
+  image:
+    name: Push the image for both architectures
+    needs: [preflight, release]
+    if: needs.preflight.outputs.publish == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/dev-musl
+    steps:
+      - name: Download the published layouts
+        run: |
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+          sha256sum -c SHA256SUMS
+      - name: Push the layouts unchanged and join them in one index
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          images=()
+          for machine in aarch64 x86_64; do
+            digest="sha256:$(jq -r '.oci.manifest.sha256' "manifest-$machine.json")"
+            skopeo copy --preserve-digests "oci-archive:dev-musl-$machine.oci.tar" "docker://$IMAGE:$RELEASE_SHA-$machine"
+            [[ "$(skopeo inspect --format '{{.Digest}}' "docker://$IMAGE:$RELEASE_SHA-$machine")" == "$digest" ]]
+            images+=("$IMAGE@$digest")
+          done
+          docker buildx imagetools create --tag "$IMAGE:$RELEASE_SHA" "${images[@]}"
+          docker logout ghcr.io
+      - name: Read the index back without credentials
+        run: |
+          unset GH_TOKEN
+          docker buildx imagetools inspect --raw "$IMAGE:$RELEASE_SHA" > index.json
+          jq -e '[.manifests[].platform.architecture] | sort == ["amd64", "arm64"]' index.json >/dev/null
+          echo "$IMAGE@sha256:$(sha256sum index.json | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"

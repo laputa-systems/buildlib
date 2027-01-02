@@ -184,8 +184,10 @@ The dispatch-only [dev-musl workflow](../.github/workflows/dev-musl.yml)
 requires green CI for the default-branch commit. It builds twice natively on
 x86-64 and ARM64, compares all bytes, and publishes a separate immutable
 `dev-musl-COMMIT` prerelease with architecture-specific `.tar.xz`, `.oci.tar`,
-manifest JSON, and `SHA256SUMS`, followed by a readback. The workflow does not
-run as part of the ordinary Buildlib release.
+manifest JSON, and `SHA256SUMS`, followed by a readback. It then pushes both
+layouts unchanged to `ghcr.io/laputa-systems/dev-musl:COMMIT` as one image and
+prints that image's digest, the form a Boxes template names. The workflow does
+not run as part of the ordinary Buildlib release.
 
 Before switching the Boxes default image, verify the published artifacts in
 disposable Boxes sessions on both architectures, record real workloads and
