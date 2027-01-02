@@ -45,6 +45,45 @@ proc fixture(dir: Path, triple: Str, linkage: crabc.Linkage, changed = "") -> Re
 
 const STATIC: crabc.LinkInputs = {sysroot: p"/crabc/sysroot", unwinder: p"/crabc/unwind/libcrabc-unwind.a", interpreter: null}
 
+const XLD_REVISION = "0123456789abcdef0123456789abcdef01234567"
+
+# A stand-in xld source entry: copies the prepared image to `-o` and traces every input that follows it.
+const FAKE_XLD = """let image = env.get("IMAGE")?
+var output = ""
+var index = 0
+while index < args.len() {
+  if args[index] == "-o" and index + 1 < args.len() {
+    output = args[index + 1]
+    index += 2
+    break
+  }
+  index += 1
+}
+if output == "" { error.fail("xld fixture: missing -o")? }
+let _ = fs.copy_file(Path(image), Path(output))?
+while index < args.len() {
+  let input = args[index]
+  if input.ends_with("libc.a") { print f"trace: {input}(io.o)" } else { print f"trace: {input}" }
+  index += 1
+}
+"""
+
+proc xld_archive(dir: Path, layout: Bool = true) -> Result[locks.Input, Error] {
+  let tree = dir / "xld-tree"
+  let entry = if layout { tree / "src/main.xsh" } else { tree / "src/other.xsh" }
+  entry.parent().mkdir(parents: true)?
+  entry.write(FAKE_XLD)?
+  let name = "xld-src.tar.xz"
+  let file = dir / name
+  archive.create(dest: file, root: tree, entries: [p"."], format: .Tar, compression: .Xz)?
+  Ok(locks.Input(name:, version: XLD_REVISION, sha256: hash.sha256(file)?.hex(), urls: [], size: file.metadata()?.size,
+                 target: null, role: null, license: null, purpose: null, extra: {}))
+}
+
+proc xld_lock(dir: Path, item: locks.Input) -> Result[locks.SourcesLock, Error] {
+  Ok(locks.SourcesLock(path: dir / "sources.lock.json", inputs: [item]))
+}
+
 pure linked(arguments: List[Str]) -> Result[crabc.Link, Error] {
   crabc.plan_link(STATIC, ["-static-pie", "-o", "/build/app", @arguments])
 }
@@ -143,6 +182,35 @@ test rejects_split_arm_loader_before_publication { |ctx|
   }
 }
 
+test acquires_pinned_xld_source_and_refuses_unpinned_inputs { |ctx|
+  let dir = test.temp_dir(ctx, name: "xld")?
+  let item = xld_archive(dir)?
+  let lock = xld_lock(dir, item)?
+  let dest = dir / "product"
+  let provider = crabc.acquire_xld(lock, item.name, dir, dest)?
+  assert provider.root == dest and provider.revision == XLD_REVISION and provider.source_sha256 == item.sha256
+  assert fs.stat(dest / "src/main.xsh", follow_symlinks: false)?.kind == "file"
+  assert crabc.acquire_xld(lock, item.name, dir, dest) is Err(_)
+  for invalid in [{...item, version: "main"}, {...item, size: null}, {...item, target: X86},
+                  {...item, sha256: "0".repeat(64)?}] {
+    let refused = dir / "refused"
+    let invalid_lock = xld_lock(dir, invalid)?
+    assert crabc.acquire_xld(invalid_lock, item.name, dir, refused) is Err(_)
+    assert !refused.exists()?
+  }
+  let missing = locks.SourcesLock(path: dir / "sources.lock.json", inputs: [])
+  assert crabc.acquire_xld(missing, item.name, dir, dir / "missing") is Err(_)
+  let absent = test.temp_dir(ctx, name: "xld absent")?
+  let absent_lock = xld_lock(absent, item)?
+  assert crabc.acquire_xld(absent_lock, item.name, absent, absent / "product") is Err(_)
+  assert !(absent / "product").exists()?
+  let layout_dir = test.temp_dir(ctx, name: "xld layout")?
+  let layout = xld_archive(layout_dir, layout: false)?
+  let layout_lock = xld_lock(layout_dir, layout)?
+  assert crabc.acquire_xld(layout_lock, layout.name, layout_dir, layout_dir / "product") is Err(_)
+  assert !(layout_dir / "product").exists()?
+}
+
 test refuses_mixed_inputs_before_extraction { |ctx|
   let dir = test.temp_dir(ctx, name: "lock")?
   let lock = fixture(dir, X86, crabc.Static)?
@@ -209,6 +277,35 @@ test static_link_requires_matching_output_and_owned_inputs { |ctx|
   (build / "second").unlink()
   (lib / "libc.a").write("other")
   assert crabc.static_link(provider, build, shipped) is Err(_)
+}
+
+test static_link_records_the_opt_in_linker_identity { |ctx|
+  let dir = test.temp_dir(ctx, name: "linker trace")?
+  let provider = crabc.acquire(fixture(dir, X86, crabc.Static)?, X86, crabc.Static, dir, dir / "provider")?
+  let lib = provider.root / "usr/lib"
+  let build = dir / "target"
+  build.mkdir()
+  let exe = build / "app"
+  let trace = build / "app.crabc-link-trace"
+  exe.write(binaries.elf_image(interp: null, flags_1: 134217728)?)
+  let identity = crabc.LinkerIdentity(name: "xld", revision: XLD_REVISION, sha256: "a".repeat(64)?, xsh_sha256: "b".repeat(64)?)
+  let header = crabc.linker_header(identity)
+  assert header == f"linker: xld {XLD_REVISION} sha256={"a".repeat(64)?} xsh={"b".repeat(64)?}"
+  let body = f"trace: {lib}/rcrt1.o\ntrace: {lib}/crti.o\ntrace: {build}/app.o\ntrace: {lib}/libc.a(io.o)\ntrace: {lib}/crtn.o\n"
+  trace.write(header + "\n" + body)
+  let verified = crabc.static_link(provider, build, exe)?
+  assert verified.linker?.name == "xld" and verified.linker?.revision == XLD_REVISION
+  assert verified.linker?.sha256 == identity.sha256 and verified.linker?.xsh_sha256 == identity.xsh_sha256
+  assert verified.trace_sha256 == hash.sha256(trace)?.hex()
+  for bad in [f"linker: mold {XLD_REVISION} sha256={"a".repeat(64)?} xsh={"b".repeat(64)?}",
+              f"linker: xld main sha256={"a".repeat(64)?} xsh={"b".repeat(64)?}",
+              f"linker: xld {XLD_REVISION} sha256=nothex xsh={"b".repeat(64)?}",
+              f"linker: xld {XLD_REVISION} sha256={"a".repeat(64)?} xsh=b"] {
+    trace.write(bad + "\n" + body)
+    assert crabc.static_link(provider, build, exe) is Err(_), bad
+  }
+  trace.write(body)
+  assert crabc.static_link(provider, build, exe)?.linker == null
 }
 
 test shared_link_requires_the_crabc_loader_and_owned_inputs { |ctx|
@@ -321,4 +418,49 @@ test cargo_entry_links_and_records_a_binary { |ctx|
   assert cargo_entry(ctx, dir, "build", {}, ["--linkage", "dynamic", "--linker", "ld.lld"])?.ok, (dir / "err").read_text()?
   assert json.read(receipt)?.require(crabc.SharedLink)?.libc_sha256 == b"usr/lib/libc.so".sha256().hex()
   assert !cargo_entry(ctx, dir, "build", {}, ["--linkage", "both"])?.ok
+}
+
+test cargo_entry_links_with_the_opt_in_xld_provider { |ctx|
+  let dir = test.temp_dir(ctx, name: "xld cargo")?
+  let static_lock = fixture(dir, X86, crabc.Static)?
+  let item = static_lock.inputs[0]
+  let xld = xld_archive(dir)?
+  json.write(dir / "lock.json", {schema_version: 1, inputs: [
+    {name: item.name, version: item.version, sha256: item.sha256, size: item.size, target: X86,
+     urls: [f"https://example.invalid/{item.name}"]},
+    {name: xld.name, version: xld.version, sha256: xld.sha256, size: xld.size, urls: [f"https://example.invalid/{xld.name}"]},
+  ]})?
+  (dir / "cargo").write(FAKE_CARGO, mode: 0o755)?
+  (dir / "mold").write(FAKE_MOLD, mode: 0o755)?
+  (dir / "image").write(binaries.elf_image(interp: null, flags_1: 134217728)?)?
+  let build = dir / "target"
+  let receipt = build / "app.crabc-link.json"
+  assert cargo_entry(ctx, dir, "build", {}, ["--xld", xld.name])?.ok, (dir / "err").read_text()?
+  let recorded = json.read(receipt)?.require(crabc.StaticLink)?
+  assert recorded.linker?.name == "xld" and recorded.linker?.revision == XLD_REVISION
+  assert recorded.linker?.sha256 == xld.sha256
+  assert recorded.linker?.xsh_sha256 == hash.sha256(ctx.xsh_bin)?.hex()
+  let trace = build / "app.crabc-link-trace"
+  assert trace.read_text()?.starts_with(f"linker: xld {XLD_REVISION} sha256={xld.sha256} xsh={recorded.linker?.xsh_sha256 ?? ""}\n")
+  assert recorded.trace_sha256 == hash.sha256(trace)?.hex()
+  let root = crabc.products(build) / f"xld-{xld.sha256}"
+  assert root.starts_with(build) and fs.stat(root / "src/main.xsh", follow_symlinks: false)?.kind == "file"
+  let wrappers = [entry.path for entry in fs.walk(build)? if entry.kind == "file" and entry.name.ends_with("-linker")]
+  assert wrappers.len() == 1
+  let wrapper = wrappers[0].read_text()?
+  assert "CRABC_XLD_ROOT=" in wrapper and "CRABC_LINKER=" not in wrapper and "PATH=" not in wrapper
+  assert !cargo_entry(ctx, dir, "build", {}, ["--linker", "xld"])?.ok
+  assert "--linker xld requires --xld" in (dir / "err").read_text()?
+  assert !cargo_entry(ctx, dir, "build", {}, ["--xld", xld.name, "--linker", "ld.lld"])?.ok
+  assert "--xld cannot be combined with --linker" in (dir / "err").read_text()?
+  assert !cargo_entry(ctx, dir, "build", {}, ["--xld", "missing.tar.xz"])?.ok
+  assert "no input named" in (dir / "err").read_text()?
+  assert cargo_entry(ctx, dir, "build")?.ok, (dir / "err").read_text()?
+  assert json.read(receipt)?.require(crabc.StaticLink)?.linker == null
+  assert !trace.read_text()?.starts_with("linker:")
+  let mold = crabc.products(build) / item.sha256 / f"crabc-static-{X86}" / "static-linker"
+  assert "CRABC_LINKER='mold'" in mold.read_text()?
+  assert cargo_entry(ctx, dir, "build", {}, ["--linker", "xld", "--xld", xld.name])?.ok, (dir / "err").read_text()?
+  let again = json.read(receipt)?.require(crabc.StaticLink)?
+  assert again.linker?.name == "xld"
 }

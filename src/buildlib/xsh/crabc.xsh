@@ -11,11 +11,20 @@ export enum Linkage: Str { Static = "static", Dynamic = "dynamic" }
 ## Target-specific link inputs measured against the manifest in the locked archive.
 export type Provider = {root: Path, target: targets.Target, linkage: Linkage, libc_sha256: Str}
 
+## A digest-pinned xld source tree and the commit its lock names.
+export type XldProvider = {root: Path, revision: Str, source_sha256: Str}
+
+## The opt-in linker that produced a link, recorded in its trace header and link receipt. `xsh_sha256` is the
+## interpreter that ran it.
+export type LinkerIdentity = {name: Str, revision: Str, sha256: Str, xsh_sha256: Str}
+
 ## Evidence from the paired linker output and trace, before any post-link edits.
-export type StaticLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, libc_members: Int}
+export type StaticLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, libc_members: Int,
+                          linker: LinkerIdentity?}
 
 ## The same evidence for a program that loads libc at run time. `interpreter` is the loader it names.
-export type SharedLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, interpreter: Str}
+export type SharedLink = {triple: Str, binary_sha256: Str, libc_sha256: Str, trace_sha256: Str, interpreter: Str,
+                          linker: LinkerIdentity?}
 
 ## The parts of a release that one link takes. A static link has no interpreter.
 export type LinkInputs = {sysroot: Path, unwinder: Path, interpreter: Str?}
@@ -66,6 +75,28 @@ export proc acquire(lock: locks.SourcesLock, triple: Str, linkage: Linkage, cach
   let provider = verify(if linkage == Static { tree / stem / "sysroot" } else { tree }, target, linkage)?
   tree.rename(to: destination, overwrite: false)?
   Ok({...provider, root: if linkage == Static { destination / stem / "sysroot" } else { destination }})
+}
+
+## Verify and extract the xld source archive named `name` in `lock` into a fresh directory. The input pins
+## the full commit in `version`, its byte size and SHA-256, and names no target; the tree must hold a regular
+## `src/main.xsh`, the entry xsh runs.
+export proc acquire_xld(lock: locks.SourcesLock, name: Str, cache: Path, destination: Path) -> Result[XldProvider, Error] {
+  let input = locks.find_input(lock, name)?
+  guard input.size != null else { fail f"xld input must pin its size: {name}" }
+  guard input.target == null else { fail f"xld source input must not name a target: {name}" }
+  guard rx"^[0-9a-f]{40}$".matches(input.version) else { fail f"xld input must pin a full commit id: {name}" }
+  let source = locks.fetch_input(input, cache / input.name)?
+  let parent = path.absolute(destination)?.parent()
+  parent.mkdir(parents: true)?
+  let stage = fs.tempdir_in(parent)?
+  defer { stage.close()? }
+  let tree = stage.host_path()? / "product"
+  safe_extract.extract(source, tree)?
+  guard fs.stat(tree / "src/main.xsh", follow_symlinks: false)?.kind == "file" else {
+    fail f"xld input has no regular src/main.xsh: {name}"
+  }
+  tree.rename(to: destination, overwrite: false)?
+  Ok(XldProvider(root: destination, revision: input.version, source_sha256: input.sha256))
 }
 
 ## The inputs of a static link, or of a link that shares `runtime`'s libc. Only the static archive of a release
@@ -196,7 +227,21 @@ export pure c_environment(static: Provider, compiler: Str, cflags: Str) -> Map[S
   {[f"CC_{name}"]: compiler, [f"CFLAGS_{name}"]: f"--sysroot={static.root} {cflags}".trim()}
 }
 
-type Trace = {sha256: Str, inputs: List[Str]}
+## The trace header that records `identity` for an opt-in linker, before its input lines.
+export pure linker_header(identity: LinkerIdentity) -> Str {
+  f"linker: {identity.name} {identity.revision} sha256={identity.sha256} xsh={identity.xsh_sha256}"
+}
+
+proc parse_linker(line: Str) -> Result[LinkerIdentity, Error] {
+  let fields = line.split(" ")
+  guard fields.len() == 5 and fields[0] == "linker:" and fields[1] == "xld" else { fail f"unrecognized linker trace header: {line}" }
+  guard rx"^[0-9a-f]{40}$".matches(fields[2]) else { fail f"invalid xld revision in linker trace: {fields[2]}" }
+  guard fields[3].starts_with("sha256=") and rx"^[0-9a-f]{64}$".matches(fields[3].byte_slice(7)) else { fail f"invalid xld source digest in linker trace: {fields[3]}" }
+  guard fields[4].starts_with("xsh=") and rx"^[0-9a-f]{64}$".matches(fields[4].byte_slice(4)) else { fail f"invalid xsh digest in linker trace: {fields[4]}" }
+  Ok(LinkerIdentity(name: fields[1], revision: fields[2], sha256: fields[3].byte_slice(7), xsh_sha256: fields[4].byte_slice(4)))
+}
+
+type Trace = {sha256: Str, inputs: List[Str], linker: LinkerIdentity?}
 
 # The trace beside the one output in `build` that has the binary's bytes.
 proc find_trace(build: Path, digest: Str) -> Result[Trace, Error] {
@@ -210,10 +255,16 @@ proc find_trace(build: Path, digest: Str) -> Result[Trace, Error] {
   }
   guard matches.len() == 1 else { fail f"expected one Crabc link trace for these bytes, found {matches.len()}" }
   let text = matches[0].read_text()?
+  var lines = text.lines()
+  var linker: LinkerIdentity? = null
+  if !lines.is_empty() and lines[0].starts_with("linker: ") {
+    linker = parse_linker(lines[0])?
+    lines = lines[1..]
+  }
   # mold labels each line, and ld.lld writes only the input.
-  let inputs = [if line.starts_with("trace: ") { line[7..] } else { line } for line in text.lines()]
+  let inputs = [if line.starts_with("trace: ") { line[7..] } else { line } for line in lines]
   for input in inputs { guard "/../" not in input else { fail f"noncanonical linker input: {input}" } }
-  Ok(Trace(sha256: bytes.from_text(text).sha256().hex(), inputs:))
+  Ok(Trace(sha256: bytes.from_text(text).sha256().hex(), inputs:, linker:))
 }
 
 ## Where `crabc_cargo` extracts releases inside a Cargo target directory.
@@ -264,7 +315,7 @@ export proc static_link(provider: Provider, build: Path, binary: Path) -> Result
   }
   guard seen == crt and members > 0 else { fail "incomplete Crabc startup or libc link" }
   Ok(StaticLink(triple: provider.target.triple, binary_sha256: digest, libc_sha256: provider.libc_sha256,
-                trace_sha256: trace.sha256, libc_members: members))
+                trace_sha256: trace.sha256, libc_members: members, linker: trace.linker))
 }
 
 ## Check one Cargo PIE that shares `runtime`'s libc in the same way. `rust_std` is the directory of a prebuilt
@@ -287,5 +338,5 @@ export proc shared_link(static: Provider, runtime: Provider, build: Path, binary
     guard from_rust(input, cargo, prebuilt) or input.split("(")[0] in owned else { fail f"unexpected shared linker input: {input}" }
   }
   Ok(SharedLink(triple: runtime.target.triple, binary_sha256: digest, libc_sha256: runtime.libc_sha256,
-                trace_sha256: trace.sha256, interpreter:))
+                trace_sha256: trace.sha256, interpreter:, linker: trace.linker))
 }

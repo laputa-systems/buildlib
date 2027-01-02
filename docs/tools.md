@@ -257,6 +257,22 @@ as the target directory. The check does not see which loader the host has at tha
 path, so install the matching one before running the program. `--linker ld.lld`
 links with LLD instead of mold in either mode, whatever `-fuse-ld` Cargo passes.
 
+`--xld NAME` selects the opt-in xld comparison linker instead of mold, and
+`--linker xld` must be paired with `--xld NAME`. `NAME` is an input of the
+same sources lock that pins the xld source archive by a full 40-hex commit in
+`version`, its byte size and SHA-256; it names no target. The archive holds
+the xld source tree with `src/main.xsh` at its root. Buildlib verifies the
+archive before extracting it under the target directory, installs no symlink
+or `PATH` entry, and runs the extracted `src/main.xsh` under the pinned XSH
+that started `crabc_cargo.xsh`. The mold default and `--linker` are unchanged;
+xld is never used without `--xld`.
+
+A link's trace beside its output starts with a `linker:` header only for the
+opt-in provider, `linker: xld COMMIT sha256=ARCHIVE_SHA256 xsh=XSH_SHA256`.
+`crabc.static_link` and `crabc.shared_link` parse that header into the
+`linker` field of their receipts; the field is null for a trace without the
+header, including mold and LLD.
+
 To check a link from another build, call
 `crabc.static_link(provider, target_directory, binary)` in the same trusted
 build before stripping or moving outputs. Keep the target directory private

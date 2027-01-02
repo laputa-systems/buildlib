@@ -7,8 +7,25 @@ cli main(...args: List[Str]) {
   let inputs = crabc.LinkInputs(sysroot: env.path("CRABC_SYSROOT")?, unwinder: env.path("CRABC_UNWINDER")?,
                                 interpreter: if interpreter == "" { null } else { interpreter })
   let link = crabc.plan_link(inputs, args)?
-  let linker = env.get("CRABC_LINKER")?
   let trace = Path(f"{link.output}.crabc-link-trace")
-  let status = process.run(process.command_argv(linker, [linker] + link.arguments, stdout: trace))?
-  exit status.shell_code()? unless status.ok
+  match env.get("CRABC_XLD_ROOT") {
+    Ok(root) => {
+      let identity = crabc.LinkerIdentity(
+        name: "xld",
+        revision: env.get("CRABC_XLD_REVISION")?,
+        sha256: env.get("CRABC_XLD_SHA256")?,
+        xsh_sha256: env.get("CRABC_XSH_SHA256")?,
+      )
+      let xsh = env.path("CRABC_XSH")?
+      trace.write(crabc.linker_header(identity) + "\n")?
+      let argv = [xsh.display(), (Path(root) / "src/main.xsh").display(), "--"] + link.arguments
+      let status = process.run(process.command_argv(xsh, argv, stdout: trace, stdout_append: true))?
+      exit status.shell_code()? unless status.ok
+    }
+    Err(_) => {
+      let linker = env.get("CRABC_LINKER")?
+      let status = process.run(process.command_argv(linker, [linker] + link.arguments, stdout: trace))?
+      exit status.shell_code()? unless status.ok
+    }
+  }
 }
