@@ -112,6 +112,41 @@ proc reject_extra_archives(directory: Path, names: List[Str]) -> Result[Unit, Er
   Ok()
 }
 
+# GCC's start files call these two, and LLVM's unwinder does not define them. It reads the
+# frames that the loader lists, so there is nothing to record.
+const FRAME_REGISTRATION = """void __register_frame_info(const void *frames, void *object) { (void)frames; (void)object; }
+void *__deregister_frame_info(const void *frames) { (void)frames; return 0; }
+"""
+
+# Rust's musl toolchains load GCC's runtime library. Link one from LLVM's unwinder and builtins.
+proc add_gcc_runtime(root: Path, scratch: Path, host: targets.Target) -> Result[Unit, Error] {
+  let loader = root / "lib" / f"ld-musl-{host.machine}.so.1"
+  let llvm = root / "opt/laputa/llvm"
+  let runtime = llvm / "lib/musl"
+  let work = scratch / "gcc-runtime"
+  work.mkdir()?
+  let source = work / "frame.c"
+  source.write(FRAME_REGISTRATION)?
+  let library = work / "libgcc_s.so.1"
+  let builtins = llvm / f"lib/clang/23/lib/linux/libclang_rt.builtins-{host.machine}.a"
+  let steps = [
+    ["clang-23", "--no-default-config", f"--target={host.machine}-linux-musl", "-nostdinc", "-O2", "-fPIC", "-c", source.display(), "-o", f"{work}/frame.o"],
+    # The archive hides its functions, and a shared library exports only visible ones.
+    ["llvm-objcopy", "--wildcard", "--set-symbol-visibility=*=default", builtins.display(), f"{work}/builtins.a"],
+    ["ld.lld", "-shared", "-Bsymbolic", "--eh-frame-hdr", "--strip-all", "--build-id=none", "-z", "defs", "-z", "relro", "-z", "now",
+      "-soname", "libgcc_s.so.1", "-o", library.display(), "--whole-archive", f"{llvm}/lib/libunwind.a", f"{work}/builtins.a", "--no-whole-archive",
+      f"{work}/frame.o", "-L", runtime.display(), "-lc"],
+  ]
+  for step in steps {
+    let result = sdk.capture_musl(loader, llvm / "bin" / step[0], [runtime], step[1..], {LC_ALL: "C"})?
+    guard result.status.ok else { fail f"{step[0]} failed on the GCC runtime: {result.stderr.utf8()?}" }
+  }
+  library.chmod(0o755)?
+  fs.rename_noreplace(library, runtime / "libgcc_s.so.1")?
+  (runtime / "libgcc_s.so").symlink(to: p"libgcc_s.so.1")?
+  (root / "usr/lib/libgcc_s.so.1").symlink(to: p"../../opt/laputa/llvm/lib/musl/libgcc_s.so.1")?
+}
+
 proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> Result[List[Input], Error] {
   let pins = tool_pins(host)?
   reject_extra_archives(tools, [pin.name for pin in pins])?
@@ -159,6 +194,7 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
   let lib = root / "usr/lib/xsh"
   lib.mkdir()?
   fs.rename_noreplace(extracted / "core/core", lib / "core")?
+  add_gcc_runtime(root, scratch, host)?
   let xsh = extracted / "xsh/xsh"
   let epsh = extracted / "epsh" / f"epsh-{host.triple}-static"
   guard fs.stat(xsh, follow_symlinks: false)?.kind == "file" and fs.stat(epsh, follow_symlinks: false)?.kind == "file" else {
