@@ -141,7 +141,7 @@ export XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$PWD/.work/tmp"
 
 The tool pins are:
 
-| Archive | SHA-256 |
+| Input | SHA-256 |
 | --- | --- |
 | `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-x86_64-unknown-linux-musl.tar.xz` | `48b8ee26fcab0f6f5afb293bedd25045fc2d0b111cecea7442b853936e3cc409` |
 | `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-aarch64-unknown-linux-musl.tar.xz` | `9663099075baf6f714357b7a0291f3ccda734de3589f32223ed29fd02a8c10b1` |
@@ -152,12 +152,14 @@ The tool pins are:
 | `git-2.98.0-aarch64-unknown-linux-musl.tar.xz` | `872d0065d241937cf7c0e27fe8111620d1d95f902d8a1d33d268dfb007ab9a93` |
 | `jaq-x86_64-unknown-linux-musl.tar.xz` | `47ab25725dd0dc99643bd3151b88fed7105a1ff45da247619f6debde17bd6765` |
 | `jaq-aarch64-unknown-linux-musl.tar.xz` | `27e723b7c95775511070d9e9c88206ed1b3fbec8ef1bc35d7b083d357b1a28ed` |
+| `cacert-2026-10-20.pem` | `796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe` |
 
 XSH and core come from the [XSH release](https://github.com/laputa-systems/xsh/releases/tag/release-086ec50a9bb82feea909bd6fce8f08732afc6029),
 epsh from the [ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70),
 Git from [git-build](https://github.com/laputa-systems/git-build/releases/tag/release-1b8bfcc292d62f7238572bd54a50c4ae178d6b14),
-and jaq from [jaq](https://github.com/laputa-systems/jaq/releases/tag/release-477b0407d558e61531336f9ac5040d200cf5d728).
-The architecture-specific tools must match the native host; core is shared.
+jaq from [jaq](https://github.com/laputa-systems/jaq/releases/tag/release-477b0407d558e61531336f9ac5040d200cf5d728),
+and Mozilla's CA certificates from the dated [curl export](https://curl.se/docs/caextract.html).
+The architecture-specific tools must match the native host; core and the certificates are shared.
 
 The Boxes export contains `root.tar`, `root.tar.xz`, `oci.tar`, and
 `manifest.json`. The compressed root decompresses to the exact layer tar.
@@ -174,8 +176,8 @@ is already present, supplies epsh as `/bin/sh`, Git and jaq, and links
 `/dev`, and `/proc` mount points and empty `/etc/passwd` and `/etc/group`
 mount points for Boxes. Epsh notices and Git and jaq licenses are in
 `/usr/share/licenses`; the latter two binary archives omit their license files,
-so the exporter retains the pinned source license texts. The Git archive does
-not contain a CA bundle: HTTPS Git operations require the user to provide one.
+so the exporter retains the pinned source license texts. Git and XSH verify
+HTTPS servers with `/etc/ssl/certs/ca-certificates.crt`.
 Python, CMake, Make, and Perl are not included.
 
 The dispatch-only [dev-musl workflow](../.github/workflows/dev-musl.yml)

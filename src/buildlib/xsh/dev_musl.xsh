@@ -11,7 +11,7 @@ use targets
 export error ExportError = DestinationExists
 
 ## Input roles in the pinned compiler and optional Boxes closures.
-export enum Role: Str { Sdk = "sdk", Loader = "loader", Llvm = "llvm", Xsh = "xsh", Core = "core", Epsh = "epsh", Git = "git", Jaq = "jaq" }
+export enum Role: Str { Sdk = "sdk", Loader = "loader", Llvm = "llvm", Xsh = "xsh", Core = "core", Epsh = "epsh", Git = "git", Jaq = "jaq", Certificates = "certificates" }
 ## A selected input's immutable identity, independent of its host location.
 export type Input = {role: Role, name: Str, version: Str, size: Int, sha256: Str}
 ## The archive identity and selected inputs of a compiler root.
@@ -38,6 +38,7 @@ const XSH_REV = "086ec50a9bb82feea909bd6fce8f08732afc6029"
 const EPSH_REV = "9f6765f838be9fa63bd9e9ea03f1179a51badc70"
 const GIT_REV = "1b8bfcc292d62f7238572bd54a50c4ae178d6b14"
 const JAQ_REV = "477b0407d558e61531336f9ac5040d200cf5d728"
+const CERTIFICATES_DATE = "2026-10-20"
 const CORE_SHA = "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf"
 
 # Git COPYING from the pinned upstream git-2.98.0 source archive (sha256
@@ -74,6 +75,8 @@ proc tool_pins(host: targets.Target) -> Result[List[ToolPin], Error] {
       url: f"https://github.com/laputa-systems/git-build/releases/download/release-{GIT_REV}/git-2.98.0-{host.triple}.tar.xz"),
     ToolPin(role: .Jaq, name: f"jaq-{host.triple}.tar.xz", version: JAQ_REV, sha256: jaq_sha,
       url: f"https://github.com/laputa-systems/jaq/releases/download/release-{JAQ_REV}/jaq-{host.triple}.tar.xz"),
+    ToolPin(role: .Certificates, name: f"cacert-{CERTIFICATES_DATE}.pem", version: CERTIFICATES_DATE,
+      sha256: "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe", url: f"https://curl.se/ca/cacert-{CERTIFICATES_DATE}.pem"),
   ])
 }
 
@@ -118,7 +121,10 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
   for pin in pins { inputs += [tool_snapshot(tools / pin.name, pin, snapshots)?] }
   let extracted = scratch / "tools"
   extracted.mkdir()?
-  for pin in pins { safe_extract.extract(snapshots / pin.name, extracted / f"{pin.role}")? }
+  for pin in pins {
+    continue when pin.role == .Certificates
+    safe_extract.extract(snapshots / pin.name, extracted / f"{pin.role}")?
+  }
   let bin = root / "usr/bin"
   bin.mkdir()?
   let git = extracted / "git"
@@ -185,6 +191,11 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
     mountpoint.write("")?
     mountpoint.chmod(0o644)?
   }
+  # Git and XSH read the bundle from this path when they open HTTPS connections.
+  let bundle = root / "etc/ssl/certs/ca-certificates.crt"
+  bundle.parent.mkdir()?
+  let _ = fs.copy_file(snapshots / f"cacert-{CERTIFICATES_DATE}.pem", bundle, overwrite: false)?
+  bundle.chmod(0o644)?
   Ok(inputs)
 }
 
