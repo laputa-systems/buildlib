@@ -93,8 +93,21 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   let old_pins = [xsh_pin, "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf", epsh_pin, git_pin, jaq_pin, "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe"]
   for i in range(6) { source = source.replace(old_pins[i], with: hash.sha256(tools / names[i])?.hex()) }
   (dir / "dev_musl.xsh").write(source)?
+  for i in [3, 4] {
+    let linked = tool_tree / f"linked-{i}"
+    let _ = fs.copy_tree(tool_tree / ["git", "jaq"][i - 3], linked)?
+    let program = linked / (if i == 3 { "bin/git" } else { f"jaq-{host.triple}" })
+    program.remove()?
+    program.symlink(to: p"elsewhere")?
+    let linked_archive = dir / f"linked-{i}.tar.xz"
+    archive.create(dest: linked_archive, root: linked, entries: [p"."], format: .Tar, compression: .Xz)?
+    let linked_source = source.replace(hash.sha256(tools / names[i])?.hex(), with: hash.sha256(linked_archive)?.hex())
+    (dir / f"dev_musl_linked_{i}.xsh").write(linked_source)?
+  }
   let body = r"""
 use dev_musl
+use dev_musl_linked_3
+use dev_musl_linked_4
 use targets
 let first = dev_musl.build(p"cache", p"first")?
 p"setgid".mkdir()?
@@ -212,6 +225,22 @@ xsh_file.write(p"wrong-arch.tar.xz".read_bytes()?)?
 assert dev_musl.build(p"cache", p"wrong-target", boxes: p"tool-cache") is Err(_)
 assert !p"wrong-target".exists()?
 xsh_file.write(original_xsh)?
+let linked_git = p"tool-cache" / boxes.inputs[6].name
+let original_git = linked_git.read_bytes()?
+linked_git.write(p"linked-3.tar.xz".read_bytes()?)?
+match dev_musl_linked_3.build(p"cache", p"linked-git", boxes: p"tool-cache") {
+  Ok(_) => assert false, "a linked git was accepted"
+  Err(problem) => assert "must be regular files" in problem.message, problem.message
+}
+linked_git.write(original_git)?
+let linked_jaq = p"tool-cache" / boxes.inputs[7].name
+let original_jaq = linked_jaq.read_bytes()?
+linked_jaq.write(p"linked-4.tar.xz".read_bytes()?)?
+match dev_musl_linked_4.build(p"cache", p"linked-jaq", boxes: p"tool-cache") {
+  Ok(_) => assert false, "a linked jaq was accepted"
+  Err(problem) => assert "must be regular files" in problem.message, problem.message
+}
+linked_jaq.write(original_jaq)?
 """
   (dir / "case.xsh").write(body)?
   let command = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), (dir / "case.xsh").display()],
