@@ -2,6 +2,7 @@
 
 use hashing
 use locks
+use oci_layout
 use safe_extract
 use sdk
 use targets
@@ -14,7 +15,7 @@ export enum Role: Str { Sdk = "sdk", Loader = "loader", Llvm = "llvm", Xsh = "xs
 ## A selected input's immutable identity, independent of its host location.
 export type Input = {role: Role, name: Str, version: Str, size: Int, sha256: Str}
 ## The archive identity and selected inputs of a compiler root.
-export type Manifest = {schema: Int, target: Str, inputs: List[Input], archive: Archive}
+export type Manifest = {schema: Int, target: Str, inputs: List[Input], archive: Archive, oci: oci_layout.Image?}
 ## The exported tar's content identity.
 export type Archive = {name: Str, size: Int, sha256: Str}
 
@@ -174,7 +175,7 @@ proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> 
     fs.rename_noreplace(extracted / "epsh" / name, notices / name)?
   }
   (root / "bin").symlink(to: p"usr/bin")?
-  for name in ["tmp", "dev", "proc", "etc"] { (root / name).mkdir()? }
+  for name in ["tmp", "dev", "proc", "etc", "workspace"] { (root / name).mkdir()? }
   # Boxes bind-mounts its generated account files over these mount points.
   for name in ["passwd", "group"] {
     let mountpoint = root / "etc" / name
@@ -214,12 +215,18 @@ export proc build(cache: Path, output: Path, boxes: Path? = null) -> Result[Mani
   product.mkdir()?
   product.chmod(0o755)?
   let tar = product / "root.tar"
-  let entries = if boxes == null { [p"lib", p"opt"] } else { [p"bin", p"dev", p"etc", p"lib", p"opt", p"proc", p"tmp", p"usr"] }
+  let entries = if boxes == null { [p"lib", p"opt"] } else { [p"bin", p"dev", p"etc", p"lib", p"opt", p"proc", p"tmp", p"usr", p"workspace"] }
   archive.create(dest: tar, root:, entries:, format: .Tar, compression: .Plain)?
   tar.chmod(0o644)?
+  let oci = if boxes != null {
+    let compressed = product / "root.tar.xz"
+    archive.create(dest: compressed, root:, entries:, format: .Tar, compression: .Xz)?
+    compressed.chmod(0o644)?
+    oci_layout.write(tar, product / "oci.tar", host.machine)?
+  } else { null }
   let manifest = Manifest(schema: 1, target: host.triple,
     inputs: [identity(inputs.sdk, .Sdk)?, identity(inputs.loader, .Loader)?, identity(inputs.llvm, .Llvm)?] + tool_inputs,
-    archive: Archive(name: "root.tar", size: fs.stat(tar)?.size, sha256: hashing.sha256_file(tar)?))
+    archive: Archive(name: "root.tar", size: fs.stat(tar)?.size, sha256: hashing.sha256_file(tar)?), oci:)
   let manifest_file = product / "manifest.json"
   manifest_file.write(json.encode(manifest)? + "\n")?
   manifest_file.chmod(0o644)?

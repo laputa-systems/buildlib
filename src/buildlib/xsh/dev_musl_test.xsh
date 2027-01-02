@@ -144,6 +144,14 @@ let boxes_again = dev_musl.build(p"cache", p"setgid/boxes", boxes: p"tool-cache"
 assert boxes == boxes_again
 assert boxes.inputs.len() == 8
 assert (p"boxes/root.tar").read_bytes()? == (p"setgid/boxes/root.tar").read_bytes()?
+assert (p"boxes/root.tar.xz").read_bytes()? == (p"setgid/boxes/root.tar.xz").read_bytes()?
+assert (p"boxes/oci.tar").read_bytes()? == (p"setgid/boxes/oci.tar").read_bytes()?
+assert boxes.oci != null
+let image = boxes.oci
+assert image.layout.sha256 == hash.sha256(p"boxes/oci.tar")?.hex()
+assert image.manifest.sha256.byte_len() == 64
+archive.extract(p"boxes/root.tar.xz", p"boxes-compressed-extracted", .Tar, compression: .Xz)?
+assert (p"boxes-compressed-extracted/usr/bin/git").read_text()? == "git fixture"
 archive.extract(p"boxes/root.tar", p"boxes-extracted", .Tar, compression: .Plain)?
 assert (p"boxes-extracted/bin").readlink()? == p"usr/bin"
 assert (p"boxes-extracted/usr/bin/sh").readlink()? == p"epsh"
