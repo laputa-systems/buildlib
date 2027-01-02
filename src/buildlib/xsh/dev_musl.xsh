@@ -37,7 +37,7 @@ const XSH_REV = "086ec50a9bb82feea909bd6fce8f08732afc6029"
 const EPSH_REV = "9f6765f838be9fa63bd9e9ea03f1179a51badc70"
 const CORE_SHA = "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf"
 
-type ToolPin = {role: Role, name: Str, version: Str, sha256: Str}
+type ToolPin = {role: Role, name: Str, version: Str, sha256: Str, url: Str}
 
 proc tool_pins(host: targets.Target) -> Result[List[ToolPin], Error] {
   let xsh_sha = if host.machine == "x86_64" {
@@ -49,10 +49,24 @@ proc tool_pins(host: targets.Target) -> Result[List[ToolPin], Error] {
     "12fc56af2c64b5f06e803bc15e2fb3904be211bb40b3d39c2df0f07bdff9d097"
   } else { "5de6faf648129bacd3518ac8eae52da99d8d0399cfe9df58e9672f8d66e46dda" }
   Ok([
-    ToolPin(role: .Xsh, name: f"xsh-release-{XSH_REV}-{host.triple}.tar.xz", version: XSH_REV, sha256: xsh_sha),
-    ToolPin(role: .Core, name: f"core-release-{XSH_REV}.tar.xz", version: XSH_REV, sha256: CORE_SHA),
-    ToolPin(role: .Epsh, name: f"epsh-{host.triple}-static.tar.xz", version: EPSH_REV, sha256: epsh_sha),
+    ToolPin(role: .Xsh, name: f"xsh-release-{XSH_REV}-{host.triple}.tar.xz", version: XSH_REV, sha256: xsh_sha,
+      url: f"https://github.com/laputa-systems/xsh/releases/download/release-{XSH_REV}/xsh-release-{XSH_REV}-{host.triple}.tar.xz"),
+    ToolPin(role: .Core, name: f"core-release-{XSH_REV}.tar.xz", version: XSH_REV, sha256: CORE_SHA,
+      url: f"https://github.com/laputa-systems/xsh/releases/download/release-{XSH_REV}/core-release-{XSH_REV}.tar.xz"),
+    ToolPin(role: .Epsh, name: f"epsh-{host.triple}-static.tar.xz", version: EPSH_REV, sha256: epsh_sha,
+      url: f"https://github.com/joshuarli/ish/releases/download/release-{EPSH_REV}/epsh-{host.triple}-static.tar.xz"),
   ])
+}
+
+## Populate the SDK and Boxes caches with their verified native inputs.
+export proc acquire(cache: Path, boxes: Path) -> Result[Unit, Error] {
+  let _ = sdk.acquire(cache)?
+  for pin in tool_pins(targets.native_target()?)? {
+    let item = locks.Input(name: pin.name, version: pin.version, sha256: pin.sha256, urls: [pin.url],
+      size: null, role: null, target: null, license: null, purpose: null, extra: {})
+    let _ = locks.fetch_input_with(item, boxes / pin.name, locks.download, unsized: 100000000)?
+  }
+  Ok()
 }
 
 # Copy first and authenticate the exact bytes that extraction will consume.
