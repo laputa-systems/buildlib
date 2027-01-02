@@ -101,14 +101,17 @@ proc tool_snapshot(source: Path, pin: ToolPin, staging: Path) -> Result[Input, E
   Ok(Input(role: pin.role, name: pin.name, version: pin.version, size: copied.size, sha256: pin.sha256))
 }
 
+proc reject_extra_archives(directory: Path, names: List[Str]) -> Result[Unit, Error] {
+  for entry in fs.children(directory)? {
+    let archive = [suffix for suffix in [".tar", ".tar.xz", ".tar.gz", ".tar.bz2", ".tar.zst", ".tgz", ".zip"] if entry.name.ends_with(suffix)]
+    if !archive.is_empty() and !(entry.name in names) { fail f"unexpected archive {entry.name}" }
+  }
+  Ok()
+}
+
 proc add_boxes(root: Path, scratch: Path, tools: Path, host: targets.Target) -> Result[List[Input], Error] {
   let pins = tool_pins(host)?
-  let names = [pin.name for pin in pins]
-  for entry in fs.children(tools)? {
-    if (entry.name.ends_with(".tar.xz") or entry.name.ends_with(".tar.gz") or entry.name.ends_with(".tar")) and !(entry.name in names) {
-      fail f"unexpected tool archive {entry.name}"
-    }
-  }
+  reject_extra_archives(tools, [pin.name for pin in pins])?
   let snapshots = scratch / "tool-archives"
   snapshots.mkdir()?
   var inputs: List[Input] = []
@@ -192,6 +195,7 @@ export proc build(cache: Path, output: Path, boxes: Path? = null) -> Result[Mani
   let spec = sdk.Closure(sdk: cache / inputs.sdk.name, loader: cache / inputs.loader.name, llvm: cache / inputs.llvm.name)
   let destination = path.absolute(output)?
   if destination.exists(follow_symlinks: false)? { return Err(ExportError.DestinationExists(f"output already exists: {destination}")) }
+  reject_extra_archives(cache, [inputs.sdk.name, inputs.loader.name, inputs.llvm.name])?
   let parent = destination.parent()
   let stage = fs.tempdir_in(parent)?
   defer { stage.close()? }

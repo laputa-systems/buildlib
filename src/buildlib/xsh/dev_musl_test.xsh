@@ -139,6 +139,10 @@ for item in first.inputs {
   assert !p"rejected".exists()?
   file.write(original)?
 }
+p"cache/extra.tar.xz".write("unexpected")?
+assert dev_musl.build(p"cache", p"extra-sdk") is Err(_)
+assert !p"extra-sdk".exists()?
+p"cache/extra.tar.xz".remove()?
 let boxes = dev_musl.build(p"cache", p"boxes", boxes: p"tool-cache")?
 let boxes_again = dev_musl.build(p"cache", p"setgid/boxes", boxes: p"tool-cache")?
 assert boxes == boxes_again
