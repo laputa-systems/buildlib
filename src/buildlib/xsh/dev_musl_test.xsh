@@ -218,6 +218,10 @@ xsh_file.write(original_xsh)?
   assert result.status.ok, result.stderr.utf8()?
   let entry = dir / "dev_musl_entry.xsh"
   entry.write((ctx.core_dir.parent().parent().parent() / "scripts/dev_musl.xsh").read_text()?)?
+  let acquire = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "tool-cache", "--acquire"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let cached = process.capture(acquire)?
+  assert cached.status.ok, cached.stderr.utf8()?
   let cli = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "cli"],
     cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
   let ran = process.capture(cli)?
