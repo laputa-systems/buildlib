@@ -27,11 +27,13 @@ ARM64, usr's su-exec built as a static PIE with no host PATH and matched
 byte for byte between glibc Linux and Alpine on each architecture.
 
 [BLIB-31](../work/tickets/BLIB-31.json) tracks the development root through
-the Boxes default image switch. The [offline compiler root](tools.md#offline-dev-musl-compiler-root)
-produced identical x86-64 archives on Alpine and Debian. Its Clang and LLD
-built and ran a static pthreads program in an isolated root without networking.
-ARM64, the remaining development tools, publication and the Boxes workload
-and rollback checks are open. The default image is unchanged.
+the Boxes default image switch. The [dev-musl producer](tools.md#offline-dev-musl-compiler-root)
+assembles the pinned compiler, XSH core, epsh, Git, jaq and CA certificates offline and provides
+a dispatch-only two-architecture reproducibility and immutable prerelease workflow.
+On x86-64, repeated roots and OCI manifests match and Git, C, jaq and XSH run
+without networking. The workflow still needs to be run after merge; ARM64
+runtime qualification, published artifact consumption, Boxes workloads and
+rollback checks remain open. The default image is unchanged.
 
 Remaining acceptance work
 

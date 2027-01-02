@@ -59,7 +59,7 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   let tools = dir / "tool-cache"
   tools.mkdir()?
   let rev = "086ec50a9bb82feea909bd6fce8f08732afc6029"
-  let names = [f"xsh-release-{rev}-{host.triple}.tar.xz", f"core-release-{rev}.tar.xz", f"epsh-{host.triple}-static.tar.xz"]
+  let names = [f"xsh-release-{rev}-{host.triple}.tar.xz", f"core-release-{rev}.tar.xz", f"epsh-{host.triple}-static.tar.xz", f"git-2.98.0-{host.triple}.tar.xz", f"jaq-{host.triple}.tar.xz", "cacert-2026-10-20.pem"]
   let tool_tree = dir / "tool-tree"
   (tool_tree / "xsh").mkdir()?
   (tool_tree / "xsh/xsh").write("xsh fixture", mode: 0o755)?
@@ -73,17 +73,41 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   for name in ["LICENSE", "THIRD-PARTY-NOTICES.txt", f"epsh-{host.triple}-static.spdx.json"] {
     (tool_tree / "epsh" / name).write("notice")?
   }
-  for i in range(3) {
-    archive.create(dest: tools / names[i], root: tool_tree / ["xsh", "core", "epsh"][i], entries: [p"."], format: .Tar, compression: .Xz)?
+  (tool_tree / "core/core/extra-applet").write("extra", mode: 0o755)?
+  (tool_tree / "git/bin").mkdir()?
+  (tool_tree / "git/bin/git").write("git fixture", mode: 0o755)?
+  (tool_tree / "git/libexec/git-core").mkdir()?
+  (tool_tree / "git/libexec/git-core/git").symlink(to: p"../../bin/git")?
+  (tool_tree / "git/share").mkdir()?
+  (tool_tree / "jaq").mkdir()?
+  (tool_tree / "jaq" / f"jaq-{host.triple}").write("jaq fixture", mode: 0o755)?
+  for i in range(5) {
+    archive.create(dest: tools / names[i], root: tool_tree / ["xsh", "core", "epsh", "git", "jaq"][i], entries: [p"."], format: .Tar, compression: .Xz)?
   }
+  (tools / names[5]).write("certificate fixture")?
   var source = (ctx.core_dir / "dev_musl.xsh").read_text()?
   let xsh_pin = if host.machine == "x86_64" { "48b8ee26fcab0f6f5afb293bedd25045fc2d0b111cecea7442b853936e3cc409" } else { "9663099075baf6f714357b7a0291f3ccda734de3589f32223ed29fd02a8c10b1" }
   let epsh_pin = if host.machine == "x86_64" { "12fc56af2c64b5f06e803bc15e2fb3904be211bb40b3d39c2df0f07bdff9d097" } else { "5de6faf648129bacd3518ac8eae52da99d8d0399cfe9df58e9672f8d66e46dda" }
-  let old_pins = [xsh_pin, "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf", epsh_pin]
-  for i in range(3) { source = source.replace(old_pins[i], with: hash.sha256(tools / names[i])?.hex()) }
+  let git_pin = if host.machine == "x86_64" { "116bded40bb65d8cec8ea7fd8480b44a2529155824e1b5205c7a306996359458" } else { "872d0065d241937cf7c0e27fe8111620d1d95f902d8a1d33d268dfb007ab9a93" }
+  let jaq_pin = if host.machine == "x86_64" { "47ab25725dd0dc99643bd3151b88fed7105a1ff45da247619f6debde17bd6765" } else { "27e723b7c95775511070d9e9c88206ed1b3fbec8ef1bc35d7b083d357b1a28ed" }
+  let old_pins = [xsh_pin, "a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf", epsh_pin, git_pin, jaq_pin, "796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe"]
+  for i in range(6) { source = source.replace(old_pins[i], with: hash.sha256(tools / names[i])?.hex()) }
   (dir / "dev_musl.xsh").write(source)?
+  for i in [3, 4] {
+    let linked = tool_tree / f"linked-{i}"
+    let _ = fs.copy_tree(tool_tree / ["git", "jaq"][i - 3], linked)?
+    let program = linked / (if i == 3 { "bin/git" } else { f"jaq-{host.triple}" })
+    program.remove()?
+    program.symlink(to: p"elsewhere")?
+    let linked_archive = dir / f"linked-{i}.tar.xz"
+    archive.create(dest: linked_archive, root: linked, entries: [p"."], format: .Tar, compression: .Xz)?
+    let linked_source = source.replace(hash.sha256(tools / names[i])?.hex(), with: hash.sha256(linked_archive)?.hex())
+    (dir / f"dev_musl_linked_{i}.xsh").write(linked_source)?
+  }
   let body = r"""
 use dev_musl
+use dev_musl_linked_3
+use dev_musl_linked_4
 use targets
 let first = dev_musl.build(p"cache", p"first")?
 p"setgid".mkdir()?
@@ -129,11 +153,23 @@ for item in first.inputs {
   assert !p"rejected".exists()?
   file.write(original)?
 }
+p"cache/extra.tar.xz".write("unexpected")?
+assert dev_musl.build(p"cache", p"extra-sdk") is Err(_)
+assert !p"extra-sdk".exists()?
+p"cache/extra.tar.xz".remove()?
 let boxes = dev_musl.build(p"cache", p"boxes", boxes: p"tool-cache")?
 let boxes_again = dev_musl.build(p"cache", p"setgid/boxes", boxes: p"tool-cache")?
 assert boxes == boxes_again
-assert boxes.inputs.len() == 6
+assert boxes.inputs.len() == 9
 assert (p"boxes/root.tar").read_bytes()? == (p"setgid/boxes/root.tar").read_bytes()?
+assert (p"boxes/root.tar.xz").read_bytes()? == (p"setgid/boxes/root.tar.xz").read_bytes()?
+assert (p"boxes/oci.tar").read_bytes()? == (p"setgid/boxes/oci.tar").read_bytes()?
+assert boxes.oci != null
+let image = boxes.oci
+assert image.layout.sha256 == hash.sha256(p"boxes/oci.tar")?.hex()
+assert image.manifest.sha256.byte_len() == 64
+archive.extract(p"boxes/root.tar.xz", p"boxes-compressed-extracted", .Tar, compression: .Xz)?
+assert (p"boxes-compressed-extracted/usr/bin/git").read_text()? == "git fixture"
 archive.extract(p"boxes/root.tar", p"boxes-extracted", .Tar, compression: .Plain)?
 assert (p"boxes-extracted/bin").readlink()? == p"usr/bin"
 assert (p"boxes-extracted/usr/bin/sh").readlink()? == p"epsh"
@@ -144,6 +180,12 @@ let config = p"boxes-extracted/opt/laputa/llvm/bin/clang.cfg"
 assert fs.stat(config, follow_symlinks: false)?.kind == "file"
 assert fs.stat(config)?.mode.bit_and(0o777) == 0o644
 assert config.read_text()? == "--sysroot=/opt/laputa/sdk\n-fuse-ld=lld\n--rtlib=compiler-rt\n--unwindlib=none\n-L/opt/laputa/sdk/usr/lib\n-L/opt/laputa/llvm/lib/musl\n-static\n"
+assert (p"boxes-extracted/usr/bin/git").read_text()? == "git fixture"
+assert (p"boxes-extracted/usr/bin/jaq").read_text()? == "jaq fixture"
+assert (p"boxes-extracted/etc/ssl/certs/ca-certificates.crt").read_text()? == "certificate fixture"
+assert (p"boxes-extracted/usr/bin/extra-applet").readlink()? == p"../lib/xsh/core/extra-applet"
+assert (p"boxes-extracted/usr/share/licenses/git/LICENSE").read_text()?.byte_len() > 0
+assert (p"boxes-extracted/usr/share/licenses/jaq/LICENSE").read_text()?.byte_len() > 0
 assert (p"boxes-extracted/usr/bin/xsh").read_text()? == "xsh fixture"
 assert (p"boxes-extracted/usr/bin/epsh").read_text()? == "epsh fixture"
 assert (p"boxes-extracted/usr/bin/mkfifo").readlink()? == p"../lib/xsh/core/mkfifo"
@@ -170,6 +212,10 @@ for item in boxes.inputs[3..] {
   assert !p"rejected-boxes".exists()?
   file.write(original)?
 }
+(p"tool-cache/extra.tar.xz").write("unexpected")?
+assert dev_musl.build(p"cache", p"extra", boxes: p"tool-cache") is Err(_)
+assert !p"extra".exists()?
+p"tool-cache/extra.tar.xz".remove()?
 let xsh_file = p"tool-cache" / boxes.inputs[3].name
 let original_xsh = xsh_file.read_bytes()?
 p"wrong-arch".mkdir()?
@@ -179,6 +225,22 @@ xsh_file.write(p"wrong-arch.tar.xz".read_bytes()?)?
 assert dev_musl.build(p"cache", p"wrong-target", boxes: p"tool-cache") is Err(_)
 assert !p"wrong-target".exists()?
 xsh_file.write(original_xsh)?
+let linked_git = p"tool-cache" / boxes.inputs[6].name
+let original_git = linked_git.read_bytes()?
+linked_git.write(p"linked-3.tar.xz".read_bytes()?)?
+match dev_musl_linked_3.build(p"cache", p"linked-git", boxes: p"tool-cache") {
+  Ok(_) => assert false, "a linked git was accepted"
+  Err(problem) => assert "must be regular files" in problem.message, problem.message
+}
+linked_git.write(original_git)?
+let linked_jaq = p"tool-cache" / boxes.inputs[7].name
+let original_jaq = linked_jaq.read_bytes()?
+linked_jaq.write(p"linked-4.tar.xz".read_bytes()?)?
+match dev_musl_linked_4.build(p"cache", p"linked-jaq", boxes: p"tool-cache") {
+  Ok(_) => assert false, "a linked jaq was accepted"
+  Err(problem) => assert "must be regular files" in problem.message, problem.message
+}
+linked_jaq.write(original_jaq)?
 """
   (dir / "case.xsh").write(body)?
   let command = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), (dir / "case.xsh").display()],
@@ -187,6 +249,10 @@ xsh_file.write(original_xsh)?
   assert result.status.ok, result.stderr.utf8()?
   let entry = dir / "dev_musl_entry.xsh"
   entry.write((ctx.core_dir.parent().parent().parent() / "scripts/dev_musl.xsh").read_text()?)?
+  let acquire = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "tool-cache", "--acquire"],
+    cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
+  let cached = process.capture(acquire)?
+  assert cached.status.ok, cached.stderr.utf8()?
   let cli = process.command_argv(ctx.xsh_bin, [ctx.xsh_bin.display(), entry.display(), "--", "cache", "cli"],
     cwd: dir, env: {XSH_MODULE_PATH: ctx.core_dir.display(), TMPDIR: dir.display()})
   let ran = process.capture(cli)?

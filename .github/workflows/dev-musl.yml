@@ -1,0 +1,170 @@
+name: dev-musl image
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dev-musl-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_SHA: ${{ github.sha }}
+  RELEASE_TAG: dev-musl-${{ github.sha }}
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  preflight:
+    name: Require green CI
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      publish: ${{ steps.gate.outputs.publish }}
+    steps:
+      - name: Require the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF: ${{ github.ref }}
+        run: |
+          [[ -n "$DEFAULT_BRANCH" && "$REF" == "refs/heads/$DEFAULT_BRANCH" ]]
+      # The normal release gate reserves release-SHA. Image releases use a distinct tag, so
+      # check the same exact-green dispatch rules here without testing the other release's tag.
+      - name: Require green CI and a free image tag
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          refs=$(gh api "repos/$REPOSITORY/git/matching-refs/tags/$RELEASE_TAG")
+          if jq -e --arg ref "refs/tags/$RELEASE_TAG" 'any(.[]; .ref == $ref)' <<<"$refs" >/dev/null; then
+            echo "$RELEASE_TAG already exists; nothing to publish"
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          runs=$(gh api --method GET "repos/$REPOSITORY/actions/runs" -f "head_sha=$RELEASE_SHA" -f "branch=$BRANCH" -f event=push -f per_page=100)
+          jq -e --arg sha "$RELEASE_SHA" --arg branch "$BRANCH" --arg repo "$REPOSITORY" '
+            . as $runs | .total_count == (.workflow_runs | length) and
+            ([".github/workflows/ci.yml", ".github/workflows/lint.yml"] | all(. as $path |
+              ([ $runs.workflow_runs[] | select(.path == $path and .head_sha == $sha and .head_branch == $branch and
+                .event == "push" and .repository.full_name == $repo and .head_repository.full_name == $repo) ] |
+                sort_by(.run_number, .run_attempt) | last | .status == "completed" and .conclusion == "success")))
+          ' <<<"$runs" >/dev/null
+          others=$(gh api --method GET "repos/$REPOSITORY/actions/runs" -f "head_sha=$RELEASE_SHA" -f per_page=100)
+          jq -e --arg workflow "$WORKFLOW" '
+            .total_count == (.workflow_runs | length) and
+            ([.workflow_runs[] | select(.name != $workflow)] |
+              length > 0 and all(.[]; .status == "completed" and (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped")))
+          ' <<<"$others" >/dev/null
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
+  stage:
+    name: Build and compare (${{ matrix.machine }})
+    needs: preflight
+    if: needs.preflight.outputs.publish == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            machine: x86_64
+          - os: ubuntu-26.04-arm
+            machine: aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Acquire pinned inputs and build twice offline
+        env:
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          [[ "$(uname -m)" == "$MACHINE" ]]
+          mkdir -p "$RUNNER_TEMP/dev-musl" "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/tools"
+          sh bootstrap/xsh-products "$RUNNER_TEMP/provenance.json" > "$RUNNER_TEMP/xsh.env"
+          . "$RUNNER_TEMP/xsh.env"
+          export XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$RUNNER_TEMP/dev-musl"
+          "$XSH" scripts/dev_musl.xsh -- "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/tools" --acquire
+          for build in a b; do
+            "$XSH" scripts/dev_musl.xsh -- "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/$build" --boxes-dir "$RUNNER_TEMP/tools"
+          done
+          for file in root.tar root.tar.xz oci.tar manifest.json; do
+            cmp "$RUNNER_TEMP/a/$file" "$RUNNER_TEMP/b/$file"
+          done
+          root_sha=$(sha256sum "$RUNNER_TEMP/a/root.tar" | cut -d' ' -f1)
+          manifest_sha=$(jq -r '.oci.manifest.sha256' "$RUNNER_TEMP/a/manifest.json")
+          jq -e --arg target "$MACHINE-unknown-linux-musl" --arg root "$root_sha" '.target == $target and .archive.sha256 == $root' "$RUNNER_TEMP/a/manifest.json" >/dev/null
+          [[ "$(xz -dc "$RUNNER_TEMP/a/root.tar.xz" | sha256sum | cut -d' ' -f1)" == "$root_sha" ]]
+          [[ "$(sha256sum "$RUNNER_TEMP/a/oci.tar" | cut -d' ' -f1)" == "$(jq -r '.oci.layout.sha256' "$RUNNER_TEMP/a/manifest.json")" ]]
+          [[ "$(tar -xOf "$RUNNER_TEMP/a/oci.tar" index.json | jq -r '.manifests[0].digest')" == "sha256:$manifest_sha" ]]
+          [[ "$(tar -xOf "$RUNNER_TEMP/a/oci.tar" "blobs/sha256/$manifest_sha" | sha256sum | cut -d' ' -f1)" == "$manifest_sha" ]]
+          [[ "$(tar -xOf "$RUNNER_TEMP/a/oci.tar" "blobs/sha256/$root_sha" | sha256sum | cut -d' ' -f1)" == "$root_sha" ]]
+          mkdir "$RUNNER_TEMP/assets"
+          cp "$RUNNER_TEMP/a/root.tar.xz" "$RUNNER_TEMP/assets/dev-musl-$MACHINE.tar.xz"
+          cp "$RUNNER_TEMP/a/oci.tar" "$RUNNER_TEMP/assets/dev-musl-$MACHINE.oci.tar"
+          cp "$RUNNER_TEMP/a/manifest.json" "$RUNNER_TEMP/assets/manifest-$MACHINE.json"
+          (cd "$RUNNER_TEMP/assets" && sha256sum * > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-musl-${{ matrix.machine }}
+          path: ${{ runner.temp }}/assets
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Create immutable pre-release
+    needs: [preflight, stage]
+    if: needs.preflight.outputs.publish == 'true'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dev-musl-*
+          path: stage
+      - name: Verify staged assets
+        run: |
+          mkdir assets
+          for machine in aarch64 x86_64; do
+            dir="stage/dev-musl-$machine"
+            expected=$(printf 'SHA256SUMS\ndev-musl-%s.oci.tar\ndev-musl-%s.tar.xz\nmanifest-%s.json\n' "$machine" "$machine" "$machine")
+            [[ "$(ls -1 "$dir" | LC_ALL=C sort)" == "$expected" ]]
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+            cp "$dir/dev-musl-$machine.oci.tar" "$dir/dev-musl-$machine.tar.xz" "$dir/manifest-$machine.json" assets/
+          done
+          (cd assets && sha256sum * > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Create the tag at the released commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$RELEASE_SHA" >/dev/null
+      - name: Create pre-release with its assets attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$RELEASE_TAG" assets/* --repo "$GITHUB_REPOSITORY" --prerelease --verify-tag --title "$RELEASE_TAG" --notes "Reproducible dev-musl development images at $RELEASE_SHA."
+      - name: Verify the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          [[ "$(gh api "repos/$REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.immutable')" == true ]]
+          [[ "$(gh api "repos/$REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" == "$RELEASE_SHA" ]]
+          mkdir published
+          gh release download "$RELEASE_TAG" --repo "$REPOSITORY" --dir published
+          diff -qr assets published
+          (cd published && sha256sum -c SHA256SUMS)

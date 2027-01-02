@@ -122,45 +122,74 @@ with a separate `chroot` invocation for each executable.
 
 ### Optional Boxes tools
 
-For a disposable Boxes development root, supply a separate directory of the
-following exact release archives with `--boxes-dir TOOL_ARCHIVES` after the
-two positional arguments. Supply the option once with a nonempty path.
-The exporter reads local files only. It copies and
-verifies each pinned SHA-256 before safe extraction. Missing, damaged, or
-wrong-target archives leave the destination absent. The manifest includes
-the three extra inputs and the digest of the resulting root. The original
-two-argument command and its three-input output are unchanged.
+For a Boxes development root, acquire the native SDK and tool inputs into two
+dedicated directories, then build offline. The acquisition step verifies every
+download. The build copies and rechecks the selected bytes and fails without an
+output if an archive is missing, incorrect, or an extra archive is present in
+either directory. Use separate caches per architecture.
 
-| Archive | SHA-256 |
+```sh
+mkdir -p .work/tmp .work/tmp/sdk-cache .work/tmp/boxes-cache
+sh bootstrap/xsh-products "$PWD/.work/tmp/xsh-provenance.json" > .work/tmp/xsh.env
+. .work/tmp/xsh.env
+export XSH_MODULE_PATH="$PWD/src/buildlib/xsh" TMPDIR="$PWD/.work/tmp"
+# Network access is needed only here:
+"$XSH" scripts/dev_musl.xsh -- "$PWD/.work/tmp/sdk-cache" "$PWD/.work/tmp/boxes-cache" --acquire
+# The output directory must not exist. This command uses only the local caches:
+"$XSH" scripts/dev_musl.xsh -- "$PWD/.work/tmp/sdk-cache" "$PWD/.work/tmp/dev-musl" --boxes-dir "$PWD/.work/tmp/boxes-cache"
+```
+
+The tool pins are:
+
+| Input | SHA-256 |
 | --- | --- |
 | `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-x86_64-unknown-linux-musl.tar.xz` | `48b8ee26fcab0f6f5afb293bedd25045fc2d0b111cecea7442b853936e3cc409` |
 | `xsh-release-086ec50a9bb82feea909bd6fce8f08732afc6029-aarch64-unknown-linux-musl.tar.xz` | `9663099075baf6f714357b7a0291f3ccda734de3589f32223ed29fd02a8c10b1` |
 | `core-release-086ec50a9bb82feea909bd6fce8f08732afc6029.tar.xz` | `a9e9d369749a470a51a743e4c4ea77e61af58e293940a9af56df7059ad0983cf` |
 | `epsh-x86_64-unknown-linux-musl-static.tar.xz` | `12fc56af2c64b5f06e803bc15e2fb3904be211bb40b3d39c2df0f07bdff9d097` |
 | `epsh-aarch64-unknown-linux-musl-static.tar.xz` | `5de6faf648129bacd3518ac8eae52da99d8d0399cfe9df58e9672f8d66e46dda` |
+| `git-2.98.0-x86_64-unknown-linux-musl.tar.xz` | `116bded40bb65d8cec8ea7fd8480b44a2529155824e1b5205c7a306996359458` |
+| `git-2.98.0-aarch64-unknown-linux-musl.tar.xz` | `872d0065d241937cf7c0e27fe8111620d1d95f902d8a1d33d268dfb007ab9a93` |
+| `jaq-x86_64-unknown-linux-musl.tar.xz` | `47ab25725dd0dc99643bd3151b88fed7105a1ff45da247619f6debde17bd6765` |
+| `jaq-aarch64-unknown-linux-musl.tar.xz` | `27e723b7c95775511070d9e9c88206ed1b3fbec8ef1bc35d7b083d357b1a28ed` |
+| `cacert-2026-10-20.pem` | `796f1389bfea13c0ed78f663b765baaff54a508e5483786bd6ece73c5e3e3cbe` |
 
-The XSH and core archives come from the
-[XSH release](https://github.com/laputa-systems/xsh/releases/tag/release-086ec50a9bb82feea909bd6fce8f08732afc6029);
-the epsh archives come from the
-[ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70).
-The native target selects its matching XSH and epsh archives. The core archive
-is shared. The root provides `/bin/sh` as epsh, `/bin/xsh` for core applet
-shebangs, and relative links to the core commands `cat`, `head`, `id`, `mkdir`,
-`mkfifo`, `mktemp`, `mv`, `rm`, `sleep`, `su`, `tee`, `touch`, and `wc`.
-Boxes uses `id` to check the workspace owner and `touch` to verify timeout
-handling. The optional root also links `/usr/bin/cc` to the shipped Clang and
-replaces LLVM's `clang.cfg` in the exported copy. Plain `cc` uses the SDK,
-LLD and compiler-rt to link static executables. For a different link mode,
-use `--no-default-config` with an explicit toolchain configuration.
-The compiler-only root keeps the original LLVM configuration. The root also supplies
-`/tmp`, `/dev`, and `/proc` mount points. Epsh's included license, notices, and SPDX file are retained in
-`/usr/share/licenses/epsh`. Empty `/etc/passwd` and `/etc/group` files are mount
-points for the account files Boxes supplies.
+XSH and core come from the [XSH release](https://github.com/laputa-systems/xsh/releases/tag/release-086ec50a9bb82feea909bd6fce8f08732afc6029),
+epsh from the [ish release](https://github.com/joshuarli/ish/releases/tag/release-9f6765f838be9fa63bd9e9ea03f1179a51badc70),
+Git from [git-build](https://github.com/laputa-systems/git-build/releases/tag/release-1b8bfcc292d62f7238572bd54a50c4ae178d6b14),
+jaq from [jaq](https://github.com/laputa-systems/jaq/releases/tag/release-477b0407d558e61531336f9ac5040d200cf5d728),
+and Mozilla's CA certificates from the dated [curl export](https://curl.se/docs/caextract.html).
+The architecture-specific tools must match the native host; core and the certificates are shared.
 
-Before switching the default image, compare clean and offline exports on
-Alpine and glibc hosts for each native architecture. Verify the published
-artifacts in disposable Boxes sessions, record which tools, headers and
-libraries real builds use, and confirm rollback.
+The Boxes export contains `root.tar`, `root.tar.xz`, `oci.tar`, and
+`manifest.json`. The compressed root decompresses to the exact layer tar.
+`oci.tar` is an OCI image layout with one uncompressed layer, epoch creation
+time, Linux `amd64` or `arm64`, `PATH=/usr/bin`, working directory `/workspace`,
+no entrypoint, and command `/bin/sh`. The manifest records the layer, OCI
+manifest, and layout SHA-256s and sizes. Consumers pin the OCI **manifest**
+digest, not the outer layout tar digest.
+
+The root links all executable XSH core commands in `/usr/bin` unless a name
+is already present, supplies epsh as `/bin/sh`, Git and jaq, and links
+`/usr/bin/cc` to Clang configured for static musl, LLD and compiler-rt. Use
+`--no-default-config` for a different link mode. It has `/tmp`, `/workspace`,
+`/dev`, and `/proc` mount points and empty `/etc/passwd` and `/etc/group`
+mount points for Boxes. Epsh notices and Git and jaq licenses are in
+`/usr/share/licenses`; the latter two binary archives omit their license files,
+so the exporter retains the pinned source license texts. Git and XSH verify
+HTTPS servers with `/etc/ssl/certs/ca-certificates.crt`.
+Python, CMake, Make, and Perl are not included.
+
+The dispatch-only [dev-musl workflow](../.github/workflows/dev-musl.yml)
+requires green CI for the default-branch commit. It builds twice natively on
+x86-64 and ARM64, compares all bytes, and publishes a separate immutable
+`dev-musl-COMMIT` prerelease with architecture-specific `.tar.xz`, `.oci.tar`,
+manifest JSON, and `SHA256SUMS`, followed by a readback. The workflow does not
+run as part of the ordinary Buildlib release.
+
+Before switching the Boxes default image, verify the published artifacts in
+disposable Boxes sessions on both architectures, record real workloads and
+confirm rollback.
 
 ## Crabc Linux sysroots
 
