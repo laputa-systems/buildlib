@@ -172,7 +172,10 @@ digest, not the outer layout tar digest.
 The root links all executable XSH core commands in `/usr/bin` unless a name
 is already present, supplies epsh as `/bin/sh`, Git and jaq, and links
 `/usr/bin/cc` to Clang configured for static musl, LLD and compiler-rt. Use
-`--no-default-config` for a different link mode. It has `/tmp`, `/workspace`,
+`--no-default-config` for a different link mode. Rust's own musl toolchains,
+such as the ones rustup installs, load GCC's runtime library. The producer
+links `/usr/lib/libgcc_s.so.1` from LLVM's unwinder and builtins with the
+root's own compiler. It has `/tmp`, `/workspace`,
 `/dev`, and `/proc` mount points and empty `/etc/passwd` and `/etc/group`
 mount points for Boxes. Epsh notices and Git and jaq licenses are in
 `/usr/share/licenses`; the latter two binary archives omit their license files,

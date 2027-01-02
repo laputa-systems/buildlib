@@ -7,7 +7,34 @@ use targets
 enum LlvmVariant: Str {
   Missing = "missing", Directory = "directory", Symlink = "symlink", Escape = "escape", Empty = "empty",
   NotExecutable = "not-executable", ConfigMissing = "config-missing", ConfigDirectory = "config-directory",
-  ConfigSymlink = "config-symlink", ConfigDangling = "config-dangling", BinSymlink = "bin-symlink"
+  ConfigSymlink = "config-symlink", ConfigDangling = "config-dangling", BinSymlink = "bin-symlink", NoUnwinder = "no-unwinder"
+}
+
+# Stands in for the musl loader and for the tools that the producer runs through it. The output is
+# the tool's name, and the linker refuses an input that is not there.
+const LOADER = r"""#!/bin/sh
+tool=${3##*/}
+shift 3
+output=
+next=
+for argument; do
+  if [ -n "$next" ]; then output=$argument; next=; continue; fi
+  case $argument in
+    -o) next=1 ;;
+    *.a|*.o) [ "$tool" != ld.lld ] || [ -s "$argument" ] || { echo "missing $argument" >&2; exit 1; } ;;
+  esac
+done
+printf '%s\n' "$tool" > "${output:-$argument}"
+"""
+
+proc add_runtime_inputs(llvm: Path, machine: Str) -> Result[Unit, Error] {
+  let builtins = llvm / "lib/clang/23/lib/linux" / f"libclang_rt.builtins-{machine}.a"
+  builtins.parent().mkdir()?
+  builtins.write("builtins fixture")?
+  (llvm / "lib/musl").mkdir()?
+  (llvm / "lib/musl/runtime.a").write("runtime fixture")?
+  (llvm / "lib/libunwind.a").write("unwinder fixture")?
+  (llvm / "bin/llvm-objcopy").write("objcopy", mode: 0o755)?
 }
 
 test exports_a_deterministic_verified_compiler_root { |ctx|
@@ -29,8 +56,7 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   for name in ["crt1.o", "crti.o", "crtn.o", "libc.a"] { (sdk_tree / "usr/lib" / name).write("SDK fixture")? }
   let loader_tree = dir / "loader-tree"
   loader_tree.mkdir()?
-  let loader_text = "verified loader fixture"
-  (loader_tree / f"ld-musl-{host.machine}.so.1").write(loader_text, mode: 0o755)?
+  (loader_tree / f"ld-musl-{host.machine}.so.1").write(LOADER, mode: 0o755)?
   let llvm_tree = dir / "llvm-tree"
   let llvm_name = llvm_input.name.replace(".tar.xz", with: "")
   let bin = llvm_tree / llvm_name / "bin"
@@ -39,8 +65,7 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
   (bin / "clang").symlink(to: p"clang-23")?
   (bin / "clang.cfg").write("-B<CFGDIR>/../lib/musl\n")?
   (bin / "ld.lld").write("linker", mode: 0o755)?
-  (llvm_tree / llvm_name / "lib/musl").mkdir()?
-  (llvm_tree / llvm_name / "lib/musl/runtime.a").write("runtime fixture")?
+  add_runtime_inputs(llvm_tree / llvm_name, host.machine)?
   let archives = [cache / sdk_input.name, cache / loader_input.name, cache / llvm_input.name]
   archive.create(dest: archives[0], root: sdk_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
   archive.create(dest: archives[1], root: loader_tree, entries: [p"."], format: .Tar, compression: .Gzip)?
@@ -53,7 +78,7 @@ test exports_a_deterministic_verified_compiler_root { |ctx|
     pins = pins.replace(f"\"size\": {item.size}", with: f"\"size\": {archives[i].metadata()?.size}")
   }
   let loader_pin = loader_input.extra.get("loader_sha256")?.require(Str)?
-  pins = pins.replace(loader_pin, with: hash.sha256(bytes.from_text(loader_text)).hex())
+  pins = pins.replace(loader_pin, with: hash.sha256(bytes.from_text(LOADER)).hex())
   (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Fixture pins.\nexport const LOCK = " + json.encode(pins)? + "\n")?
   (dir / "sdk.xsh").write((ctx.core_dir / "sdk.xsh").read_text()?)?
   let tools = dir / "tool-cache"
@@ -129,7 +154,7 @@ assert (base / "llvm/bin/clang").readlink()? == p"clang-23"
 assert (base / "llvm/bin/clang.cfg").read_text()? == "-B<CFGDIR>/../lib/musl\n"
 let loader_name = f"ld-musl-{host.machine}.so.1"
 assert (p"extracted/lib" / loader_name).readlink()? == fp"../opt/laputa/loader/{loader_name}"
-assert (base / "loader" / loader_name).read_text()? == "verified loader fixture"
+assert (base / "loader" / loader_name).read_text()?.starts_with("#!/bin/sh\n")
 assert !p"extracted/usr".exists()?
 assert dev_musl.build(p"cache", p"first") is Err(_)
 assert dev_musl.build(p"missing-cache", p"first") is Err(dev_musl.ExportError.DestinationExists {message: _})
@@ -180,6 +205,11 @@ let config = p"boxes-extracted/opt/laputa/llvm/bin/clang.cfg"
 assert fs.stat(config, follow_symlinks: false)?.kind == "file"
 assert fs.stat(config)?.mode.bit_and(0o777) == 0o644
 assert config.read_text()? == "--sysroot=/opt/laputa/sdk\n-fuse-ld=lld\n--rtlib=compiler-rt\n--unwindlib=none\n-L/opt/laputa/sdk/usr/lib\n-L/opt/laputa/llvm/lib/musl\n-static\n"
+let gcc_runtime = p"boxes-extracted/usr/lib/libgcc_s.so.1"
+assert gcc_runtime.readlink()? == p"../../opt/laputa/llvm/lib/musl/libgcc_s.so.1"
+assert gcc_runtime.read_text()? == "ld.lld\n"
+assert fs.stat(gcc_runtime, follow_symlinks: true)?.mode.bit_and(0o777) == 0o755
+assert (p"boxes-extracted/opt/laputa/llvm/lib/musl/libgcc_s.so").readlink()? == p"libgcc_s.so.1"
 assert (p"boxes-extracted/usr/bin/git").read_text()? == "git fixture"
 assert (p"boxes-extracted/usr/bin/jaq").read_text()? == "jaq fixture"
 assert (p"boxes-extracted/etc/ssl/certs/ca-certificates.crt").read_text()? == "certificate fixture"
@@ -317,7 +347,7 @@ linked_jaq.write(original_jaq)?
   }
   # Matching digests isolate layout failures during extraction and assembly.
   (dir / "dev_musl.xsh").write(source)?
-  let variants: List[LlvmVariant] = [.Missing, .Directory, .Symlink, .Escape, .Empty, .NotExecutable, .ConfigMissing, .ConfigDirectory, .ConfigSymlink, .ConfigDangling, .BinSymlink]
+  let variants: List[LlvmVariant] = [.Missing, .Directory, .Symlink, .Escape, .Empty, .NotExecutable, .ConfigMissing, .ConfigDirectory, .ConfigSymlink, .ConfigDangling, .BinSymlink, .NoUnwinder]
   let configs: List[LlvmVariant] = [.ConfigMissing, .ConfigDirectory, .ConfigSymlink, .ConfigDangling]
   for variant in variants {
     let tree = dir / f"llvm-{variant}"
@@ -344,6 +374,10 @@ linked_jaq.write(original_jaq)?
       else => { config.write("-B<CFGDIR>/../lib/musl\n")? }
     }
     if variant == .BinSymlink { (prefix / "bin").symlink(to: p"realbin")? }
+    if variant == .NoUnwinder {
+      add_runtime_inputs(prefix, host.machine)?
+      (prefix / "lib/libunwind.a").remove()?
+    }
     let altered = dir / f"llvm-{variant}.tar.xz"
     archive.create(dest: altered, root: tree, entries: [p"."], format: .Tar, compression: .Xz)?
     let original = archives[2].read_bytes()?
@@ -352,7 +386,7 @@ linked_jaq.write(original_jaq)?
       .replace(f"\"size\": {original.len()}", with: f"\"size\": {fs.stat(archives[2])?.size}")
     (dir / "sdk_sources.xsh").write("##! Test-only lock.\n## Fixture pins.\nexport const LOCK = " + json.encode(altered_pins)? + "\n")?
     let invalid = process.capture(refused)?
-    let reason = if variant == .BinSymlink { "LLVM bin must be a directory" } else if variant == .Escape { "archive link escapes the root" } else if variant in configs { "clang.cfg" } else { "clang-23" }
+    let reason = if variant == .BinSymlink { "LLVM bin must be a directory" } else if variant == .Escape { "archive link escapes the root" } else if variant == .NoUnwinder { "ld.lld failed on the GCC runtime: missing" } else if variant in configs { "clang.cfg" } else { "clang-23" }
     assert !invalid.status.ok and reason in invalid.stderr.utf8()?, invalid.stderr.utf8()?
     assert !(dir / "refused").exists()?
     archives[2].write(original)?
