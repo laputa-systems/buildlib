@@ -1236,6 +1236,7 @@ _raise
 _random
 _read
 _readdir
+_readdir_r
 _readlink
 _readlinkat
 _readv
