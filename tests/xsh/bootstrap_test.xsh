@@ -588,6 +588,8 @@ test test_consumer_entry_rejects_and_reacquires_a_damaged_cache { |ctx|
       module.write(bytes.concat([bytes.from_text(" "), body.slice(1, body.len())]))
       run touch "-r" $reference $module
     } else {
+      # Linux refuses to write a program that a process still runs.
+      runtime.remove()?
       runtime.write("#!/bin/sh\nexit 0\n", mode: 0o700)?
     }
     let refused = run_consumer(ctx, consumer, ["run", "hello"])?

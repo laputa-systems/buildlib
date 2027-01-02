@@ -127,6 +127,8 @@ proc add_gcc_runtime(root: Path, scratch: Path, host: targets.Target) -> Result[
   work.mkdir()?
   let source = work / "frame.c"
   source.write(FRAME_REGISTRATION)?
+  # The runtime directory's own libc.so names the loader under /lib, which the build host need not have.
+  (work / "libc.so").symlink(to: path.absolute(loader)?)?
   let library = work / "libgcc_s.so.1"
   let builtins = llvm / f"lib/clang/23/lib/linux/libclang_rt.builtins-{host.machine}.a"
   let steps = [
@@ -135,7 +137,7 @@ proc add_gcc_runtime(root: Path, scratch: Path, host: targets.Target) -> Result[
     ["llvm-objcopy", "--wildcard", "--set-symbol-visibility=*=default", builtins.display(), f"{work}/builtins.a"],
     ["ld.lld", "-shared", "-Bsymbolic", "--eh-frame-hdr", "--strip-all", "--build-id=none", "-z", "defs", "-z", "relro", "-z", "now",
       "-soname", "libgcc_s.so.1", "-o", library.display(), "--whole-archive", f"{llvm}/lib/libunwind.a", f"{work}/builtins.a", "--no-whole-archive",
-      f"{work}/frame.o", "-L", runtime.display(), "-lc"],
+      f"{work}/frame.o", "-L", work.display(), "-L", runtime.display(), "-lc"],
   ]
   for step in steps {
     let result = sdk.capture_musl(loader, llvm / "bin" / step[0], [runtime], step[1..], {LC_ALL: "C"})?
