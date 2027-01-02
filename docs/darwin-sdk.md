@@ -42,6 +42,19 @@ bootstrap/buildlib-xsh darwin-sdk learn src/buildlib/xsh/darwin_abi.xsh path/to/
 
 An SDK may have a second name for a library, as `libm` has for `libSystem` and QuickLookUI for Quartz. Add that stub file to the library's line in the table by hand, and it is written as a symlink.
 
+## Compile the C of a dependency
+
+Crates such as `ring` compile C in their build scripts. Zig can do that on macOS and Linux with the macOS C headers it bundles. Put the fleet's Zig on `PATH` and add to the `[env]` table of `.cargo/config.toml`:
+
+```toml
+MACOSX_DEPLOYMENT_TARGET = "11.0"
+CC_aarch64_apple_darwin = "zig cc"
+AR_aarch64_apple_darwin = "zig ar"
+CFLAGS_aarch64_apple_darwin = "-target aarch64-macos.11.0 -fno-sanitize=undefined"
+```
+
+The `cc` crate passes a target that Zig does not know, so the flags name it again. Zig turns on a sanitizer whose runtime the stubs lack, so the flags turn it off. Without a deployment target, the `cc` crate runs `xcrun`.
+
 ## What stubs cannot replace
 
-Compiling C, C++, Objective-C or Swift needs headers or modules, and compiling Metal shaders needs Apple's `metal` compiler. A crate whose build script runs `cc` still needs a compiler and headers.
+Zig has no headers for Apple frameworks or Objective-C. Code that includes them needs an Apple SDK, Swift needs Apple's modules, and Metal shaders need Apple's `metal` compiler. Linking a C++ runtime is not proven.
