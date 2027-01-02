@@ -52,7 +52,7 @@ test-native:
 	@set -eu; \
 	root=$$PWD; \
 	$(call pair,xsht-pair); \
-	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$pair/xsht" test $(TESTS)
+	cd "$$root/src/buildlib/xsh" && TMPDIR="$$root/.work/tmp" "$$pair/xsht" test $(patsubst ../../../src/buildlib/xsh/%,%,$(TESTS))
 
 JOBS ?= 4
 
